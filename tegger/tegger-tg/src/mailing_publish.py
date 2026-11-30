@@ -6,7 +6,6 @@ import asyncio
 import os
 import random
 import re
-from collections import defaultdict
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Awaitable, Callable
@@ -25,6 +24,7 @@ from src.mailing_relay import (
     template_bot_token,
     template_relay_chat_id,
 )
+from config import MAX_CONCURRENT_SENDERS
 from src.telegram_client import create_client
 from src.user_language import DEFAULT_LANGUAGE, languages_for_entities
 
@@ -142,13 +142,7 @@ async def _resolve_target(client, row: dict):
         raw = str(row.get("value") or "").strip()
         return await client.get_entity(int(raw))
     username = str(row.get("value") or "").strip().lstrip("@")
-    while True:
-        try:
-            entity = await client.get_entity(username)
-            break
-        except FloodWaitError as wait_exc:
-            await asyncio.sleep(int(getattr(wait_exc, "seconds", 0) or 0) + 1)
-    return entity
+    return await client.get_entity(username)
 
 
 async def _ensure_sender_in_relay(client, chat_id: str, invite_link: str):
@@ -253,14 +247,22 @@ async def publish_mailing(
             "botUsername": bot_username,
         }
 
-    allowed_senders = set(sender_ids)
-    grouped: dict[str, list[dict]] = defaultdict(list)
-    for row in targets:
-        sender = str(row.get("sender") or "").strip()
-        if sender in allowed_senders:
-            grouped[sender].append(row)
-        else:
-            failed.append({"username": _target_label(row).lstrip("@"), "error": "Неизвестный сендер"})
+    ordered_senders: list[str] = []
+    for raw_sender in sender_ids:
+        sender = str(raw_sender or "").strip()
+        if sender and sender not in ordered_senders:
+            ordered_senders.append(sender)
+    if not ordered_senders:
+        failed.append({"username": "senders", "error": "Немає акаунтів для розсилки"})
+        await emit(failed=list(failed), phase="done", pending=0)
+        return {
+            "sent": [],
+            "failed": failed,
+            "relay": relay,
+            "relayChatId": str(chat_id),
+            "botUsername": bot_username,
+            "senders": [],
+        }
 
     invite_link = ""
     try:
@@ -286,42 +288,79 @@ async def publish_mailing(
         }
 
     sent: list[str] = []
-    interval_min = max(1, int(interval_min))
-    interval_max = max(interval_min, int(interval_max))
+    # Лише акаунти: 3 повідомлення з короткою паузою, потім довша перерва.
+    burst_size = 3
+    progress_lock = asyncio.Lock()
+    joined: list[str] = []
+    account_errors: list[dict] = []
+    sem = asyncio.Semaphore(max(1, int(MAX_CONCURRENT_SENDERS or 3)))
 
-    for sender_id, rows in grouped.items():
+    def _pending() -> int:
+        return max(0, len(targets) - len(sent) - len(failed))
+
+    async def emit_safe(**patch) -> None:
+        async with progress_lock:
+            await emit(**patch)
+
+    async def fail_row(name: str, error: str) -> None:
+        async with progress_lock:
+            failed.append({"username": name, "error": str(error)[:220]})
+            await emit(failed=list(failed), sent=list(sent), pending=_pending())
+
+    def _store_name(row: dict) -> str:
+        if row.get("kind") == "id":
+            return str(row.get("value") or "")
+        return str(row.get("value") or "").lstrip("@")
+
+    async def deliver_rows(sender_id: str, rows: list[dict]) -> list[dict]:
+        """Рядки, які акаунт не взяв: їх забере інший сендер."""
+        leftover = list(rows)
         client = create_client(sender_id)
         try:
-            await emit(phase="connect", current=sender_id)
+            await emit_safe(phase="connect", current=sender_id)
             await asyncio.wait_for(client.connect(), timeout=25)
             if not await client.is_user_authorized():
                 raise RuntimeError(f"Сессия не авторизована: {sender_id}")
-            try:
-                from_peer = await _ensure_sender_in_relay(client, str(chat_id), invite_link)
-            except ValueError as exc:
-                failed.append({"username": sender_id, "error": str(exc)[:220]})
-                await emit(failed=list(failed), phase="resolve", current=sender_id)
-                continue
+            from_peer = await _ensure_sender_in_relay(client, str(chat_id), invite_link)
+        except MailingStopped:
+            if client.is_connected():
+                await client.disconnect()
+            raise
+        except Exception as exc:
+            async with progress_lock:
+                account_errors.append({"username": sender_id, "error": f"Не підключився: {exc}"[:220]})
+                await emit(accountErrors=list(account_errors))
+            if client.is_connected():
+                await client.disconnect()
+            return leftover
 
-            for index, row in enumerate(rows):
+        async with progress_lock:
+            if sender_id not in joined:
+                joined.append(sender_id)
+            await emit(senders=list(joined), phase="send", current=sender_id)
+
+        sent_in_burst = 0
+        try:
+            while leftover:
                 await _wait(0, cancel_event)
-                label = _target_label(row)
-                store_name = (
-                    str(row.get("value") or "").lstrip("@")
-                    if row.get("kind") != "id"
-                    else str(row.get("value") or "")
-                )
-                await emit(phase="resolve", current=label)
+                row = leftover[0]
+                store_name = _store_name(row)
+                label = f"{sender_id} → {_target_label(row)}"
                 try:
                     entity = await _resolve_target(client, row)
+                except FloodWaitError as wait_exc:
+                    pause = min(int(getattr(wait_exc, "seconds", 0) or 0) + 1, 900)
+                    await emit_safe(phase="wait", current=label)
+                    await _wait(pause, cancel_event)
+                    try:
+                        entity = await _resolve_target(client, row)
+                    except Exception as exc:
+                        leftover.pop(0)
+                        await fail_row(store_name, str(exc))
+                        continue
                 except Exception as exc:
-                    if not _skipable_resolve(exc):
-                        raise
-                    failed.append({"username": store_name, "error": str(exc)[:160]})
-                    await emit(
-                        failed=list(failed),
-                        pending=max(0, len(targets) - len(sent) - len(failed)),
-                    )
+                    leftover.pop(0)
+                    await fail_row(store_name, str(exc))
                     continue
 
                 lang_map = await asyncio.to_thread(
@@ -333,61 +372,124 @@ async def publish_mailing(
                 if lang not in ("pl", "ru"):
                     lang = default_language if default_language in ("pl", "ru") else "ru"
                 msg_id = int(relay.get(lang) or relay.get("ru") or 0)
+                leftover.pop(0)
                 if not msg_id:
-                    failed.append({"username": store_name, "error": "Нет шаблона для языка"})
+                    await fail_row(store_name, "Нет шаблона для языка")
                     continue
 
-                await emit(phase="send", current=label)
                 delivered = False
+                await emit_safe(phase="send", current=label)
                 try:
-                    while True:
+                    for _attempt in range(2):
                         try:
                             await client.forward_messages(entity, msg_id, from_peer)
                             delivered = True
                             break
                         except FloodWaitError as wait_exc:
-                            await asyncio.sleep(int(getattr(wait_exc, "seconds", 0) or 0) + 1)
+                            pause = min(int(getattr(wait_exc, "seconds", 0) or 0) + 1, 900)
+                            await emit_safe(phase="wait", current=label)
+                            await _wait(pause, cancel_event)
                 except UserIsBlockedError:
-                    failed.append({"username": store_name, "error": "Пользователь заблокировал"})
+                    await fail_row(store_name, "Пользователь заблокировал")
                 except Exception as exc:
-                    msg = str(exc)
-                    lower = msg.lower()
+                    lower = str(exc).lower()
                     if "can't forward" in lower or "protected chat" in lower:
-                        failed.append(
-                            {
-                                "username": store_name,
-                                "error": "Нет доступа к чату шаблонов",
-                            }
-                        )
-                    elif _skipable_resolve(exc):
-                        failed.append({"username": store_name, "error": str(exc)[:160]})
+                        await fail_row(store_name, "Нет доступа к чату шаблонов")
                     else:
-                        raise
+                        await fail_row(store_name, str(exc))
 
                 if delivered:
-                    sent.append(store_name)
+                    async with progress_lock:
+                        sent.append(store_name)
+                        sent_in_burst += 1
+                        await emit(sent=list(sent), failed=list(failed), pending=_pending())
 
-                await emit(
-                    sent=list(sent),
-                    failed=list(failed),
-                    pending=max(0, len(targets) - len(sent) - len(failed)),
-                )
-
-                if index < len(rows) - 1:
-                    gap = random.randint(interval_min, interval_max)
-                    next_at = (datetime.now(timezone.utc) + timedelta(seconds=gap)).isoformat()
-                    await emit(phase="wait", waitUntil=next_at)
-                    await _wait(gap, cancel_event)
-
+                if not leftover:
+                    break
+                if delivered and sent_in_burst >= burst_size:
+                    sent_in_burst = 0
+                    gap = random.randint(180, 300)
+                elif delivered:
+                    gap = random.randint(20, 45)
+                else:
+                    gap = random.randint(8, 15)
+                next_at = (datetime.now(timezone.utc) + timedelta(seconds=gap)).isoformat()
+                await emit_safe(phase="wait", waitUntil=next_at, current=sender_id)
+                await _wait(gap, cancel_event)
+            return []
+        except MailingStopped:
+            raise
+        except Exception as exc:
+            async with progress_lock:
+                account_errors.append({"username": sender_id, "error": f"Зупинився: {exc}"[:220]})
+                await emit(accountErrors=list(account_errors))
+            return leftover
         finally:
             if client.is_connected():
                 await client.disconnect()
 
-    await emit(phase="done", pending=0, waitUntil=None, current=None)
+    def _split(rows: list[dict], owners: list[str]) -> dict[str, list[dict]]:
+        buckets = {sid: [] for sid in owners}
+        for index, row in enumerate(rows):
+            buckets[owners[index % len(owners)]].append(row)
+        return buckets
+
+    async def _wave(owners: list[str], rows: list[dict]) -> list:
+        buckets = _split(rows, owners)
+
+        async def guarded(sender_id: str) -> list[dict]:
+            chunk = buckets[sender_id]
+            if not chunk:
+                return []
+            async with sem:
+                return await deliver_rows(sender_id, chunk)
+
+        return await asyncio.gather(
+            *[guarded(sid) for sid in owners],
+            return_exceptions=True,
+        )
+
+    await emit(phase="connect", senders=list(ordered_senders), current=None)
+    wave = await _wave(ordered_senders, list(targets))
+    unsent: list[dict] = []
+    live: list[str] = []
+    for sender_id, result in zip(ordered_senders, wave):
+        if isinstance(result, MailingStopped):
+            raise result
+        if isinstance(result, Exception):
+            await fail_row(sender_id, str(result))
+            continue
+        if result:
+            unsent.extend(result)
+        else:
+            live.append(sender_id)
+
+    if unsent and live:
+        wave2 = await _wave(live, unsent)
+        unsent = []
+        for sender_id, result in zip(live, wave2):
+            if isinstance(result, MailingStopped):
+                raise result
+            if isinstance(result, Exception):
+                await fail_row(sender_id, str(result))
+                continue
+            if result:
+                unsent.extend(result)
+    for row in unsent:
+        await fail_row(_store_name(row), "Жоден акаунт не зміг доставити")
+
+    await emit(
+        phase="done",
+        pending=0,
+        waitUntil=None,
+        current=None,
+        senders=list(joined),
+    )
     return {
         "sent": sent,
         "failed": failed,
         "relay": relay,
         "relayChatId": str(chat_id),
         "botUsername": bot_username,
+        "senders": list(joined),
     }

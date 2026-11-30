@@ -49,6 +49,7 @@ services:
       WEB_APP_URL: ${WEB_APP_URL:-http://localhost:3001}
       CRM_ALLOWED_ORIGINS: ${CRM_ALLOWED_ORIGINS:-http://localhost:3002}
       TEGGER_CRM_INGEST_TOKEN: ${TEGGER_CRM_INGEST_TOKEN:-}
+      TEGGER_API_URL: ${TEGGER_API_URL:-http://tegger-api:8000}
     ports:
       - "3000:3000"
     depends_on:

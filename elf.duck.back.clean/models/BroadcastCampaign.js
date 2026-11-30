@@ -41,6 +41,17 @@ const broadcastCampaignSchema =
         default: "",
       },
 
+      /** Цю бот-розсилку також відправити з Telegram-акаунтів Tegger. */
+      relayViaAccounts: {
+        type: Boolean,
+        default: false,
+      },
+
+      relayMailingId: {
+        type: String,
+        default: "",
+      },
+
       filters: {
         statuses: {
           type: [String],

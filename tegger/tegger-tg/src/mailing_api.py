@@ -8,10 +8,11 @@ import os
 from pathlib import Path
 from uuid import uuid4
 
-from fastapi import Depends, File, Form, HTTPException, UploadFile
+from fastapi import Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi import APIRouter
+from pydantic import BaseModel, Field
 
-from config import DATA_DIR, DRY_RUN, SESSIONS_DIR, SENDERS
+from config import DATA_DIR, DRY_RUN, SESSIONS_DIR
 from src.mailing_publish import MailingStopped, publish_mailing
 from src.mailing_targets import (
     language_stats_by_targets,
@@ -56,12 +57,12 @@ def _mailing_allowed_senders():
     from api import get_accounts_data, execution_values  # noqa: WPS433 — shared runtime
 
     rows = get_accounts_data()
+    # Усі акаунти з живою сесією: і з UI, і з env SENDERS.
     allowed = {
         a["id"]
         for a in rows
-        if a["id"] not in SENDERS
+        if a.get("session", False)
         and (Path(SESSIONS_DIR) / (a["id"] + ".session")).is_file()
-        and a.get("session", False)
     }
     meta = {}
     for a in rows:
@@ -229,9 +230,12 @@ async def _mailing_execute(job_id: str, get_current_user=None):
         return
 
     allowed, _meta = _mailing_allowed_senders()
-    sender_ids = [
-        sid for sid in (item.get("senderIds") or []) if sid in allowed
-    ]
+    stored = [sid for sid in (item.get("senderIds") or []) if sid in allowed]
+    # Дубль із CRM завжди йде з усіх акаунтів, у яких є сесія.
+    if item.get("crmCampaignId") or not stored:
+        sender_ids = sorted(allowed)
+    else:
+        sender_ids = stored
     if not sender_ids:
         await _mailing_update(
             job_id,
@@ -247,7 +251,6 @@ async def _mailing_execute(job_id: str, get_current_user=None):
         await _mailing_update(job_id, progress=snapshot)
 
     try:
-        limits = execution_values()
         result = await publish_mailing(
             targets=list(item.get("targets") or []),
             sender_ids=sender_ids,
@@ -260,8 +263,6 @@ async def _mailing_execute(job_id: str, get_current_user=None):
             button_text_pl=item.get("buttonTextPl") or "",
             start_param=f"m{job_id}",
             default_language=str(item.get("defaultLanguage") or "ru"),
-            interval_min=max(2, int(limits.get("STORY_INTERVAL_MIN_SECONDS", 9)) // 3),
-            interval_max=max(3, int(limits.get("STORY_INTERVAL_MAX_SECONDS", 15)) // 3),
             on_progress=on_progress,
             cancel_event=cancel_event,
         )
@@ -463,5 +464,78 @@ def register_mailing_routes(app, *, get_current_user):
                 current["status"] = "stopping"
                 _mailing_write(items)
         return {"ok": True, "id": mailing_id, "status": "stopping"}
+
+    class CrmMailingIn(BaseModel):
+        campaignId: str = ""
+        captionRu: str = ""
+        captionPl: str = ""
+        buttonUrl: str = ""
+        buttonTextRu: str = ""
+        buttonTextPl: str = ""
+        photoUrlRu: str
+        photoUrlPl: str = ""
+        targets: list[str] = Field(default_factory=list)
+
+    def _download_photo(url: str, dest: Path) -> None:
+        import urllib.request
+
+        request = urllib.request.Request(url, headers={"User-Agent": "tegger-mailing"})
+        with urllib.request.urlopen(request, timeout=40) as response:
+            raw = response.read(8 * 1024 * 1024 + 1)
+        if not raw or len(raw) > 8 * 1024 * 1024:
+            raise HTTPException(422, "Фото рассылки слишком большое или пустое")
+        dest.write_bytes(raw)
+
+    @app.post("/api/internal/mailings/from-crm")
+    async def mailing_from_crm(payload: CrmMailingIn, request: Request):
+        expected = str(os.environ.get("TEGGER_CRM_INGEST_TOKEN") or "").strip()
+        got = str(request.headers.get("x-tegger-ingest-token") or "").strip()
+        if not expected or got != expected:
+            raise HTTPException(401, "forbidden")
+        allowed, _meta = _mailing_allowed_senders()
+        senders = sorted(allowed)
+        if not senders:
+            raise HTTPException(409, "Нет Telegram-аккаунтов с сессией")
+        text = "\n".join(str(item or "").strip() for item in payload.targets)
+        parsed = parse_mailing_targets(text, senders)
+        caption_ru = str(payload.captionRu or "").strip()
+        if not caption_ru:
+            raise HTTPException(422, "Пустой текст RU")
+        if len(caption_ru) > 1024:
+            caption_ru = caption_ru[:1024]
+        caption_pl = str(payload.captionPl or "").strip()[:1024]
+        job_id = uuid4().hex
+        _MAILING_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
+        photo_ru = _MAILING_MEDIA_DIR / f"{job_id}_ru.jpg"
+        photo_pl = _MAILING_MEDIA_DIR / f"{job_id}_pl.jpg"
+        await asyncio.to_thread(_download_photo, payload.photoUrlRu, photo_ru)
+        if str(payload.photoUrlPl or "").strip() and payload.photoUrlPl != payload.photoUrlRu:
+            await asyncio.to_thread(_download_photo, payload.photoUrlPl, photo_pl)
+            photo_pl_value = str(photo_pl)
+        else:
+            photo_pl_value = ""
+        item = {
+            "id": job_id,
+            "createdAt": datetime.now(timezone.utc).isoformat(),
+            "senderIds": senders,
+            "targets": parsed,
+            "captionRu": caption_ru,
+            "captionPl": caption_pl,
+            "buttonUrl": str(payload.buttonUrl or "").strip(),
+            "buttonTextRu": str(payload.buttonTextRu or "Открыть").strip(),
+            "buttonTextPl": str(payload.buttonTextPl or "Otwórz").strip(),
+            "defaultLanguage": "ru",
+            "photoPathRu": str(photo_ru),
+            "photoPathPl": photo_pl_value,
+            "status": "draft",
+            "crmCampaignId": str(payload.campaignId or ""),
+        }
+        async with _mailing_lock:
+            items = _mailing_read()
+            items.append(item)
+            _mailing_write(items)
+        _MAILING_CANCEL[job_id] = asyncio.Event()
+        _MAILING_TASKS[job_id] = asyncio.create_task(_mailing_execute(job_id))
+        return {"ok": True, "id": job_id, "status": "running", "targets": len(parsed)}
 
     app.include_router(router)

@@ -15,6 +15,7 @@ export default function Accounts() {
   const [syncing, setSyncing] = useState(false);
   const [syncMessage, setSyncMessage] = useState("");
   const [addOpen, setAddOpen] = useState(false);
+  const [branding, setBranding] = useState(false);
 
   useEffect(() => {
     let active = true;
@@ -51,6 +52,27 @@ export default function Accounts() {
     }
   };
 
+  const brandElfduck = async () => {
+    if (branding) return;
+    setBranding(true);
+    setError("");
+    setSyncMessage("");
+    try {
+      const result = await teggerClient.accounts.applyElfduckProfile();
+      if (result.accounts) setAccounts(result.accounts);
+      const lines = (result.results || []).map((row) => {
+        if (!row.ok) return `${row.id}: ${row.error}`;
+        const name = row.username ? `@${row.username}` : "без username";
+        return row.usernameError ? `${row.id}: ${name}, ${row.usernameError}` : `${row.id}: ${name}`;
+      });
+      setSyncMessage(lines.join(" · ") || "Профіль ELF DUCK поставлено.");
+    } catch (err) {
+      setError(err.message || "Не вдалося оформити акаунти");
+    } finally {
+      setBranding(false);
+    }
+  };
+
   const filtered = accounts.filter((a) =>
     (a.name || "").toLowerCase().includes(search.toLowerCase()) ||
     (a.telegram || "").toLowerCase().includes(search.toLowerCase())
@@ -63,6 +85,9 @@ export default function Accounts() {
         teggerClient.accounts.list().then(setAccounts).catch((err) => setError(err.message));
       }} />
       <PageHeader title="Аккаунты" subtitle={`${accounts.length} сендеров`}>
+        <BrandButton variant="secondary" disabled={branding || loading} onClick={brandElfduck}>
+          {branding ? "Оформлення…" : "Профіль ELF DUCK"}
+        </BrandButton>
         <BrandButton variant="secondary" disabled={syncing || loading} onClick={syncAccounts}>
           <RefreshCw className={`h-4 w-4 ${syncing ? "animate-spin" : ""}`} />
           {syncing ? "Синхронизация…" : "Синхронизировать"}

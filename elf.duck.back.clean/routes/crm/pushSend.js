@@ -12,6 +12,7 @@ import {
   normalizePushButtons,
   getWebAppBaseUrl,
 } from "../../lib/crm/pushMessageFormat.js";
+import { relayCampaignViaAccounts } from "../../lib/crm/relayPushViaAccounts.js";
 
 const router = express.Router();
 
@@ -499,6 +500,8 @@ router.post(
 
             status: "queued",
 
+            relayViaAccounts: Boolean(body?.relayViaAccounts),
+
             recipients:
               telegramIds.length,
 
@@ -610,10 +613,20 @@ router.post(
         throw error;
       }
 
+      let relay = null;
+      if (body?.relayViaAccounts) {
+        try {
+          relay = await relayCampaignViaAccounts(String(campaign._id));
+        } catch (error) {
+          relay = { ok: false, error: error?.message || "RELAY_ACCOUNTS_FAILED" };
+        }
+      }
+
       return res
         .status(202)
         .json({
           ok: true,
+          relay,
 
           campaign: {
             id: String(

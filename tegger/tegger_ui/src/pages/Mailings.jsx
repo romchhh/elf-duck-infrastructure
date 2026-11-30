@@ -61,8 +61,16 @@ function MailingProgress({ job }) {
       <div className="h-1.5 overflow-hidden rounded-full bg-muted">
         <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
       </div>
+      {!!p.senders?.length && (
+        <div className="text-xs text-muted-foreground">Акаунти: {p.senders.join(", ")}</div>
+      )}
       {!!p.current && (
         <div className="text-xs text-muted-foreground">Сейчас: {p.current}</div>
+      )}
+      {!!p.accountErrors?.length && (
+        <div className="text-xs text-amber-700 dark:text-amber-400">
+          {p.accountErrors.map((row) => `${row.username}: ${row.error}`).join(" · ")}
+        </div>
       )}
       {failed > 0 && (
         <div className="text-xs text-destructive space-y-1">
@@ -132,9 +140,10 @@ export default function Mailings() {
       setAccounts(accountRows);
       setHistory(rows);
       setSelectedSenders((cur) => {
-        const valid = cur.filter((id) => accountRows.some((a) => a.id === id));
+        const ids = accountRows.map((a) => a.id);
+        const valid = cur.filter((id) => ids.includes(id));
         if (valid.length) return valid;
-        return accountRows[0] ? [accountRows[0].id] : [];
+        return ids;
       });
       setSelectedId((cur) => {
         if (cur && rows.some((r) => r.id === cur)) return cur;
@@ -323,7 +332,10 @@ export default function Mailings() {
         <section className="rounded-2xl border border-border bg-card p-5 space-y-4">
           <h2 className="text-base font-semibold">Новая розсилка</h2>
 
-          <Field label="Аккаунты-сендеры" hint={`Выбрано: ${selectedSenders.length}`}>
+          <Field
+            label="Аккаунты-сендеры"
+            hint={`Усі з сесією: ${accounts.length}. Обрано: ${selectedSenders.length}. Кожен шле свою частку паралельно.`}
+          >
             <div className="max-h-40 overflow-y-auto rounded-lg border border-border p-2 space-y-1">
               {accounts.map((a) => (
                 <label

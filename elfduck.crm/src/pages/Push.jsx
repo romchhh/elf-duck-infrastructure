@@ -493,6 +493,7 @@ export default function Push() {
     '**Соскучились по вкусам?**\n\nВернись и получи −15% на ELF KING.'
   );
   const [messageLang, setMessageLang] = useState('ru');
+  const [duplicateViaAccounts, setDuplicateViaAccounts] = useState(false);
 
   const body = messageLang === 'pl' ? bodyPl : bodyRu;
   const setBody = (next) => {
@@ -1480,6 +1481,34 @@ if (error?.status === 401) {
     },
   });
 
+  const relayAccountsMutation = useMutation({
+    mutationFn: async (campaignId) =>
+      crmFetch(
+        `/crm/push/campaigns/${encodeURIComponent(campaignId)}/relay-accounts`,
+        { method: 'POST' }
+      ),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['crm-push-campaigns'],
+      });
+      toast({
+        title: data?.already
+          ? 'Уже отправляется с аккаунтов'
+          : 'Рассылка пошла и с Telegram-аккаунтов',
+        description: data?.targets
+          ? `Получателей: ${data.targets}`
+          : '',
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Не удалось отправить с аккаунтов',
+        description: error?.message || 'RELAY_FAILED',
+        variant: 'destructive',
+      });
+    },
+  });
+
   const deleteCampaign = (campaign) => {
     if (campaign?.synthetic) return;
     const campaignId = String(campaign?.id || '').trim();
@@ -1632,6 +1661,8 @@ const deleteTemplate =
                     templateId:
                       activeTpl ||
                       null,
+
+                    relayViaAccounts: duplicateViaAccounts,
                   }
                 ),
             }
@@ -1663,11 +1694,16 @@ const deleteTemplate =
             }),
           ]);
 
+          const relayNote = !duplicateViaAccounts
+            ? ''
+            : data?.relay?.ok
+              ? ` Також з акаунтів: ${data.relay.targets || 0}.`
+              : ` Дубль з акаунтів не стартував: ${data?.relay?.error || 'помилка'}.`;
           toast({
             title: 'Рассылка запущена',
             description: `Бот: @elfduck_store_bot · в аудитории: ${
               data?.campaign?.recipients ?? recipients
-            }. Итог — в «Лог доставки» в истории.`,
+            }.${relayNote} Итог — в «Лог доставки» в истории.`,
           });
         },
 
@@ -2112,6 +2148,41 @@ const confirmCreateTpl = () => {
             ×
           </button>
         ),
+    },
+    {
+      key: 'accounts',
+      header: 'Акк.',
+      sortable: false,
+      width: 44,
+      render: (r) => {
+        const botCampaign =
+          !r.synthetic &&
+          !r.isAutomationGroup &&
+          r.source !== 'tegger';
+        if (!botCampaign) return <span className="inline-block h-4 w-4" />;
+        const checked = Boolean(r.relayViaAccounts || r.relayMailingId);
+        return (
+          <input
+            type="checkbox"
+            checked={checked}
+            disabled={checked || relayAccountsMutation.isPending}
+            title={
+              checked
+                ? 'Уже отправляется с Telegram-аккаунтов'
+                : 'Отправить это же сообщение ещё и с Telegram-аккаунтов'
+            }
+            onChange={() => {
+              if (checked) return;
+              if (!isAuthenticated) {
+                setAuthModalOpen(true);
+                return;
+              }
+              relayAccountsMutation.mutate(r.id);
+            }}
+            className="h-4 w-4 accent-[hsl(255_100%_68%)]"
+          />
+        );
+      },
     },
     {
       key: 'name',
@@ -2998,7 +3069,21 @@ const confirmCreateTpl = () => {
             </div>
           </div>
 
-          <div className="mt-auto space-y-2 pt-5">
+          <label className="mt-auto flex items-start gap-2 pt-5 text-[12px] text-muted-foreground">
+            <input
+              type="checkbox"
+              checked={duplicateViaAccounts}
+              onChange={(event) => setDuplicateViaAccounts(event.target.checked)}
+              className="mt-0.5 h-4 w-4 accent-[hsl(255_100%_68%)]"
+            />
+            <span>
+              Дублювати з Telegram-акаунтів
+              <span className="mt-0.5 block text-[11px] text-muted-2">
+                Те саме фото, текст і кнопка підуть ще й від акаунтів Tegger. Потрібне фото за посиланням.
+              </span>
+            </span>
+          </label>
+          <div className="space-y-2 pt-3">
             <button
               type="button"
               onClick={

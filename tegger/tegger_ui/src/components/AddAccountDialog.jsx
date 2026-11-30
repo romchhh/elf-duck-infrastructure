@@ -238,7 +238,7 @@ export default function AddAccountDialog({ open, onClose, onCreated }) {
           <div>
             <h3 className="text-base font-semibold">Новый аккаунт</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Телефон и ключи API — в одной форме
+              Після входу: ім’я «Эльф Дак», опис із посиланням на мінідодаток, username elfduck і аватар ELF DUCK
             </p>
           </div>
           <button

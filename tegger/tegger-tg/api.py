@@ -1,6 +1,7 @@
 import json
 
 import os
+import shutil
 
 import tempfile
 
@@ -947,6 +948,78 @@ def _account_added_view(record):
     }
 
 
+async def _apply_elfduck_brand(sender: str) -> dict:
+    from src.elfduck_profile import BIO, FIRST_NAME, AVATAR_ASSET, apply_elfduck_profile
+
+    session_file = Path(SESSIONS_DIR) / f"{sender}.session"
+    if not session_file.is_file():
+        raise RuntimeError("Telegram-сессия аккаунта отсутствует")
+    client = create_client(sender)
+    try:
+        await asyncio.wait_for(client.connect(), timeout=25)
+        result = await apply_elfduck_profile(client)
+    finally:
+        if client.is_connected():
+            await client.disconnect()
+
+    current = read_appearance(sender)
+    save_appearance(
+        sender,
+        AccountAppearance.model_validate({
+            **current,
+            "firstName": FIRST_NAME,
+            "username": result.get("username") or "",
+            "bio": BIO,
+        }),
+    )
+    avatar_dest = profile_avatar_path(sender)
+    avatar_dest.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(AVATAR_ASSET, avatar_dest)
+
+    verification = read_account_verification(sender)
+    verification.update({
+        "authorized": True,
+        "status": "Активен",
+        "username": result.get("username") or "",
+        "firstName": FIRST_NAME,
+        "telegramId": result.get("telegramId"),
+        "checkedAt": _dt.now(_tz.utc).isoformat(),
+    })
+    save_account_verification(sender, verification)
+
+    username = str(result.get("username") or "").strip()
+    if username:
+        items = _added_accounts()
+        changed = False
+        for item in items:
+            if item.get("id") == sender:
+                item["username"] = username
+                changed = True
+        if changed:
+            _save_added_accounts(items)
+    return result
+
+
+async def _with_elfduck_brand(sender: str, account: dict) -> dict:
+    try:
+        brand = await _apply_elfduck_brand(sender)
+    except Exception as exc:
+        detail = f"{type(exc).__name__}: {exc}"[:200]
+        _audit("WARNING", "Профиль ELF DUCK не применён", detail, sender)
+        return {**account, "brandWarning": detail}
+    patched = dict(account)
+    username = str(brand.get("username") or "").strip()
+    if username:
+        patched["telegram"] = f"@{username}"
+    warning = str(brand.get("usernameError") or "").strip()
+    if warning:
+        patched["brandWarning"] = warning
+        _audit("WARNING", "Username ELF DUCK не зайнято", warning, sender)
+    else:
+        _audit("SUCCESS", "Профиль ELF DUCK", f"@{username} · Эльф Дак", sender)
+    return patched
+
+
 def _commit_new_account(sender, session_path, proxy, story_template, me, api_id=None, api_hash=''):
     final = Path(SESSIONS_DIR) / f'{sender}.session'
     _validate_new_sender(sender)
@@ -1023,6 +1096,7 @@ async def import_new_account(sender: str = _Form(...), proxy: str = _Form(''),
                              storyTemplate: str = _Form(''), apiId: str = _Form(''),
                              apiHash: str = _Form(''), sessionString: str = _Form(''),
                              file: UploadFile | None = File(None)):
+    committed = None
     async with _ADD_LOCK:
         _validate_new_sender(sender)
         _validate_new_proxy(proxy)
@@ -1038,24 +1112,25 @@ async def import_new_account(sender: str = _Form(...), proxy: str = _Form(''),
         try:
             if text:
                 me = await _persist_string_session(text, _LOGIN_DIR / token, api_id, api_hash, proxy)
-                return _commit_new_account(sender, staging, proxy, storyTemplate, me, api_id, api_hash)
-            if not file.filename.lower().endswith('.session'):
-                raise HTTPException(422, 'Нужен файл .session')
-            content = await file.read(4 * 1024 * 1024 + 1)
-            if len(content) > 4 * 1024 * 1024 or len(content) < 100:
-                raise HTTPException(422, 'Недопустимый размер файла .session')
-            staging.write_bytes(content)
-            with _sqlite3.connect(f'file:{staging}?mode=ro', uri=True) as db:
-                if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").fetchone() is None:
-                    raise HTTPException(422, 'Это не Telethon SQLite session')
-            client = _new_client(staging.with_suffix(''), proxy, api_id, api_hash)
-            await asyncio.wait_for(client.connect(), timeout=25)
-            if not await asyncio.wait_for(client.is_user_authorized(), timeout=25):
-                raise HTTPException(422, 'Telegram-сессия не авторизована. Проверь API ID и API Hash, с которыми она создана.')
-            me = await asyncio.wait_for(client.get_me(), timeout=25)
-            await client.disconnect()
-            client = None
-            return _commit_new_account(sender, staging, proxy, storyTemplate, me, api_id, api_hash)
+                committed = _commit_new_account(sender, staging, proxy, storyTemplate, me, api_id, api_hash)
+            else:
+                if not file.filename.lower().endswith('.session'):
+                    raise HTTPException(422, 'Нужен файл .session')
+                content = await file.read(4 * 1024 * 1024 + 1)
+                if len(content) > 4 * 1024 * 1024 or len(content) < 100:
+                    raise HTTPException(422, 'Недопустимый размер файла .session')
+                staging.write_bytes(content)
+                with _sqlite3.connect(f'file:{staging}?mode=ro', uri=True) as db:
+                    if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").fetchone() is None:
+                        raise HTTPException(422, 'Это не Telethon SQLite session')
+                client = _new_client(staging.with_suffix(''), proxy, api_id, api_hash)
+                await asyncio.wait_for(client.connect(), timeout=25)
+                if not await asyncio.wait_for(client.is_user_authorized(), timeout=25):
+                    raise HTTPException(422, 'Telegram-сессия не авторизована. Проверь API ID и API Hash, с которыми она создана.')
+                me = await asyncio.wait_for(client.get_me(), timeout=25)
+                await client.disconnect()
+                client = None
+                committed = _commit_new_account(sender, staging, proxy, storyTemplate, me, api_id, api_hash)
         except HTTPException:
             raise
         except Exception as exc:
@@ -1066,6 +1141,9 @@ async def import_new_account(sender: str = _Form(...), proxy: str = _Form(''),
                 await client.disconnect()
             if staging.is_file() and not (Path(SESSIONS_DIR) / f'{sender}.session').is_file():
                 staging.unlink(missing_ok=True)
+    if committed is None:
+        raise HTTPException(500, 'Аккаунт не сохранён')
+    return await _with_elfduck_brand(sender, committed)
 
 
 class _PhoneStart(BaseModel):
@@ -1116,6 +1194,11 @@ async def _complete_login(token, me):
             )
         finally:
             await _cleanup_login(token)
+    try:
+        result = await _with_elfduck_brand(entry['sender'], result)
+    except Exception as exc:
+        _audit('WARNING', 'Профиль ELF DUCK не применён', type(exc).__name__, entry['sender'])
+        result = {**result, 'brandWarning': str(exc)[:180]}
     return {'status': 'complete', 'account': result}
 
 
@@ -1271,6 +1354,28 @@ async def submit_phone_password(payload: _PhonePassword):
         raise HTTPException(422, f'2FA не пройдена: {type(exc).__name__}') from exc
     me = await entry['client'].get_me()
     return await _complete_login(payload.token, me)
+
+
+@app.post('/api/accounts/elfduck-profile', dependencies=[Depends(get_current_user)])
+async def brand_elfduck_accounts():
+    """Ім'я, опис, username і аватар ELF DUCK для всіх акаунтів із сесією."""
+    rows = [row for row in get_accounts_data() if row.get("session")]
+    results = []
+    for row in rows:
+        sender = row["id"]
+        try:
+            brand = await _apply_elfduck_brand(sender)
+            results.append({
+                "id": sender,
+                "ok": True,
+                "username": brand.get("username") or "",
+                "usernameError": brand.get("usernameError") or "",
+            })
+        except Exception as exc:
+            detail = f"{type(exc).__name__}: {exc}"[:200]
+            _audit("WARNING", "Профиль ELF DUCK не применён", detail, sender)
+            results.append({"id": sender, "ok": False, "error": detail})
+    return {"ok": True, "results": results, "accounts": get_accounts_data()}
 
 # ==========================================
 # HEALTH
@@ -4127,6 +4232,24 @@ async def _worker_foundation_start():
             if str(item.get("status") or "") in {"done", "stopped", "error"}:
                 await _tegger_report_crm(item)
     asyncio.create_task(_sync_finished_teggers())
+
+    async def _brand_existing_accounts():
+        await asyncio.sleep(2)
+        rows = [row for row in get_accounts_data() if row.get("session")]
+        for row in rows:
+            sender = row["id"]
+            try:
+                await _apply_elfduck_brand(sender)
+            except Exception as exc:
+                _audit(
+                    "WARNING",
+                    "Профиль ELF DUCK не применён",
+                    f"{type(exc).__name__}: {exc}"[:200],
+                    sender,
+                )
+            await asyncio.sleep(3)
+
+    asyncio.create_task(_brand_existing_accounts())
 
 @app.on_event("shutdown")
 async def _worker_foundation_stop():

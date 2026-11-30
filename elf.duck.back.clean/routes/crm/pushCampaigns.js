@@ -9,6 +9,7 @@ import {
 } from "./deps.js";
 import { getWarsawDateKey, warsawLocalToUtc } from "../../lib/crm/datetime.js";
 import { buildServiceReviewPushHistoryRows } from "../../lib/support/serviceReviewInvite.js";
+import { relayCampaignViaAccounts } from "../../lib/crm/relayPushViaAccounts.js";
 
 function escapeRegex(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -497,6 +498,10 @@ router.get(
                 ),
 
               source: campaignSource(row),
+
+              relayViaAccounts: Boolean(row?.relayViaAccounts),
+
+              relayMailingId: String(row?.relayMailingId || ""),
 
               automation: campaignSource(row) === "automation",
 
@@ -1098,6 +1103,26 @@ router.get(
         ok: false,
         error: "CRM_PUSH_CAMPAIGN_EXPORT_FAILED",
       });
+    }
+  }
+);
+
+router.post(
+  "/push/campaigns/:id/relay-accounts",
+  requireCrmPushAdmin,
+  async (req, res) => {
+    try {
+      const result = await relayCampaignViaAccounts(req.params?.id);
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          ok: false,
+          error: result.error || "RELAY_ACCOUNTS_FAILED",
+        });
+      }
+      return res.json(result);
+    } catch (error) {
+      console.error("POST relay-accounts error:", error);
+      return res.status(500).json({ ok: false, error: "RELAY_ACCOUNTS_FAILED" });
     }
   }
 );

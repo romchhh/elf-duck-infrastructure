@@ -260,6 +260,7 @@ export const teggerClient = {
         phoneResend: (data) => request("/api/accounts/add/phone/resend", { method: "POST", body: JSON.stringify(data) }),
         phonePassword: (data) => request("/api/accounts/add/phone/password", { method: "POST", body: JSON.stringify(data) }),
         sync: () => request("/api/accounts/sync", { method: "POST" }),
+        applyElfduckProfile: () => request("/api/accounts/elfduck-profile", { method: "POST" }),
 
         getChannel: (sender) =>
         request(`/api/accounts/${encodeURIComponent(sender)}/channel`),

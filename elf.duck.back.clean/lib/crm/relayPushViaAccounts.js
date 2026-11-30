@@ -1,0 +1,130 @@
+import mongoose from "mongoose";
+import BroadcastCampaign from "../../models/BroadcastCampaign.js";
+import {
+  buildPushMessageHtmlByLanguage,
+  resolvePushButtonsForLanguage,
+  resolvePushPhotoForLanguage,
+} from "./pushMessageFormat.js";
+
+export async function relayCampaignViaAccounts(campaignId) {
+  const id = String(campaignId || "").trim();
+  if (!mongoose.Types.ObjectId.isValid(id)) {
+    return { ok: false, status: 400, error: "CAMPAIGN_ID_REQUIRED" };
+  }
+  const campaign = await BroadcastCampaign.findById(id).lean();
+  if (!campaign) {
+    return { ok: false, status: 404, error: "CAMPAIGN_NOT_FOUND" };
+  }
+  if (String(campaign.source || "") === "tegger") {
+    return { ok: false, status: 409, error: "Це вже розсилка тегера, а не бота" };
+  }
+  if (String(campaign.relayMailingId || "").trim()) {
+    return {
+      ok: true,
+      status: 200,
+      already: true,
+      relayMailingId: campaign.relayMailingId,
+    };
+  }
+
+  const message = campaign.message || {};
+  const html = buildPushMessageHtmlByLanguage(message);
+  const photoRu = resolvePushPhotoForLanguage(message, "ru");
+  const photoPl = resolvePushPhotoForLanguage(message, "pl");
+  const buttonsRu = resolvePushButtonsForLanguage(message, "ru");
+  const buttonsPl = resolvePushButtonsForLanguage(message, "pl");
+  const first = (rows) =>
+    (Array.isArray(rows) ? rows : []).find((row) => String(row?.text || "").trim());
+  const ruBtn = first(buttonsRu) || first(message.buttons);
+  const plBtn = first(buttonsPl) || ruBtn;
+  const targets = [];
+  const seen = new Set();
+  const pushTarget = (value) => {
+    const raw = String(value || "").trim().replace(/^@/, "");
+    if (!raw) return;
+    const key = raw.toLowerCase();
+    if (seen.has(key)) return;
+    seen.add(key);
+    targets.push(/^\d{5,20}$/.test(raw) ? raw : `@${raw}`);
+  };
+  for (const row of campaign.deliveryLog || []) {
+    if (row?.ok === false) continue;
+    pushTarget(row?.username || row?.telegramId);
+  }
+  for (const telegramId of campaign.sentTelegramIds || []) pushTarget(telegramId);
+  for (const telegramId of campaign.recipientTelegramIds || []) pushTarget(telegramId);
+  if (!targets.length) {
+    return { ok: false, status: 422, error: "У розсилки немає отримувачів" };
+  }
+
+  const mediaBase = String(
+    process.env.PUSH_MEDIA_PUBLIC_BASE_URL || process.env.APP_URL || ""
+  ).replace(/\/$/, "");
+  const absolutePhoto = (value) => {
+    const raw = String(value || "").trim();
+    if (!raw) return "";
+    if (/^https?:\/\//i.test(raw)) return raw;
+    if (raw.startsWith("/") && mediaBase) return `${mediaBase}${raw}`;
+    return raw;
+  };
+  const photoUrlRu = absolutePhoto(photoRu.photoUrl);
+  const photoUrlPl = absolutePhoto(photoPl.photoUrl) || photoUrlRu;
+  if (!photoUrlRu) {
+    return {
+      ok: false,
+      status: 422,
+      error: "Потрібне публічне фото RU (URL), file_id бота акаунти не бачать",
+    };
+  }
+
+  const base = String(process.env.TEGGER_API_URL || "http://tegger-api:8000").replace(
+    /\/$/,
+    ""
+  );
+  const token = String(process.env.TEGGER_CRM_INGEST_TOKEN || "").trim();
+  if (!token) {
+    return { ok: false, status: 503, error: "Не заданий TEGGER_CRM_INGEST_TOKEN" };
+  }
+
+  const response = await fetch(`${base}/api/internal/mailings/from-crm`, {
+    method: "POST",
+    headers: {
+      "Content-Type": "application/json",
+      "x-tegger-ingest-token": token,
+    },
+    body: JSON.stringify({
+      campaignId: id,
+      captionRu: html.ru || "",
+      captionPl: html.pl || "",
+      buttonUrl: `https://t.me/elfduck_store_bot?start=c${id}`,
+      buttonTextRu: String(ruBtn?.text || message.buttonText || "Открыть магазин"),
+      buttonTextPl: String(plBtn?.text || "Otwórz sklep"),
+      photoUrlRu,
+      photoUrlPl,
+      targets: targets.slice(0, 2000),
+    }),
+  });
+  const payload = await response.json().catch(() => ({}));
+  if (!response.ok) {
+    return {
+      ok: false,
+      status: response.status,
+      error: payload.detail || payload.error || "TEGGER_RELAY_FAILED",
+    };
+  }
+  await BroadcastCampaign.updateOne(
+    { _id: campaign._id },
+    {
+      $set: {
+        relayViaAccounts: true,
+        relayMailingId: String(payload.id || ""),
+      },
+    }
+  );
+  return {
+    ok: true,
+    status: 200,
+    relayMailingId: payload.id || "",
+    targets: targets.length,
+  };
+}
