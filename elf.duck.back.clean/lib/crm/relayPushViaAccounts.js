@@ -44,13 +44,27 @@ export async function relayCampaignViaAccounts(campaignId) {
   if (String(campaign.source || "") === "tegger") {
     return { ok: false, status: 409, error: "Це вже розсилка тегера, а не бота" };
   }
-  if (String(campaign.relayMailingId || "").trim()) {
-    return {
-      ok: true,
-      status: 200,
-      already: true,
-      relayMailingId: campaign.relayMailingId,
-    };
+  const knownTargets = new Set(
+    (Array.isArray(campaign.accountTargetIds) ? campaign.accountTargetIds : [])
+      .map((value) => String(value || "").trim())
+      .filter(Boolean)
+  );
+  const freshIds = (Array.isArray(campaign.recipientTelegramIds)
+    ? campaign.recipientTelegramIds
+    : []
+  )
+    .map((value) => String(value || "").trim())
+    .filter((value) => value && !knownTargets.has(value));
+  if (!freshIds.length) {
+    if (String(campaign.relayMailingId || "").trim()) {
+      return {
+        ok: true,
+        status: 200,
+        already: true,
+        relayMailingId: campaign.relayMailingId,
+      };
+    }
+    return { ok: false, status: 422, error: "У розсилки немає отримувачів" };
   }
 
   const message = campaign.message || {};
@@ -73,12 +87,7 @@ export async function relayCampaignViaAccounts(campaignId) {
     seen.add(key);
     targets.push(/^\d{5,20}$/.test(raw) ? raw : `@${raw}`);
   };
-  for (const row of campaign.deliveryLog || []) {
-    if (row?.ok === false) continue;
-    pushTarget(row?.username || row?.telegramId);
-  }
-  for (const telegramId of campaign.sentTelegramIds || []) pushTarget(telegramId);
-  for (const telegramId of campaign.recipientTelegramIds || []) pushTarget(telegramId);
+  for (const telegramId of freshIds) pushTarget(telegramId);
   const numericIds = targets.filter((item) => /^\d{5,20}$/.test(item));
   if (numericIds.length) {
     const users = await User.find({ telegramId: { $in: numericIds } })
@@ -162,13 +171,22 @@ export async function relayCampaignViaAccounts(campaignId) {
       error: formatRelayError(payload, response.status),
     };
   }
+  const nextSet = {
+    relayViaAccounts: true,
+    accountStatus: "running",
+    accountError: "",
+    accountRecipients: knownTargets.size + freshIds.length,
+  };
+  if (!String(campaign.relayMailingId || "").trim()) {
+    nextSet.relayMailingId = String(payload.id || "");
+    nextSet.accountSent = 0;
+    nextSet.accountFailed = 0;
+  }
   await BroadcastCampaign.updateOne(
     { _id: campaign._id },
     {
-      $set: {
-        relayViaAccounts: true,
-        relayMailingId: String(payload.id || ""),
-      },
+      $set: nextSet,
+      $addToSet: { accountTargetIds: { $each: freshIds } },
     }
   );
   return {

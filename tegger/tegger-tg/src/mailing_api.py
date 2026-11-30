@@ -5,6 +5,7 @@ from __future__ import annotations
 import asyncio
 import json
 import os
+import time
 from pathlib import Path
 from uuid import uuid4
 
@@ -142,6 +143,8 @@ async def _mailing_mark_stopped(job_id: str):
             }
         )
         _mailing_write(items)
+    if item:
+        await _report_crm(item)
     return item
 
 
@@ -163,6 +166,8 @@ def _crm_payload(item: dict) -> dict:
         "failed": failed,
         "startedAt": item.get("startedAt"),
         "finishedAt": item.get("finishedAt"),
+        "crmCampaignId": str(item.get("crmCampaignId") or "").strip(),
+        "error": str(item.get("error") or "")[:240],
     }
 
 
@@ -226,6 +231,7 @@ async def _mailing_execute(job_id: str, get_current_user=None):
             finishedAt=datetime.now(timezone.utc).isoformat(),
             error="DRY_RUN: отправка не выполнялась",
         )
+        await _report_crm(next((x for x in _mailing_read() if x.get("id") == job_id), None))
         return
 
     allowed, _meta = _mailing_allowed_senders()
@@ -242,12 +248,20 @@ async def _mailing_execute(job_id: str, get_current_user=None):
             error="Нет активных сессий для выбранных сендеров",
             finishedAt=datetime.now(timezone.utc).isoformat(),
         )
+        await _report_crm(next((x for x in _mailing_read() if x.get("id") == job_id), None))
         return
 
+    last_report = 0.0
+
     async def on_progress(snapshot: dict):
+        nonlocal last_report
         if cancel_event.is_set() and snapshot.get("phase") not in {"stopped", "done"}:
             snapshot = {**snapshot, "phase": "stopping"}
         await _mailing_update(job_id, progress=snapshot)
+        now = time.monotonic()
+        if now - last_report >= 4 or snapshot.get("phase") in {"done", "stopped"}:
+            last_report = now
+            await _report_crm(next((x for x in _mailing_read() if x.get("id") == job_id), None))
 
     try:
         result = await publish_mailing(

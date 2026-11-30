@@ -52,6 +52,43 @@ const broadcastCampaignSchema =
         default: "",
       },
 
+      accountSent: {
+        type: Number,
+        default: 0,
+      },
+
+      accountFailed: {
+        type: Number,
+        default: 0,
+      },
+
+      accountRecipients: {
+        type: Number,
+        default: 0,
+      },
+
+      accountStatus: {
+        type: String,
+        default: "",
+      },
+
+      accountError: {
+        type: String,
+        default: "",
+      },
+
+      /** Telegram id, яких уже віддали в дубль з акаунтів. */
+      accountTargetIds: {
+        type: [String],
+        default: [],
+      },
+
+      /** Прогрес кожного завдання Tegger для цієї кампанії. */
+      accountJobs: {
+        type: mongoose.Schema.Types.Mixed,
+        default: {},
+      },
+
       filters: {
         statuses: {
           type: [String],

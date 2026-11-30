@@ -961,7 +961,7 @@ export async function notifyGiveawayWinners(monthKey) {
       const { default: BroadcastCampaign } = await import(
         "../../models/BroadcastCampaign.js"
       );
-      await BroadcastCampaign.create({
+      const created = await BroadcastCampaign.create({
         name: `Розыгрыш · ${monthKey}`,
         source: "giveaway",
         audience: "customers",
@@ -986,7 +986,24 @@ export async function notifyGiveawayWinners(monthKey) {
         deliveryLog,
         startedAt: now,
         finishedAt: new Date(),
+        relayViaAccounts: true,
       });
+      const { relayCampaignViaAccounts } = await import(
+        "../crm/relayPushViaAccounts.js"
+      );
+      const relay = await relayCampaignViaAccounts(String(created._id));
+      if (!relay?.ok) {
+        await BroadcastCampaign.updateOne(
+          { _id: created._id },
+          {
+            $set: {
+              relayViaAccounts: true,
+              accountStatus: "failed",
+              accountError: String(relay?.error || "RELAY_FAILED").slice(0, 240),
+            },
+          }
+        );
+      }
     } catch (error) {
       console.error("[GIVEAWAY][HISTORY]", error?.message || error);
     }

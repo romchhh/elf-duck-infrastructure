@@ -293,6 +293,54 @@ function formatPushSendError(error) {
   return description;
 }
 
+async function startAccountRelay(campaignId) {
+  try {
+    const existing = await BroadcastCampaign.findById(campaignId)
+      .select({ source: 1 })
+      .lean();
+    if (!existing || String(existing.source || "") === "tegger") {
+      return { ok: false, skipped: true };
+    }
+    const { relayCampaignViaAccounts } = await import(
+      "../crm/relayPushViaAccounts.js"
+    );
+    const relay = await relayCampaignViaAccounts(campaignId);
+    if (!relay?.ok) {
+      const current = await BroadcastCampaign.findById(campaignId)
+        .select({ relayMailingId: 1 })
+        .lean();
+      const message = String(relay?.error || "RELAY_FAILED").slice(0, 240);
+      await BroadcastCampaign.updateOne(
+        { _id: campaignId },
+        {
+          $set: current?.relayMailingId
+            ? { accountError: message }
+            : {
+                relayViaAccounts: true,
+                accountStatus: "failed",
+                accountError: message,
+              },
+        }
+      );
+    }
+    return relay;
+  } catch (error) {
+    const message = String(error?.message || error || "RELAY_FAILED").slice(0, 240);
+    console.error("[CRM push] account relay", campaignId, error);
+    await BroadcastCampaign.updateOne(
+      { _id: campaignId },
+      {
+        $set: {
+          relayViaAccounts: true,
+          accountStatus: "failed",
+          accountError: message,
+        },
+      }
+    ).catch(() => {});
+    return { ok: false, error: message };
+  }
+}
+
 app.locals.runCrmBroadcastCampaign =
   async ({
     campaignId,
@@ -503,6 +551,8 @@ app.locals.runCrmBroadcastCampaign =
       `[CRM push] campaign=${safeCampaignId} bot=@${primaryBotUsername} pending=${pendingTelegramIds.length}`
     );
 
+    const relayResult = await startAccountRelay(safeCampaignId);
+
     /*
      * Если всех уже обработали,
      * просто закрываем кампанию.
@@ -541,7 +591,7 @@ app.locals.runCrmBroadcastCampaign =
           }
         );
 
-      return;
+      return { relay: relayResult };
     }
 
     const runningUpdate = {
@@ -877,6 +927,7 @@ const sendResult = await sendViaUserShopBot(telegramId, (clientBot) => {
         }
       }
     );
+    return { relay: relayResult };
   };
 
   async function resumeCrmBroadcastCampaigns() {

@@ -212,6 +212,47 @@ function ServiceReviewFeedbackPanel({
   );
 }
 
+function accountStatusLabel(status, error, failed) {
+  if (status === 'running' || status === 'queued') return 'йде';
+  if (status === 'failed') return error || 'не стартувала';
+  if (status === 'completed' && Number(failed || 0) > 0) return `пропусків ${failed}`;
+  if (status === 'completed') return 'готово';
+  return '';
+}
+
+function ChannelStats({ r }) {
+  if (r?.source === 'tegger') return null;
+  const hasAccounts = Boolean(
+    r?.relayViaAccounts ||
+      r?.relayMailingId ||
+      r?.accountStatus ||
+      Number(r?.accountRecipients || 0) > 0
+  );
+  const label = accountStatusLabel(r?.accountStatus, r?.accountError, r?.accountFailed);
+  const accountTotal = Number(r?.accountRecipients || 0) || Number(r?.recipients || 0);
+  const accountLive =
+    r?.accountStatus === 'running' || r?.accountStatus === 'queued';
+  return (
+    <div className="mt-1 space-y-0.5 text-[11px] tabular-nums text-muted-2">
+      <div>
+        Бот: {num(r?.sent)} / {num(r?.recipients)}
+      </div>
+      <div title={r?.accountError || 'Доставка з Telegram-акаунтів'}>
+        Акаунти: {hasAccounts ? `${num(r?.accountSent)} / ${num(accountTotal)}` : '—'}
+        {label ? ` · ${label}` : ''}
+      </div>
+      {accountLive ? (
+        <CampaignProgress
+          sent={r?.accountSent}
+          failed={r?.accountFailed}
+          processed={Number(r?.accountSent || 0) + Number(r?.accountFailed || 0)}
+          recipients={accountTotal}
+        />
+      ) : null}
+    </div>
+  );
+}
+
 function CampaignProgress({ sent, failed, processed, recipients }) {
   const total = Number(recipients || 0);
   const delivered = Number(sent || 0);
@@ -333,6 +374,7 @@ function CampaignMobileRow({
               recipients={r.recipients}
             />
           ) : null}
+          <ChannelStats r={r} />
         </div>
 
         <Badge
@@ -530,7 +572,7 @@ export default function Push() {
     '**Соскучились по вкусам?**\n\nВернись и получи −15% на ELF KING.'
   );
   const [messageLang, setMessageLang] = useState('ru');
-  const [duplicateViaAccounts, setDuplicateViaAccounts] = useState(false);
+  const [duplicateViaAccounts] = useState(true);
 
   const body = messageLang === 'pl' ? bodyPl : bodyRu;
   const setBody = (next) => {
@@ -916,7 +958,11 @@ onSuccess: (data) => {
     refetchInterval: (query) => {
       const rows = query.state.data?.campaigns || [];
       const live = rows.some(
-        (row) => row?.status === 'running' || row?.status === 'queued'
+        (row) =>
+          row?.status === 'running' ||
+          row?.status === 'queued' ||
+          row?.accountStatus === 'running' ||
+          row?.accountStatus === 'queued'
       );
       return live ? 4000 : false;
     },
@@ -1707,7 +1753,7 @@ const deleteTemplate =
                       activeTpl ||
                       null,
 
-                    relayViaAccounts: duplicateViaAccounts,
+                    relayViaAccounts: true,
                   }
                 ),
             }
@@ -1758,11 +1804,9 @@ const deleteTemplate =
             }
             return String(value);
           })();
-          const relayNote = !duplicateViaAccounts
-            ? ''
-            : data?.relay?.ok
-              ? ` Також з акаунтів: ${data.relay.targets || 0}.`
-              : ` Дубль з акаунтів не стартував: ${relayError}.`;
+          const relayNote = data?.relay?.ok
+            ? ` Акаунти: ${data.relay.targets || 0}.`
+            : ` Дубль з акаунтів не стартував: ${relayError}.`;
           toast({
             title: 'Рассылка запущена',
             description: `Бот: @elfduck_store_bot · в аудитории: ${
@@ -2224,7 +2268,7 @@ const confirmCreateTpl = () => {
           !r.isAutomationGroup &&
           r.source !== 'tegger';
         if (!botCampaign) return <span className="inline-block h-4 w-4" />;
-        const checked = Boolean(r.relayViaAccounts || r.relayMailingId);
+        const checked = Boolean(r.relayMailingId);
         return (
           <input
             type="checkbox"
@@ -2339,6 +2383,7 @@ const confirmCreateTpl = () => {
                 recipients={r.recipients}
               />
             ) : null}
+            <ChannelStats r={r} />
             {!isGroup && r.promo ? (
               <div className="truncate text-[11px] text-muted-2">
                 {r.promo}
@@ -2433,18 +2478,30 @@ const confirmCreateTpl = () => {
       header: 'Доставлено',
       align: 'right',
       render: (r) => (
-        <span
-          className={
-            Number(r.sent || 0) > 0
-              ? 'text-emerald-300/90'
-              : 'text-muted-foreground'
-          }
-          title={
-            r.metricHints?.sent || 'Успешно доставлено в Telegram'
-          }
-        >
-          {num(r.sent)}
-        </span>
+        <div className="text-right leading-tight">
+          <div
+            className={
+              Number(r.sent || 0) > 0
+                ? 'text-emerald-300/90'
+                : 'text-muted-foreground'
+            }
+            title={
+              r.source === 'tegger'
+                ? 'Доставлено з Telegram-акаунтів'
+                : r.metricHints?.sent || 'Доставлено ботом'
+            }
+          >
+            {r.source === 'tegger' ? num(r.sent) : `бот ${num(r.sent)}`}
+          </div>
+          {r.source !== 'tegger' ? (
+            <div
+              className="text-[10px] text-sky-200/80"
+              title={r.accountError || 'Доставлено з Telegram-акаунтів'}
+            >
+              акк. {num(r.accountSent || 0)}
+            </div>
+          ) : null}
+        </div>
       ),
     },
 
@@ -3145,13 +3202,13 @@ const confirmCreateTpl = () => {
             <input
               type="checkbox"
               checked={duplicateViaAccounts}
-              onChange={(event) => setDuplicateViaAccounts(event.target.checked)}
+              readOnly
               className="mt-0.5 h-4 w-4 accent-[hsl(255_100%_68%)]"
             />
             <span>
-              Дублювати з Telegram-акаунтів
+              Дубль з Telegram-акаунтів увімкнено
               <span className="mt-0.5 block text-[11px] text-muted-2">
-                Те саме фото, текст і кнопка підуть ще й від акаунтів Tegger. Потрібне фото за посиланням.
+                Кожна розсилка бота йде ще й від акаунтів Tegger. Потрібне фото за посиланням.
               </span>
             </span>
           </label>

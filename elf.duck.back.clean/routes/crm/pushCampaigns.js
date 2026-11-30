@@ -193,6 +193,19 @@ function mergeCampaignMetrics(target, row) {
   const base = Math.max(target.sent, target.recipients, 1);
   target.conversion = Number(((target.purchases / base) * 100).toFixed(1));
   target.notDelivered = Math.max(0, target.recipients - target.sent);
+  target.accountSent = Number(target.accountSent || 0) + Number(row.accountSent || 0);
+  target.accountFailed = Number(target.accountFailed || 0) + Number(row.accountFailed || 0);
+  target.accountRecipients =
+    Number(target.accountRecipients || 0) + Number(row.accountRecipients || 0);
+  if (row.accountStatus === "running" || row.accountStatus === "queued") {
+    target.accountStatus = row.accountStatus;
+  } else if (!target.accountStatus) {
+    target.accountStatus = String(row.accountStatus || "");
+  }
+  if (!target.accountError && row.accountError) {
+    target.accountError = row.accountError;
+  }
+  if (row.relayViaAccounts) target.relayViaAccounts = true;
   target.status = pickAutomationStatus(target.status, row.status);
   target.startedAt = newerTimestamp(target.startedAt, row.startedAt);
   target.finishedAt = newerTimestamp(target.finishedAt, row.finishedAt);
@@ -503,6 +516,16 @@ router.get(
 
               relayMailingId: String(row?.relayMailingId || ""),
 
+              accountSent: Number(row?.accountSent || 0),
+
+              accountFailed: Number(row?.accountFailed || 0),
+
+              accountRecipients: Number(row?.accountRecipients || 0),
+
+              accountStatus: String(row?.accountStatus || ""),
+
+              accountError: String(row?.accountError || ""),
+
               automation: campaignSource(row) === "automation",
 
               automationTrigger: String(row?.automationTrigger || "").trim(),
@@ -746,6 +769,8 @@ router.post("/push/tegger-ingest", async (req, res) => {
           .filter(Boolean)
       ),
     ];
+    const crmCampaignId = String(body.crmCampaignId || "").trim();
+
     const failedRows = (Array.isArray(body.failed) ? body.failed : [])
       .map((row) => {
         if (typeof row === "string") {
@@ -768,6 +793,79 @@ router.post("/push/tegger-ingest", async (req, res) => {
         };
       })
       .filter((row) => row.username);
+
+    if (mongoose.Types.ObjectId.isValid(crmCampaignId)) {
+      const parent = await BroadcastCampaign.findById(crmCampaignId)
+        .select({ source: 1, relayMailingId: 1, accountJobs: 1 })
+        .lean();
+      if (parent && String(parent.source || "") !== "tegger") {
+        const jobSent = mentioned.length;
+        const jobFailed = failedRows.length;
+        const jobRecipients = Math.max(
+          Number(body.total || 0) || 0,
+          jobSent + jobFailed
+        );
+        const jobStatus = teggerStatus(body.status);
+        const jobs =
+          parent.accountJobs && typeof parent.accountJobs === "object"
+            ? { ...parent.accountJobs }
+            : {};
+        jobs[rawJobId] = {
+          sent: jobSent,
+          failed: jobFailed,
+          recipients: jobRecipients,
+          status: jobStatus,
+        };
+        const totals = Object.values(jobs).reduce(
+          (sum, job) => {
+            sum.sent += Number(job?.sent || 0);
+            sum.failed += Number(job?.failed || 0);
+            sum.recipients += Number(job?.recipients || 0);
+            if (job?.status === "running" || job?.status === "queued") sum.live += 1;
+            if (job?.status === "failed") sum.broken += 1;
+            return sum;
+          },
+          { sent: 0, failed: 0, recipients: 0, live: 0, broken: 0 }
+        );
+        const accountStatus = totals.live
+          ? "running"
+          : totals.broken && totals.broken === Object.keys(jobs).length
+            ? "failed"
+            : "completed";
+        const accountSent = totals.sent;
+        const accountFailed = totals.failed;
+        const accountRecipients = totals.recipients;
+        await BroadcastCampaign.updateOne(
+          { _id: crmCampaignId },
+          {
+            $set: {
+              relayViaAccounts: true,
+              relayMailingId:
+                String(parent.relayMailingId || "").trim() ||
+                rawJobId.replace(/^mailing-/, ""),
+              accountJobs: jobs,
+              accountSent,
+              accountFailed,
+              accountRecipients,
+              accountStatus,
+              accountError:
+                accountStatus === "failed"
+                  ? String(failedRows[0]?.error || body.error || "").slice(0, 240)
+                  : "",
+            },
+          }
+        );
+        return res.json({
+          ok: true,
+          attached: true,
+          id: crmCampaignId,
+          jobId: rawJobId,
+          sent: accountSent,
+          failed: accountFailed,
+          recipients: accountRecipients,
+        });
+      }
+    }
 
     const existing = await BroadcastCampaign.findOne({ teggerJobId: jobId }).lean();
     const prevOk = new Map();
