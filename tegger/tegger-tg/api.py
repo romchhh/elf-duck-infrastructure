@@ -950,17 +950,19 @@ def _account_added_view(record):
 
 async def _apply_elfduck_brand(sender: str) -> dict:
     from src.elfduck_profile import BIO, FIRST_NAME, AVATAR_ASSET, apply_elfduck_profile
+    from src.sender_lock import sender_lock
 
     session_file = Path(SESSIONS_DIR) / f"{sender}.session"
     if not session_file.is_file():
         raise RuntimeError("Telegram-сессия аккаунта отсутствует")
-    client = create_client(sender)
-    try:
-        await asyncio.wait_for(client.connect(), timeout=25)
-        result = await apply_elfduck_profile(client)
-    finally:
-        if client.is_connected():
-            await client.disconnect()
+    async with sender_lock(sender):
+        client = create_client(sender)
+        try:
+            await asyncio.wait_for(client.connect(), timeout=25)
+            result = await asyncio.wait_for(apply_elfduck_profile(client), timeout=50)
+        finally:
+            if client.is_connected():
+                await client.disconnect()
 
     current = read_appearance(sender)
     save_appearance(
@@ -4233,10 +4235,33 @@ async def _worker_foundation_start():
                 await _tegger_report_crm(item)
     asyncio.create_task(_sync_finished_teggers())
 
+    def _drop_orphan_mailings():
+        from src.mailing_api import _mailing_read, _mailing_write
+
+        items = _mailing_read()
+        changed = False
+        for item in items:
+            if item.get("status") in ("running", "stopping"):
+                item["status"] = "error"
+                item["finishedAt"] = _dt.now(_tz.utc).isoformat()
+                item["error"] = "Зупинилось під час перезапуску. Запусти розсилку знову."
+                changed = True
+        if changed:
+            _mailing_write(items)
+
+    try:
+        _drop_orphan_mailings()
+    except Exception as exc:
+        _audit("WARNING", "Не вдалося скинути завислу розсилку", type(exc).__name__)
+
     async def _brand_existing_accounts():
-        await asyncio.sleep(2)
+        await asyncio.sleep(5)
+        from src.mailing_api import _MAILING_TASKS
+
         rows = [row for row in get_accounts_data() if row.get("session")]
         for row in rows:
+            while _MAILING_TASKS:
+                await asyncio.sleep(4)
             sender = row["id"]
             try:
                 await _apply_elfduck_brand(sender)

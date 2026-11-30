@@ -54,6 +54,30 @@ def _users_collection():
     return db.get_collection("users")
 
 
+def usernames_by_telegram_ids(telegram_ids: list[str]) -> dict[str, str]:
+    """telegram id -> username. Акаунт не може написати людині за голим id."""
+    ids = [str(item or "").strip() for item in telegram_ids if str(item or "").strip()]
+    if not ids:
+        return {}
+    coll = _users_collection()
+    if coll is None:
+        return {}
+    found: dict[str, str] = {}
+    try:
+        rows = coll.find(
+            {"telegramId": {"$in": ids}},
+            {"telegramId": 1, "username": 1},
+        ).max_time_ms(4000)
+        for row in rows:
+            tid = str(row.get("telegramId") or "").strip()
+            username = str(row.get("username") or "").strip().lstrip("@")
+            if tid and username:
+                found[tid] = username
+    except Exception:
+        return found
+    return found
+
+
 def language_stats_by_usernames(usernames: list[str]) -> dict[str, int]:
     stats = {"pl": 0, "ru": 0, "unknown": 0}
     names = [

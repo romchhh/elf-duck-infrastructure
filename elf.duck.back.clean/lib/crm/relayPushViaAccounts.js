@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import BroadcastCampaign from "../../models/BroadcastCampaign.js";
+import User from "../../models/User.js";
 import {
   buildPushMessageHtmlByLanguage,
   resolvePushButtonsForLanguage,
@@ -53,6 +54,30 @@ export async function relayCampaignViaAccounts(campaignId) {
   }
   for (const telegramId of campaign.sentTelegramIds || []) pushTarget(telegramId);
   for (const telegramId of campaign.recipientTelegramIds || []) pushTarget(telegramId);
+  const numericIds = targets.filter((item) => /^\d{5,20}$/.test(item));
+  if (numericIds.length) {
+    const users = await User.find({ telegramId: { $in: numericIds } })
+      .select({ telegramId: 1, username: 1 })
+      .lean();
+    const byId = new Map(
+      users.map((user) => [
+        String(user.telegramId || ""),
+        String(user.username || "").trim().replace(/^@/, ""),
+      ])
+    );
+    const unique = [];
+    const uniqueKeys = new Set();
+    for (const item of targets) {
+      const username = /^\d{5,20}$/.test(item) ? byId.get(item) : "";
+      const value = username ? `@${username}` : item;
+      const key = value.toLowerCase();
+      if (uniqueKeys.has(key)) continue;
+      uniqueKeys.add(key);
+      unique.push(value);
+    }
+    targets.length = 0;
+    targets.push(...unique);
+  }
   if (!targets.length) {
     return { ok: false, status: 422, error: "У розсилки немає отримувачів" };
   }

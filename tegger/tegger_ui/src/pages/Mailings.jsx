@@ -42,43 +42,123 @@ function isLiveStatus(status) {
   return status === "running" || status === "stopping";
 }
 
-function MailingProgress({ job }) {
-  const p = job.progress;
-  if (!p) return null;
-  const total = p.total || job.recipientKeys?.length || 0;
-  const done = p.sent?.length || 0;
-  const failed = p.failed?.length || 0;
-  const touched = Math.min(total, done + failed);
-  const percent = total ? Math.round((touched / total) * 100) : 0;
+function mailingStats(job) {
+  const progress = job?.progress || {};
+  const total = Number(progress.total || job?.recipientKeys?.length || 0);
+  const sent = Array.isArray(progress.sent) ? progress.sent.length : 0;
+  const failed = Array.isArray(progress.failed) ? progress.failed.length : 0;
+  const done = Math.min(total, sent + failed);
+  const left = Math.max(0, total - done);
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  return { progress, total, sent, failed, done, left, percent };
+}
+
+function useCountdown(until) {
+  const [left, setLeft] = useState(0);
+  useEffect(() => {
+    if (!until) {
+      setLeft(0);
+      return undefined;
+    }
+    const tick = () => {
+      const ms = new Date(until).getTime() - Date.now();
+      setLeft(Number.isFinite(ms) ? Math.max(0, Math.ceil(ms / 1000)) : 0);
+    };
+    tick();
+    const timer = setInterval(tick, 1000);
+    return () => clearInterval(timer);
+  }, [until]);
+  return left;
+}
+
+function formatCountdown(seconds) {
+  const minutes = Math.floor(seconds / 60);
+  const rest = seconds % 60;
+  if (minutes <= 0) return `${rest} с`;
+  return `${minutes}:${String(rest).padStart(2, "0")}`;
+}
+
+function ProgressTrack({ sent, failed, total }) {
+  const sentWidth = total ? (sent / total) * 100 : 0;
+  const failedWidth = total ? (failed / total) * 100 : 0;
   return (
-    <div className="rounded-xl border border-border bg-muted/20 p-3 space-y-3">
-      <div className="flex justify-between gap-2 text-sm">
-        <span className="font-medium">{PHASE_RU[p.phase] || p.phase || "—"}</span>
-        <span className="text-xs text-muted-foreground tabular-nums">
-          {done}/{total} доставлено
-        </span>
+    <div
+      className="flex h-2 overflow-hidden rounded-full bg-muted"
+      role="progressbar"
+      aria-valuemin={0}
+      aria-valuemax={total || 0}
+      aria-valuenow={Math.min(total || 0, sent + failed)}
+    >
+      <div className="h-full bg-emerald-500 transition-[width] duration-500" style={{ width: `${sentWidth}%` }} />
+      <div className="h-full bg-amber-400 transition-[width] duration-500" style={{ width: `${failedWidth}%` }} />
+    </div>
+  );
+}
+
+function MailingProgress({ job, compact = false }) {
+  const { progress, total, sent, failed, left, percent } = mailingStats(job);
+  const waitLeft = useCountdown(progress.waitUntil);
+  const title = String(job.captionRu || "").split("\n")[0].trim() || job.id?.slice(0, 8);
+  const phase = PHASE_RU[progress.phase] || progress.phase || STATUS_RU[job.status] || "Отправка";
+  if (compact) {
+    return (
+      <div className="rounded-xl border border-primary/30 bg-primary/5 px-4 py-3">
+        <div className="mb-2 flex items-center justify-between gap-3">
+          <div className="min-w-0">
+            <div className="truncate text-sm font-medium">{title}</div>
+            <div className="truncate text-xs text-muted-foreground">
+              {phase}
+              {progress.phase === "wait" && waitLeft > 0 ? ` · ще ${formatCountdown(waitLeft)}` : ""}
+              {progress.current ? ` · ${progress.current}` : ""}
+            </div>
+          </div>
+          <div className="shrink-0 text-right">
+            <div className="text-lg font-semibold tabular-nums leading-none">{percent}%</div>
+            <div className="mt-1 text-[11px] text-muted-foreground tabular-nums">
+              {sent}/{total || "—"}
+            </div>
+          </div>
+        </div>
+        <ProgressTrack sent={sent} failed={failed} total={total} />
       </div>
-      <div className="h-1.5 overflow-hidden rounded-full bg-muted">
-        <div className="h-full rounded-full bg-primary transition-[width]" style={{ width: `${percent}%` }} />
+    );
+  }
+  return (
+    <div className="space-y-3 rounded-xl border border-border bg-muted/20 p-3">
+      <div className="flex items-start justify-between gap-3">
+        <div>
+          <div className="text-sm font-medium">{phase}</div>
+          <div className="mt-0.5 text-xs text-muted-foreground">
+            {sent} доставлено · {failed} пропущено · {left} залишилось
+          </div>
+        </div>
+        <div className="text-2xl font-semibold tabular-nums leading-none">{percent}%</div>
       </div>
-      {!!p.senders?.length && (
-        <div className="text-xs text-muted-foreground">Акаунти: {p.senders.join(", ")}</div>
+      <ProgressTrack sent={sent} failed={failed} total={total} />
+      <div className="flex gap-3 text-[11px] text-muted-foreground">
+        <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-emerald-500" /> Доставлено</span>
+        <span className="inline-flex items-center gap-1"><span className="h-1.5 w-1.5 rounded-full bg-amber-400" /> Пропущено</span>
+      </div>
+      {!!progress.senders?.length && (
+        <div className="text-xs text-muted-foreground">Акаунти: {progress.senders.join(", ")}</div>
       )}
-      {!!p.current && (
-        <div className="text-xs text-muted-foreground">Сейчас: {p.current}</div>
+      {!!progress.current && (
+        <div className="text-xs text-muted-foreground">Зараз: {progress.current}</div>
       )}
-      {!!p.accountErrors?.length && (
+      {progress.phase === "wait" && waitLeft > 0 && (
+        <div className="text-xs font-medium text-foreground">Пауза ще {formatCountdown(waitLeft)}</div>
+      )}
+      {!!progress.accountErrors?.length && (
         <div className="text-xs text-amber-700 dark:text-amber-400">
-          {p.accountErrors.map((row) => `${row.username}: ${row.error}`).join(" · ")}
+          {progress.accountErrors.map((row) => `${row.username}: ${row.error}`).join(" · ")}
         </div>
       )}
       {failed > 0 && (
-        <div className="text-xs text-destructive space-y-1">
-          <div>Пропусков: {failed}</div>
-          {(p.failed || []).slice(0, 8).map((row, index) => (
+        <div className="space-y-1 text-xs text-destructive">
+          {(progress.failed || []).slice(0, 4).map((row, index) => (
             <div key={`${row.username || "x"}-${index}`}>
               {row.username ? `${row.username}: ` : ""}
-              {row.error || "ошибка"}
+              {row.error || "помилка"}
             </div>
           ))}
         </div>
@@ -262,7 +342,8 @@ export default function Mailings() {
     }
   };
 
-  const runningJob = history.find((item) => isLiveStatus(item.status)) || null;
+  const liveJobs = history.filter((item) => isLiveStatus(item.status));
+  const runningJob = liveJobs[0] || null;
   const selectedIsLive = Boolean(selected && isLiveStatus(selected.status));
   const canStartSelected =
     Boolean(selected) &&
@@ -307,6 +388,21 @@ export default function Mailings() {
           Обновить
         </BrandButton>
       </PageHeader>
+
+      {liveJobs.length > 0 && (
+        <div className="mb-4 space-y-2">
+          {liveJobs.map((job) => (
+            <button
+              key={job.id}
+              type="button"
+              onClick={() => setSelectedId(job.id)}
+              className="block w-full text-left"
+            >
+              <MailingProgress job={job} compact />
+            </button>
+          ))}
+        </div>
+      )}
 
       {error && (
         <div role="alert" className="mb-4 rounded-lg border border-destructive/30 bg-destructive/10 p-4 text-sm text-destructive">
@@ -511,7 +607,7 @@ export default function Mailings() {
                 {selected.relayChatId && (
                   <p className="text-xs text-muted-foreground">Чат шаблонів: {selected.relayChatId}</p>
                 )}
-                {selected.progress && <MailingProgress job={selected} />}
+                {(selected.progress || selectedIsLive) && <MailingProgress job={selected} />}
                 {selected.error && (
                   <p className={cn("text-sm", selected.status === "error" ? "text-destructive" : "text-muted-foreground")}>
                     {selected.error}
@@ -554,6 +650,11 @@ export default function Mailings() {
                 <div className="text-xs text-muted-foreground">
                   {formatWhen(row.createdAt)} · {STATUS_RU[row.status] || row.status}
                 </div>
+                {isLiveStatus(row.status) && (
+                  <div className="mt-2">
+                    <ProgressTrack {...mailingStats(row)} />
+                  </div>
+                )}
               </button>
             ))}
           </div>

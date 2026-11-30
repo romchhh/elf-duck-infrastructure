@@ -434,10 +434,19 @@ def register_mailing_routes(app, *, get_current_user):
             item = next((x for x in items if x.get("id") == mailing_id), None)
             if not item:
                 raise HTTPException(404, "Розсилка не найдена")
-            if item.get("status") in ("running", "stopping"):
+            live = _MAILING_TASKS.get(mailing_id)
+            if item.get("status") in ("running", "stopping") and live and not live.done():
                 raise HTTPException(409, "Розсилка уже выполняется")
-            if any(x.get("status") in ("running", "stopping") for x in items):
-                raise HTTPException(409, "Уже выполняется другая задача")
+            for other in items:
+                if other.get("id") == mailing_id:
+                    continue
+                if other.get("status") not in ("running", "stopping"):
+                    continue
+                other_task = _MAILING_TASKS.get(other.get("id"))
+                if other_task and not other_task.done():
+                    raise HTTPException(409, "Уже выполняется другая задача")
+                other["status"] = "error"
+                other["error"] = "Зупинилось без активного процесу. Запусти знову."
             item["status"] = "running"
             item["progress"] = _blank_progress(len(item.get("targets") or []))
             _mailing_write(items)

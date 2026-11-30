@@ -212,6 +212,35 @@ function ServiceReviewFeedbackPanel({
   );
 }
 
+function CampaignProgress({ sent, failed, processed, recipients }) {
+  const total = Number(recipients || 0);
+  const delivered = Number(sent || 0);
+  const skipped = Number(failed || 0);
+  const walked = Math.max(Number(processed || 0), delivered + skipped);
+  const done = Math.min(total, walked);
+  const percent = total ? Math.round((done / total) * 100) : 0;
+  const sentWidth = total ? (Math.min(delivered, total) / total) * 100 : 0;
+  const failedWidth = total ? (Math.min(skipped, Math.max(0, total - delivered)) / total) * 100 : 0;
+  return (
+    <div className="mt-2 max-w-[220px]">
+      <div className="mb-1 flex items-center justify-between text-[10px] tabular-nums text-muted-2">
+        <span>{delivered} з {total || '—'}</span>
+        <span>{percent}%</span>
+      </div>
+      <div
+        className="flex h-1.5 overflow-hidden rounded-full bg-[hsl(232_18%_16%)]"
+        role="progressbar"
+        aria-valuemin={0}
+        aria-valuemax={total || 0}
+        aria-valuenow={done}
+      >
+        <div className="h-full bg-emerald-400/90 transition-[width] duration-500" style={{ width: `${sentWidth}%` }} />
+        <div className="h-full bg-amber-300/90 transition-[width] duration-500" style={{ width: `${failedWidth}%` }} />
+      </div>
+    </div>
+  );
+}
+
 function CampaignMobileRow({
   r,
   onDelete,
@@ -296,6 +325,14 @@ function CampaignMobileRow({
                   ? `Тегер · отметок ${num(r.sent)} / ${num(r.recipients)}`
                   : `Аудитория: ${r.audience}${r.promo ? ` · ${r.promo}` : ''}`}
           </div>
+          {(r.status === 'running' || r.status === 'queued') && !isGroup ? (
+            <CampaignProgress
+              sent={r.sent}
+              failed={r.failed}
+              processed={r.processed}
+              recipients={r.recipients}
+            />
+          ) : null}
         </div>
 
         <Badge
@@ -875,6 +912,14 @@ onSuccess: (data) => {
       crmFetch(
         `/crm/push/campaigns?${periodQuery}`
       ),
+
+    refetchInterval: (query) => {
+      const rows = query.state.data?.campaigns || [];
+      const live = rows.some(
+        (row) => row?.status === 'running' || row?.status === 'queued'
+      );
+      return live ? 4000 : false;
+    },
   });
 
   const allCampaigns = campaignsData?.campaigns || [];
@@ -2266,6 +2311,14 @@ const confirmCreateTpl = () => {
               <div className="mt-0.5 truncate text-[11px] text-muted-2">
                 отметок {num(r.sent)} / аудитория {num(r.recipients)}
               </div>
+            ) : null}
+            {(r.status === 'running' || r.status === 'queued') && !isGroup ? (
+              <CampaignProgress
+                sent={r.sent}
+                failed={r.failed}
+                processed={r.processed}
+                recipients={r.recipients}
+              />
             ) : null}
             {!isGroup && r.promo ? (
               <div className="truncate text-[11px] text-muted-2">

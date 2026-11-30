@@ -26,7 +26,8 @@ from src.mailing_relay import (
 )
 from config import MAX_CONCURRENT_SENDERS
 from src.telegram_client import create_client
-from src.user_language import DEFAULT_LANGUAGE, languages_for_entities
+from src.sender_lock import sender_lock
+from src.user_language import DEFAULT_LANGUAGE, languages_for_entities, usernames_by_telegram_ids
 
 
 class MailingStopped(Exception):
@@ -116,11 +117,16 @@ async def _resolve_relay_chat(client, chat_id: str):
         tries.append(private_link)
     for value in tries:
         try:
-            entity = await client.get_entity(value)
+            entity = await asyncio.wait_for(client.get_entity(value), timeout=12)
             return await client.get_input_entity(entity)
         except Exception as exc:
             last_err = exc
-    async for dialog in client.iter_dialogs(limit=None):
+    try:
+        dialogs = await asyncio.wait_for(client.get_dialogs(limit=80), timeout=20)
+    except Exception as exc:
+        dialogs = []
+        last_err = exc
+    for dialog in dialogs:
         if int(dialog.id) in variants:
             return dialog.input_entity
         ent = dialog.entity
@@ -139,10 +145,9 @@ async def _resolve_relay_chat(client, chat_id: str):
 async def _resolve_target(client, row: dict):
     kind = str(row.get("kind") or "username")
     if kind == "id":
-        raw = str(row.get("value") or "").strip()
-        return await client.get_entity(int(raw))
+        raise ValueError("Немає @username, акаунт не може написати за одним id")
     username = str(row.get("value") or "").strip().lstrip("@")
-    return await client.get_entity(username)
+    return await asyncio.wait_for(client.get_entity(username), timeout=15)
 
 
 async def _ensure_sender_in_relay(client, chat_id: str, invite_link: str):
@@ -160,9 +165,15 @@ async def _ensure_sender_in_relay(client, chat_id: str, invite_link: str):
     from telethon.tl.functions.messages import ImportChatInviteRequest
 
     try:
-        await client(ImportChatInviteRequest(code))
+        updates = await asyncio.wait_for(client(ImportChatInviteRequest(code)), timeout=20)
     except UserAlreadyParticipantError:
-        pass
+        updates = None
+    marked = _normalize_bot_chat_id(chat_id)
+    variants = _channel_id_variants(marked)
+    for chat in getattr(updates, "chats", None) or []:
+        chat_peer = getattr(chat, "id", None)
+        if chat_peer is not None and int(chat_peer) in variants:
+            return await client.get_input_entity(chat)
     return await _resolve_relay_chat(client, chat_id)
 
 
@@ -321,7 +332,13 @@ async def publish_mailing(
             await asyncio.wait_for(client.connect(), timeout=25)
             if not await client.is_user_authorized():
                 raise RuntimeError(f"Сессия не авторизована: {sender_id}")
-            from_peer = await _ensure_sender_in_relay(client, str(chat_id), invite_link)
+            try:
+                from_peer = await asyncio.wait_for(
+                    _ensure_sender_in_relay(client, str(chat_id), invite_link),
+                    timeout=40,
+                )
+            except asyncio.TimeoutError as exc:
+                raise TimeoutError("Чат шаблонів не відкрився за 40 с") from exc
         except MailingStopped:
             if client.is_connected():
                 await client.disconnect()
@@ -382,7 +399,10 @@ async def publish_mailing(
                 try:
                     for _attempt in range(2):
                         try:
-                            await client.forward_messages(entity, msg_id, from_peer)
+                            await asyncio.wait_for(
+                                client.forward_messages(entity, msg_id, from_peer),
+                                timeout=40,
+                            )
                             delivered = True
                             break
                         except FloodWaitError as wait_exc:
@@ -442,12 +462,28 @@ async def publish_mailing(
             if not chunk:
                 return []
             async with sem:
-                return await deliver_rows(sender_id, chunk)
+                async with sender_lock(sender_id):
+                    return await deliver_rows(sender_id, chunk)
 
         return await asyncio.gather(
             *[guarded(sid) for sid in owners],
             return_exceptions=True,
         )
+
+    id_values = [
+        str(row.get("value") or "")
+        for row in targets
+        if row.get("kind") == "id"
+    ]
+    if id_values:
+        known_names = await asyncio.to_thread(usernames_by_telegram_ids, id_values)
+        for row in targets:
+            if row.get("kind") != "id":
+                continue
+            username = known_names.get(str(row.get("value") or "").strip())
+            if username:
+                row["kind"] = "username"
+                row["value"] = username
 
     await emit(phase="connect", senders=list(ordered_senders), current=None)
     wave = await _wave(ordered_senders, list(targets))
