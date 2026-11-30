@@ -19,7 +19,7 @@ import {
 
 import menuIcon from "../assets/menuIcon.webp";
 import hideSideMenuIcon from "../assets/hideSideMenuIcon.webp"
-import logo from "../assets/logo3.webp";
+import BrandLogo from "../components/BrandLogo.jsx";
 import zlotyIcon from "../assets/zlotyIcon.webp";
 import telegramIcon from "../assets/telegramIcon.webp";
 import supportIcon from "../assets/supportIcon.webp";
@@ -797,7 +797,7 @@ const ManagersPage = () => {
                     openMenu();
                 }}
             />
-            <img className="logo" src={logo} alt="" onClick={() => navigate("/")} />
+            <BrandLogo alt="" onClick={() => navigate("/")} />
           </div>
 
             <div className="headerRight">

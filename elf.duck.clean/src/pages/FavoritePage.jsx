@@ -42,7 +42,7 @@ import {
 } from "../utils/homeBanners";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import menuIcon from "../assets/menuIcon.webp";
-import logo from "../assets/logo3.webp"; 
+import BrandLogo from "../components/BrandLogo.jsx"; 
 import buyIcon from "../assets/buyIcon.webp";
 import likedIcon from "../assets/likedIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
@@ -663,9 +663,7 @@ const FavoritePage = () => {
                 openMenu();
             }}
             />
-            <img
-              className="logo"
-              src={logo}
+            <BrandLogo
               alt="ELF DUCK"
               onClick={() => {
                 haptic.heavy();

@@ -57,7 +57,13 @@ if (!point) {
 
 const orders = await Order.find(
   buildStatsOrdersMongoFilter(getOrderPointMatch(point), ordersSince),
-  { ...STATS_ORDER_LIST_PROJECTION, googleSheetSync: 1, stockCommittedAt: 1 }
+  {
+    ...STATS_ORDER_LIST_PROJECTION,
+    googleSheetSync: 1,
+    stockCommittedAt: 1,
+    pickupPointId: 1,
+    pickupPointKey: 1,
+  }
 ).lean();
 
 const dayOrders = orders.filter((o) => orderBelongsToStatsDay(o, dayKey));

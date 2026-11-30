@@ -49,8 +49,9 @@ const EVENTS = [
   {
     trigger: "customer_sleeping",
     title: "Клиент заснул",
-    when: "Статус «Спящий»: обычный интервал покупок + 12 дней тишины. После новой покупки и нового «сна» уйдёт снова.",
+    when: "Статус «Спящий»: обычный интервал покупок + 12 дней тишины. Креатив выбирается по способу получения последнего заказа: самовывоз или доставка по Варшаве.",
     delayMode: "after",
+    dualCreative: true,
     presets: [
       { minutes: 0, label: "Сразу" },
       { minutes: 1440, label: "1 день" },
@@ -59,6 +60,11 @@ const EVENTS = [
     ],
     placeholder: "Давно не виделись.\n\nВернитесь — для вас есть предложение.",
   },
+];
+
+const SLEEPING_CHANNELS = [
+  { key: "pickup", label: "Самовывоз" },
+  { key: "courier", label: "Доставка по Варшаве" },
 ];
 
 function plural(n, one, few, many) {
@@ -135,8 +141,7 @@ function messageFromTemplate(template) {
   };
 }
 
-function draftFromRow(row, event) {
-  const message = row?.message || {};
+function creativeFromMessage(message = {}) {
   let ru = String(message.textRu || "").trim();
   let pl = String(message.textPl || "").trim();
   const text = String(message.text || "").trim();
@@ -160,16 +165,8 @@ function draftFromRow(row, event) {
   const photoFileIdPl =
     String(message.photoFileIdPl || "").trim() ||
     (!message.photoFileIdRu ? legacyPhotoFileId : "");
-  const saved = Boolean(row?.updatedAt);
-  const delay = saved
-    ? Math.max(0, Number(row?.delayMinutes || 0))
-    : event.delayMode === "days"
-      ? 2880
-      : 0;
 
   return {
-    enabled: row?.enabled === true,
-    delayMinutes: String(delay),
     ru,
     pl,
     photoUrlRu,
@@ -197,6 +194,39 @@ function draftFromRow(row, event) {
     templateIdRu: String(message.templateIdRu || "").trim(),
     templateIdPl: String(message.templateIdPl || "").trim(),
   };
+}
+
+function draftFromRow(row, event) {
+  const saved = Boolean(row?.updatedAt);
+  const delay = saved
+    ? Math.max(0, Number(row?.delayMinutes || 0))
+    : event.delayMode === "days"
+      ? 2880
+      : 0;
+
+  if (event?.dualCreative) {
+    return {
+      enabled: row?.enabled === true,
+      delayMinutes: String(delay),
+      dualCreative: true,
+      pickup: creativeFromMessage(row?.messagePickup || row?.message || {}),
+      courier: creativeFromMessage(row?.messageCourier || {}),
+    };
+  }
+
+  return {
+    enabled: row?.enabled === true,
+    delayMinutes: String(delay),
+    dualCreative: false,
+    ...creativeFromMessage(row?.message || {}),
+  };
+}
+
+function getCreativeSlice(draft, channel = "pickup") {
+  if (draft?.dualCreative) {
+    return draft?.[channel] || draft?.pickup || {};
+  }
+  return draft || {};
 }
 
 function automationMessagePayload(draft) {
@@ -229,33 +259,76 @@ function automationMessagePayload(draft) {
   };
 }
 
+function creativeKey(creative) {
+  return {
+    ru: String(creative?.ru || ""),
+    pl: String(creative?.pl || ""),
+    photoUrlRu: String(creative?.photoUrlRu || ""),
+    photoUrlPl: String(creative?.photoUrlPl || ""),
+    photoFileIdRu: String(creative?.photoFileIdRu || ""),
+    photoFileIdPl: String(creative?.photoFileIdPl || ""),
+    buttonsRu: creative?.buttonsRu || [],
+    buttonsPl: creative?.buttonsPl || [],
+    promo: String(creative?.promo || ""),
+    templateId: String(creative?.templateId || ""),
+    templateIdRu: String(creative?.templateIdRu || ""),
+    templateIdPl: String(creative?.templateIdPl || ""),
+  };
+}
+
 function draftKey(draft) {
+  if (draft?.dualCreative) {
+    return JSON.stringify({
+      enabled: draft?.enabled === true,
+      delayMinutes: String(draft?.delayMinutes ?? "0"),
+      pickup: creativeKey(draft?.pickup),
+      courier: creativeKey(draft?.courier),
+    });
+  }
   return JSON.stringify({
     enabled: draft?.enabled === true,
     delayMinutes: String(draft?.delayMinutes ?? "0"),
-    ru: String(draft?.ru || ""),
-    pl: String(draft?.pl || ""),
-    photoUrlRu: String(draft?.photoUrlRu || ""),
-    photoUrlPl: String(draft?.photoUrlPl || ""),
-    photoFileIdRu: String(draft?.photoFileIdRu || ""),
-    photoFileIdPl: String(draft?.photoFileIdPl || ""),
-    buttonsRu: draft?.buttonsRu || [],
-    buttonsPl: draft?.buttonsPl || [],
-    promo: String(draft?.promo || ""),
-    templateId: String(draft?.templateId || ""),
-    templateIdRu: String(draft?.templateIdRu || ""),
-    templateIdPl: String(draft?.templateIdPl || ""),
+    ...creativeKey(draft),
   });
 }
 
-function hasContent(draft) {
+function creativeHasContent(creative) {
   return Boolean(
-    String(draft?.ru || "").trim() ||
-      String(draft?.pl || "").trim() ||
-      String(draft?.photoUrlRu || draft?.photoFileIdRu || "").trim() ||
-      String(draft?.photoUrlPl || draft?.photoFileIdPl || "").trim() ||
-      String(draft?.promo || "").trim()
+    String(creative?.ru || "").trim() ||
+      String(creative?.pl || "").trim() ||
+      String(creative?.photoUrlRu || creative?.photoFileIdRu || "").trim() ||
+      String(creative?.photoUrlPl || creative?.photoFileIdPl || "").trim() ||
+      String(creative?.promo || "").trim()
   );
+}
+
+function hasContent(draft) {
+  if (draft?.dualCreative) {
+    return (
+      creativeHasContent(draft?.pickup) || creativeHasContent(draft?.courier)
+    );
+  }
+  return creativeHasContent(draft);
+}
+
+function automationSaveBody(event, draft) {
+  const base = {
+    enabled: draft?.enabled === true,
+    delayMinutes:
+      event?.delayMode === "none" ? 0 : Number(draft?.delayMinutes || 0),
+  };
+  if (event?.dualCreative || draft?.dualCreative) {
+    return {
+      ...base,
+      messagePickup: automationMessagePayload(draft?.pickup),
+      messageCourier: automationMessagePayload(draft?.courier),
+      message: automationMessagePayload(draft?.pickup),
+    };
+  }
+  return {
+    ...base,
+    message: automationMessagePayload(draft),
+  };
 }
 
 async function uploadMedia(file) {
@@ -289,6 +362,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
   const [editingTrigger, setEditingTrigger] = useState(null);
   const [composeMode, setComposeMode] = useState("template");
   const [lang, setLang] = useState("ru");
+  const [sleepingChannel, setSleepingChannel] = useState("pickup");
   const [delayAmount, setDelayAmount] = useState("0");
   const [delayUnit, setDelayUnit] = useState("hours");
   const [togglePending, setTogglePending] = useState("");
@@ -324,6 +398,9 @@ export default function PushAutomationsPanel({ templates = [] }) {
   const dirty =
     Boolean(drafts[activeTrigger]) &&
     draftKey(draft) !== draftKey(serverDraft);
+  const isDualCreative = Boolean(activeEvent.dualCreative || draft.dualCreative);
+  const creativeChannel = isDualCreative ? sleepingChannel : "pickup";
+  const creative = getCreativeSlice(draft, creativeChannel);
 
   const setDraft = (updater) => {
     touchedRef.current.add(activeTrigger);
@@ -333,13 +410,32 @@ export default function PushAutomationsPanel({ templates = [] }) {
       return { ...current, [activeTrigger]: next };
     });
   };
-  const activeButtons = lang === "pl" ? draft.buttonsPl || [] : draft.buttonsRu || [];
-  const previewText = lang === "pl" ? draft.pl : draft.ru;
+
+  const setCreative = (updater) => {
+    if (!isDualCreative) {
+      setDraft(updater);
+      return;
+    }
+    setDraft((prev) => {
+      const prevCreative = prev?.[creativeChannel] || {};
+      const nextCreative =
+        typeof updater === "function" ? updater(prevCreative) : updater;
+      return {
+        ...prev,
+        [creativeChannel]: nextCreative,
+      };
+    });
+  };
+
+  const activeButtons =
+    lang === "pl" ? creative.buttonsPl || [] : creative.buttonsRu || [];
+  const previewText = lang === "pl" ? creative.pl : creative.ru;
   const previewPhoto =
     lang === "pl"
-      ? draft.mediaPreviewUrlPl || draft.photoUrlPl
-      : draft.mediaPreviewUrlRu || draft.photoUrlRu;
-  const activePhotoUrl = lang === "pl" ? draft.photoUrlPl : draft.photoUrlRu;
+      ? creative.mediaPreviewUrlPl || creative.photoUrlPl
+      : creative.mediaPreviewUrlRu || creative.photoUrlRu;
+  const activePhotoUrl =
+    lang === "pl" ? creative.photoUrlPl : creative.photoUrlRu;
 
   const rowsByTrigger = data?.automations || {};
 
@@ -360,16 +456,17 @@ export default function PushAutomationsPanel({ templates = [] }) {
       if (!hasContent(draft)) {
         throw new Error("Напишите текст или добавьте фото");
       }
+      if (isDualCreative) {
+        if (!creativeHasContent(draft.pickup)) {
+          throw new Error("Заполните креатив для самовывоза");
+        }
+        if (!creativeHasContent(draft.courier)) {
+          throw new Error("Заполните креатив для доставки по Варшаве");
+        }
+      }
       return crmFetchJson(`/crm/push/automations/${activeTrigger}`, {
         method: "PUT",
-        body: JSON.stringify({
-          enabled: draft.enabled === true,
-          delayMinutes:
-            activeEvent.delayMode === "none"
-              ? 0
-              : Number(draft.delayMinutes || 0),
-          message: automationMessagePayload(draft),
-        }),
+        body: JSON.stringify(automationSaveBody(activeEvent, draft)),
       });
     },
     onSuccess: async (payload) => {
@@ -414,7 +511,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
     const template = (templates || []).find((item) => item.id === id);
     const built = messageFromTemplate(template);
     if (!built) return;
-    setDraft((current) => {
+    setCreative((current) => {
       const next = {
         ...current,
         ru:
@@ -457,10 +554,10 @@ export default function PushAutomationsPanel({ templates = [] }) {
       const uploaded = await uploadMedia(file);
       const previewKey =
         lang === "pl" ? "mediaPreviewUrlPl" : "mediaPreviewUrlRu";
-      if (draft[previewKey]?.startsWith("blob:")) {
-        URL.revokeObjectURL(draft[previewKey]);
+      if (creative[previewKey]?.startsWith("blob:")) {
+        URL.revokeObjectURL(creative[previewKey]);
       }
-      setDraft((current) =>
+      setCreative((current) =>
         lang === "pl"
           ? {
               ...current,
@@ -489,10 +586,10 @@ export default function PushAutomationsPanel({ templates = [] }) {
   const clearPhoto = () => {
     const previewKey =
       lang === "pl" ? "mediaPreviewUrlPl" : "mediaPreviewUrlRu";
-    if (draft[previewKey]?.startsWith("blob:")) {
-      URL.revokeObjectURL(draft[previewKey]);
+    if (creative[previewKey]?.startsWith("blob:")) {
+      URL.revokeObjectURL(creative[previewKey]);
     }
-    setDraft((current) =>
+    setCreative((current) =>
       lang === "pl"
         ? {
             ...current,
@@ -556,6 +653,20 @@ export default function PushAutomationsPanel({ templates = [] }) {
 
   const listCaption = (event, source) => {
     const delay = formatDelay(event, source.delayMinutes);
+    if (event?.dualCreative || source?.dualCreative) {
+      const pickupBit = creativeHasContent(source.pickup)
+        ? snippet(source.pickup?.ru || source.pickup?.pl)
+        : "";
+      const courierBit = creativeHasContent(source.courier)
+        ? snippet(source.courier?.ru || source.courier?.pl)
+        : "";
+      const parts = [
+        pickupBit ? `Самовывоз: ${pickupBit}` : "",
+        courierBit ? `Варшава: ${courierBit}` : "",
+      ].filter(Boolean);
+      if (!parts.length) return `${delay} · Два креатива не заполнены`;
+      return `${delay} · ${parts.join(" · ")}`;
+    }
     const parts = [
       source.pl ? `PL ${langLabel(source, "pl")}` : "",
       source.ru ? `RU ${langLabel(source, "ru")}` : "",
@@ -580,8 +691,14 @@ export default function PushAutomationsPanel({ templates = [] }) {
     setDelayAmount(String(split.amount));
     setDelayUnit(split.unit);
     setLang("ru");
+    setSleepingChannel("pickup");
+    const openCreative = event.dualCreative
+      ? source.pickup || {}
+      : source;
     setComposeMode(
-      source.templateId || !(source.ru || source.pl) ? "template" : "manual"
+      openCreative.templateId || !(openCreative.ru || openCreative.pl)
+        ? "template"
+        : "manual"
     );
     setActiveTrigger(trigger);
     setEditingTrigger(trigger);
@@ -601,10 +718,17 @@ export default function PushAutomationsPanel({ templates = [] }) {
     const saved = draftFromRow(rowsByTrigger[event.trigger], event);
     const source = drafts[event.trigger] || saved;
     const next = { ...source, enabled: !source.enabled };
-    if (next.enabled && !hasContent(next)) {
+    const sleepingIncomplete =
+      (event.dualCreative || next.dualCreative) &&
+      (!creativeHasContent(next.pickup) || !creativeHasContent(next.courier));
+    if (next.enabled && (!hasContent(next) || sleepingIncomplete)) {
       toast({
-        title: "Сначала выберите шаблон",
-        description: "Откройте редактирование и укажите готовый текст.",
+        title: sleepingIncomplete
+          ? "Заполните оба креатива"
+          : "Сначала выберите шаблон",
+        description: sleepingIncomplete
+          ? "Нужны тексты для самовывоза и доставки по Варшаве."
+          : "Откройте редактирование и укажите готовый текст.",
       });
       openEdit(event.trigger);
       return;
@@ -616,12 +740,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
         `/crm/push/automations/${event.trigger}`,
         {
           method: "PUT",
-          body: JSON.stringify({
-            enabled: next.enabled === true,
-            delayMinutes:
-              event.delayMode === "none" ? 0 : Number(next.delayMinutes || 0),
-            message: automationMessagePayload(next),
-          }),
+          body: JSON.stringify(automationSaveBody(event, next)),
         }
       );
       touchedRef.current.delete(event.trigger);
@@ -699,6 +818,42 @@ export default function PushAutomationsPanel({ templates = [] }) {
               {activeEvent.when}
             </p>
 
+            {isDualCreative ? (
+              <div>
+                <p className="text-[11px] uppercase tracking-wider text-muted-2">
+                  Креатив по способу получения
+                </p>
+                <div className="mt-1.5 inline-flex flex-wrap rounded-lg border border-border bg-[hsl(232_26%_7%)] p-0.5">
+                  {SLEEPING_CHANNELS.map((item) => {
+                    const slice = getCreativeSlice(draft, item.key);
+                    return (
+                      <button
+                        key={item.key}
+                        type="button"
+                        onClick={() => {
+                          setSleepingChannel(item.key);
+                          setComposeMode(
+                            slice.templateId || !(slice.ru || slice.pl)
+                              ? "template"
+                              : "manual"
+                          );
+                        }}
+                        className={cn(
+                          "rounded-md px-3 py-1.5 text-[12px] font-medium",
+                          sleepingChannel === item.key
+                            ? "bg-[hsl(255_100%_68%/0.18)] text-foreground"
+                            : "text-muted-2 hover:text-foreground"
+                        )}
+                      >
+                        {item.label}
+                        {creativeHasContent(slice) ? " ✓" : ""}
+                      </button>
+                    );
+                  })}
+                </div>
+              </div>
+            ) : null}
+
             <div>
               <p className="text-[11px] uppercase tracking-wider text-muted-2">
                 Язык
@@ -720,7 +875,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
                     )}
                   >
                     {item.label}
-                    {String(draft[item.key] || "").trim() ? " ✓" : ""}
+                    {String(creative[item.key] || "").trim() ? " ✓" : ""}
                   </button>
                 ))}
               </div>
@@ -760,7 +915,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
                 {langTemplates.length ? (
                   <div className="mt-1.5 grid gap-2 sm:grid-cols-2">
                     {langTemplates.map((template) => {
-                      const selected = draft.templateId === template.id;
+                      const selected = creative.templateId === template.id;
                       const preview = String(
                         template.preview || template.text || ""
                       )
@@ -850,9 +1005,9 @@ export default function PushAutomationsPanel({ templates = [] }) {
             <TelegramMessageEditor
               lang={lang}
               onLangChange={setLang}
-              values={{ ru: draft.ru, pl: draft.pl }}
+              values={{ ru: creative.ru, pl: creative.pl }}
               onChange={(next) =>
-                setDraft((current) => ({
+                setCreative((current) => ({
                   ...current,
                   ru: next.ru,
                   pl: next.pl,
@@ -864,7 +1019,11 @@ export default function PushAutomationsPanel({ templates = [] }) {
                 }))
               }
               rows={8}
-              placeholder={activeEvent.placeholder}
+              placeholder={
+                isDualCreative && sleepingChannel === "courier"
+                  ? "Давно не виделись.\n\nДоставка по Варшаве за наш счёт от 200 zł.\n+15 zł по промокоду WELCOME_15"
+                  : activeEvent.placeholder
+              }
               hint="Этот текст уйдёт выбранным языком. Второй язык задайте переключателем сверху."
               showLangSwitch={false}
               showPreview={false}
@@ -890,7 +1049,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
                   type="button"
                   className="text-[12px] text-[hsl(255_100%_75%)] hover:underline"
                   onClick={() =>
-                    setDraft((current) => {
+                    setCreative((current) => {
                       const key = lang === "pl" ? "buttonsPl" : "buttonsRu";
                       return {
                         ...current,
@@ -922,7 +1081,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
                         onChange={(event) => {
                           const text = event.target.value;
                           const key = lang === "pl" ? "buttonsPl" : "buttonsRu";
-                          setDraft((current) => ({
+                          setCreative((current) => ({
                             ...current,
                             [key]: (current[key] || []).map((row, i) =>
                               i === index ? { ...row, text } : row
@@ -938,7 +1097,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
                           const value = event.target.value;
                           const external = /^https?:\/\//i.test(value.trim());
                           const key = lang === "pl" ? "buttonsPl" : "buttonsRu";
-                          setDraft((current) => ({
+                          setCreative((current) => ({
                             ...current,
                             [key]: (current[key] || []).map((row, i) =>
                               i === index
@@ -960,7 +1119,7 @@ export default function PushAutomationsPanel({ templates = [] }) {
                         className="rounded-lg border border-border px-2 text-[12px] text-muted-2 hover:text-foreground"
                         onClick={() => {
                           const key = lang === "pl" ? "buttonsPl" : "buttonsRu";
-                          setDraft((current) => ({
+                          setCreative((current) => ({
                             ...current,
                             [key]: (current[key] || []).filter(
                               (_row, i) => i !== index

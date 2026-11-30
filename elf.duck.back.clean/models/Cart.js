@@ -83,7 +83,14 @@ const cartSchema = new mongoose.Schema(
 
     checkoutDeliveryMethod: {
       type: String,
-      enum: ["courier", "inpost", null],
+      enum: ["courier", "inpost", "dpd", null],
+      default: null,
+    },
+
+    deliveryCountry: { type: String, default: "" },
+    inpostService: {
+      type: String,
+      enum: ["locker", "courier", null],
       default: null,
     },
 
@@ -93,10 +100,17 @@ const cartSchema = new mongoose.Schema(
 
     inpostData: {
       fullName: { type: String, default: null },
+      firstName: { type: String, default: null },
+      lastName: { type: String, default: null },
       phone: { type: String, default: null },
       email: { type: String, default: null },
       city: { type: String, default: null },
+      postalCode: { type: String, default: null },
+      street: { type: String, default: null },
+      houseNumber: { type: String, default: null },
+      apartment: { type: String, default: null },
       lockerAddress: { type: String, default: null },
+      country: { type: String, default: null },
     },
 
     arrivalTime: { type: String, default: null },
@@ -107,6 +121,8 @@ const cartSchema = new mongoose.Schema(
 
     inpostDeliveryFeeZl: { type: Number, default: 0 },
     inpostPackageUnits: { type: Number, default: 0 },
+    dpdDeliveryFeeZl: { type: Number, default: 0 },
+    dpdPackagePieces: { type: Number, default: 0 },
 
     comment: { type: String, default: null, maxlength: 500 },
 

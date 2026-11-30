@@ -385,10 +385,69 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
   );
 }
 
+const FLAVOR_TASTE_OPTIONS = [
+  { value: 'sweet', label: 'Сладкое' },
+  { value: 'sour', label: 'Кислое' },
+];
+
+const FLAVOR_COOLING_OPTIONS = [
+  { value: 'ice', label: 'С холодком' },
+  { value: 'no_ice', label: 'Без холодка' },
+];
+
+function FlavorFilterTags({ tasteTag, coolingTag, onChange, disabled }) {
+  const toggleTaste = (value) => {
+    onChange({
+      tasteTag: tasteTag === value ? '' : value,
+      coolingTag,
+    });
+  };
+  const toggleCooling = (value) => {
+    onChange({
+      tasteTag,
+      coolingTag: coolingTag === value ? '' : value,
+    });
+  };
+
+  return (
+    <div className="space-y-2">
+      <div className="flex flex-wrap gap-1.5">
+        {FLAVOR_TASTE_OPTIONS.map((opt) => (
+          <Chip
+            key={opt.value}
+            active={tasteTag === opt.value}
+            onClick={() => !disabled && toggleTaste(opt.value)}
+          >
+            {opt.label}
+          </Chip>
+        ))}
+      </div>
+      <div className="flex flex-wrap gap-1.5">
+        {FLAVOR_COOLING_OPTIONS.map((opt) => (
+          <Chip
+            key={opt.value}
+            active={coolingTag === opt.value}
+            onClick={() => !disabled && toggleCooling(opt.value)}
+          >
+            {opt.label}
+          </Chip>
+        ))}
+      </div>
+    </div>
+  );
+}
+
 function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved }) {
   const [form, setForm] = useState(defaultProductForm());
   const [flavors, setFlavors] = useState([]);
-  const [newFlavor, setNewFlavor] = useState({ label: '', gradient0: '#1a1a2e', gradient1: '#4a4a6a' });
+  const [newFlavor, setNewFlavor] = useState({
+    label: '',
+    gradient0: '#1a1a2e',
+    gradient1: '#4a4a6a',
+    tasteTag: '',
+    coolingTag: '',
+  });
+  const [savingFlavorId, setSavingFlavorId] = useState('');
 
   React.useEffect(() => {
     if (!open) return;
@@ -436,11 +495,19 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
       upsertFlavor(initial._id, {
         label: newFlavor.label.trim(),
         gradient: [newFlavor.gradient0, newFlavor.gradient1],
+        tasteTag: newFlavor.tasteTag || '',
+        coolingTag: newFlavor.coolingTag || '',
         isActive: true,
       }),
     onSuccess: (product) => {
       setFlavors(product.flavors || []);
-      setNewFlavor({ label: '', gradient0: '#1a1a2e', gradient1: '#4a4a6a' });
+      setNewFlavor({
+        label: '',
+        gradient0: '#1a1a2e',
+        gradient1: '#4a4a6a',
+        tasteTag: '',
+        coolingTag: '',
+      });
       onSaved();
     },
   });
@@ -452,6 +519,37 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
       onSaved();
     },
   });
+
+  const updateFlavorTags = async (flavor, patch) => {
+    const flavorId = String(flavor?._id || '');
+    if (!initial?._id || !flavorId) return;
+    setSavingFlavorId(flavorId);
+    try {
+      const gradient =
+        Array.isArray(flavor.gradient) && flavor.gradient.length === 2
+          ? flavor.gradient.map((color) => String(color || "").trim())
+          : ["#1a1a2e", "#4a4a6a"];
+      const product = await upsertFlavor(initial._id, {
+        flavorId,
+        flavorKey: flavor.flavorKey,
+        label: flavor.label,
+        gradient,
+        tasteTag: patch.tasteTag ?? flavor.tasteTag ?? "",
+        coolingTag: patch.coolingTag ?? flavor.coolingTag ?? "",
+        isActive: flavor.isActive !== false,
+      });
+      setFlavors(product.flavors || []);
+      onSaved();
+    } catch (e) {
+      toast({
+        variant: 'destructive',
+        title: 'Не удалось сохранить фильтр вкуса',
+        description: String(e?.message || e),
+      });
+    } finally {
+      setSavingFlavorId('');
+    }
+  };
 
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
@@ -555,28 +653,44 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
 
             {initial ? (
               <Section label="Вкусы">
-                <div className="flex flex-wrap gap-2">
+                <p className="mb-2 text-[11px] text-muted-2">
+                  Для фильтра в магазине у каждого вкуса можно задать
+                  «Сладкое/Кислое» и «С холодком/Без холодка».
+                </p>
+                <div className="space-y-3">
                   {flavors.map((f) => (
-                    <span
+                    <div
                       key={f._id}
-                      className="inline-flex items-center gap-1 rounded-full border border-border px-2.5 py-1 text-[12px]"
-                      style={{
-                        background: `linear-gradient(135deg, ${f.gradient?.[0] || '#333'}, ${f.gradient?.[1] || '#666'})`,
-                      }}
+                      className="rounded-xl border border-border bg-[hsl(232_18%_10%)] p-3"
                     >
-                      <span className="rounded-full bg-black/40 px-1.5 py-0.5 text-white">{f.label}</span>
-                      <button
-                        type="button"
-                        className="text-white/80 hover:text-white"
-                        onClick={() => removeFlavorMut.mutate(f._id)}
-                      >
-                        ×
-                      </button>
-                    </span>
+                      <div className="mb-2 flex items-center justify-between gap-2">
+                        <span
+                          className="inline-flex items-center gap-2 rounded-full px-2.5 py-1 text-[12px] text-white"
+                          style={{
+                            background: `linear-gradient(135deg, ${f.gradient?.[0] || '#333'}, ${f.gradient?.[1] || '#666'})`,
+                          }}
+                        >
+                          {f.label}
+                        </span>
+                        <button
+                          type="button"
+                          className="text-[12px] text-muted-2 hover:text-foreground"
+                          onClick={() => removeFlavorMut.mutate(f._id)}
+                        >
+                          Удалить
+                        </button>
+                      </div>
+                      <FlavorFilterTags
+                        tasteTag={String(f.tasteTag || '')}
+                        coolingTag={String(f.coolingTag || '')}
+                        disabled={savingFlavorId === String(f._id)}
+                        onChange={(patch) => updateFlavorTags(f, patch)}
+                      />
+                    </div>
                   ))}
                 </div>
-                <div className="mt-2 space-y-3">
-                  <Field label="Название вкуса">
+                <div className="mt-3 space-y-3 rounded-xl border border-dashed border-border p-3">
+                  <Field label="Новый вкус">
                     <Input
                       placeholder="Например, Mango Ice"
                       value={newFlavor.label}
@@ -589,8 +703,24 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
                     onChange0={(v) => setNewFlavor((x) => ({ ...x, gradient0: v }))}
                     onChange1={(v) => setNewFlavor((x) => ({ ...x, gradient1: v }))}
                   />
+                  <Field label="Фильтр">
+                    <FlavorFilterTags
+                      tasteTag={newFlavor.tasteTag}
+                      coolingTag={newFlavor.coolingTag}
+                      onChange={(patch) =>
+                        setNewFlavor((x) => ({ ...x, ...patch }))
+                      }
+                    />
+                  </Field>
                 </div>
-                <Button type="button" size="sm" variant="secondary" className="mt-2" disabled={!newFlavor.label.trim()} onClick={() => flavorMut.mutate()}>
+                <Button
+                  type="button"
+                  size="sm"
+                  variant="secondary"
+                  className="mt-2"
+                  disabled={!newFlavor.label.trim() || flavorMut.isPending}
+                  onClick={() => flavorMut.mutate()}
+                >
                   + Вкус
                 </Button>
               </Section>

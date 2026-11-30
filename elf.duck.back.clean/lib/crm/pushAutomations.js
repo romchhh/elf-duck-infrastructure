@@ -1,3 +1,6 @@
+import fs from "fs/promises";
+import path from "path";
+import { fileURLToPath } from "url";
 import mongoose from "mongoose";
 import Order from "../../models/Order.js";
 import BroadcastCampaign from "../../models/BroadcastCampaign.js";
@@ -14,6 +17,62 @@ import {
 } from "./pushMessageFormat.js";
 import { formatCashbackExpireDateLocalized } from "../telegram/clientOrderMessages.js";
 import { getWarsawDateKey } from "./datetime.js";
+import {
+  getPushMediaPublicBaseUrl,
+  getPushUploadDir,
+} from "./pushMediaStorage.js";
+
+const SLEEPING_COURIER_BANNER_NAME = "sleeping-courier-welcome.png";
+const SLEEPING_COURIER_BANNER_ASSET = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../assets/push",
+  SLEEPING_COURIER_BANNER_NAME
+);
+
+export const SLEEPING_DEFAULT_PICKUP_MESSAGE = {
+  textRu:
+    "Давно не виделись 👀\n\nЖдём вас на самовывозе — загляните за новыми вкусами.",
+  textPl:
+    "Dawno się nie widzieliśmy 👀\n\nZapraszamy po odbiór osobisty — zajrzyj po nowe smaki.",
+  promo: "",
+};
+
+export const SLEEPING_DEFAULT_COURIER_MESSAGE = {
+  textRu:
+    "Давно не виделись 👀\n\nДоставка по Варшаве за наш счёт при заказе от 200 zł.\n+15 zł бонусом по промокоду WELCOME_15",
+  textPl:
+    "Dawno się nie widzieliśmy 👀\n\nDostawa po Warszawie na nasz koszt przy zamówieniu od 200 zł.\n+15 zł bonusem z kodem WELCOME_15",
+  promo: "WELCOME_15",
+};
+
+/** Публічний URL банера доставки для «спящий клиент»; копіює файл у push-uploads за потреби. */
+export async function ensureSleepingCourierBannerUrl() {
+  const dir = getPushUploadDir();
+  const dest = path.join(dir, SLEEPING_COURIER_BANNER_NAME);
+  try {
+    await fs.access(dest);
+  } catch {
+    await fs.mkdir(dir, { recursive: true });
+    await fs.copyFile(SLEEPING_COURIER_BANNER_ASSET, dest);
+  }
+  return `${getPushMediaPublicBaseUrl()}/push-media/${SLEEPING_COURIER_BANNER_NAME}`;
+}
+
+function messageHasContent(message = {}) {
+  return Boolean(
+    message?.title ||
+      message?.text ||
+      message?.textPl ||
+      message?.textRu ||
+      message?.promo ||
+      message?.photoUrl ||
+      message?.photoFileId ||
+      message?.photoUrlRu ||
+      message?.photoUrlPl ||
+      message?.photoFileIdRu ||
+      message?.photoFileIdPl
+  );
+}
 
 export const CRM_PUSH_AUTOMATIONS_COLLECTION = "crm_push_automations";
 export const CRM_PUSH_AUTOMATION_SENDS_COLLECTION =
@@ -124,11 +183,66 @@ function normalizeMessage(message = {}) {
   };
 }
 
+async function buildSleepingAutomationView(row = null) {
+  const bannerUrl = await ensureSleepingCourierBannerUrl();
+  const legacy = normalizeMessage(row?.message || {});
+  const pickupRaw = row?.messagePickup || row?.message || {};
+  const courierRaw = row?.messageCourier || {};
+
+  let messagePickup = normalizeMessage(
+    messageHasContent(normalizeMessage(pickupRaw))
+      ? pickupRaw
+      : {
+          ...SLEEPING_DEFAULT_PICKUP_MESSAGE,
+          text: SLEEPING_DEFAULT_PICKUP_MESSAGE.textRu,
+        }
+  );
+
+  let messageCourier = normalizeMessage(
+    messageHasContent(normalizeMessage(courierRaw))
+      ? courierRaw
+      : {
+          ...SLEEPING_DEFAULT_COURIER_MESSAGE,
+          text: SLEEPING_DEFAULT_COURIER_MESSAGE.textRu,
+          photoUrl: bannerUrl,
+          photoUrlRu: bannerUrl,
+          photoUrlPl: bannerUrl,
+        }
+  );
+
+  if (!messageCourier.photoUrlRu && !messageCourier.photoUrlPl && !messageCourier.photoUrl) {
+    messageCourier = {
+      ...messageCourier,
+      photoUrl: bannerUrl,
+      photoUrlRu: bannerUrl,
+      photoUrlPl: bannerUrl,
+    };
+  }
+
+  // Legacy `message` = самовивіз (або старий єдиний креатив).
+  const message = messageHasContent(legacy) ? legacy : messagePickup;
+
+  return {
+    trigger: PUSH_AUTOMATION_TRIGGERS.CUSTOMER_SLEEPING,
+    enabled: row?.enabled === true,
+    delayMinutes: Math.max(0, Number(row?.delayMinutes || 0)),
+    message,
+    messagePickup,
+    messageCourier,
+    creativeByLastOrder: true,
+    updatedAt: row?.updatedAt || null,
+  };
+}
+
 export async function getPushAutomation(trigger) {
   const key = String(trigger || "").trim();
   if (!key) return null;
 
   const row = await automationsCollection().findOne({ trigger: key });
+  if (key === PUSH_AUTOMATION_TRIGGERS.CUSTOMER_SLEEPING) {
+    return buildSleepingAutomationView(row);
+  }
+
   if (!row) {
     return {
       trigger: key,
@@ -154,29 +268,76 @@ export async function upsertPushAutomation(trigger, payload = {}) {
     throw new Error("INVALID_AUTOMATION_TRIGGER");
   }
 
-  const message = normalizeMessage(payload?.message || {});
-  if (
-    !message.title &&
-    !message.text &&
-    !message.textPl &&
-    !message.textRu &&
-    !message.promo &&
-    !message.photoUrl &&
-    !message.photoFileId &&
-    !message.photoUrlRu &&
-    !message.photoUrlPl &&
-    !message.photoFileIdRu &&
-    !message.photoFileIdPl
-  ) {
-    throw new Error("MESSAGE_REQUIRED");
-  }
-
   const delayMinutes = Math.min(
     MAX_DELAY_MINUTES,
     Math.max(0, Number(payload?.delayMinutes || 0))
   );
-
   const now = new Date();
+
+  if (key === PUSH_AUTOMATION_TRIGGERS.CUSTOMER_SLEEPING) {
+    let messagePickup = normalizeMessage(
+      payload?.messagePickup || payload?.message || {}
+    );
+    let messageCourier = normalizeMessage(payload?.messageCourier || {});
+    if (!messageHasContent(messagePickup) && !messageHasContent(messageCourier)) {
+      throw new Error("MESSAGE_REQUIRED");
+    }
+    if (!messageHasContent(messagePickup)) {
+      messagePickup = normalizeMessage({
+        ...SLEEPING_DEFAULT_PICKUP_MESSAGE,
+        text: SLEEPING_DEFAULT_PICKUP_MESSAGE.textRu,
+      });
+    }
+    if (!messageHasContent(messageCourier)) {
+      const bannerUrl = await ensureSleepingCourierBannerUrl();
+      messageCourier = normalizeMessage({
+        ...SLEEPING_DEFAULT_COURIER_MESSAGE,
+        text: SLEEPING_DEFAULT_COURIER_MESSAGE.textRu,
+        photoUrl: bannerUrl,
+        photoUrlRu: bannerUrl,
+        photoUrlPl: bannerUrl,
+      });
+    } else if (
+      !messageCourier.photoUrl &&
+      !messageCourier.photoUrlRu &&
+      !messageCourier.photoUrlPl
+    ) {
+      const bannerUrl = await ensureSleepingCourierBannerUrl();
+      messageCourier = {
+        ...messageCourier,
+        photoUrl: bannerUrl,
+        photoUrlRu: bannerUrl,
+        photoUrlPl: bannerUrl,
+      };
+    }
+
+    const doc = {
+      trigger: key,
+      enabled: payload?.enabled === true,
+      delayMinutes,
+      message: messagePickup,
+      messagePickup,
+      messageCourier,
+      updatedAt: now,
+    };
+
+    await automationsCollection().updateOne(
+      { trigger: key },
+      {
+        $set: doc,
+        $setOnInsert: { createdAt: now },
+      },
+      { upsert: true }
+    );
+
+    return getPushAutomation(key);
+  }
+
+  const message = normalizeMessage(payload?.message || {});
+  if (!messageHasContent(message)) {
+    throw new Error("MESSAGE_REQUIRED");
+  }
+
   const doc = {
     trigger: key,
     enabled: payload?.enabled === true,
@@ -195,6 +356,39 @@ export async function upsertPushAutomation(trigger, payload = {}) {
   );
 
   return getPushAutomation(key);
+}
+
+/** Останнє виконане замовлення → канал креативу для сплячого клієнта. */
+export async function resolveSleepingCreativeChannel(telegramId) {
+  const tg = String(telegramId || "").trim();
+  if (!tg) return "pickup";
+
+  const order = await Order.findOne({
+    userTelegramId: tg,
+    ...getCompletedOrderMatch(),
+  })
+    .sort({ completedAt: -1, shippedAt: -1, createdAt: -1 })
+    .select({ deliveryType: 1, deliveryMethod: 1 })
+    .lean();
+
+  const deliveryType = String(order?.deliveryType || "").trim().toLowerCase();
+  const deliveryMethod = String(order?.deliveryMethod || "").trim().toLowerCase();
+
+  if (deliveryType === "delivery" && deliveryMethod === "courier") {
+    return "courier";
+  }
+  return "pickup";
+}
+
+export function pickSleepingCreativeMessage(automation, channel) {
+  if (channel === "courier") {
+    return normalizeMessage(
+      automation?.messageCourier || automation?.message || {}
+    );
+  }
+  return normalizeMessage(
+    automation?.messagePickup || automation?.message || {}
+  );
 }
 
 async function countCompletedPurchases(telegramId) {
@@ -241,8 +435,22 @@ async function sendAutomationNow({
   const key = String(trigger || "").trim();
   const subject = String(subjectId || "");
   const identity = sendKey(key, telegramId, subject);
+
+  let resolvedOverride = messageOverride;
+  let sleepingCreativeChannel = "";
+  if (
+    !resolvedOverride &&
+    key === PUSH_AUTOMATION_TRIGGERS.CUSTOMER_SLEEPING
+  ) {
+    sleepingCreativeChannel = await resolveSleepingCreativeChannel(telegramId);
+    resolvedOverride = pickSleepingCreativeMessage(
+      automation,
+      sleepingCreativeChannel
+    );
+  }
+
   const message = normalizeMessage(
-    messageOverride || automation?.message || {}
+    resolvedOverride || automation?.message || {}
   );
   if (
     !message.title &&
@@ -389,6 +597,9 @@ async function sendAutomationNow({
         status: "sent",
         campaignId: String(campaign._id),
         sentAt: new Date(),
+        ...(sleepingCreativeChannel
+          ? { creativeChannel: sleepingCreativeChannel }
+          : {}),
       },
     });
 

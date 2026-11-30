@@ -972,6 +972,157 @@ body {
 
 }
 
+/* ===== New Year card frost + asset overlays (static) ===== */
+.App--ny .productCard,
+.productCard--ny {
+  border-color: rgba(210, 225, 255, 0.72);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.22),
+    0 0 0 1px rgba(180, 210, 255, 0.12);
+}
+
+.App--ny .productCard::before,
+.productCard--ny::before {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 28%;
+  z-index: 4;
+  pointer-events: none;
+  background: linear-gradient(
+    180deg,
+    rgba(230, 240, 255, 0.22) 0%,
+    rgba(200, 220, 255, 0.08) 42%,
+    transparent 100%
+  );
+}
+
+.nyCardFlake,
+.nyCardSock,
+.nyCardSticker {
+  position: absolute;
+  /* Below title/price (z5) and action buttons (z6) */
+  z-index: 3;
+  pointer-events: none;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.35));
+}
+
+/* Stickers sit only on the duck/image zone — not over title, price, or CTA */
+.nyCardSticker {
+  top: auto;
+  left: auto;
+  right: 6px;
+  bottom: 58px;
+  width: 34px;
+  height: auto;
+  opacity: 0.9;
+  transform: rotate(8deg);
+}
+
+.nyCardSticker--0 {
+  right: 8px;
+  bottom: 62px;
+  width: 36px;
+  transform: rotate(10deg);
+}
+
+.nyCardSticker--1 {
+  right: 10px;
+  bottom: 78px;
+  width: 30px;
+  transform: rotate(-12deg);
+}
+
+.nyCardSticker--2 {
+  right: auto;
+  left: 8px;
+  bottom: 72px;
+  width: 32px;
+  transform: rotate(14deg);
+}
+
+.nyCardSticker--3 {
+  right: 14px;
+  bottom: 92px;
+  width: 28px;
+  transform: rotate(-8deg);
+}
+
+.nyCardSticker--4 {
+  right: auto;
+  left: 10px;
+  bottom: 88px;
+  width: 30px;
+  transform: rotate(-6deg);
+}
+
+.nyCardSticker--5 {
+  right: 4px;
+  bottom: 54px;
+  width: 38px;
+  transform: rotate(12deg);
+}
+
+.nyCardFlake {
+  top: 6px;
+  right: 8px;
+  width: 34px;
+  height: 34px;
+  opacity: 0.92;
+}
+
+.nyCardFlake--2 {
+  top: auto;
+  bottom: 52px;
+  right: 10px;
+  width: 28px;
+  height: 28px;
+  transform: rotate(-12deg);
+}
+
+.nyCardFlake--3 {
+  top: 48px;
+  right: auto;
+  left: 8px;
+  width: 30px;
+  height: 30px;
+  transform: rotate(18deg);
+}
+
+.nyCardFlake--4 {
+  top: auto;
+  bottom: 58px;
+  right: auto;
+  left: 10px;
+  width: 24px;
+  height: 24px;
+}
+
+.nyCardSock {
+  top: auto;
+  bottom: -4px;
+  right: -2px;
+  width: 52px;
+  height: auto;
+  opacity: 0.95;
+  transform: rotate(8deg);
+}
+
+.logoWrap--ny {
+  position: relative;
+}
+
+.logo.logo--ny {
+  width: auto;
+  height: 42px;
+  max-width: 150px;
+  object-fit: contain;
+  object-position: left center;
+}
+
 .productTop {
   position: absolute;
   top: 14px;
@@ -2188,6 +2339,170 @@ body {
   animation: dropdownIn 180ms ease-out;
 }
 
+.flavorFilterBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 6px;
+}
+
+.flavorFilterHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 0 4px;
+}
+
+.flavorFilterTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: Unbounded-Regular;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.82);
+  text-transform: uppercase;
+  letter-spacing: 0.04em;
+}
+
+.flavorFilterIcon {
+  width: 14px;
+  height: 14px;
+  opacity: 0.85;
+}
+
+.flavorFilterReset {
+  border: none;
+  background: transparent;
+  color: rgba(182, 158, 255, 0.95);
+  font-family: Unbounded-Regular;
+  font-size: 11px;
+  padding: 0;
+  cursor: pointer;
+}
+
+.flavorFilterChips {
+  display: flex;
+  flex-wrap: nowrap;
+  gap: 8px;
+  overflow-x: auto;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 0 2px 2px;
+}
+
+.flavorFilterChips::-webkit-scrollbar {
+  display: none;
+}
+
+.flavorFilterChip {
+  flex: 0 0 auto;
+  border: none;
+  border-radius: 999px;
+  padding: 8px 14px;
+  background: rgba(217, 217, 217, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+  font-family: Unbounded-Regular;
+  font-size: 12px;
+  line-height: 1;
+  white-space: nowrap;
+  cursor: pointer;
+  transition: background 0.2s ease, color 0.2s ease;
+}
+
+.flavorFilterChip.active {
+  background: rgba(182, 158, 255, 0.42);
+  color: #fff;
+  box-shadow: inset 0 0 0 1px rgba(182, 158, 255, 0.55);
+}
+
+.cartridgeHintBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 2px 2px 6px;
+}
+
+.cartridgeHintToggle {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+  border: none;
+  background: transparent;
+  padding: 4px 4px;
+  text-align: left;
+  cursor: pointer;
+  color: rgba(255, 255, 255, 0.9);
+}
+
+.cartridgeHintQuestionMark {
+  flex-shrink: 0;
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: rgba(182, 158, 255, 0.28);
+  border: 1px solid rgba(182, 158, 255, 0.55);
+  color: #fff;
+  font-family: Unbounded-Medium;
+  font-size: 11px;
+  line-height: 1;
+}
+
+.cartridgeHintQuestion {
+  flex: 1;
+  font-family: Unbounded-Regular;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.92);
+}
+
+.cartridgeHintCaret {
+  flex-shrink: 0;
+  width: 8px;
+  height: 8px;
+  border-right: 1.5px solid rgba(255, 255, 255, 0.7);
+  border-bottom: 1.5px solid rgba(255, 255, 255, 0.7);
+  transform: rotate(45deg);
+  transition: transform 0.18s ease;
+  margin-right: 4px;
+}
+
+.cartridgeHintCaret.up {
+  transform: rotate(-135deg);
+  margin-top: 4px;
+}
+
+.cartridgeHintBody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 8px 10px 10px;
+  border-radius: 12px;
+  background: rgba(0, 0, 0, 0.28);
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  text-align: left;
+  animation: dropdownIn 180ms ease-out;
+}
+
+.cartridgeHintBody p {
+  margin: 0;
+  font-family: Unbounded-Regular;
+  font-size: 11px;
+  line-height: 1.5;
+  color: rgba(230, 230, 240, 0.9);
+}
+
+.cartridgeHintBody b {
+  font-family: Unbounded-Medium;
+  font-weight: 500;
+  color: #fff;
+  white-space: nowrap;
+}
+
 @keyframes dropdownIn {
   from {
     opacity: 0;
@@ -2587,6 +2902,77 @@ body {
 
   padding: 20px 14px 20px;
   /* overflow-y: auto; */
+}
+
+.sideMenu--ny .sideMenuInner {
+  padding-top: 12px;
+}
+
+.sideMenuNyDecor {
+  position: relative;
+  flex-shrink: 0;
+  width: calc(100% + 28px);
+  margin: -8px -14px 10px;
+  height: 72px;
+  pointer-events: none;
+  overflow: visible;
+}
+
+.sideMenuNyDrift {
+  position: absolute;
+  left: -4%;
+  right: -4%;
+  top: -6px;
+  width: 108%;
+  height: auto;
+  object-fit: contain;
+  object-position: top center;
+  opacity: 0.95;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+.sideMenuNyFlake {
+  position: absolute;
+  width: 28px;
+  height: auto;
+  opacity: 0.85;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.3));
+}
+
+.sideMenuNyFlake--l {
+  left: 10px;
+  top: 34px;
+  width: 24px;
+  transform: rotate(-16deg);
+}
+
+.sideMenuNyFlake--r {
+  right: 14px;
+  top: 28px;
+  width: 22px;
+  transform: rotate(12deg);
+}
+
+.sideMenu--ny .sideMenuScroll {
+  position: relative;
+  z-index: 1;
+}
+
+.sideMenu--ny .sideMenuBottom {
+  position: relative;
+}
+
+.sideMenuNySock {
+  position: absolute;
+  right: -6px;
+  bottom: 8px;
+  width: 56px;
+  height: auto;
+  opacity: 0.92;
+  transform: rotate(10deg);
+  pointer-events: none;
+  filter: drop-shadow(0 4px 8px rgba(0, 0, 0, 0.4));
+  z-index: 3;
 }
 
 .sideMenuScroll {
@@ -4998,4 +5384,83 @@ html {
   width: auto;
   min-width: 0;
   margin-bottom: 0;
+}
+/* ===== New Year snowfall (global, GPU-friendly) ===== */
+.nySnowLayer {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  overflow: hidden;
+  pointer-events: none;
+}
+
+.nySnowFlake {
+  position: absolute;
+  top: -12px;
+  border-radius: 50%;
+  background: rgba(255, 255, 255, 0.92);
+  box-shadow: 0 0 4px rgba(210, 225, 255, 0.35);
+  will-change: transform;
+  animation-name: nySnowFall;
+  animation-duration: var(--ny-duration, 14s);
+  animation-delay: var(--ny-delay, 0s);
+  animation-timing-function: linear;
+  animation-iteration-count: infinite;
+}
+
+.nySnowLayer.is-paused .nySnowFlake {
+  animation-play-state: paused;
+}
+
+@keyframes nySnowFall {
+  0% {
+    transform: translate3d(0, -4vh, 0);
+  }
+  100% {
+    transform: translate3d(var(--ny-drift, 12px), 110vh, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .nySnowLayer {
+    display: none;
+  }
+}
+
+.nyCornerSock {
+  position: fixed;
+  right: -6px;
+  bottom: calc(72px + env(safe-area-inset-bottom, 0px));
+  width: 72px;
+  height: auto;
+  z-index: 900;
+  pointer-events: none;
+  transform: rotate(12deg);
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.4));
+  opacity: 0.95;
+}
+
+.nyCornerFlake {
+  position: fixed;
+  z-index: 900;
+  pointer-events: none;
+  width: 40px;
+  height: auto;
+  opacity: 0.75;
+  filter: drop-shadow(0 2px 6px rgba(0, 0, 0, 0.25));
+}
+
+.nyCornerFlake--a {
+  top: 78px;
+  right: 14px;
+  width: 36px;
+  transform: rotate(15deg);
+}
+
+.nyCornerFlake--b {
+  top: 120px;
+  left: 10px;
+  width: 28px;
+  transform: rotate(-20deg);
+  opacity: 0.65;
 }

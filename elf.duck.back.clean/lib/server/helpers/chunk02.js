@@ -75,6 +75,10 @@ import { bot, userBots } from "../botRegistry.js";
 
 import * as __chunk00 from "./chunk00.js";
 import * as __chunk01 from "./chunk01.js";
+import {
+  ensureReferralGroupsArray,
+  splitLegacyReferralRewardGroups,
+} from "./chunk01.js";
 Object.assign(globalThis, { ...__chunk00, ...__chunk01 });
 
 export function getReferralDisplayName(user) {
@@ -248,6 +252,15 @@ export async function buildReferralStatusForUser(ownerUser) {
       availableClaims: 0,
       groups: [],
     };
+  }
+
+  const split = splitLegacyReferralRewardGroups(ownerUser);
+  if (split && typeof ownerUser.save === "function") {
+    try {
+      await ownerUser.save();
+    } catch (e) {
+      console.error("splitLegacyReferralRewardGroups save error:", e);
+    }
   }
 
   const groups = ensureReferralGroupsArray(ownerUser);

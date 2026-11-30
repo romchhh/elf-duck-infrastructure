@@ -65,6 +65,8 @@ router.put(
         enabled: req.body?.enabled === true,
         delayMinutes: req.body?.delayMinutes,
         message: req.body?.message || {},
+        messagePickup: req.body?.messagePickup,
+        messageCourier: req.body?.messageCourier,
       });
 
       return res.json({

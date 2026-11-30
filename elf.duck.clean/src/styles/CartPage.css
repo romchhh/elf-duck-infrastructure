@@ -1877,6 +1877,217 @@ body {
   vertical-align: middle;
 }
 
+.cartSmartPanel {
+  width: 92%;
+  align-self: center;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  padding: 16px 14px 14px;
+  border-radius: 18px;
+  border: 1px solid rgba(138, 97, 255, 0.35);
+  background:
+    radial-gradient(ellipse at 50% 0%, rgba(109, 61, 255, 0.28), transparent 58%),
+    linear-gradient(145deg, rgba(22, 16, 40, 0.96), rgba(8, 8, 12, 0.98));
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+}
+
+.cartSmartPanelHead {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cartSmartPanelHeadCopy {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 4px;
+  text-align: left;
+}
+
+.cartSmartPanelTitle {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: Unbounded-Medium;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  color: rgba(255, 255, 255, 0.95);
+}
+
+.cartSmartPanelStar {
+  color: #b69eff;
+}
+
+.cartSmartPanelSub {
+  margin: 0;
+  font-family: Unbounded-Regular;
+  font-size: 10px;
+  line-height: 1.4;
+  color: rgba(185, 185, 200, 0.85);
+}
+
+.cartSmartSavePill {
+  flex-shrink: 0;
+  display: inline-flex;
+  align-items: center;
+  min-height: 26px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: rgba(82, 220, 140, 0.14);
+  border: 1px solid rgba(82, 220, 140, 0.35);
+  color: #7dffb0;
+  font-family: Unbounded-Regular;
+  font-size: 10px;
+  white-space: nowrap;
+}
+
+.cartSmartHint {
+  margin: 0;
+  font-family: Unbounded-Regular;
+  font-size: 11px;
+  line-height: 1.55;
+  color: rgba(220, 220, 230, 0.88);
+  text-align: left;
+}
+
+.cartSmartMeta {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.cartSmartQty {
+  font-family: Unbounded-Medium;
+  font-size: 18px;
+  line-height: 1;
+  color: #fff;
+}
+
+.cartSmartQty small {
+  font-family: Unbounded-Regular;
+  font-size: 11px;
+  color: rgba(180, 180, 195, 0.9);
+}
+
+.cartSmartHintInline {
+  margin: 0;
+  flex: 1;
+  font-family: Unbounded-Regular;
+  font-size: 10px;
+  line-height: 1.45;
+  color: rgba(210, 210, 225, 0.9);
+  text-align: right;
+}
+
+.cartSmartRail {
+  --smart-progress: 0%;
+  position: relative;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 28px;
+  padding: 0 10px;
+  border-radius: 999px;
+  background: linear-gradient(115deg, rgba(20, 20, 28, 0.9), rgba(48, 42, 72, 0.55));
+  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.06);
+}
+
+.cartSmartRail::before {
+  content: "";
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  background: rgba(150, 150, 165, 0.55);
+}
+
+.cartSmartRailFill {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  top: 50%;
+  height: 2px;
+  transform: translateY(-50%);
+  pointer-events: none;
+  background: linear-gradient(90deg, #b69eff, #6d3dff);
+  clip-path: inset(0 calc(100% - var(--smart-progress)) 0 0);
+  transition: clip-path 0.28s ease;
+}
+
+.cartSmartRail i {
+  position: relative;
+  z-index: 1;
+  width: 9px;
+  height: 9px;
+  border-radius: 50%;
+  background: #8b8f9c;
+  box-shadow: 0 0 4px rgba(220, 220, 230, 0.35);
+}
+
+.cartSmartRail i.is-active {
+  background: #fff;
+  box-shadow: 0 0 8px rgba(182, 158, 255, 0.65);
+}
+
+.cartSmartRail.is-max .cartSmartRailFill {
+  background: linear-gradient(90deg, #3ecf7a, #7dffb0);
+}
+
+.cartSmartStepLabels {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 4px;
+  margin-top: -2px;
+}
+
+.cartSmartStepLabels > span {
+  font-family: Unbounded-Regular;
+  font-size: 10px;
+  line-height: 1.2;
+  color: rgba(150, 150, 165, 0.9);
+  text-align: center;
+}
+
+.cartSmartStepLabels > span small {
+  font-size: 8px;
+  opacity: 0.8;
+}
+
+.cartSmartStepLabels > span.is-done {
+  color: rgba(200, 200, 215, 0.95);
+}
+
+.cartSmartStepLabels > span.is-current {
+  color: #fff;
+  font-family: Unbounded-Medium;
+}
+
+.cartSmartFoot {
+  margin: 2px 0 0;
+  font-family: Unbounded-Regular;
+  font-size: 10px;
+  line-height: 1.45;
+  color: rgba(195, 195, 210, 0.92);
+  text-align: left;
+}
+
+.cartSmartFoot b {
+  color: #b69eff;
+  font-family: Unbounded-Medium;
+  font-weight: 500;
+}
+
+.cartSmartFoot.is-max {
+  color: #7dffb0;
+  text-align: center;
+}
+
 .cartInfoSummaryPriceValue {
   font-family: Unbounded-Medium;
   font-size: 15px;

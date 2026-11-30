@@ -187,9 +187,13 @@ app.post("/orders/confirm", async (req, res) => {
     const deliveryType = cart.checkoutDeliveryType === "pickup" ? "pickup" : "delivery";
     const deliveryMethod =
       deliveryType === "delivery"
-        ? (cart.checkoutDeliveryMethod === "inpost"
-            ? "inpost"
-            : (cart.checkoutDeliveryMethod === "courier" ? "courier" : null))
+        ? cart.checkoutDeliveryMethod === "inpost"
+          ? "inpost"
+          : cart.checkoutDeliveryMethod === "dpd"
+            ? "dpd"
+            : cart.checkoutDeliveryMethod === "courier"
+              ? "courier"
+              : null
         : null;
 
     if (
@@ -266,7 +270,21 @@ app.post("/orders/confirm", async (req, res) => {
 
         : 0;
 
-    const totalZl = Number((itemsTotalZl + courierDeliveryFeeZl + inpostDeliveryFeeZl).toFixed(2));
+    const { countCartPieces, resolveDpdDeliveryFeeZl } = await import(
+      "../../lib/delivery/dpdCountries.js"
+    );
+    const dpdPackagePieces =
+      deliveryType === "delivery" && deliveryMethod === "dpd"
+        ? countCartPieces(cart.items || [])
+        : 0;
+    const dpdDeliveryFeeZl =
+      deliveryType === "delivery" && deliveryMethod === "dpd"
+        ? resolveDpdDeliveryFeeZl(dpdPackagePieces)
+        : 0;
+
+    const totalZl = Number(
+      (itemsTotalZl + courierDeliveryFeeZl + inpostDeliveryFeeZl + dpdDeliveryFeeZl).toFixed(2)
+    );
 
     const orderDeliveryFeeZl =
       deliveryType === "delivery" && deliveryMethod === "courier"
@@ -287,7 +305,10 @@ app.post("/orders/confirm", async (req, res) => {
         { key: { $in: ["delivery", "delivery,"] } },
         { title: 1, address: 1, key: 1, scheduleByDate: 1 }
       ).lean();
-    } else if (deliveryType === "delivery" && deliveryMethod === "inpost") {
+    } else if (
+      deliveryType === "delivery" &&
+      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
+    ) {
       schedulePoint = await PickupPoint.findOne(
         { key: { $in: ["delivery-2", "delivery-2,"] } },
         { title: 1, address: 1, key: 1, scheduleByDate: 1 }
@@ -306,53 +327,7 @@ app.post("/orders/confirm", async (req, res) => {
 
       const isPickupOrder = deliveryType === "pickup";
 
-        if (isPickupOrder) {
-          const selectedArrivalTime = String(cart?.arrivalTime || "").trim();
-
-          if (!selectedArrivalTime) {
-            return res.status(400).json({
-              ok: false,
-              field: "arrivalTime",
-              error: "Для самовывоза нужно выбрать время прибытия.",
-            });
-          }
-
-          const selectedArrivalMinutes = timeToMinutes(selectedArrivalTime);
-          const periods = Array.isArray(openState?.periods) ? openState.periods : [];
-          const scheduleOpenFromMinutes = periods.length
-            ? timeToMinutes(periods[0].openFrom)
-            : openState?.openFrom
-            ? timeToMinutes(openState.openFrom)
-            : 0;
-          const scheduleOpenToMinutes = periods.length
-            ? timeToMinutes(periods[periods.length - 1].openTo)
-            : openState?.openTo
-            ? timeToMinutes(openState.openTo)
-            : 24 * 60;
-
-          // До відкриття зміни earliest = openFrom; під час зміни — не раніше now+10
-          const minArrivalMinutes = Math.max(
-            getWarsawNowMinutes() + 10,
-            scheduleOpenFromMinutes
-          );
-
-          if (selectedArrivalMinutes < minArrivalMinutes) {
-            return res.status(400).json({
-              ok: false,
-              field: "arrivalTime",
-              error: `Выберите время прибытия не раньше ${minutesToTime(minArrivalMinutes)}.`,
-              minArrivalTime: minutesToTime(minArrivalMinutes),
-            });
-          }
-
-          if (selectedArrivalMinutes > scheduleOpenToMinutes) {
-            return res.status(400).json({
-              ok: false,
-              field: "arrivalTime",
-              error: `Выберите время прибытия не позже ${minutesToTime(scheduleOpenToMinutes)}.`,
-            });
-          }
-        }
+        // Самовивіз: час прибуття клієнт обирає ПІСЛЯ оплати (confirm-pickup-arrival).
 
       // Замовлення на сьогодні: можна до відкриття і під час зміни; після openTo — ні.
       // «На завтра» немає — після 00:00 Warsaw з’являється новий день.
@@ -425,6 +400,7 @@ app.post("/orders/confirm", async (req, res) => {
       }
     } else {
       if (deliveryMethod === "inpost") methodLabel = "Доставка — InPost";
+      else if (deliveryMethod === "dpd") methodLabel = "Доставка — DPD";
       else if (deliveryMethod === "courier") methodLabel = "Доставка — Курьер";
       else methodLabel = "Доставка";
     }
@@ -873,13 +849,16 @@ app.post("/orders/confirm", async (req, res) => {
         })),
       });
 
+    const orderArrivalTime =
+      deliveryType === "pickup" ? null : cart.arrivalTime ?? null;
+
     const currentOrderFingerprint = buildOrderFingerprint({
       telegramId,
       totalZl: Number(totalZl.toFixed(2)),
       deliveryType,
       deliveryMethod,
       pickupPointId,
-      arrivalTime: cart.arrivalTime ?? null,
+      arrivalTime: orderArrivalTime,
       deliveryTimeWindow: cart.deliveryTimeWindow ?? null,
       courierAddress: cart.courierAddress ?? null,
       inpostData: cart.inpostData ?? {},
@@ -953,9 +932,17 @@ app.post("/orders/confirm", async (req, res) => {
 
       deliveryType,
       deliveryMethod,
+      deliveryCountry:
+        deliveryType === "delivery"
+          ? String(cart.deliveryCountry || cart?.inpostData?.country || "").trim().toUpperCase()
+          : "",
+      inpostService:
+        deliveryType === "delivery" && deliveryMethod === "inpost"
+          ? String(cart.inpostService || "locker").trim().toLowerCase()
+          : null,
       pickupPointId,
 
-      arrivalTime: cart.arrivalTime ?? null,
+      arrivalTime: orderArrivalTime,
       deliveryTimeWindow: cart.deliveryTimeWindow ?? null,
       comment: String(
 
@@ -997,6 +984,16 @@ app.post("/orders/confirm", async (req, res) => {
       inpostPackageUnits:
         deliveryType === "delivery" && deliveryMethod === "inpost"
           ? Number(confirmedInpostPricing.packageUnits || 0)
+          : 0,
+
+      dpdDeliveryFeeZl:
+        deliveryType === "delivery" && deliveryMethod === "dpd"
+          ? Number(dpdDeliveryFeeZl || 0)
+          : 0,
+
+      dpdPackagePieces:
+        deliveryType === "delivery" && deliveryMethod === "dpd"
+          ? Number(dpdPackagePieces || 0)
           : 0,
 
       items: orderItems,
@@ -1904,8 +1901,10 @@ app.post("/orders/:id/payment-check", async (req, res) => {
     // Вже обрали оплату — не створюємо другий «прохід» і не дублюємо картку менеджеру.
     if (["checking", "awaiting", "paid"].includes(priorPaymentStatus)) {
       stopPaymentReminder(order._id);
+      const awaitingArrival = Boolean(order?.payment?.awaitingArrivalConfirm);
       if (
         ["checking", "awaiting"].includes(priorPaymentStatus) &&
+        !awaitingArrival &&
         !(Number.isFinite(priorManagerMessageId) && priorManagerMessageId > 0)
       ) {
         try {
@@ -1931,6 +1930,8 @@ app.post("/orders/:id/payment-check", async (req, res) => {
         ok: true,
         order: order.toObject ? order.toObject() : order,
         alreadySubmitted: true,
+        needsArrivalConfirm:
+          awaitingArrival && !String(order?.arrivalTime || "").trim(),
       });
     }
 
@@ -2075,6 +2076,11 @@ app.post("/orders/:id/payment-check", async (req, res) => {
     const isCashPaymentSubmit =
       String(resolvedPaymentMethod || "").trim().toLowerCase() === "cash";
 
+    const isPickupForArrival =
+      String(order?.deliveryType || "").trim().toLowerCase() === "pickup";
+    const needsArrivalConfirm =
+      isPickupForArrival && !String(order?.arrivalTime || "").trim();
+
     order.payment = {
       ...prevPayment,
       status: isCashPaymentSubmit ? "awaiting" : "checking",
@@ -2097,6 +2103,7 @@ app.post("/orders/:id/payment-check", async (req, res) => {
       managerDisplayRate,
       checkedAt: new Date(),
       checkedByTelegramId: "",
+      awaitingArrivalConfirm: Boolean(needsArrivalConfirm),
     };
 
     try {
@@ -2115,17 +2122,11 @@ app.post("/orders/:id/payment-check", async (req, res) => {
 
     stopPaymentReminder(order._id);
 
-    await sendOrderCreatedNotification(
-
-      order,
-
-      {
-
+    if (!needsArrivalConfirm) {
+      await sendOrderCreatedNotification(order, {
         skipClientNotification: true,
-
-      }
-
-    );
+      });
+    }
 
     try {
       await clearClientPaymentPromptButtons(order);
@@ -2136,7 +2137,10 @@ app.post("/orders/:id/payment-check", async (req, res) => {
       );
     }
 
-    if (String(resolvedPaymentMethod || "").trim().toLowerCase() === "blik") {
+    if (
+      !needsArrivalConfirm &&
+      String(resolvedPaymentMethod || "").trim().toLowerCase() === "blik"
+    ) {
       try {
         await sendClientBlikPaymentInstructions(order);
       } catch (blikNotifyErr) {
@@ -2144,9 +2148,127 @@ app.post("/orders/:id/payment-check", async (req, res) => {
       }
     }
 
-    return res.json({ ok: true, order });
+    return res.json({
+      ok: true,
+      order,
+      needsArrivalConfirm,
+    });
   } catch (e) {
     console.error("POST /orders/:id/payment-check error:", e);
+    return res.status(500).json({ ok: false, error: "Server error" });
+  }
+});
+
+/**
+ * Самовивіз: після вибору оплати клієнт підтверджує час прибуття.
+ * Тут же перевіряємо буфер 10 хв і надсилаємо картку менеджеру.
+ */
+app.post("/orders/:id/confirm-pickup-arrival", async (req, res) => {
+  try {
+    const telegramId = requireTrustedTelegramId(req, res);
+    if (!telegramId) return;
+
+    const { id } = req.params;
+    const order = await Order.findOne({ _id: id, userTelegramId: telegramId });
+    if (!order) {
+      return res.status(404).json({ ok: false, error: "Order not found" });
+    }
+    if (await refundAndRejectClosedOrder(order, res)) return;
+
+    if (String(order.deliveryType || "").trim().toLowerCase() !== "pickup") {
+      return res.status(400).json({ ok: false, error: "NOT_PICKUP_ORDER" });
+    }
+
+    const paymentStatus = String(order?.payment?.status || "").trim().toLowerCase();
+    if (!["checking", "awaiting"].includes(paymentStatus)) {
+      return res.status(400).json({
+        ok: false,
+        error: "PAYMENT_NOT_SUBMITTED",
+      });
+    }
+
+    const selectedArrivalTime = String(req.body?.arrivalTime || "").trim();
+    if (!/^\d{2}:\d{2}$/.test(selectedArrivalTime)) {
+      return res.status(400).json({
+        ok: false,
+        field: "arrivalTime",
+        error: "Укажите время прибытия.",
+      });
+    }
+
+    const point = await resolveOrderPaymentPoint(order);
+    const openState = getPointOpenStateNow(point);
+    const periods = Array.isArray(openState?.periods) ? openState.periods : [];
+    const scheduleOpenFromMinutes = periods.length
+      ? timeToMinutes(periods[0].openFrom)
+      : openState?.openFrom
+        ? timeToMinutes(openState.openFrom)
+        : 0;
+    const scheduleOpenToMinutes = periods.length
+      ? timeToMinutes(periods[periods.length - 1].openTo)
+      : openState?.openTo
+        ? timeToMinutes(openState.openTo)
+        : 24 * 60;
+
+    const selectedArrivalMinutes = timeToMinutes(selectedArrivalTime);
+    const minArrivalMinutes = Math.max(
+      getWarsawNowMinutes() + 10,
+      scheduleOpenFromMinutes
+    );
+    const suggestedArrivalTime = minutesToTime(minArrivalMinutes);
+
+    if (selectedArrivalMinutes < minArrivalMinutes) {
+      return res.status(400).json({
+        ok: false,
+        field: "arrivalTime",
+        error: `До выбранного времени меньше 10 минут. Ближайшее доступное: ${suggestedArrivalTime}.`,
+        minArrivalTime: suggestedArrivalTime,
+        suggestedArrivalTime,
+      });
+    }
+
+    if (selectedArrivalMinutes > scheduleOpenToMinutes) {
+      return res.status(400).json({
+        ok: false,
+        field: "arrivalTime",
+        error: `Выберите время прибытия не позже ${minutesToTime(scheduleOpenToMinutes)}.`,
+        maxArrivalTime: minutesToTime(scheduleOpenToMinutes),
+      });
+    }
+
+    const priorManagerMessageId = Number(
+      String(order?.payment?.managerMessageId || "").trim()
+    );
+    order.arrivalTime = selectedArrivalTime;
+    order.payment = {
+      ...(order.payment?.toObject ? order.payment.toObject() : order.payment || {}),
+      awaitingArrivalConfirm: false,
+    };
+    await order.save();
+
+    if (!(Number.isFinite(priorManagerMessageId) && priorManagerMessageId > 0)) {
+      await sendOrderCreatedNotification(order, {
+        skipClientNotification: true,
+      });
+    }
+
+    if (String(order?.payment?.method || "").trim().toLowerCase() === "blik") {
+      try {
+        await sendClientBlikPaymentInstructions(order);
+      } catch (blikNotifyErr) {
+        console.error(
+          "confirm-pickup-arrival sendClientBlikPaymentInstructions error:",
+          blikNotifyErr
+        );
+      }
+    }
+
+    return res.json({
+      ok: true,
+      order: order.toObject ? order.toObject() : order,
+    });
+  } catch (e) {
+    console.error("POST /orders/:id/confirm-pickup-arrival error:", e);
     return res.status(500).json({ ok: false, error: "Server error" });
   }
 });

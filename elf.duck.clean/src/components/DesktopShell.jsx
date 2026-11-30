@@ -3,7 +3,7 @@ import { useLocation, useNavigate } from "react-router-dom";
 import { useUser } from "../UserContext";
 import { getCurrentLanguage } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
-import logo from "../assets/logo3.webp";
+import BrandLogo from "./BrandLogo.jsx";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
 import savedDuckIMG from "../assets/savedDuckIMG.webp";
@@ -47,7 +47,7 @@ export default function DesktopShell({ children }) {
             navigate("/");
           }}
         >
-          <img src={logo} alt="ELF DUCK" className="desktopSidebarLogo" />
+          <BrandLogo className="desktopSidebarLogo" alt="ELF DUCK" />
           <span className="desktopSidebarBrandText">ELF DUCK</span>
         </button>
 

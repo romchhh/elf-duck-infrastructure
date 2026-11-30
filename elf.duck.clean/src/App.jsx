@@ -5,6 +5,7 @@ import CartPage from "./pages/CartPage";
 import OrdersPage from "./pages/OrdersPage";
 import DesktopShell from "./components/DesktopShell.jsx";
 import GiveawayJoinModal from "./components/GiveawayJoinModal.jsx";
+import NewYearDecorRoot from "./components/NewYearDecorRoot.jsx";
 import { subscribeDesktopLayout } from "./utils/desktopLayout.js";
 
 const ReferralPage = React.lazy(() => import("./pages/ReferralPage"));
@@ -75,6 +76,7 @@ const App = () => {
 
   return (
     <DesktopShell>
+      <NewYearDecorRoot />
       <GiveawayJoinModal />
       <Suspense fallback={<RouteFallback />}>
         <Routes>

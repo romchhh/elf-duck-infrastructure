@@ -179,6 +179,7 @@ function getOrderDeliveryFeeZlForStats(order) {
   if (deliveryType !== "delivery") return 0;
   if (deliveryMethod === "courier") return Number(order?.deliveryFeeZl || 0);
   if (deliveryMethod === "inpost") return Number(order?.inpostDeliveryFeeZl || 0);
+  if (deliveryMethod === "dpd") return Number(order?.dpdDeliveryFeeZl || 0);
   return 0;
 }
 
@@ -1380,7 +1381,9 @@ export async function resolveOrderPaymentPoint(order) {
   }
 
   if (order.deliveryType === "delivery") {
-    const deliveryKey = order.deliveryMethod === "inpost" ? "delivery-2" : "delivery";
+    const method = String(order.deliveryMethod || "").trim().toLowerCase();
+    const deliveryKey =
+      method === "inpost" || method === "dpd" ? "delivery-2" : "delivery";
     return await PickupPoint.findOne({
       key: { $in: [deliveryKey, `${deliveryKey},`] }
     }).lean();

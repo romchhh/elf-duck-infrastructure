@@ -1842,11 +1842,11 @@ const sendResult = await sendViaUserShopBot(telegramId, (clientBot) => {
 
           .toLowerCase() === "delivery" &&
 
-        String(order?.deliveryMethod || "")
-
-          .trim()
-
-          .toLowerCase() === "inpost";
+        ["inpost", "dpd"].includes(
+          String(order?.deliveryMethod || "")
+            .trim()
+            .toLowerCase()
+        );
 
       const isCashPayment =
         String(order?.payment?.method || "")
@@ -1929,47 +1929,7 @@ const sendResult = await sendViaUserShopBot(telegramId, (clientBot) => {
               "accepted"
             );
           } else if (isInpostOrder) {
-            const inpostLang = await getClientAppLanguage(
-              freshPaidOrder?.userTelegramId
-            );
-            const inpostPaidText = buildInpostPaymentConfirmedClientMessage({
-              lang: inpostLang,
-              orderNo: freshPaidOrder?.orderNo || "—",
-            });
-
-            const inpostPaidExtra = {
-              parse_mode: "HTML",
-              disable_web_page_preview: true,
-              reply_markup: {
-                inline_keyboard: [
-                  [
-                    {
-                      text: contactManagerButtonText(inpostLang),
-                      url: "https://t.me/elfduck_inpost",
-                    },
-                  ],
-                ],
-              },
-            };
-
-            const preferredBotIndex = Number(
-              freshPaidOrder?.shopBotIndex
-            );
-
-            await sendViaUserShopBot(
-              freshPaidOrder?.userTelegramId,
-              (clientBot) =>
-                clientBot.telegram.sendMessage(
-                  String(freshPaidOrder?.userTelegramId || ""),
-                  inpostPaidText,
-                  inpostPaidExtra
-                ),
-              {
-                preferredBotIndex: Number.isFinite(preferredBotIndex)
-                  ? preferredBotIndex
-                  : undefined,
-              }
-            );
+            await notifyClientAboutInpostPaymentConfirmed(freshPaidOrder);
           } else {
             await notifyPickupClientAfterManagerPaymentStatus(
               freshPaidOrder,
@@ -1993,41 +1953,39 @@ const sendResult = await sendViaUserShopBot(telegramId, (clientBot) => {
           order?.deliveryType || ""
         ) === "delivery" &&
 
-        String(
-          order?.deliveryMethod || ""
-        ) === "inpost"
+        ["inpost", "dpd"].includes(
+          String(order?.deliveryMethod || "").trim().toLowerCase()
+        )
 
       ) {
         try {
           const managerChatId = String(order?.payment?.managerMessageChatId || "").trim();
           const managerMessageId = Number(order?.payment?.managerMessageId || 0);
           const orderNo = escapeHtml(order?.orderNo || "—");
-          const isInpost = String(order?.deliveryMethod || "").trim() === "inpost";
+          const shipMethod = String(order?.deliveryMethod || "").trim().toLowerCase();
+          const isShipment = shipMethod === "inpost" || shipMethod === "dpd";
 
-          const deliveryTitle = isInpost
+          const deliveryTitle = isShipment
             ? `📦 <b>ЗАКАЗ ГОТОВ К ОТПРАВКЕ</b>`
             : `🚚 <b>ЗАКАЗ ГОТОВ К ДОСТАВКЕ</b>`;
 
-          // const courierUsernameRaw = String(order?.courierUsername || order?.courier?.username || "").trim();
-          // const courierUsername = courierUsernameRaw
-          //   ? (courierUsernameRaw.startsWith("@") ? courierUsernameRaw : `@${courierUsernameRaw}`)
-          //   : "—";
-
-          const deliveryText = isInpost
-            ? `Когда вы отправите с помощью пачкомата этот заказ (<b>#${orderNo}</b>) нажмите кнопку <b>ЗАКАЗ ОТПРАВЛЕН</b>, чтобы клиент был уведомлен.`
+          const deliveryText = isShipment
+            ? `Когда вы отправите этот заказ (<b>#${orderNo}</b>) нажмите кнопку <b>ЗАКАЗ ОТПРАВЛЕН</b>, чтобы клиент был уведомлен. Дальше введите только трекинг-номер.`
             : `Когда вы прибудете на адрес по заказу <b>#${orderNo}</b>, нажмите кнопку <b>ЗАКАЗ ДОСТАВЛЕН</b>, чтобы клиент был уведомлен.`;
 
-          const deliveryButton = isInpost
+          const deliveryButton = isShipment
             ? { text: "📦 ЗАКАЗ ОТПРАВЛЕН", callback_data: `mgr_order_shipped:${order._id}` }
             : { text: "🚚 ЗАКАЗ ДОСТАВЛЕН", callback_data: `mgr_order_delivered:${order._id}` };
 
-          const deliveryDetails = [];
-          if (!isInpost && order?.courierAddress) deliveryDetails.push(`📍 <b>Адрес:</b> ${escapeHtml(order.courierAddress)}`);
-          if (!isInpost && order?.courierContactPhone) deliveryDetails.push(`📞 <b>Телефон:</b> ${escapeHtml(order.courierContactPhone)}`);
-          if (!isInpost && order?.deliveryTimeWindow) deliveryDetails.push(`🕒 <b>Время:</b> ${escapeHtml(order.deliveryTimeWindow)}`);
-          if (isInpost && order?.inpostData?.lockerAddress) deliveryDetails.push(`📦 <b>Пачкомат:</b> ${escapeHtml(order.inpostData.lockerAddress)}`);
-          if (isInpost && order?.inpostData?.fullName) deliveryDetails.push(`👤 <b>Получатель:</b> ${escapeHtml(order.inpostData.fullName)}`);
-          if (order.comment) deliveryDetails.push(`💬 <b>Комментарий:</b> ${escapeHtml(order.comment)}`);
+          const { buildDeliveryDetailLines } = await import(
+            "../delivery/formatDeliveryLines.js"
+          );
+          const deliveryDetails = buildDeliveryDetailLines(order);
+          if (order.comment) {
+            deliveryDetails.push(
+              `💬 <b>Комментарий:</b> ${escapeHtml(order.comment)}`
+            );
+          }
 
           if (managerChatId && managerMessageId) {
             const sent = await ctx.telegram.sendMessage(
@@ -2189,10 +2147,10 @@ const sendResult = await sendViaUserShopBot(telegramId, (clientBot) => {
 
       if (
         deliveryType !== "delivery" ||
-        deliveryMethod !== "inpost"
+        !["inpost", "dpd"].includes(deliveryMethod)
       ) {
         await ctx.answerCbQuery(
-          "Этот заказ не относится к InPost"
+          "Этот заказ не относится к отправке InPost/DPD"
         );
         return;
       }
@@ -2289,11 +2247,16 @@ const sendResult = await sendViaUserShopBot(telegramId, (clientBot) => {
 
       await ctx.answerCbQuery();
 
+      const shipCarrier =
+        String(order?.deliveryMethod || "").trim().toLowerCase() === "dpd"
+          ? "DPD"
+          : "InPost";
+
       const promptMessage = await ctx.reply(
 
         [
 
-          "📦 <b>Введите трекинг-номер InPost</b>",
+          `📦 <b>Введите трекинг-номер ${shipCarrier}</b>`,
 
           "",
 
@@ -2981,7 +2944,8 @@ if (
         );
 
         const trackingUrl =
-          getInpostTrackingUrl(
+          getShipmentTrackingUrl(
+            order,
             trackingNumber
           );
 
@@ -3752,7 +3716,13 @@ return instructionMessage;
     );
   }
 
-  launchUserBotPolling();
+  if (String(process.env.TELEGRAM_BOT_POLLING || "").trim() === "0") {
+    console.warn(
+      "[bot] polling skipped (TELEGRAM_BOT_POLLING=0) — callbacks stay on the server that owns these bots"
+    );
+  } else {
+    launchUserBotPolling();
+  }
 
   const stopAllUserBots = (signal) => {
     for (const activeBot of userBots) {

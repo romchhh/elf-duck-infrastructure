@@ -112,6 +112,20 @@ export function getInpostTrackingUrl(trackingNumber) {
   )}`;
 }
 
+export function getShipmentTrackingUrl(order, trackingNumber) {
+  const method = String(order?.deliveryMethod || "")
+    .trim()
+    .toLowerCase();
+  const track = normalizeInpostTrackingNumber(trackingNumber);
+  if (!track) return "";
+  if (method === "dpd") {
+    return `https://tracktrace.dpd.com.pl/parcelDetails?typ=1&p1=${encodeURIComponent(
+      track
+    )}`;
+  }
+  return getInpostTrackingUrl(track);
+}
+
 export async function notifyClientAboutInpostPaymentConfirmed(
   order
 ) {
@@ -136,7 +150,7 @@ export async function notifyClientAboutInpostPaymentConfirmed(
    */
   if (
     deliveryType !== "delivery" ||
-    deliveryMethod !== "inpost"
+    !["inpost", "dpd"].includes(deliveryMethod)
   ) {
     return false;
   }
@@ -159,10 +173,14 @@ export async function notifyClientAboutInpostPaymentConfirmed(
     return false;
   }
 
+  const { buildDeliveryDetailsClientText } = await import(
+    "../../delivery/formatDeliveryLines.js"
+  );
   const clientLang = await getClientAppLanguage(clientTelegramId);
   const text = buildInpostPaymentConfirmedClientMessage({
     lang: clientLang,
     orderNo: order?.orderNo || "—",
+    deliveryDetailsHtml: buildDeliveryDetailsClientText(order, clientLang),
   });
 
   await sendClientTelegramMessage(
@@ -211,7 +229,7 @@ export async function notifyClientAboutInpostShipment(order) {
 
   if (
     deliveryType !== "delivery" ||
-    deliveryMethod !== "inpost"
+    !["inpost", "dpd"].includes(deliveryMethod)
   ) {
     return false;
   }
@@ -229,22 +247,14 @@ export async function notifyClientAboutInpostShipment(order) {
     return false;
   }
 
-  const trackingUrl =
-    getInpostTrackingUrl(trackingNumber);
-
-  const lockerAddress = String(
-    order?.inpostData?.lockerAddress ||
-      order?.inpostLockerAddress ||
-      order?.deliveryAddress ||
-      ""
-  ).trim();
+  const trackingUrl = getShipmentTrackingUrl(order, trackingNumber);
 
   const clientLang = await getClientAppLanguage(clientTelegramId);
   const text = buildInpostShippedClientMessage({
     lang: clientLang,
     orderNo: order?.orderNo || "—",
     trackingNumber,
-    lockerAddress,
+    carrier: deliveryMethod,
   });
 
   await sendClientTelegramMessage(
@@ -293,10 +303,10 @@ export async function completeInpostShipment(
 
   if (
     deliveryType !== "delivery" ||
-    deliveryMethod !== "inpost"
+    !["inpost", "dpd"].includes(deliveryMethod)
   ) {
     throw new Error(
-      "ORDER_IS_NOT_INPOST"
+      "ORDER_IS_NOT_SHIPMENT"
     );
   }
 

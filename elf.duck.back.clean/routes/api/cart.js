@@ -182,7 +182,9 @@ app.put("/cart", async (req, res) => {
         : null;
 
     const checkoutDeliveryMethod =
-      b.checkoutDeliveryMethod === "courier" || b.checkoutDeliveryMethod === "inpost"
+      b.checkoutDeliveryMethod === "courier" ||
+      b.checkoutDeliveryMethod === "inpost" ||
+      b.checkoutDeliveryMethod === "dpd"
         ? b.checkoutDeliveryMethod
         : null;
 
@@ -212,28 +214,36 @@ app.put("/cart", async (req, res) => {
 
       const inpostDataRaw = b.inpostData && typeof b.inpostData === "object" ? b.inpostData : {};
 
+      const pickInpostField = (key) =>
+        inpostDataRaw[key] === null || inpostDataRaw[key] === undefined
+          ? null
+          : String(inpostDataRaw[key] || "").trim() || null;
+
       const inpostData = {
-        fullName:
-          inpostDataRaw.fullName === null || inpostDataRaw.fullName === undefined
-            ? null
-            : String(inpostDataRaw.fullName || "").trim(),
-        phone:
-          inpostDataRaw.phone === null || inpostDataRaw.phone === undefined
-            ? null
-            : String(inpostDataRaw.phone || "").trim(),
-        email:
-          inpostDataRaw.email === null || inpostDataRaw.email === undefined
-            ? null
-            : String(inpostDataRaw.email || "").trim(),
-        city:
-          inpostDataRaw.city === null || inpostDataRaw.city === undefined
-            ? null
-            : String(inpostDataRaw.city || "").trim(),
-        lockerAddress:
-          inpostDataRaw.lockerAddress === null || inpostDataRaw.lockerAddress === undefined
-            ? null
-            : String(inpostDataRaw.lockerAddress || "").trim(),
+        fullName: pickInpostField("fullName"),
+        firstName: pickInpostField("firstName"),
+        lastName: pickInpostField("lastName"),
+        phone: pickInpostField("phone"),
+        email: pickInpostField("email"),
+        city: pickInpostField("city"),
+        postalCode: pickInpostField("postalCode"),
+        street: pickInpostField("street"),
+        houseNumber: pickInpostField("houseNumber"),
+        apartment: pickInpostField("apartment"),
+        lockerAddress: pickInpostField("lockerAddress"),
+        country: pickInpostField("country"),
       };
+
+      const deliveryCountry = String(
+        b.deliveryCountry || inpostData.country || ""
+      )
+        .trim()
+        .toUpperCase();
+      const inpostServiceRaw = String(b.inpostService || "").trim().toLowerCase();
+      const inpostService =
+        inpostServiceRaw === "courier" || inpostServiceRaw === "locker"
+          ? inpostServiceRaw
+          : null;
 
 
     const comment =
@@ -390,10 +400,23 @@ app.put("/cart", async (req, res) => {
     ).lean();
 
 
+const { countCartPieces, resolveDpdDeliveryFeeZl } = await import(
+  "../../lib/delivery/dpdCountries.js"
+);
+
 const inpostPricing =
   finalCheckoutDeliveryType === "delivery" && finalCheckoutDeliveryMethod === "inpost"
     ? resolveInpostDeliveryPricing(cleanItems, products)
     : { packageUnits: 0, deliveryFeeZl: 0 };
+
+const dpdPieces =
+  finalCheckoutDeliveryType === "delivery" && finalCheckoutDeliveryMethod === "dpd"
+    ? countCartPieces(cleanItems)
+    : 0;
+const dpdDeliveryFeeZl =
+  finalCheckoutDeliveryType === "delivery" && finalCheckoutDeliveryMethod === "dpd"
+    ? resolveDpdDeliveryFeeZl(dpdPieces)
+    : 0;
 
     const finalCheckoutPickupPointId = isClearingCart
       ? null
@@ -454,7 +477,7 @@ const inpostPricing =
     const stockContextIdFor = ({ type, method, pickupPointId }) => {
       if (type === "pickup") return toObjId(pickupPointId);
       if (type === "delivery") {
-        if (method === "inpost") return inpostWarehouseId;
+        if (method === "inpost" || method === "dpd") return inpostWarehouseId;
         return courierWarehouseId;
       }
       return null;
@@ -516,6 +539,15 @@ const inpostPricing =
           courierAddress,
           courierContactPhone,
           inpostData,
+          deliveryCountry:
+            finalCheckoutDeliveryType === "delivery"
+              ? deliveryCountry || (finalCheckoutDeliveryMethod === "dpd" ? "" : "PL")
+              : "",
+          inpostService:
+            finalCheckoutDeliveryType === "delivery" &&
+            finalCheckoutDeliveryMethod === "inpost"
+              ? inpostService || "locker"
+              : null,
           arrivalTime,
           deliveryTimeWindow,
           comment,
@@ -538,6 +570,16 @@ const inpostPricing =
           inpostPackageUnits:
             finalCheckoutDeliveryType === "delivery" && finalCheckoutDeliveryMethod === "inpost"
               ? Number(inpostPricing.packageUnits || 0)
+              : 0,
+
+          dpdDeliveryFeeZl:
+            finalCheckoutDeliveryType === "delivery" && finalCheckoutDeliveryMethod === "dpd"
+              ? Number(dpdDeliveryFeeZl || 0)
+              : 0,
+
+          dpdPackagePieces:
+            finalCheckoutDeliveryType === "delivery" && finalCheckoutDeliveryMethod === "dpd"
+              ? Number(dpdPieces || 0)
               : 0,
         },
       },

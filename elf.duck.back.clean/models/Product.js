@@ -46,6 +46,19 @@ const flavorSchema = new mongoose.Schema(
       },
     },
 
+    /** Смак для фільтра в мініапп: sweet | sour | "" */
+    tasteTag: {
+      type: String,
+      enum: ["", "sweet", "sour"],
+      default: "",
+    },
+    /** Холодок для фільтра: ice | no_ice | "" */
+    coolingTag: {
+      type: String,
+      enum: ["", "ice", "no_ice"],
+      default: "",
+    },
+
     // qty is stored per pickup point (NOT globally, NOT shared across products)
     stockByPickupPoint: { type: [stockByPickupPointSchema], default: [] },
   },

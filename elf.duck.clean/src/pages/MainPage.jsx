@@ -65,7 +65,6 @@ import {
 } from "../utils/pickupSchedule";
 
 import menuIcon from "../assets/menuIcon.webp";
-import logo from "../assets/logo3.webp"; 
 import coinIcon from "../assets/coinIcon.webp";
 import swapIcon from "../assets/swapIcon.webp";
 import {
@@ -126,6 +125,47 @@ import {
 } from "../lib/cardMedia.js";
 import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
 import CatalogCardMedia from "../components/CatalogCardMedia.jsx";
+import BrandLogo from "../components/BrandLogo.jsx";
+import { isNewYearDecorActive } from "../utils/newYearDecor";
+import nySnowflake1 from "../assets/newyear/ny-snowflake-1.webp";
+import nySnowflake2 from "../assets/newyear/ny-snowflake-2.webp";
+import nySnowflake3 from "../assets/newyear/ny-snowflake-3.webp";
+import nySnowflake4 from "../assets/newyear/ny-snowflake-4.webp";
+import nySock from "../assets/newyear/ny-sock.webp";
+import stickerSantaHat from "../assets/newyear/sticker-santa-hat.webp";
+import stickerStocking from "../assets/newyear/sticker-stocking.webp";
+import stickerSnowflake from "../assets/newyear/sticker-snowflake.webp";
+import stickerGift from "../assets/newyear/sticker-gift.webp";
+import stickerCandyCane from "../assets/newyear/sticker-candy-cane.webp";
+import stickerTree from "../assets/newyear/sticker-tree.webp";
+import stickerBauble from "../assets/newyear/sticker-bauble.webp";
+import stickerBow from "../assets/newyear/sticker-bow.webp";
+import stickerSnowman from "../assets/newyear/sticker-snowman.webp";
+import stickerAntlers from "../assets/newyear/sticker-antlers.webp";
+import stickerSnowball from "../assets/newyear/sticker-snowball.webp";
+import stickerWreath from "../assets/newyear/sticker-wreath.webp";
+import stickerGingerbread from "../assets/newyear/sticker-gingerbread.webp";
+
+const NY_CARD_STICKERS = [
+  stickerSantaHat,
+  stickerStocking,
+  stickerSnowflake,
+  stickerGift,
+  stickerCandyCane,
+  stickerTree,
+  stickerBauble,
+  stickerBow,
+  stickerSnowman,
+  stickerAntlers,
+  stickerSnowball,
+  stickerWreath,
+  stickerGingerbread,
+  nySock,
+  nySnowflake1,
+  nySnowflake2,
+  nySnowflake3,
+  nySnowflake4,
+];
 
 const MainPageProductCard = React.memo(function MainPageProductCard({
   product,
@@ -137,16 +177,24 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   isFavorite,
   onOpenProduct,
   onToggleFavorite,
+  newYearDecor = false,
+  cardIndex = 0,
 }) {
   const compactDuck = isCompactCatalogDuck(product);
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
+  const nyDecorVariant = newYearDecor ? cardIndex % NY_CARD_STICKERS.length : -1;
+  const nyStickerSrc =
+    nyDecorVariant >= 0 ? NY_CARD_STICKERS[nyDecorVariant] : null;
+  const nyStickerPos = newYearDecor ? cardIndex % 6 : -1;
 
   return (
     <div
       className={`productCard${compactDuck ? " productCard--compactDuck" : ""}${
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
-      }${promoOnlyCard ? " productCard--promoPhoto" : ""}`}
+      }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
+        newYearDecor ? " productCard--ny" : ""
+      }`}
       data-product-key={String(product?.productKey || "").trim()}
       onClick={() => {
         onOpenProduct(product);
@@ -155,6 +203,15 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
       {!promoOnlyCard ? <div className="cardBg" /> : null}
 
       <CatalogCardMedia item={product} eager={eager} />
+
+      {nyStickerSrc ? (
+        <img
+          className={`nyCardSticker nyCardSticker--${nyStickerPos}`}
+          src={nyStickerSrc}
+          alt=""
+          aria-hidden="true"
+        />
+      ) : null}
 
       <div className="productTop">
         <div className="productTitle">
@@ -306,11 +363,17 @@ const MainPage = () => {
   const [activeProduct, setActiveProduct] = useState(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isCheckoutClosing, setIsCheckoutClosing] = useState(false);
+  const [flavorTasteFilter, setFlavorTasteFilter] = useState(""); // sweet | sour | ""
+  const [flavorCoolingFilter, setFlavorCoolingFilter] = useState(""); // ice | no_ice | ""
+  const [cartridgeHintOpen, setCartridgeHintOpen] = useState(false);
 
   const openProductCheckout = useCallback(
     (product) => {
       haptic.heavy();
       setActiveProduct(product);
+      setFlavorTasteFilter("");
+      setFlavorCoolingFilter("");
+      setCartridgeHintOpen(false);
       setIsCheckoutClosing(false);
       setIsCheckoutOpen(true);
     },
@@ -1406,11 +1469,6 @@ const MainPage = () => {
   const isPointAcceptingOrders = (point) =>
     Boolean(canAcceptOrdersToday(point, scheduleNow).ok);
 
-  const isFlavorOutOfStockForCurrentContext = (flavor) => {
-    if (!flavor || !stockContextId) return false;
-    return getAvailableQtyForContext(flavor, stockContextId) <= 0;
-  };
-
   const isCartridgeProduct = (product) => {
     const categoryKey = String(product?.categoryKey || "").trim().toLowerCase();
     return categoryKey === "cartridges";
@@ -1869,6 +1927,9 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     if (!targetProduct) return;
 
     setActiveProduct(targetProduct);
+    setFlavorTasteFilter("");
+    setFlavorCoolingFilter("");
+    setCartridgeHintOpen(false);
     setIsCheckoutClosing(false);
     setIsCheckoutOpen(true);
     setAutoOpenHandledProductKey(pendingOpenProductKey);
@@ -1983,6 +2044,9 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
       setIsCheckoutClosing(false);
       setOrderFlavors([]);
       setSelectedFlavor(null);
+      setFlavorTasteFilter("");
+      setFlavorCoolingFilter("");
+      setCartridgeHintOpen(false);
       setShowPostAddOverlay(false);
       setLastShownCashbackPercent(0);
       setBaseCartTotalForCashback(0);
@@ -3004,6 +3068,8 @@ navigate("/cart");
     // т.к. наличие может отличаться между складами
     setSelectedFlavor(null);
     setOrderFlavors([]);
+    setFlavorTasteFilter("");
+    setFlavorCoolingFilter("");
   }, [deliveryType]);
 
   useEffect(() => {
@@ -3013,6 +3079,8 @@ navigate("/cart");
     if (deliveryType === "delivery") {
       setSelectedFlavor(null);
       setOrderFlavors([]);
+      setFlavorTasteFilter("");
+      setFlavorCoolingFilter("");
     }
   }, [deliveryMethod, deliveryType]);
 
@@ -3124,23 +3192,73 @@ navigate("/cart");
     return agg.available;
   };
 
-  const getActiveProductFlavors = () => {
+  const isFlavorOutOfStockForCurrentContext = (flavor) => {
+    if (!flavor || !stockContextId) return false;
+    return getAvailableQtyForContext(flavor, stockContextId) <= 0;
+  };
+
+  const matchesFlavorFilters = (flavor) => {
+    const taste = String(flavor?.tasteTag || "").trim().toLowerCase();
+    const cooling = String(flavor?.coolingTag || "").trim().toLowerCase();
+    if (flavorTasteFilter && taste !== flavorTasteFilter) return false;
+    if (flavorCoolingFilter && cooling !== flavorCoolingFilter) return false;
+    return true;
+  };
+
+  const getActiveProductFlavors = ({ applyFilters = true } = {}) => {
     const base = (activeProduct?.flavors || []).filter(
       (flavor) => flavor?.isActive !== false
     );
-    if (!stockContextId) return base;
+    if (!stockContextId) {
+      const list = applyFilters ? base.filter(matchesFlavorFilters) : base;
+      return list;
+    }
 
     const listed = base.filter((flavor) =>
       isFlavorListedOnAssortmentForContext(flavor, stockContextId, pickupPoints)
     );
 
-    return listed.slice().sort((a, b) => {
-      const ai = getFlavorAssortmentSortIndexForContext(a, stockContextId, pickupPoints);
-      const bi = getFlavorAssortmentSortIndexForContext(b, stockContextId, pickupPoints);
+    const filtered = applyFilters
+      ? listed.filter(matchesFlavorFilters)
+      : listed;
+
+    return filtered.slice().sort((a, b) => {
+      const aOut = isFlavorOutOfStockForCurrentContext(a) ? 1 : 0;
+      const bOut = isFlavorOutOfStockForCurrentContext(b) ? 1 : 0;
+      if (aOut !== bOut) return aOut - bOut;
+
+      const ai = getFlavorAssortmentSortIndexForContext(
+        a,
+        stockContextId,
+        pickupPoints
+      );
+      const bi = getFlavorAssortmentSortIndexForContext(
+        b,
+        stockContextId,
+        pickupPoints
+      );
       if (ai !== bi) return ai - bi;
       return String(a?.label || "").localeCompare(String(b?.label || ""), "uk");
     });
   };
+
+  const resetFlavorFilters = () => {
+    setFlavorTasteFilter("");
+    setFlavorCoolingFilter("");
+  };
+
+  const toggleFlavorTasteFilter = (value) => {
+    setFlavorTasteFilter((prev) => (prev === value ? "" : value));
+  };
+
+  const toggleFlavorCoolingFilter = (value) => {
+    setFlavorCoolingFilter((prev) => (prev === value ? "" : value));
+  };
+
+  const showFlavorAttributeFilters =
+    Boolean(activeProduct) &&
+    !isCartridgeProduct(activeProduct) &&
+    !isPodProduct(activeProduct);
 
   const getFlavorDisplayLabel = (flavor) => {
     if (!stockContextId) return String(flavor?.label || "").trim();
@@ -3351,9 +3469,14 @@ navigate("/cart");
     return () => window.removeEventListener("keydown", onKey);
   }, [isMenuOpen]);
 
-  return (
-    <div className={`App reveal delay-5 ${mounted ? "visible" : ""}`}>
+  const newYearDecorActive = useMemo(() => isNewYearDecorActive(), []);
 
+  return (
+    <div
+      className={`App reveal delay-5 ${mounted ? "visible" : ""}${
+        newYearDecorActive ? " App--ny" : ""
+      }`}
+    >
     {activeOrderCancelConfirmOpen && (
       <div
         className="paymentInputOverlay"
@@ -3738,17 +3861,13 @@ navigate("/cart");
                 }}
               />
               <div
-                className="logoWrap"
+                className={`logoWrap${newYearDecorActive ? " logoWrap--ny" : ""}`}
                 onClick={() => {
                   haptic.heavy();
                   navigate("/");
                 }}
               >
-                <img
-                  className="logo"
-                  src={logo}
-                  alt="ELF DUCK"
-                />
+                <BrandLogo />
 
               {headerPingConfig && (
                 <div className={`headerLogoPing ${headerPingConfig.className}`}>
@@ -4317,6 +4436,8 @@ navigate("/cart");
                     isFavorite={isFavoriteProduct(product)}
                     onOpenProduct={openProductCheckout}
                     onToggleFavorite={toggleFavoriteProduct}
+                    newYearDecor={newYearDecorActive}
+                    cardIndex={idx}
                   />
                 ))}
               </div>
@@ -4758,6 +4879,61 @@ navigate("/cart");
 
                         {isFlavorOpen && (
                           <div className="flavorDropdown">
+                            {isCartridgeProduct(activeProduct) ? (
+                              <div className="cartridgeHintBlock">
+                                <button
+                                  type="button"
+                                  className={`cartridgeHintToggle ${cartridgeHintOpen ? "open" : ""}`}
+                                  aria-expanded={cartridgeHintOpen}
+                                  onClick={() => {
+                                    haptic.light();
+                                    setCartridgeHintOpen((v) => !v);
+                                  }}
+                                >
+                                  <span className="cartridgeHintQuestionMark" aria-hidden="true">
+                                    ?
+                                  </span>
+                                  <span className="cartridgeHintQuestion">
+                                    {t(
+                                      "Какой картридж мне подойдёт?",
+                                      "Jaki kartridż będzie dla mnie odpowiedni?"
+                                    )}
+                                  </span>
+                                  <span
+                                    className={`cartridgeHintCaret ${cartridgeHintOpen ? "up" : ""}`}
+                                    aria-hidden="true"
+                                  />
+                                </button>
+                                {cartridgeHintOpen ? (
+                                  <div className="cartridgeHintBody">
+                                    <p>
+                                      <b>0,8 Ω</b>
+                                      {" — "}
+                                      {t(
+                                        "тугая тяга. Пара меньше, затяжка мягче. Жидкости и заряда хватает дольше.",
+                                        "ciasny ciąg. Mniej pary, łagodniejszy zaciąg. Płynu i baterii starcza dłużej."
+                                      )}
+                                    </p>
+                                    <p>
+                                      <b>0,6 Ω</b>
+                                      {" — "}
+                                      {t(
+                                        "средний вариант. Тяга свободнее, пара больше, вкус ярче. Расход жидкости умеренный.",
+                                        "wariant pośredni. Luźniejszy ciąg, więcej pary, wyraźniejszy smak. Zużycie płynu umiarkowane."
+                                      )}
+                                    </p>
+                                    <p>
+                                      <b>0,4 Ω</b>
+                                      {" — "}
+                                      {t(
+                                        "свободная тяга. Много тёплого пара, насыщенный вкус. Никотин может ощущаться сильнее. Жидкость и заряд расходуются быстрее.",
+                                        "swobodny ciąg. Dużo ciepłej pary, intensywny smak. Nikotyna może być mocniej odczuwalna. Płyn i bateria zużywają się szybciej."
+                                      )}
+                                    </p>
+                                  </div>
+                                ) : null}
+                              </div>
+                            ) : null}
                             {!stockContextId ? (
                               <div className="flavorItem disabled">
                                 <div className="flavorLeft">
@@ -4775,56 +4951,162 @@ navigate("/cart");
                                 </div>
                               </div>
                             ) : (
-                              getActiveProductFlavors().map((flavor) => {
-                                const fid = getFlavorId(flavor);
-                                const isOutOfStock =
-                                  isFlavorOutOfStockForCurrentContext(flavor);
-                                const flavorLabelText = getFlavorDisplayLabel(flavor);
+                              <>
+                                {showFlavorAttributeFilters ? (
+                                  <div className="flavorFilterBlock">
+                                    <div className="flavorFilterHead">
+                                      <span className="flavorFilterTitle">
+                                        <svg
+                                          className="flavorFilterIcon"
+                                          viewBox="0 0 24 24"
+                                          aria-hidden="true"
+                                        >
+                                          <path
+                                            fill="currentColor"
+                                            d="M4 6h16v2H4V6zm3 5h10v2H7v-2zm3 5h4v2h-4v-2z"
+                                          />
+                                        </svg>
+                                        {t("Фильтр", "Filtr")}
+                                      </span>
+                                      {flavorTasteFilter || flavorCoolingFilter ? (
+                                        <button
+                                          type="button"
+                                          className="flavorFilterReset"
+                                          onClick={() => {
+                                            haptic.light();
+                                            resetFlavorFilters();
+                                          }}
+                                        >
+                                          {t("Сбросить", "Wyczyść")}
+                                        </button>
+                                      ) : null}
+                                    </div>
+                                    <div className="flavorFilterChips">
+                                      {[
+                                        {
+                                          key: "sour",
+                                          label: t("кислое", "kwaśne"),
+                                          active: flavorTasteFilter === "sour",
+                                          onClick: () =>
+                                            toggleFlavorTasteFilter("sour"),
+                                        },
+                                        {
+                                          key: "sweet",
+                                          label: t("сладкое", "słodkie"),
+                                          active: flavorTasteFilter === "sweet",
+                                          onClick: () =>
+                                            toggleFlavorTasteFilter("sweet"),
+                                        },
+                                        {
+                                          key: "ice",
+                                          label: t("с холодком", "z chłodkiem"),
+                                          active: flavorCoolingFilter === "ice",
+                                          onClick: () =>
+                                            toggleFlavorCoolingFilter("ice"),
+                                        },
+                                        {
+                                          key: "no_ice",
+                                          label: t(
+                                            "без холодка",
+                                            "bez chłodku"
+                                          ),
+                                          active:
+                                            flavorCoolingFilter === "no_ice",
+                                          onClick: () =>
+                                            toggleFlavorCoolingFilter("no_ice"),
+                                        },
+                                      ].map((chip) => (
+                                        <button
+                                          key={chip.key}
+                                          type="button"
+                                          className={`flavorFilterChip ${chip.active ? "active" : ""}`}
+                                          onClick={() => {
+                                            haptic.light();
+                                            chip.onClick();
+                                          }}
+                                        >
+                                          {chip.label}
+                                        </button>
+                                      ))}
+                                    </div>
+                                  </div>
+                                ) : null}
 
-                                return (
-                                  <div
-                                    key={fid}
-                                    className={`flavorItem ${isOutOfStock ? "flavorOptionDisabled" : ""}`}
-                                    onClick={() => {
-                                      haptic.light();
-                                      if (isOutOfStock) return;
-                                      startTransition(() => {
-                                        setSelectedFlavor(flavor);
-                                        setIsFlavorOpen(false);
-                                      });
-                                    }}
-                                  >
-                                    <div className="flavorLeft">
-                                      <span
-                                        className="flavorBar"
-                                        style={{
-                                          background: `linear-gradient(
+                                {getActiveProductFlavors().length ? (
+                                  getActiveProductFlavors().map((flavor) => {
+                                    const fid = getFlavorId(flavor);
+                                    const isOutOfStock =
+                                      isFlavorOutOfStockForCurrentContext(
+                                        flavor
+                                      );
+                                    const flavorLabelText =
+                                      getFlavorDisplayLabel(flavor);
+
+                                    return (
+                                      <div
+                                        key={fid}
+                                        className={`flavorItem ${isOutOfStock ? "flavorOptionDisabled" : ""}`}
+                                        onClick={() => {
+                                          haptic.light();
+                                          if (isOutOfStock) return;
+                                          startTransition(() => {
+                                            setSelectedFlavor(flavor);
+                                            setIsFlavorOpen(false);
+                                          });
+                                        }}
+                                      >
+                                        <div className="flavorLeft">
+                                          <span
+                                            className="flavorBar"
+                                            style={{
+                                              background: `linear-gradient(
                                             180deg,
                                             ${flavor.gradient?.[0] || "#000"} 0%,
                                             ${flavor.gradient?.[1] || "#000"} 100%
                                           )`,
-                                        }}
-                                      />
+                                            }}
+                                          />
 
-                                      <span className="flavorLabel">{flavorLabelText}</span>
+                                          <span className="flavorLabel">
+                                            {flavorLabelText}
+                                          </span>
+                                        </div>
+
+                                        <button
+                                          type="button"
+                                          className={`flavorAction ${
+                                            getFlavorId(selectedFlavor) === fid
+                                              ? "selected"
+                                              : ""
+                                          } ${isOutOfStock ? "disabled" : ""}`}
+                                          disabled={isOutOfStock}
+                                        >
+                                          {isOutOfStock
+                                            ? t(
+                                                "нет в наличии",
+                                                "brak w magazynie"
+                                              )
+                                            : getFlavorId(selectedFlavor) ===
+                                                fid
+                                              ? t("выбран", "wybrano")
+                                              : t("выбрать", "wybierz")}
+                                        </button>
+                                      </div>
+                                    );
+                                  })
+                                ) : (
+                                  <div className="flavorItem disabled">
+                                    <div className="flavorLeft">
+                                      <span className="flavorLabel">
+                                        {t(
+                                          "Нет вкусов по выбранному фильтру",
+                                          "Brak smaków dla wybranego filtra"
+                                        )}
+                                      </span>
                                     </div>
-
-                                    <button
-                                      type="button"
-                                      className={`flavorAction ${
-                                        getFlavorId(selectedFlavor) === fid ? "selected" : ""
-                                      } ${isOutOfStock ? "disabled" : ""}`}
-                                      disabled={isOutOfStock}
-                                    >
-                                      {isOutOfStock
-                                        ? t("нет в наличии", "brak w magazynie")
-                                        : getFlavorId(selectedFlavor) === fid
-                                          ? t("выбран", "wybrano")
-                                          : t("выбрать", "wybierz")}
-                                    </button>
                                   </div>
-                                );
-                              })
+                                )}
+                              </>
                             )}
                           </div>
                         )}

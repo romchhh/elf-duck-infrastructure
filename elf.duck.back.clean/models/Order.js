@@ -93,7 +93,17 @@ const orderSchema = new mongoose.Schema(
 
     deliveryMethod: {
       type: String,
-      enum: ["courier", "inpost"],
+      enum: ["courier", "inpost", "dpd"],
+      default: null,
+    },
+
+    /** PL | ISO країни DPD */
+    deliveryCountry: { type: String, default: "" },
+
+    /** locker | courier — для InPost */
+    inpostService: {
+      type: String,
+      enum: ["locker", "courier", null],
       default: null,
     },
 
@@ -105,16 +115,25 @@ const orderSchema = new mongoose.Schema(
     courierTelegramId: { type: String, default: "" },
     inpostData: {
       fullName: { type: String, default: null },
+      firstName: { type: String, default: null },
+      lastName: { type: String, default: null },
       phone: { type: String, default: null },
       email: { type: String, default: null },
       city: { type: String, default: null },
+      postalCode: { type: String, default: null },
+      street: { type: String, default: null },
+      houseNumber: { type: String, default: null },
+      apartment: { type: String, default: null },
       lockerAddress: { type: String, default: null },
+      country: { type: String, default: null },
     },
 
     inpostDeliveryFeeZl: { type: Number, default: 0 },
     /** Тариф InPost, який магазин оплатив при безкоштовній доставці клієнту (від 200 zł). */
     inpostDeliverySubsidyZl: { type: Number, default: 0 },
     inpostPackageUnits: { type: Number, default: 0 },
+    dpdDeliveryFeeZl: { type: Number, default: 0 },
+    dpdPackagePieces: { type: Number, default: 0 },
 
     inpostTrackingNumber: {
       type: String,
@@ -190,6 +209,12 @@ const orderSchema = new mongoose.Schema(
 
       managerMessageChatId: { type: String, default: "" },
       managerMessageId: { type: String, default: "" },
+
+      /**
+       * Самовивіз: оплату вже обрано, чекаємо час прибуття
+       * перед відправкою картки менеджеру.
+       */
+      awaitingArrivalConfirm: { type: Boolean, default: false },
 
       /** Telegram message «выберите оплату» — щоб прибрати кнопку після payment-check */
       clientPaymentPromptMessageId: { type: String, default: "" },

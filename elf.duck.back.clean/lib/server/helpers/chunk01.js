@@ -571,3 +571,46 @@ export function attachReferralToRewardGroup(ownerUser, referredTelegramId) {
   return true;
 }
 
+/**
+ * Старі пари (2+ людини в одній групі) блокували 25 zł, поки не куплять усі.
+ * Нова модель — 1 реферал = 1 група. Розбиваємо незабрані legacy-групи.
+ * @returns {boolean} чи змінили документ
+ */
+export function splitLegacyReferralRewardGroups(ownerUser) {
+  if (!ownerUser) return false;
+  const groups = ensureReferralGroupsArray(ownerUser);
+  let changed = false;
+  const next = [];
+
+  for (const group of groups) {
+    const members = Array.isArray(group?.memberTelegramIds)
+      ? group.memberTelegramIds.map((id) => String(id || "").trim()).filter(Boolean)
+      : [];
+    if (members.length <= 1 || group?.rewardClaimed === true) {
+      next.push(group);
+      continue;
+    }
+    changed = true;
+    for (const memberId of members) {
+      next.push({
+        pairIndex: 0,
+        memberTelegramIds: [memberId],
+        rewardClaimed: false,
+        rewardClaimedAt: null,
+        rewardAmountZl: Number(group?.rewardAmountZl || REFERRAL_REWARD_ZL),
+      });
+    }
+  }
+
+  if (!changed) return false;
+
+  next.forEach((group, index) => {
+    group.pairIndex = index + 1;
+  });
+  ownerUser.referral.rewardGroups = next;
+  if (typeof ownerUser.markModified === "function") {
+    ownerUser.markModified("referral.rewardGroups");
+  }
+  return true;
+}
+

@@ -4,8 +4,11 @@ import User from "../../models/User.js";
 import { getCompletedOrderMatch } from "../crm/sales.js";
 import {
   getActiveGiveawayMonthKey,
+  giveawayWinnersVisibleUntil,
   isGiveawayParticipationWindow,
+  isGiveawayWinnersVisible,
   msUntilNextGiveawayMonth,
+  previousGiveawayMonthKeys,
   resolveGiveawayUiPhase,
 } from "./schedule.js";
 export { getActiveGiveawayMonthKey };
@@ -30,6 +33,7 @@ import {
   loadGiveawayOrderEconomicsMap,
   sumNetForParticipantEntries,
 } from "./economics.js";
+import { computeGiveawayWinnerImpact } from "./winnerImpact.js";
 
 export const GIVEAWAY_MONTHS = "crm_giveaway_months";
 export const GIVEAWAY_PARTICIPANTS = "crm_giveaway_participants";
@@ -157,7 +161,7 @@ export function isGiveawayMonthLive(month, date = new Date()) {
   if (!month) return false;
   if (String(month.status || "open") !== "open") return false;
   if (String(month.monthKey || "") !== getActiveGiveawayMonthKey(date)) return false;
-  if (month.startedAt) return true;
+  // startedAt не продовжує участь після 25-го 22:00 Варшава.
   return isGiveawayParticipationWindow(date);
 }
 
@@ -208,14 +212,13 @@ export async function listQualifyingOrdersForUser(monthKey, telegramId) {
     })
     .lean();
 
-  const month = await ensureGiveawayMonth(monthKey);
-  const manual = Boolean(month?.startedAt);
+  await ensureGiveawayMonth(monthKey);
 
   return orders.filter((order) => {
     if (!isCompletedGiveawayOrder(order) || isBlikOrderPayment(order)) return false;
     if (!orderCompletedInMonth(order, monthKey)) return false;
     const at = new Date(order.completedAt || order.shippedAt || order.paidAt);
-    return manual || isGiveawayParticipationWindow(at);
+    return isGiveawayParticipationWindow(at);
   });
 }
 
@@ -433,11 +436,8 @@ export async function getGiveawayPublicState({
   const activelyParticipating = joined && myEntries > 0;
 
   const participationOpen = isGiveawayMonthLive(month);
-  const showWinners =
-    phase === "results" ||
-    month.status === "drawn" ||
-    month.status === "credited" ||
-    month.status === "notified";
+  const showWinners = isGiveawayWinnersVisible(month);
+  const winnersUntil = giveawayWinnersVisibleUntil(month.drawnAt);
 
   const isCurrentMonth =
     String(month.monthKey || "") === getActiveGiveawayMonthKey();
@@ -445,13 +445,19 @@ export async function getGiveawayPublicState({
     isCurrentMonth &&
     (participationOpen ||
       showWinners ||
-      phase === "awaiting_draw");
+      phase === "awaiting_draw" ||
+      phase === "waiting_next");
 
   const [participantsCount, entriesCount, winnersRaw] = await Promise.all([
     countParticipants(monthKey),
     countEntries(monthKey),
     showWinners ? listWinners(monthKey) : Promise.resolve([]),
   ]);
+
+  let countdownMs = msUntilNextGiveawayMonth();
+  if (phase === "results" && winnersUntil) {
+    countdownMs = Math.max(0, winnersUntil.getTime() - Date.now());
+  }
 
   /** Публічний список без сирих telegramId. */
   const winners = (winnersRaw || []).map((row) => ({
@@ -491,7 +497,8 @@ export async function getGiveawayPublicState({
     participantsCount,
     entriesCount,
     winners,
-    countdownMs: msUntilNextGiveawayMonth(),
+    countdownMs,
+    winnersVisibleUntil: winnersUntil ? winnersUntil.toISOString() : null,
     rulesRu: settings.rulesRu || GIVEAWAY_RULES_RU,
     rulesPl: settings.rulesPl || GIVEAWAY_RULES_PL,
     rules,
@@ -605,6 +612,8 @@ export async function getGiveawayAdminState(monthKey = getActiveGiveawayMonthKey
 
   const settings = resolveGiveawaySettings(month);
   const plannedPrizePoolZl = sumPrizePoolZl(settings);
+  const winnersEnriched = winners.map(enrichWithEconomics);
+  const impact = await resolveGiveawayImpact(month, winnersEnriched);
 
   return {
     month: {
@@ -615,15 +624,45 @@ export async function getGiveawayAdminState(monthKey = getActiveGiveawayMonthKey
     phase: resolveGiveawayUiPhase(month),
     participantsCount,
     entriesCount,
-    winners: winners.map(enrichWithEconomics),
+    winners: winnersEnriched,
     participants: participants.map(enrichWithEconomics),
     revenue,
     revenueFixedAtDraw: Boolean(useRevenueSnapshot),
+    impact,
     prizePreview: winners.length
       ? winners.reduce((s, w) => s + Number(w.amountZl || 0), 0)
       : plannedPrizePoolZl,
     plannedPrizePoolZl,
   };
+}
+
+/** Живий або зафіксований звіт 60 днів до/після визначення переможців. */
+async function resolveGiveawayImpact(month, winners) {
+  if (!month?.drawnAt) return null;
+  if (month.impactSnapshot?.final) return month.impactSnapshot;
+
+  const impact = await computeGiveawayWinnerImpact({
+    monthKey: month.monthKey,
+    winners,
+    drawnAt: month.drawnAt,
+  });
+  if (!impact) return null;
+
+  if (impact.final) {
+    const frozen = {
+      ...impact,
+      final: true,
+      preliminary: false,
+      frozenAt: new Date().toISOString(),
+    };
+    await monthsCol().updateOne(
+      { monthKey: month.monthKey },
+      { $set: { impactSnapshot: frozen, updatedAt: new Date() } }
+    );
+    return frozen;
+  }
+
+  return impact;
 }
 
 /** Оновити налаштування. Призи й правила — лише поки місяць open. Текст переможцям можна міняти завжди. */
@@ -753,13 +792,25 @@ export async function runGiveawayDraw(monthKey, adminMeta = {}) {
   const settings = resolveGiveawaySettings(month);
   const winnerLimit = Math.max(1, Number(settings.winnerCount || 1));
 
+  // Переможці двох попередніх місяців не беруть участь у цьому відборі.
+  const blockedKeys = previousGiveawayMonthKeys(monthKey, 2);
+  const blockedRows = blockedKeys.length
+    ? await winnersCol()
+        .find({ monthKey: { $in: blockedKeys } })
+        .project({ telegramId: 1 })
+        .toArray()
+    : [];
+  const blockedUsers = new Set(
+    blockedRows.map((row) => String(row.telegramId || "").trim()).filter(Boolean)
+  );
+
   shuffleInPlace(entries);
   const picked = [];
   const usedUsers = new Set();
 
   for (const entry of entries) {
     const tg = String(entry.telegramId || "").trim();
-    if (!tg || usedUsers.has(tg)) continue;
+    if (!tg || usedUsers.has(tg) || blockedUsers.has(tg)) continue;
     picked.push(entry);
     usedUsers.add(tg);
     if (picked.length >= winnerLimit) break;
@@ -1036,6 +1087,31 @@ export async function listGiveawayMonthsSummary(limit = 24) {
         month.revenueSnapshot && month.status && month.status !== "open"
           ? month.revenueSnapshot
           : await computeGiveawayMonthRevenue(key);
+
+      let impactSummary = null;
+      if (month.drawnAt) {
+        try {
+          const winners = await listWinners(key);
+          const impact = await resolveGiveawayImpact(month, winners);
+          if (impact?.summary) {
+            impactSummary = {
+              preliminary: Boolean(impact.preliminary),
+              final: Boolean(impact.final),
+              windowDays: impact.windowDays,
+              headline: impact.summary.headline,
+              revenueDeltaPct: impact.summary.comparable?.revenueDeltaPct ?? null,
+              revenueGrewCount: impact.summary.comparable?.revenueGrewCount ?? 0,
+              comparableCount: impact.summary.comparable?.count ?? 0,
+              repeatOrderPct: impact.summary.allWinners?.repeatOrderPct ?? 0,
+              prizeUsedPct: impact.summary.allWinners?.prizeUsedPct ?? 0,
+              prizeRemainingZl: impact.summary.allWinners?.prizeRemainingZl ?? 0,
+            };
+          }
+        } catch (error) {
+          console.error("giveaway impact summary", key, error);
+        }
+      }
+
       return {
         monthKey: key,
         status: month.status || "open",
@@ -1047,6 +1123,7 @@ export async function listGiveawayMonthsSummary(limit = 24) {
         winnersCount,
         ordersCount: revenue.ordersCount,
         netEarnedZl: revenue.netEarnedZl,
+        impactSummary,
       };
     })
   );
@@ -1105,7 +1182,7 @@ export async function resetGiveawayMonthResults(monthKey) {
         drawnBy: null,
         updatedAt: now,
       },
-      $unset: { revenueSnapshot: "" },
+      $unset: { revenueSnapshot: "", impactSnapshot: "" },
     }
   );
 
@@ -1146,7 +1223,7 @@ export async function clearGiveawayMonth(monthKey, { startAfter = false } = {}) 
         updatedAt: now,
         startedAt: null,
       },
-      $unset: { revenueSnapshot: "" },
+      $unset: { revenueSnapshot: "", impactSnapshot: "" },
     }
   );
 

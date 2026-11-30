@@ -60,7 +60,8 @@ export function resolveGiveawayBannerVisible(data) {
   return Boolean(
     data.participationOpen ||
       data.phase === "awaiting_draw" ||
-      data.phase === "results"
+      data.phase === "results" ||
+      data.phase === "waiting_next"
   );
 }
 

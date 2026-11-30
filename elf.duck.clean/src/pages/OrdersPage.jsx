@@ -49,8 +49,13 @@ import {
   orderClosedKindFromError,
 } from "../utils/orderClosedFeedback.js";
 import { resolveZabkaMapsUrl } from "../utils/blikCheckoutHints.js";
+import {
+  getPointOpenStateNow,
+  getWarsawNowMinutes,
+  timeToMinutes,
+} from "../utils/pickupSchedule.js";
 import menuIcon from "../assets/menuIcon.webp";
-import logo from "../assets/logo3.webp"; 
+import BrandLogo from "../components/BrandLogo.jsx"; 
   
 import telegramIcon from "../assets/telegramIcon.webp";
 import supportIcon from "../assets/supportIcon.webp";
@@ -313,14 +318,52 @@ useEffect(() => {
     const isPaymentOpenRef = useRef(false);
     isPaymentOpenRef.current = isPaymentOpen;
 
+    const [isArrivalConfirmOpen, setIsArrivalConfirmOpen] = useState(false);
+    const [arrivalConfirmOrder, setArrivalConfirmOrder] = useState(null);
+    const [arrivalConfirmTime, setArrivalConfirmTime] = useState("");
+    const [arrivalConfirmSubmitting, setArrivalConfirmSubmitting] = useState(false);
+    const arrivalTimeInputRef = useRef(null);
+
+    const minutesToTimeLabel = (totalMinutes) => {
+      const safe = Math.max(0, Math.min(24 * 60 - 1, Number(totalMinutes) || 0));
+      const hh = String(Math.floor(safe / 60)).padStart(2, "0");
+      const mm = String(safe % 60).padStart(2, "0");
+      return `${hh}:${mm}`;
+    };
+
+    const arrivalConfirmBounds = useMemo(() => {
+      const order = arrivalConfirmOrder;
+      if (!order) return { min: "", max: "", suggested: "" };
+      const point = getOrderPickupPoint(order);
+      const openState = getPointOpenStateNow(point);
+      const periods = Array.isArray(openState?.periods) ? openState.periods : [];
+      const fromMin = periods.length
+        ? timeToMinutes(periods[0].openFrom)
+        : openState?.openFrom
+          ? timeToMinutes(openState.openFrom)
+          : 0;
+      const toMin = periods.length
+        ? timeToMinutes(periods[periods.length - 1].openTo)
+        : openState?.openTo
+          ? timeToMinutes(openState.openTo)
+          : 24 * 60 - 1;
+      const minMin = Math.max(getWarsawNowMinutes() + 10, fromMin);
+      return {
+        min: minutesToTimeLabel(minMin),
+        max: minutesToTimeLabel(toMin),
+        suggested: minutesToTimeLabel(minMin),
+      };
+    }, [arrivalConfirmOrder, pickupPoints, nowTs]);
+
     useEffect(() => {
-        // Avoid re-rendering the whole page every second while payment sheet is open.
-        if (isPaymentOpen) return;
+        // Tick while arrival sheet is open (10-хв буфер); інакше раз на секунду для таймерів.
+        if (isPaymentOpen && !isArrivalConfirmOpen) return;
+        const intervalMs = isArrivalConfirmOpen ? 15000 : 1000;
         const t = setInterval(() => {
             setNowTs(Date.now());
-        }, 1000);
+        }, intervalMs);
         return () => clearInterval(t);
-    }, [isPaymentOpen]);
+    }, [isPaymentOpen, isArrivalConfirmOpen]);
 
     const [paymentSheetOffsetY, setPaymentSheetOffsetY] = useState(0);
     const [isPaymentDragging, setIsPaymentDragging] = useState(false);
@@ -626,6 +669,117 @@ useEffect(() => {
         setTimeout(() => {
             setActivePaymentOrder(null);
         }, 220);
+    };
+
+    const closeArrivalConfirm = () => {
+        setIsArrivalConfirmOpen(false);
+        setArrivalConfirmSubmitting(false);
+        setTimeout(() => {
+            setArrivalConfirmOrder(null);
+            setArrivalConfirmTime("");
+        }, 220);
+    };
+
+    const submitPickupArrivalConfirm = async () => {
+        if (!arrivalConfirmOrder?._id || arrivalConfirmSubmitting) return;
+        let nextTime = String(arrivalConfirmTime || "").trim();
+        if (!nextTime) {
+            haptic.heavy();
+            showTgAlert(
+                t("Укажите время прибытия", "Podaj godzinę przybycia")
+            );
+            return;
+        }
+
+        const minAllowed = timeToMinutes(arrivalConfirmBounds.min);
+        const maxAllowed = timeToMinutes(arrivalConfirmBounds.max);
+        if (timeToMinutes(nextTime) < minAllowed) {
+            nextTime = arrivalConfirmBounds.suggested || arrivalConfirmBounds.min;
+            setArrivalConfirmTime(nextTime);
+            showTgAlert(
+                t(
+                    `До выбранного времени меньше 10 минут. Ближайшее: ${nextTime}`,
+                    `Do wybranej godziny zostało mniej niż 10 minut. Najbliższa: ${nextTime}`
+                )
+            );
+        }
+        if (timeToMinutes(nextTime) > maxAllowed) {
+            haptic.heavy();
+            showTgAlert(
+                t(
+                    `Выберите время не позже ${arrivalConfirmBounds.max}`,
+                    `Wybierz godzinę nie później niż ${arrivalConfirmBounds.max}`
+                )
+            );
+            return;
+        }
+
+        try {
+            setArrivalConfirmSubmitting(true);
+            const r = await fetch(
+                `${API_URL}/orders/${arrivalConfirmOrder._id}/confirm-pickup-arrival`,
+                {
+                    method: "POST",
+                    headers: {
+                        "Content-Type": "application/json",
+                        "x-telegram-init-data":
+                            window?.Telegram?.WebApp?.initData || "",
+                    },
+                    body: JSON.stringify({ arrivalTime: nextTime }),
+                }
+            );
+            const data = await r.json().catch(() => ({}));
+            if (!r.ok || data?.ok === false) {
+                if (handleOrderClosedApiResponse(data, arrivalConfirmOrder)) {
+                    return;
+                }
+                if (data?.suggestedArrivalTime || data?.minArrivalTime) {
+                    const suggested = String(
+                        data.suggestedArrivalTime || data.minArrivalTime || ""
+                    );
+                    if (suggested) setArrivalConfirmTime(suggested);
+                }
+                throw new Error(
+                    data?.error ||
+                        t(
+                            "Не удалось подтвердить время",
+                            "Nie udało się potwierdzić godziny"
+                        )
+                );
+            }
+            const updatedOrder = data?.order || null;
+            if (updatedOrder?._id) {
+                setOrders((prev) =>
+                    prev.map((x) =>
+                        String(x._id) === String(updatedOrder._id)
+                            ? updatedOrder
+                            : x
+                    )
+                );
+            }
+            haptic.light();
+            closeArrivalConfirm();
+            showTgAlert(
+                t(
+                    "Заказ отправлен менеджеру",
+                    "Zamówienie wysłano do menedżera"
+                )
+            );
+        } catch (e) {
+            console.error("confirm-pickup-arrival error", e);
+            const msg = String(e?.message || "");
+            if (!isOrderClosedApiError(msg)) {
+                showTgAlert(
+                    msg ||
+                        t(
+                            "Не удалось подтвердить время",
+                            "Nie udało się potwierdzić godziny"
+                        )
+                );
+            }
+        } finally {
+            setArrivalConfirmSubmitting(false);
+        }
     };
 
     const handleOrderClosedApiResponse = useCallback(
@@ -1428,7 +1582,30 @@ useEffect(() => {
                 );
             }
 
+            const needsArrival =
+                Boolean(data?.needsArrivalConfirm) ||
+                Boolean(updatedOrder?.payment?.awaitingArrivalConfirm);
+
             closePaymentRoll();
+
+            if (needsArrival && updatedOrder?._id) {
+                setArrivalConfirmOrder(updatedOrder);
+                const point = getOrderPickupPoint(updatedOrder);
+                const openState = getPointOpenStateNow(point);
+                const periods = Array.isArray(openState?.periods)
+                    ? openState.periods
+                    : [];
+                const fromMin = periods.length
+                    ? timeToMinutes(periods[0].openFrom)
+                    : openState?.openFrom
+                      ? timeToMinutes(openState.openFrom)
+                      : 0;
+                const suggested = minutesToTimeLabel(
+                    Math.max(getWarsawNowMinutes() + 10, fromMin)
+                );
+                setArrivalConfirmTime(suggested);
+                setIsArrivalConfirmOpen(true);
+            }
         } catch (e) {
             console.error("submitPaymentForCheck error", e);
             const msg = String(e?.message || "");
@@ -2340,6 +2517,103 @@ useEffect(() => {
         </div>
 
     )}
+
+        {isArrivalConfirmOpen && arrivalConfirmOrder && (
+        <>
+            <div
+                className="checkoutBackdrop"
+                onClick={closeArrivalConfirm}
+                aria-hidden="true"
+            />
+            <div className="checkoutSheet paymentSheet">
+                <div className="checkoutSheetDragZone">
+                    <div className="sheetHandle" />
+                </div>
+                <div className="checkoutScrollArea">
+                    <div className="checkoutSectionTitle-pay paymentSectionTitle">
+                        <span className="checkoutSectionLine" />
+                        <span className="checkoutSectionText">
+                            {t("Время прибытия", "Godzina przybycia")}
+                        </span>
+                        <span className="checkoutSectionLine" />
+                    </div>
+                    <div className="checkoutContent" style={{ paddingBottom: 24 }}>
+                        <p style={{ fontSize: 13, opacity: 0.85, marginBottom: 12 }}>
+                            {t(
+                                "Выберите, когда будете на точке. До этого времени должно оставаться минимум 10 минут — заказ сразу уйдёт менеджеру.",
+                                "Wybierz, kiedy będziesz na punkcie. Do tej godziny musi zostać min. 10 minut — zamówienie od razu trafi do menedżera."
+                            )}
+                        </p>
+                        <div className="pickupCheckoutArrival" style={{ marginBottom: 16 }}>
+                            <span className="pickupCheckoutArrivalLabel">
+                                {t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}
+                            </span>
+                            <div
+                                className="pickupTimeControl"
+                                onClick={() => {
+                                    arrivalTimeInputRef.current?.showPicker?.();
+                                    arrivalTimeInputRef.current?.focus?.();
+                                }}
+                            >
+                                <div className="pickupTimeBtn" role="button" tabIndex={0}>
+                                    {arrivalConfirmTime || t("указать", "podaj")}
+                                </div>
+                                <input
+                                    ref={arrivalTimeInputRef}
+                                    type="time"
+                                    value={arrivalConfirmTime}
+                                    min={arrivalConfirmBounds.min || undefined}
+                                    max={arrivalConfirmBounds.max || undefined}
+                                    onChange={(e) => {
+                                        const next = String(e.target.value || "");
+                                        const selected = timeToMinutes(next);
+                                        const minAllowed = timeToMinutes(
+                                            arrivalConfirmBounds.min
+                                        );
+                                        if (selected < minAllowed) {
+                                            const nearest =
+                                                arrivalConfirmBounds.suggested ||
+                                                arrivalConfirmBounds.min;
+                                            setArrivalConfirmTime(nearest);
+                                            showTgAlert(
+                                                t(
+                                                    `Слишком рано. Ближайшее: ${nearest}`,
+                                                    `Za wcześnie. Najbliższa: ${nearest}`
+                                                )
+                                            );
+                                            return;
+                                        }
+                                        setArrivalConfirmTime(next);
+                                    }}
+                                    className="pickupTimeNative"
+                                    aria-label={t(
+                                        "Время прибытия",
+                                        "Godzina przybycia"
+                                    )}
+                                />
+                            </div>
+                        </div>
+                        <button
+                            type="button"
+                            className="paymentInputBtn primary"
+                            style={{ width: "100%" }}
+                            disabled={
+                                arrivalConfirmSubmitting || !arrivalConfirmTime
+                            }
+                            onClick={() => {
+                                haptic.medium();
+                                submitPickupArrivalConfirm();
+                            }}
+                        >
+                            {arrivalConfirmSubmitting
+                                ? t("Отправка…", "Wysyłanie…")
+                                : t("Подтвердить заказ", "Potwierdź zamówienie")}
+                        </button>
+                    </div>
+                </div>
+            </div>
+        </>
+        )}
 
         {isPaymentOpen && activePaymentOrder && (
         <>
@@ -3520,9 +3794,7 @@ useEffect(() => {
                                 openMenu();
                             }}
                             />
-                            <img
-                            className="logo"
-                            src={logo}
+                            <BrandLogo
                             alt="ELF DUCK"
                             onClick={() => {
                                 haptic.heavy();
@@ -3841,9 +4113,33 @@ useEffect(() => {
                       <div className="orderCardActions">
                         {(() => {
                             const paymentBtn = getPaymentButtonState(o);
+                            const needsArrivalConfirm =
+                              String(o?.deliveryType || "")
+                                .trim()
+                                .toLowerCase() === "pickup" &&
+                              Boolean(o?.payment?.awaitingArrivalConfirm) &&
+                              !String(o?.arrivalTime || "").trim();
 
                             return (
                                 <>
+                                    {needsArrivalConfirm && (
+                                        <button
+                                            type="button"
+                                            className="orderCardActionBtn pay"
+                                            onClick={() => {
+                                                haptic.light();
+                                                setArrivalConfirmOrder(o);
+                                                setArrivalConfirmTime("");
+                                                setIsArrivalConfirmOpen(true);
+                                            }}
+                                        >
+                                            {t(
+                                              "Указать время прибытия",
+                                              "Podaj godzinę przybycia"
+                                            )}
+                                        </button>
+                                    )}
+
                                     {!paymentBtn.hidden && (
                                         <button
                                             type="button"

@@ -218,11 +218,22 @@ app.post("/admin/products/:id/flavors", requireAdmin, async (req, res) => {
       (f) => String(f.label || "").trim().toLowerCase() === label.toLowerCase()
     );
 
+    const tasteTagRaw = String(b.tasteTag ?? "").trim().toLowerCase();
+    const coolingTagRaw = String(b.coolingTag ?? "").trim().toLowerCase();
+    const tasteTag =
+      tasteTagRaw === "sweet" || tasteTagRaw === "sour" ? tasteTagRaw : "";
+    const coolingTag =
+      coolingTagRaw === "ice" || coolingTagRaw === "no_ice"
+        ? coolingTagRaw
+        : "";
+
     if (existing && sameFlavorByLabel && String(existing._id) === String(sameFlavorByLabel._id)) {
       // обновляем только если это реально тот же вкус
       existing.label = label;
       existing.gradient = gradient;
       if (b.isActive !== undefined) existing.isActive = !!b.isActive;
+      if (b.tasteTag !== undefined) existing.tasteTag = tasteTag;
+      if (b.coolingTag !== undefined) existing.coolingTag = coolingTag;
     } else {
       const uniqueFlavorKey = ensureUniqueFlavorKeyForProduct(product, requestedFlavorKey);
 
@@ -231,6 +242,8 @@ app.post("/admin/products/:id/flavors", requireAdmin, async (req, res) => {
         label,
         isActive: b.isActive ?? true,
         gradient,
+        tasteTag,
+        coolingTag,
         stockByPickupPoint: [],
       });
     }

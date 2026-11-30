@@ -229,6 +229,8 @@ export const STATS_ORDER_LIST_PROJECTION = {
   stockCommittedAt: 1,
   deliveryType: 1,
   deliveryMethod: 1,
+  pickupPointId: 1,
+  pickupPointKey: 1,
   deliveryFeeZl: 1,
   inpostDeliveryFeeZl: 1,
   inpostDeliverySubsidyZl: 1,

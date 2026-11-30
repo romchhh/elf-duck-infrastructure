@@ -280,6 +280,12 @@ app.post("/referral/claim", async (req, res) => {
       return res.status(404).json({ ok: false, error: "USER_NOT_FOUND" });
     }
 
+    if (typeof splitLegacyReferralRewardGroups === "function") {
+      if (splitLegacyReferralRewardGroups(user)) {
+        await user.save();
+      }
+    }
+
     const referralStatus = await buildReferralStatusForUser(user);
     const groups = Array.isArray(referralStatus?.groups) ? referralStatus.groups : [];
 

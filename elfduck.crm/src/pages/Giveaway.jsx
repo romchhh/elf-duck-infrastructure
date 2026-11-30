@@ -60,6 +60,128 @@ function formatZl(value) {
   return `${Number(value || 0).toFixed(2)} zł`;
 }
 
+function formatPct(value, withSign = false) {
+  const n = Number(value || 0);
+  const abs = Math.abs(n).toFixed(1);
+  if (!withSign) return `${abs}%`;
+  if (n > 0) return `+${abs}%`;
+  if (n < 0) return `−${abs}%`;
+  return `${abs}%`;
+}
+
+function ImpactBadge({ preliminary, final }) {
+  if (final) {
+    return (
+      <span className="inline-flex rounded-full border border-emerald-400/30 bg-emerald-400/10 px-2 py-0.5 text-[10px] font-medium text-emerald-200">
+        Итог 60 дней
+      </span>
+    );
+  }
+  if (preliminary) {
+    return (
+      <span className="inline-flex rounded-full border border-amber-400/30 bg-amber-400/10 px-2 py-0.5 text-[10px] font-medium text-amber-100">
+        Предварительно
+      </span>
+    );
+  }
+  return null;
+}
+
+function ImpactSummaryCard({ impact }) {
+  if (!impact?.summary) return null;
+  const comparable = impact.summary.comparable || {};
+  const all = impact.summary.allWinners || {};
+  const short = impact.summary.shortHistory || {};
+  return (
+    <div className="rounded-2xl surface-card space-y-4 p-4">
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div>
+          <h3 className="text-[14px] font-semibold">Влияние на покупки</h3>
+          <p className="mt-1 text-[11px] leading-relaxed text-muted-2">
+            Сравнение {impact.windowDays || 0} из {impact.maxWindowDays || 60}{" "}
+            дней до и после определения победителей — одинаковая длина с обеих
+            сторон. Касса и средний чек — по фактической оплате после списания
+            кэшбэка. В сравнении кассы только клиенты с ≥2 покупками за 60 дней
+            до розыгрыша.
+          </p>
+        </div>
+        <ImpactBadge preliminary={impact.preliminary} final={impact.final} />
+      </div>
+
+      <div className="rounded-xl border border-[hsl(255_100%_68%/0.25)] bg-[hsl(255_100%_68%/0.08)] px-3 py-2.5 text-[13px] leading-snug text-foreground">
+        {impact.summary.headline}
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Metric
+          label="Касса (сравнимые)"
+          value={`${formatZl(comparable.revenueBeforeZl)} → ${formatZl(
+            comparable.revenueAfterZl
+          )}`}
+          small
+        />
+        <Metric
+          label="Δ кассы"
+          value={`${formatZl(comparable.revenueDeltaZl)} (${formatPct(
+            comparable.revenueDeltaPct,
+            true
+          )})`}
+          small
+        />
+        <Metric
+          label="Заказы (сравнимые)"
+          value={`${comparable.ordersBefore ?? 0} → ${comparable.ordersAfter ?? 0}`}
+          small
+        />
+        <Metric
+          label="Δ заказов"
+          value={`${Number(comparable.ordersDelta || 0) >= 0 ? "+" : ""}${
+            comparable.ordersDelta ?? 0
+          } (${formatPct(comparable.ordersDeltaPct, true)})`}
+          small
+        />
+      </div>
+
+      <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
+        <Metric
+          label="Рост кассы у"
+          value={`${comparable.revenueGrewCount ?? 0} / ${comparable.count ?? 0}`}
+        />
+        <Metric
+          label="Повторный заказ"
+          value={`${all.repeatOrderCount ?? 0} / ${all.count ?? 0} (${formatPct(
+            all.repeatOrderPct
+          )})`}
+          small
+        />
+        <Metric
+          label="Воспользовались призом"
+          value={`${all.prizeUsedCount ?? 0} / ${all.count ?? 0} (${formatPct(
+            all.prizeUsedPct
+          )})`}
+          small
+        />
+        <Metric
+          label="Остаток призов"
+          value={formatZl(all.prizeRemainingZl)}
+          small
+        />
+      </div>
+
+      {(short.count ?? 0) > 0 ? (
+        <div className="rounded-xl border border-border/60 px-3 py-2 text-[12px] text-muted-foreground">
+          Короткая история (меньше 2 покупок до):{" "}
+          <b className="text-foreground">{short.count}</b> чел. · после
+          выигрыша{" "}
+          <b className="text-foreground">{short.ordersAfter ?? 0}</b> зак. ·
+          оплатили{" "}
+          <b className="text-foreground">{formatZl(short.paidAfterZl)}</b>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 const DEFAULT_WINNER_MESSAGE_RU =
   "Поздравляем! Вы победили в нашей новой рубрике „ElfDuck раздаёт 2 000 zł“. Ваш выигрыш в размере {amount} zł уже начислен на баланс.";
 
@@ -629,6 +751,14 @@ export default function Giveaway() {
     [winners]
   );
   const revenue = data?.revenue;
+  const impact = data?.impact;
+  const impactByTelegram = useMemo(() => {
+    const map = new Map();
+    for (const row of impact?.winners || []) {
+      map.set(String(row.telegramId || ""), row);
+    }
+    return map;
+  }, [impact]);
 
   if (!selectedMonthKey) {
     return (
@@ -714,6 +844,17 @@ export default function Giveaway() {
                       </span>
                     ) : null}
                   </div>
+                  {row.impactSummary?.headline ? (
+                    <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-muted-2">
+                      <ImpactBadge
+                        preliminary={row.impactSummary.preliminary}
+                        final={row.impactSummary.final}
+                      />
+                      <span className="leading-snug text-muted-foreground">
+                        {row.impactSummary.headline}
+                      </span>
+                    </div>
+                  ) : null}
                 </div>
                 <ChevronRight className="h-5 w-5 shrink-0 text-muted-2 transition-transform group-hover:translate-x-0.5 group-hover:text-foreground" />
               </button>
@@ -753,9 +894,10 @@ export default function Giveaway() {
       </div>
 
       <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-[13px] leading-relaxed text-amber-100/90">
-        Сначала «Провести розыгрыш», проверьте победителей, «Начислить призы»,
-        затем «Отправить победителям». В розыгрыш попадают только завершённые
-        заказы. Аннулированные и отменённые не считаются.
+        Участие: 1–25 число, 25-го закрытие около 22:00 Варшава. После
+        розыгрыша список победителей в боте 24 часа, затем таймер до 1-го.
+        Победители пропускают два следующих отбора. Сначала «Провести
+        розыгрыш», «Начислить призы», затем «Отправить победителям».
       </div>
 
       <div className="rounded-2xl surface-card p-4">
@@ -765,7 +907,7 @@ export default function Giveaway() {
             <p className="mt-1 text-[11px] leading-relaxed text-muted-2">
               {data?.month?.startedAt
                 ? `Конкурс запущен вручную: ${formatDateTime(data.month.startedAt)}. Участие открыто, пока месяц в статусе «Приём участников».`
-                : "С 1 по 25 число конкурс идёт по календарю. Кнопка открывает его в любой день этого месяца, не дожидаясь 1-го."}
+                : "С 1 по 25 число (до 22:00 Варшава 25-го) конкурс идёт по календарю. Кнопка открывает его в любой день этого месяца, не дожидаясь 1-го."}
             </p>
           </div>
           <button
@@ -1368,6 +1510,8 @@ export default function Giveaway() {
             />
           </div>
 
+          <ImpactSummaryCard impact={impact} />
+
           <div className="rounded-2xl surface-card p-4">
             <h3 className="text-[14px] font-semibold">
               Выручка по заказам розыгрыша
@@ -1609,9 +1753,17 @@ export default function Giveaway() {
                 />
               </div>
 
+              <ImpactSummaryCard impact={impact} />
+
               <div className="rounded-2xl surface-card p-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h3 className="text-[14px] font-semibold">Победители</h3>
+                  <div>
+                    <h3 className="text-[14px] font-semibold">Победители</h3>
+                    <p className="mt-0.5 text-[11px] text-muted-2">
+                      До / после — заказы и касса за одинаковое число дней.
+                      Приз: начислено → списано → остаток.
+                    </p>
+                  </div>
                   <input
                     className="input-base max-w-xs text-[12px]"
                     placeholder="Поиск: место, id, @username"
@@ -1627,24 +1779,31 @@ export default function Giveaway() {
                   </p>
                 ) : (
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full text-left text-[12px]">
+                    <table className="w-full min-w-[920px] text-left text-[12px]">
                       <thead>
                         <tr className="text-muted-2">
                           <th className="py-1 pr-3">Место</th>
                           <th className="py-1 pr-3">Клиент</th>
-                          <th className="py-1 pr-3">Покупок</th>
-                          <th className="py-1 pr-3">Выручка</th>
-                          <th className="py-1 pr-3">Вступил</th>
+                          <th className="py-1 pr-3">До</th>
+                          <th className="py-1 pr-3">После</th>
+                          <th className="py-1 pr-3">Δ касса</th>
                           <th className="py-1 pr-3">Приз</th>
                           <th className="py-1 pr-3">Начислено</th>
                           <th className="py-1">Уведомл.</th>
                         </tr>
                       </thead>
                       <tbody>
-                        {filteredWinners.map((row) => (
+                        {filteredWinners.map((row) => {
+                          const stats = impactByTelegram.get(
+                            String(row.telegramId || "")
+                          );
+                          const before = stats?.before;
+                          const after = stats?.after;
+                          const prize = stats?.prize;
+                          return (
                           <tr
                             key={row.place}
-                            className="border-t border-border/60"
+                            className="border-t border-border/60 align-top"
                           >
                             <td className="py-2 pr-3 font-semibold">
                               {row.place}
@@ -1654,35 +1813,88 @@ export default function Giveaway() {
                               <div className="font-mono text-[10px] text-muted-2">
                                 {row.telegramId}
                               </div>
+                              {stats?.shortHistory ? (
+                                <div className="mt-0.5 text-[10px] text-amber-200/80">
+                                  короткая история
+                                </div>
+                              ) : null}
+                              {stats?.comparable ? (
+                                <div className="mt-0.5 text-[10px] text-emerald-200/80">
+                                  в сравнении кассы
+                                </div>
+                              ) : null}
                             </td>
                             <td className="py-2 pr-3">
-                              <span className="font-semibold">
-                                {row.entriesCount ?? 0}
-                              </span>
-                              {(row.testEntriesCount ?? 0) > 0 ? (
-                                <span className="ml-1 text-[10px] text-amber-200/80">
-                                  ({row.testEntriesCount} тест)
-                                </span>
-                              ) : null}
+                              {before ? (
+                                <>
+                                  <div className="font-semibold">
+                                    {before.ordersCount} зак.
+                                  </div>
+                                  <div className="text-muted-foreground">
+                                    {formatZl(before.netEarnedZl)}
+                                  </div>
+                                  <div className="text-[10px] text-muted-2">
+                                    ср. {formatZl(before.avgCheckZl)}
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-muted-2">—</span>
+                              )}
                             </td>
-                            <td className="py-2 pr-3 font-medium">
-                              {formatZl(row.netEarnedZl)}
-                              {(row.ordersCount ?? 0) > 0 ? (
-                                <span className="ml-1 text-[10px] font-normal text-muted-2">
-                                  ({row.ordersCount} зак.)
-                                </span>
-                              ) : null}
+                            <td className="py-2 pr-3">
+                              {after ? (
+                                <>
+                                  <div className="font-semibold">
+                                    {after.ordersCount} зак.
+                                  </div>
+                                  <div className="text-muted-foreground">
+                                    {formatZl(after.netEarnedZl)}
+                                  </div>
+                                  <div className="text-[10px] text-muted-2">
+                                    ср. {formatZl(after.avgCheckZl)}
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-muted-2">—</span>
+                              )}
                             </td>
-                            <td className="py-2 pr-3 text-[11px] text-muted-foreground">
-                              {formatDateTime(row.joinedAt)}
-                              {row.testSeed ? (
-                                <span className="ml-1 text-amber-200/80">
-                                  тест
+                            <td className="py-2 pr-3">
+                              {stats ? (
+                                <span
+                                  className={
+                                    Number(stats.deltaNetZl || 0) > 0
+                                      ? "text-emerald-300"
+                                      : Number(stats.deltaNetZl || 0) < 0
+                                        ? "text-red-300"
+                                        : "text-muted-foreground"
+                                  }
+                                >
+                                  {Number(stats.deltaNetZl || 0) > 0 ? "+" : ""}
+                                  {formatZl(stats.deltaNetZl)}
                                 </span>
-                              ) : null}
+                              ) : (
+                                <span className="text-muted-2">—</span>
+                              )}
                             </td>
-                            <td className="py-2 pr-3 font-semibold">
-                              {formatZl(row.amountZl)}
+                            <td className="py-2 pr-3">
+                              <div className="font-medium">
+                                {formatZl(row.amountZl)}
+                              </div>
+                              {prize ? (
+                                <div className="mt-0.5 space-y-0.5 text-[10px] text-muted-2">
+                                  <div>
+                                    списано {formatZl(prize.spentZl)} (
+                                    {formatPct(prize.spentPct)})
+                                  </div>
+                                  <div>
+                                    остаток {formatZl(prize.remainingZl)} (
+                                    {formatPct(prize.remainingPct)})
+                                  </div>
+                                  {Number(prize.burnedZl || 0) > 0 ? (
+                                    <div>сгорело {formatZl(prize.burnedZl)}</div>
+                                  ) : null}
+                                </div>
+                              ) : null}
                             </td>
                             <td className="py-2 pr-3">
                               {row.creditedAt ? (
@@ -1709,7 +1921,8 @@ export default function Giveaway() {
                               )}
                             </td>
                           </tr>
-                        ))}
+                          );
+                        })}
                       </tbody>
                     </table>
                     {filteredWinners.length === 0 ? (

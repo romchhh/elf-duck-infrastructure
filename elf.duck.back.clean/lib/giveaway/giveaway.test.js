@@ -6,9 +6,11 @@ import {
 import {
   getActiveGiveawayMonthKey,
   isGiveawayParticipationWindow,
+  previousGiveawayMonthKeys,
   resolveGiveawayUiPhase,
   msUntilNextGiveawayMonth,
 } from "./schedule.js";
+import { buildWindows } from "./winnerImpact.js";
 import { isBlikOrderPayment } from "./payment.js";
 
 assert.equal(prizeAmountForPlace(1), 150);
@@ -37,5 +39,51 @@ assert.equal(
 
 assert.ok(msUntilNextGiveawayMonth(new Date()) > 0);
 assert.match(getActiveGiveawayMonthKey(), /^\d{4}-\d{2}$/);
+
+assert.equal(
+  isGiveawayParticipationWindow(new Date("2026-11-25T20:00:00Z")),
+  true
+);
+assert.equal(
+  isGiveawayParticipationWindow(new Date("2026-11-25T21:00:00Z")),
+  false
+);
+assert.equal(
+  isGiveawayParticipationWindow(new Date("2026-11-26T12:00:00Z")),
+  false
+);
+
+const drawnAt = new Date("2026-11-25T21:00:00Z");
+assert.equal(
+  resolveGiveawayUiPhase(
+    { status: "drawn", drawnAt },
+    new Date(drawnAt.getTime() + 23 * 60 * 60 * 1000)
+  ),
+  "results"
+);
+assert.equal(
+  resolveGiveawayUiPhase(
+    { status: "drawn", drawnAt },
+    new Date(drawnAt.getTime() + 25 * 60 * 60 * 1000)
+  ),
+  "waiting_next"
+);
+
+assert.deepEqual(previousGiveawayMonthKeys("2026-12", 2), ["2026-11", "2026-10"]);
+assert.deepEqual(previousGiveawayMonthKeys("2026-01", 2), ["2025-12", "2025-11"]);
+assert.deepEqual(previousGiveawayMonthKeys("2026-02", 2), ["2026-01", "2025-12"]);
+
+const mid = buildWindows(drawnAt, new Date(drawnAt.getTime() + 10.5 * 24 * 60 * 60 * 1000));
+assert.equal(mid.preliminary, true);
+assert.equal(mid.final, false);
+assert.equal(
+  mid.beforeTo.getTime() - mid.beforeFrom.getTime(),
+  mid.afterTo.getTime() - mid.afterFrom.getTime()
+);
+const done = buildWindows(drawnAt, new Date(drawnAt.getTime() + 80 * 24 * 60 * 60 * 1000));
+assert.equal(done.final, true);
+assert.equal(done.preliminary, false);
+assert.equal(done.days, 60);
+assert.equal(done.afterTo.getTime() - done.afterFrom.getTime(), 60 * 24 * 60 * 60 * 1000);
 
 console.log("giveaway tests ok");

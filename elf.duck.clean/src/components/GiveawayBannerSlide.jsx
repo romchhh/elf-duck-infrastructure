@@ -180,13 +180,14 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
   const participationOpen = state
     ? Boolean(state.participationOpen) && phase === "active"
     : true;
-  const resultsReady =
-    phase === "results" ||
-    ["drawn", "credited", "notified"].includes(String(state?.status || ""));
+  // Список переможців у боті лише 24 год після оголошення (phase=results).
+  const resultsReady = phase === "results";
+  const waitingNext =
+    phase === "waiting_next" || phase === "awaiting_draw";
 
   const liveMode = resultsReady
     ? "winners"
-    : state && !participationOpen
+    : state && (waitingNext || !participationOpen)
       ? "countdown"
       : activelyParticipating
         ? "joined"
@@ -364,7 +365,9 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
           ) : mode === "countdown" ? (
             <div className="giveawayCtaCard giveawayCtaCard--countdown">
               <span className="giveawayCtaLine giveawayCtaLine--white">
-                {t("До старта", "Do startu")}
+                {phase === "awaiting_draw"
+                  ? t("Скоро итоги", "Wkrótce wyniki")
+                  : t("До старта", "Do startu")}
               </span>
               <b className="giveawayCtaTime">{countdownLabel}</b>
             </div>

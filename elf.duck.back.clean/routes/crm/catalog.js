@@ -328,21 +328,44 @@ router.post("/catalog/products/:id/flavors", async (req, res) => {
       return res.status(404).json({ ok: false, error: "NOT_FOUND" });
     }
 
+    const normalizeTasteTag = (value) => {
+      const raw = String(value ?? "").trim().toLowerCase();
+      if (raw === "sweet" || raw === "sour") return raw;
+      return "";
+    };
+    const normalizeCoolingTag = (value) => {
+      const raw = String(value ?? "").trim().toLowerCase();
+      if (raw === "ice" || raw === "no_ice") return raw;
+      return "";
+    };
+
+    const tasteTag =
+      b.tasteTag !== undefined ? normalizeTasteTag(b.tasteTag) : undefined;
+    const coolingTag =
+      b.coolingTag !== undefined
+        ? normalizeCoolingTag(b.coolingTag)
+        : undefined;
+
     const rawFlavorKey = String(b.flavorKey || "")
       .trim()
       .toLowerCase();
+    const flavorId = String(b.flavorId || b._id || "").trim();
     const requestedFlavorKey =
       rawFlavorKey || slugifyFlavorLabel(label);
 
-    const existing = (product.flavors || []).find(
-      (f) =>
+    const existing = (product.flavors || []).find((f) => {
+      if (flavorId && String(f._id) === flavorId) return true;
+      return (
         String(f.flavorKey || "").trim().toLowerCase() === requestedFlavorKey
-    );
+      );
+    });
 
     if (existing) {
       existing.label = label;
       existing.gradient = gradient;
       if (b.isActive !== undefined) existing.isActive = !!b.isActive;
+      if (tasteTag !== undefined) existing.tasteTag = tasteTag;
+      if (coolingTag !== undefined) existing.coolingTag = coolingTag;
     } else {
       const uniqueFlavorKey = ensureUniqueFlavorKeyForProduct(
         product,
@@ -353,6 +376,8 @@ router.post("/catalog/products/:id/flavors", async (req, res) => {
         label,
         isActive: b.isActive ?? true,
         gradient,
+        tasteTag: tasteTag || "",
+        coolingTag: coolingTag || "",
         stockByPickupPoint: [],
       });
     }

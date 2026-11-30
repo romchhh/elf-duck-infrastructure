@@ -50,6 +50,8 @@ const userSchema = new mongoose.Schema(
             warnedAt: { type: Date, default: null },
             expiredAt: { type: Date, default: null },
             expiredAmountZl: { type: Number, default: 0 },
+            giveawayMonthKey: { type: String, default: "" },
+            giveawayPlace: { type: Number, default: null },
           },
           { _id: true }
         ),

@@ -273,66 +273,73 @@ export function buildCourierArrivedClientMessage({
 export function buildInpostPaymentConfirmedClientMessage({
   lang = "ru",
   orderNo = "",
+  deliveryDetailsHtml = "",
 }) {
   const no = escapeHtml(orderNo || "—");
+  const details = String(deliveryDetailsHtml || "").trim();
   if (lang === "pl") {
-    return [
+    const lines = [
       "✅ <b>MENEDŻER POTWIERDZIŁ TWOJĄ TRANSAKCJĘ!</b>",
       "",
       `Zamówienie <b>#${no}</b> jest opłacone.`,
       "",
       "Już zbieramy Twoje zamówienie i wyślemy je do końca dnia roboczego.",
-      "",
-      "Oczekuj kolejnych wiadomości.",
-    ].join("\n");
+    ];
+    if (details) {
+      lines.push("");
+      lines.push(details);
+    }
+    lines.push("");
+    lines.push("Oczekuj kolejnych wiadomości.");
+    return lines.join("\n");
   }
-  return [
+  const lines = [
     "✅ <b>МЕНЕДЖЕР ПОДТВЕРДИЛ ВАШУ ТРАНЗАКЦИЮ!</b>",
     "",
     `Заказ <b>#${no}</b> оплачен.`,
     "",
     "Мы уже собираем ваш заказ и отправим его до конца рабочего дня.",
-    "",
-    "Ожидайте дальнейших сообщений.",
-  ].join("\n");
+  ];
+  if (details) {
+    lines.push("");
+    lines.push(details);
+  }
+  lines.push("");
+  lines.push("Ожидайте дальнейших сообщений.");
+  return lines.join("\n");
 }
 
 export function buildInpostShippedClientMessage({
   lang = "ru",
   orderNo = "",
   trackingNumber = "",
-  lockerAddress = "",
+  carrier = "inpost",
 }) {
   const no = escapeHtml(orderNo || "—");
   const track = escapeHtml(trackingNumber);
+  const carrierLabel =
+    String(carrier || "").toLowerCase() === "dpd" ? "DPD" : "InPost";
   const lines =
     lang === "pl"
       ? [
           "📦 <b>TWOJE ZAMÓWIENIE ZOSTAŁO WYSŁANE!</b>",
           "",
-          `Zamówienie <b>#${no}</b> przekazano do InPost.`,
+          `Zamówienie <b>#${no}</b> zostało wysłane.`,
           "",
           `Numer trackingowy: <code>${track}</code>`,
+          "",
+          "Dziękujemy za zamówienie!",
         ]
       : [
           "📦 <b>ВАШ ЗАКАЗ ОТПРАВЛЕН!</b>",
           "",
-          `Заказ <b>#${no}</b> передан в InPost.`,
+          `Заказ <b>#${no}</b> отправлен.`,
           "",
           `Трекинг-номер: <code>${track}</code>`,
+          "",
+          "Спасибо за заказ!",
         ];
-
-  if (lockerAddress) {
-    lines.push("");
-    lines.push(
-      lang === "pl"
-        ? `Paczkomat: <b>${escapeHtml(lockerAddress)}</b>`
-        : `Пачкомат: <b>${escapeHtml(lockerAddress)}</b>`
-    );
-  }
-
-  lines.push("");
-  lines.push(lang === "pl" ? "Dziękujemy za zakup ❤️" : "Спасибо за покупку ❤️");
+  void carrierLabel;
   return lines.join("\n");
 }
 
@@ -378,6 +385,52 @@ export function buildPaymentSubmittedClientMessage({
     ``,
     `Не нужно снова выбирать оплату и оформлять заказ повторно.`,
   ].join("\n");
+}
+
+/**
+ * Автоскасування: 10 хвилин на оплату минули.
+ * Кнопка веде в чат менеджера точки з готовим текстом і номером замовлення.
+ */
+export function buildPaymentTimeoutAnnulledClientMessage({
+  lang = "ru",
+  orderNo = "",
+  pointName = "",
+}) {
+  const no = escapeHtml(orderNo || "—");
+  const point = escapeHtml(pointName || "—");
+  if (lang === "pl") {
+    return [
+      `Zamówienie <b>#${no}</b> zostało anulowane automatycznie — minęło 10 minut na płatność.`,
+      `Jeśli już zapłaciłeś, nie płać ponownie.`,
+      `Napisz do menedżera punktu «${point}», aby sprawdził płatność.`,
+    ].join("\n\n");
+  }
+  return [
+    `Заказ <b>#${no}</b> отменён автоматически — истекли 10 минут на оплату.`,
+    `Если вы уже оплатили заказ, не оплачивайте его повторно.`,
+    `Напишите менеджеру точки «${point}», чтобы он проверил платёж.`,
+  ].join("\n\n");
+}
+
+/** Текст, який клієнт надсилає менеджеру точки (префіл у t.me). */
+export function buildPaymentTimeoutManagerPrefill({
+  lang = "ru",
+  orderNo = "",
+}) {
+  const no = String(orderNo || "—").trim();
+  if (lang === "pl") {
+    return `Zamówienie #${no}. Minęło 10 minut na płatność i zamówienie zostało anulowane automatycznie. Już zapłaciłem — proszę sprawdzić płatność.`;
+  }
+  return `Заказ #${no}. Истекли 10 минут на оплату, заказ отменён автоматически. Я уже оплатил — проверьте платёж.`;
+}
+
+export function appendTelegramTextQuery(url, text) {
+  const base = String(url || "").trim();
+  const body = String(text || "").trim();
+  if (!base || !body) return base;
+  if (!/^https:\/\/t\.me\//i.test(base)) return base;
+  const sep = base.includes("?") ? "&" : "?";
+  return `${base}${sep}text=${encodeURIComponent(body)}`;
 }
 
 /** Нагадування вибрати оплату (5 / 9 хв). */

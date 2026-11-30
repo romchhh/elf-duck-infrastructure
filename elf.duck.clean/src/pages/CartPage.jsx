@@ -8,6 +8,7 @@ import { haptic } from "../utils/haptics";
 import { fetchProductsCached } from "../utils/productsApiCache";
 import { getAggregatedStockForFlavor } from "../utils/stockByContext";
 import {
+  getSmartCenaCartScale,
   isSalePromoProduct,
   isLiquidSmartPriceProduct,
   isDisposableSmartPriceProduct,
@@ -30,9 +31,16 @@ import {
   isPickupPointKey,
   labelWithScheduleClosed,
 } from "../utils/pickupSchedule";
+import {
+  DPD_COUNTRIES,
+  countCartPieces,
+  getDpdCountryLabel,
+  isDpdCountry,
+  resolveDpdDeliveryFeeZl,
+} from "../utils/dpdDelivery";
 
 import menuIcon from "../assets/menuIcon.webp";
-import logo from "../assets/logo3.webp";
+import BrandLogo from "../components/BrandLogo.jsx";
 import coinIcon from "../assets/coinIcon.webp";
 import swapIcon from "../assets/swapIcon.webp";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
@@ -528,14 +536,6 @@ const CartPage = () => {
     return Number(basePrice || 30);
   };
 
-  const getCashbackPercentForCartTotal = (totalZl) => {
-    const total = Number(totalZl || 0);
-    if (total >= 501) return 10;
-    if (total >= 301) return 9;
-    if (total >= 101) return 7;
-    return 4;
-  };
-
   const formatZlValue = (value) => {
     const num = Number(value || 0);
     return Number.isInteger(num) ? String(num) : num.toFixed(1);
@@ -658,13 +658,22 @@ const CartPage = () => {
 
     );
 
-  // inpost (5 полей)
+  // InPost / DPD
+  const [deliveryCountry, setDeliveryCountry] = useState("PL");
+  const [inpostService, setInpostService] = useState("locker"); // locker | courier
   const [inpostForm, setInpostForm] = useState({
     fullName: "",
+    firstName: "",
+    lastName: "",
     phone: "",
     email: "",
     city: "",
+    postalCode: "",
+    street: "",
+    houseNumber: "",
+    apartment: "",
     lockerAddress: "",
+    country: "PL",
   });
 
   /** Останні збережені дані InPost (з профілю / минулого замовлення). */
@@ -1129,16 +1138,29 @@ const selectedPickupPoint = checkoutPickupPointId
     const items = Array.isArray(cartItems) ? cartItems : [];
 
     const bucket = {
-      liquids: { qty: 0, currentSavings: 0, nextSavings: 0, nextMissing: 0 },
-      disposables: { qty: 0, currentSavings: 0, nextSavings: 0, nextMissing: 0 },
-      cartridges: { qty: 0, currentSavings: 0, nextSavings: 0, nextMissing: 0 },
+      liquids: { key: "liquids", qty: 0, currentSavings: 0, kind: "classic" },
+      disposables: {
+        key: "disposables",
+        qty: 0,
+        currentSavings: 0,
+        kind: "classic",
+      },
+      cartridges: {
+        key: "cartridges",
+        qty: 0,
+        currentSavings: 0,
+        kind: "cartridges",
+      },
     };
 
     for (const item of items) {
-      const product = productsByKey[String(item?.productKey || "").trim()] || null;
+      const product =
+        productsByKey[String(item?.productKey || "").trim()] || null;
       if (!product) continue;
 
-      const categoryKey = String(product?.categoryKey || "").trim().toLowerCase();
+      const categoryKey = String(product?.categoryKey || "")
+        .trim()
+        .toLowerCase();
       const qty = Math.max(1, Number(item?.qty || 1));
       const basePrice = Number(product?.price || item?.unitPrice || 0);
       const currentUnitPrice = Number(item?.unitPrice || 0);
@@ -1159,107 +1181,92 @@ const selectedPickupPoint = checkoutPickupPointId
       }
     }
 
-    const smartCandidates = [];
-
-    const classicGroups = [
-      { key: "liquids", label: "Smart Cena" },
-      { key: "disposables", label: "Smart Cena" },
-    ];
-
-    for (const group of classicGroups) {
-      const row = bucket[group.key];
-      if (!row.qty) continue;
-
-      const currentDiscount = getSmartDiscountPerItem(row.qty);
-      const tiers = [2, 3, 5];
-      const nextTier = tiers.find((tier) => tier > row.qty);
-
-      if (nextTier) {
-        const nextDiscount = getSmartDiscountPerItem(nextTier);
-        if (nextDiscount > currentDiscount) {
-          row.nextMissing = nextTier - row.qty;
-          row.nextSavings = nextTier * nextDiscount;
-          smartCandidates.push({
-            label: group.label,
-            currentSavings: row.currentSavings,
-            nextSavings: row.nextSavings,
-            nextMissing: row.nextMissing,
-          });
-        }
-      }
-    }
-
     if (bucket.cartridges.qty) {
-      const row = bucket.cartridges;
       const cartridgeBasePrice = 30;
-      const currentUnitPrice = getCartridgeSmartUnitPrice(row.qty, cartridgeBasePrice);
-      row.currentSavings = Math.max(0, row.qty * (cartridgeBasePrice - currentUnitPrice));
-
-      const tiers = [2, 3, 5];
-      const nextTier = tiers.find((tier) => tier > row.qty);
-
-      if (nextTier) {
-        const nextUnitPrice = getCartridgeSmartUnitPrice(nextTier, cartridgeBasePrice);
-        row.nextMissing = nextTier - row.qty;
-        row.nextSavings = Math.max(0, nextTier * (cartridgeBasePrice - nextUnitPrice));
-        if (row.nextSavings > row.currentSavings) {
-          smartCandidates.push({
-            label: "Smart Cena",
-            currentSavings: row.currentSavings,
-            nextSavings: row.nextSavings,
-            nextMissing: row.nextMissing,
-          });
-        }
-      }
+      const unit = getCartridgeSmartUnitPrice(
+        bucket.cartridges.qty,
+        cartridgeBasePrice
+      );
+      bucket.cartridges.currentSavings = Math.max(
+        0,
+        bucket.cartridges.qty * (cartridgeBasePrice - unit)
+      );
     }
+
+    const pools = Object.values(bucket)
+      .filter((row) => row.qty > 0)
+      .map((row) => {
+        const scale = getSmartCenaCartScale(row.qty);
+        let projectedCurrent = Number(row.currentSavings || 0);
+        let projectedNext = projectedCurrent;
+        let extraToNext = 0;
+
+        if (row.kind === "classic") {
+          const currentDiscount = getSmartDiscountPerItem(row.qty);
+          projectedCurrent = row.qty * currentDiscount;
+          if (scale.nextTier) {
+            const nextDiscount = getSmartDiscountPerItem(scale.nextTier);
+            projectedNext = scale.nextTier * nextDiscount;
+            extraToNext = Math.max(0, projectedNext - projectedCurrent);
+          }
+        } else {
+          const base = 30;
+          projectedCurrent = Math.max(
+            0,
+            row.qty * (base - getCartridgeSmartUnitPrice(row.qty, base))
+          );
+          if (scale.nextTier) {
+            projectedNext = Math.max(
+              0,
+              scale.nextTier *
+                (base - getCartridgeSmartUnitPrice(scale.nextTier, base))
+            );
+            extraToNext = Math.max(0, projectedNext - projectedCurrent);
+          }
+        }
+
+        return {
+          ...row,
+          ...scale,
+          projectedCurrent: Number(projectedCurrent.toFixed(2)),
+          projectedNext: Number(projectedNext.toFixed(2)),
+          extraToNext: Number(extraToNext.toFixed(2)),
+        };
+      });
 
     const currentSavings = Number(
-      (
-        bucket.liquids.currentSavings +
-        bucket.disposables.currentSavings +
-        bucket.cartridges.currentSavings
-      ).toFixed(2)
+      pools
+        .reduce((sum, row) => sum + Number(row.currentSavings || 0), 0)
+        .toFixed(2)
     );
 
-    const bestNext =
-      smartCandidates.sort((a, b) => {
-        if (a.nextMissing !== b.nextMissing) return a.nextMissing - b.nextMissing;
-        return b.nextSavings - a.nextSavings;
-      })[0] || null;
+    const climbing = pools.filter((row) => !row.isMax);
+    const focusPool = (
+      (climbing.length ? climbing : pools).slice().sort((a, b) => {
+        if (a.nextMissing !== b.nextMissing) {
+          return a.nextMissing - b.nextMissing;
+        }
+        return b.extraToNext - a.extraToNext;
+      })[0] || null
+    );
+
+    const scale = focusPool
+      ? getSmartCenaCartScale(focusPool.qty)
+      : getSmartCenaCartScale(0);
 
     return {
+      hasSmartItems: pools.length > 0,
+      qty: Number(focusPool?.qty || 0),
       currentSavings,
-      nextMissing: Number(bestNext?.nextMissing || 0),
-      nextSavings: Number(bestNext?.nextSavings || 0),
-      hasSmartInfo: currentSavings > 0 || Number(bestNext?.nextSavings || 0) > 0,
+      extraToNext: Number(focusPool?.extraToNext || 0),
+      nextMissing: Number(focusPool?.nextMissing || 0),
+      nextTier: focusPool?.nextTier || null,
+      isMax: Boolean(focusPool?.isMax),
+      progress: scale.progress,
+      stepIndex: scale.stepIndex,
+      steps: scale.steps,
     };
   }, [cartItems, productsByKey]);
-
-  const cashbackInfo = useMemo(() => {
-    const total = Number(
-      (Array.isArray(cartItems) ? cartItems : []).reduce((sum, item) => {
-        return sum + lineChargeZl(item);
-      }, 0).toFixed(2)
-    );
-
-    const currentPercent = getCashbackPercentForCartTotal(total);
-    const nextThreshold = [101, 301, 501].find((value) => value > total) || null;
-    const nextPercent = nextThreshold
-      ? getCashbackPercentForCartTotal(nextThreshold)
-      : currentPercent;
-    const amountToNext = nextThreshold
-      ? Math.max(0, Number((nextThreshold - total).toFixed(2)))
-      : 0;
-
-    return {
-      total,
-      currentPercent,
-      nextPercent,
-      nextThreshold,
-      amountToNext,
-      isTopTier: !nextThreshold,
-    };
-  }, [cartItems]);
 
   const showReferralFirstOrderDiscountAlert = () => {
     const percent = referralFirstOrderDiscountPercent || 10;
@@ -1417,33 +1424,36 @@ const readonlyDeliveryFeeZl = Number(orderFromState?.deliveryFeeZl || 0);
 const readonlyInpostDeliveryFeeZl = Number(orderFromState?.inpostDeliveryFeeZl || 0);
 
 const editableInpostDeliveryFeeZl = useMemo(() => {
-  if (deliveryType !== "delivery" || deliveryMethod !== "inpost") {
-    return 0;
+  if (deliveryType !== "delivery") return 0;
+  if (deliveryMethod === "dpd" || isDpdCountry(deliveryCountry)) {
+    return resolveDpdDeliveryFeeZl(countCartPieces(cartItems));
   }
+  if (deliveryMethod !== "inpost") return 0;
 
   const pricing = resolveInpostDeliveryPricing(
-
     cartItems,
-
     productsByKey,
-
     Number(
-
       (Array.isArray(cartItems) ? cartItems : []).reduce((sum, item) => {
         return sum + lineChargeZl(item);
       }, 0).toFixed(2)
-
     )
-
   );
 
   return Number(pricing?.deliveryFeeZl || 0);
-
-}, [deliveryType, deliveryMethod, cartItems, productsByKey]);
+}, [deliveryType, deliveryMethod, deliveryCountry, cartItems, productsByKey]);
 
 const editableTotalWithInpostDeliveryZl = Number(
   (cartItemsSubtotalZl + editableInpostDeliveryFeeZl).toFixed(2)
 );
+
+const effectiveParcelDeliveryMethod =
+  deliveryType === "delivery" &&
+  (deliveryMethod === "inpost" || deliveryMethod === "dpd")
+    ? isDpdCountry(deliveryCountry)
+      ? "dpd"
+      : "inpost"
+    : deliveryMethod;
 
 useEffect(() => {
   if (!arrivalTime) return;
@@ -1782,8 +1792,32 @@ useEffect(() => {
               courierAddress,
               courierDistrict: editableDeliveryPricing?.districtLabel || null,
               deliveryFeeZl: editableDeliveryFeeZl,
-              inpostData: inpostForm,
-              arrivalTime,
+              inpostData: {
+                ...inpostForm,
+                country: deliveryCountry,
+                fullName: [inpostForm.firstName, inpostForm.lastName]
+                  .map((p) => String(p || "").trim())
+                  .filter(Boolean)
+                  .join(" "),
+              },
+              deliveryCountry,
+              inpostService:
+                effectiveParcelDeliveryMethod === "inpost"
+                  ? inpostService
+                  : null,
+              inpostDeliveryFeeZl:
+                effectiveParcelDeliveryMethod === "inpost"
+                  ? editableInpostDeliveryFeeZl
+                  : 0,
+              dpdDeliveryFeeZl:
+                effectiveParcelDeliveryMethod === "dpd"
+                  ? editableInpostDeliveryFeeZl
+                  : 0,
+              dpdPackagePieces:
+                effectiveParcelDeliveryMethod === "dpd"
+                  ? countCartPieces(cartItems)
+                  : 0,
+              arrivalTime: deliveryType === "pickup" ? "" : arrivalTime,
               deliveryTimeWindow,
               comment: normalizedOrderComment,
               courierContactPhone: normalizedCourierContactPhone || null,
@@ -2344,16 +2378,30 @@ const incQty = (key) => {
     setIsInpostEditorOpen(false);
   };
 
-  const goInpostNext = () => setInpostStep((s) => Math.min(5, s + 1));
+  const goInpostNext = () =>
+    setInpostStep((s) => Math.min(parcelStepsCount, s + 1));
   const goInpostBack = () => setInpostStep((s) => Math.max(1, s - 1));
 
   // когда переключаемся на InPost — начинаем со шага 1
   useEffect(() => {
-    if (deliveryType === "delivery" && deliveryMethod === "inpost") {
-      if (inpostStep < 1 || inpostStep > 5) setInpostStep(1);
+    if (
+      deliveryType === "delivery" &&
+      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
+    ) {
+      if (inpostStep < 1 || inpostStep > parcelStepsCount) setInpostStep(1);
     }
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deliveryType, deliveryMethod]);
+  }, [deliveryType, deliveryMethod, parcelStepsCount, inpostService, deliveryCountry]);
+
+  useEffect(() => {
+    const fullName = [inpostForm.firstName, inpostForm.lastName]
+      .map((part) => String(part || "").trim())
+      .filter(Boolean)
+      .join(" ");
+    if (fullName !== String(inpostForm.fullName || "").trim()) {
+      setInpostForm((prev) => ({ ...prev, fullName, country: deliveryCountry }));
+    }
+  }, [inpostForm.firstName, inpostForm.lastName, deliveryCountry]);
 
   // iOS keyboard: подскролл редактора, чтобы не перекрывало
   useEffect(() => {
@@ -2395,13 +2443,40 @@ const incQty = (key) => {
   const [addressDraft, setAddressDraft] = useState("");
   const [editingFieldKey, setEditingFieldKey] = useState(null);
 
-  const INPOST_STEP_FIELD = {
-    1: "fullName",
-    2: "phone",
-    3: "email",
-    4: "city",
-    5: "lockerAddress",
-  };
+  const parcelFormSteps = useMemo(() => {
+    const isAddress =
+      effectiveParcelDeliveryMethod === "dpd" || inpostService === "courier";
+    if (isAddress) {
+      return [
+        { key: "firstName", label: t("Имя", "Imię") },
+        { key: "lastName", label: t("Фамилия", "Nazwisko") },
+        { key: "phone", label: t("Телефон", "Telefon") },
+        { key: "email", label: t("Email", "Email") },
+        { key: "city", label: t("Город", "Miasto") },
+        { key: "postalCode", label: t("Почтовый индекс", "Kod pocztowy") },
+        { key: "street", label: t("Улица", "Ulica") },
+        { key: "houseNumber", label: t("Номер дома", "Numer domu") },
+        { key: "apartment", label: t("Квартира (необязательно)", "Mieszkanie (opcjonalnie)"), optional: true },
+      ];
+    }
+    return [
+      { key: "firstName", label: t("Имя", "Imię") },
+      { key: "lastName", label: t("Фамилия", "Nazwisko") },
+      { key: "phone", label: t("Телефон", "Telefon") },
+      { key: "email", label: t("Email", "Email") },
+      { key: "lockerAddress", label: t("Код пачкомата InPost", "Kod paczkomatu InPost") },
+    ];
+  }, [effectiveParcelDeliveryMethod, inpostService]);
+
+  const INPOST_STEP_FIELD = useMemo(() => {
+    const map = {};
+    parcelFormSteps.forEach((step, index) => {
+      map[index + 1] = step.key;
+    });
+    return map;
+  }, [parcelFormSteps]);
+
+  const parcelStepsCount = parcelFormSteps.length;
 
   const openCourierEditor = () => {
     setEditingFieldKey("courierAddress");
@@ -2668,14 +2743,13 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
 
   const inpostFieldKey = INPOST_STEP_FIELD[inpostStep];
   const inpostValue = inpostForm[inpostFieldKey] || "";
+  const currentParcelStep =
+    parcelFormSteps[Math.max(0, inpostStep - 1)] || parcelFormSteps[0];
 
   const inpostLabel =
     inpostValue ||
-    (inpostStep === 1 ? t("Имя и Фамилия", "Imię i nazwisko")
-    : inpostStep === 2 ? t("Номер телефона", "Numer telefonu")
-    : inpostStep === 3 ? t("Электронная почта", "Adres e-mail")
-    : inpostStep === 4 ? t("Город", "Miasto")
-    : t("Адрес пачкомата InPost", "Adres paczkomatu InPost"));
+    currentParcelStep?.label ||
+    t("Заполните данные", "Uzupełnij dane");
 
   const normalizedSavedInpost = useMemo(() => {
     const d = savedInpostData && typeof savedInpostData === "object"
@@ -4042,9 +4116,8 @@ if (pointBlob.includes("srodmiescie")) {
                   openMenu();
                 }}
               />
-              <img
+              <BrandLogo
                 className="CartLogo"
-                src={logo}
                 alt="ELF DUCK"
                 onClick={() => {
                   haptic.heavy();
@@ -4690,106 +4763,112 @@ if (pointBlob.includes("srodmiescie")) {
                         <div className="cartInfoSectionLine" />
                       </div>
 
-                      <div className="cartInfoSummaryRow">
-                        <div className="cartInfoSummaryIconWrap">
-                          <img src={CartSaleIcon} alt="" className="cartInfoSummarySaleIcon" />
-                        </div>
-
-                        <div className="cartInfoSummaryBody">
-                          <span className="cartInfoSummaryPill">{t("SMART CENA", "SMART CENA")}</span>
-
-                          {smartInfo.hasSmartInfo ? (
-                            <p className="cartInfoSummaryText">
-                              {t("Вы уже сэкономили", "Już oszczędziłeś")}
-                              <span className="cartInfoSummaryPriceBadge">
-                                <span className="cartInfoSummaryPriceValue">
-                                  {formatZlValue(smartInfo.currentSavings)}
-                                </span>
-                                <img src={zlotyIcon} alt="" className="cartInfoSummaryCoin" />
+                      <div className="cartSmartPanel">
+                        <div className="cartSmartPanelHead">
+                          <div className="cartSmartPanelHeadCopy">
+                            <span className="cartSmartPanelTitle">
+                              <span className="cartSmartPanelStar" aria-hidden="true">
+                                ★
                               </span>
-
-                              {smartInfo.nextMissing > 0 && smartInfo.nextSavings > smartInfo.currentSavings ? (
-                                <>
-                                  {t(" — добавьте в корзину ещё ", " — dodaj do koszyka jeszcze ")}
-                                  {smartInfo.nextMissing}
-                                  {t(
-                                    smartInfo.nextMissing === 1
-                                      ? " товар и сэкономите"
-                                      : smartInfo.nextMissing < 5
-                                        ? " товара и сэкономите"
-                                        : " товаров и сэкономите",
-                                    smartInfo.nextMissing === 1
-                                      ? " produkt i zaoszczędzisz"
-                                      : smartInfo.nextMissing < 5
-                                        ? " produkty i zaoszczędzisz"
-                                        : " produktów i zaoszczędzisz"
-                                  )}
-                                  <span className="cartInfoSummaryPriceBadge">
-                                    <span className="cartInfoSummaryPriceValue">
-                                      {formatZlValue(smartInfo.nextSavings)}
-                                    </span>
-                                    <img src={zlotyIcon} alt="" className="cartInfoSummaryCoin" />
-                                  </span>
-                                </>
-                              ) : (
-                                <>{t(" по Smart Cena.", " w Smart Cena.")}</>
-                              )}
-                            </p>
-                          ) : (
-                            <p className="cartInfoSummaryText">
-                              {t(
-                                "Добавьте в корзину 2 smart-товара, чтобы активировать Smart Cena и начать экономить.",
-                                "Dodaj do koszyka 2 smart-produkty, aby aktywować Smart Cena i zacząć oszczędzać."
-                              )}
-                            </p>
-                          )}
-                        </div>
-                      </div>
-                      </div>
-
-                      <div className="cartInfoSection">
-                        <div className="cartInfoSectionTitle">
-                          <div className="cartInfoSectionLine" />
-                          <span className="cartInfoSectionText">{t("Кэшбек", "Cashback")}</span>
-                          <div className="cartInfoSectionLine" />
-                        </div>
-
-                        <div className="cartInfoSummaryRow">
-                          <div className="cartInfoSummaryIconWrap cartInfoSummaryIconWrapCoin">
-                            <img src={zlotyIcon} alt="" className="cartInfoSummaryCoinMain" />
-                          </div>
-
-                          <div className="cartInfoSummaryBody">
-                            <span className="cartInfoSummaryPill">
-                              {t("ВАШ КЭШБЕК", "TWÓJ CASHBACK")} - {cashbackInfo.currentPercent}%
+                              SMART CENA
                             </span>
+                            <p className="cartSmartPanelSub">
+                              {t(
+                                "Чем больше штук — тем ниже цена за штуку",
+                                "Im więcej sztuk — tym niższa cena za sztukę"
+                              )}
+                            </p>
+                          </div>
+                          {smartInfo.hasSmartItems && smartInfo.currentSavings > 0 ? (
+                            <span className="cartSmartSavePill">
+                              {t("экономия", "oszczędność")}{" "}
+                              {formatZlValue(smartInfo.currentSavings)} zł
+                            </span>
+                          ) : null}
+                        </div>
 
-                            {cashbackInfo.isTopTier ? (
-                              <p className="cartInfoSummaryText">
+                        {!smartInfo.hasSmartItems ? (
+                          <p className="cartSmartHint">
+                            {t(
+                              "Добавьте smart-товары в корзину, чтобы активировать Smart Cena.",
+                              "Dodaj smart-produkty do koszyka, aby aktywować Smart Cena."
+                            )}
+                          </p>
+                        ) : (
+                          <>
+                            <div className="cartSmartMeta">
+                              <span className="cartSmartQty">
+                                {smartInfo.qty}
+                                <small>
+                                  {t(" шт.", " szt.")}
+                                </small>
+                              </span>
+                              <p className="cartSmartHintInline">
+                                {smartInfo.isMax
+                                  ? t("Лучшая цена", "Najlepsza cena")
+                                  : t(
+                                      `Ещё ${smartInfo.nextMissing} шт. до цены от ${smartInfo.nextTier} шт.`,
+                                      `Jeszcze ${smartInfo.nextMissing} szt. do ceny od ${smartInfo.nextTier} szt.`
+                                    )}
+                              </p>
+                            </div>
+
+                            <div
+                              className={`cartSmartRail ${smartInfo.isMax ? "is-max" : ""}`}
+                              style={{
+                                "--smart-progress": `${smartInfo.isMax ? 100 : smartInfo.progress}%`,
+                              }}
+                              role="img"
+                              aria-label={`Smart Cena: ${smartInfo.qty} ${t("шт.", "szt.")}`}
+                            >
+                              <span className="cartSmartRailFill" aria-hidden="true" />
+                              {smartInfo.steps.map((step, index) => (
+                                <i
+                                  key={step.key}
+                                  className={
+                                    index <= smartInfo.stepIndex ? "is-active" : ""
+                                  }
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </div>
+
+                            <div className="cartSmartStepLabels">
+                              {smartInfo.steps.map((step, index) => (
+                                <span
+                                  key={`label-${step.key}`}
+                                  className={
+                                    index === smartInfo.stepIndex
+                                      ? "is-current"
+                                      : index < smartInfo.stepIndex
+                                        ? "is-done"
+                                        : ""
+                                  }
+                                >
+                                  {step.label}
+                                  <small>{t(" шт.", " szt.")}</small>
+                                </span>
+                              ))}
+                            </div>
+
+                            {smartInfo.isMax ? (
+                              <p className="cartSmartFoot is-max">
                                 {t(
-                                  `Для этой суммы заказа у вас уже максимальный кэшбек ${cashbackInfo.currentPercent}%.`,
-                                  `Dla tej kwoty zamówienia masz już maksymalny cashback ${cashbackInfo.currentPercent}%.`
+                                  `Лучшая цена. Вы сэкономили ${formatZlValue(smartInfo.currentSavings)} zł`,
+                                  `Najlepsza cena. Zaoszczędziłeś ${formatZlValue(smartInfo.currentSavings)} zł`
                                 )}
                               </p>
                             ) : (
-                              <p className="cartInfoSummaryText">
-                                {t("Добавьте товаров в корзину всего на", "Dodaj do koszyka produkty jeszcze za")}
-                                <span className="cartInfoSummaryPriceBadge">
-                                  <span className="cartInfoSummaryPriceValue">
-                                    {formatZlValue(cashbackInfo.amountToNext)}
-                                  </span>
-                                  <img src={zlotyIcon} alt="" className="cartInfoSummaryCoin" />
-                                </span>
-                                {t(
-                                  ` — и кэшбек вырастет до ${cashbackInfo.nextPercent}%.`,
-                                  ` — a cashback wzrośnie do ${cashbackInfo.nextPercent}%.`
-                                )}
+                              <p className="cartSmartFoot">
+                                {t("Доп. экономия на следующей цене:", "Dodatkowa oszczędność na kolejnej cenie:")}{" "}
+                                <b>+{formatZlValue(smartInfo.extraToNext)} zł</b>
                               </p>
                             )}
-                          </div>
-                        </div>
+                          </>
+                        )}
                       </div>
-                      </div>
+                    </div>
+                  </div>
                 ) : (
                   <div className="checkoutBlock">
 
@@ -5283,10 +5362,11 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     )}
 
-                    {deliveryType === "delivery" && deliveryMethod === "inpost" && (
+                    {deliveryType === "delivery" &&
+                      (deliveryMethod === "inpost" || deliveryMethod === "dpd") && (
                       <div
                           className={`pickupCheckoutCard ${getCheckoutCardClass(
-                            { deliveryType, deliveryMethod },
+                            { deliveryType, deliveryMethod: "inpost" },
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
                           )}`}
                         onClick={(e) => {
@@ -5315,16 +5395,94 @@ if (pointBlob.includes("srodmiescie")) {
                             </span>
 
                             <span className="pickupCheckoutTotal">
-                              {(deliveryType === "delivery" && deliveryMethod === "courier" && !isCourierAddressUnsupported)
-                              ? editableTotalWithDeliveryZl
-                              : deliveryType === "delivery" && deliveryMethod === "inpost"
-                              ? editableTotalWithInpostDeliveryZl
-                              : cartTotal}
+                              {editableTotalWithInpostDeliveryZl}
                               <img className="pickupCheckoutCoin" src={zlotyIcon} alt="" />
                             </span>
                           </div>
 
-                          {showSavedInpostOffer && (
+                          <div className="pickupCheckoutRow" style={{ marginTop: 8 }}>
+                            <span className="pickupCheckoutLabel">
+                              {t("Страна доставки:", "Kraj dostawy:")}
+                            </span>
+                          </div>
+                          <select
+                            className="pickupCheckoutSelect"
+                            value={deliveryCountry}
+                            onChange={(e) => {
+                              const code = String(e.target.value || "PL").toUpperCase();
+                              setDeliveryCountry(code);
+                              setInpostForm((prev) => ({ ...prev, country: code }));
+                              if (code === "PL") {
+                                setDeliveryMethod("inpost");
+                                setInpostService("locker");
+                              } else {
+                                setDeliveryMethod("dpd");
+                                setInpostService("courier");
+                              }
+                              setInpostStep(1);
+                            }}
+                          >
+                            <option value="PL">
+                              {t("Польша", "Polska")}
+                            </option>
+                            {DPD_COUNTRIES.map((row) => (
+                              <option key={row.code} value={row.code}>
+                                {getDpdCountryLabel(row.code, getCurrentLanguage())}
+                              </option>
+                            ))}
+                          </select>
+
+                          {deliveryCountry === "PL" ? (
+                            <div
+                              className="deliveryMethodSwitch"
+                              style={{ display: "flex", gap: 8, marginTop: 10 }}
+                            >
+                              <button
+                                type="button"
+                                className={`deliveryMethodBtn-2 ${
+                                  inpostService === "locker" ? "active" : ""
+                                }`}
+                                onClick={() => {
+                                  haptic.light();
+                                  setInpostService("locker");
+                                  setDeliveryMethod("inpost");
+                                  setInpostStep(1);
+                                }}
+                              >
+                                {t("Пачкомат", "Paczkomat")}
+                              </button>
+                              <button
+                                type="button"
+                                className={`deliveryMethodBtn-2 ${
+                                  inpostService === "courier" ? "active" : ""
+                                }`}
+                                onClick={() => {
+                                  haptic.light();
+                                  setInpostService("courier");
+                                  setDeliveryMethod("inpost");
+                                  setInpostStep(1);
+                                }}
+                              >
+                                {t("Курьер InPost", "Kurier InPost")}
+                              </button>
+                            </div>
+                          ) : (
+                            <div
+                              className="pickupCheckoutRow"
+                              style={{ marginTop: 8, fontSize: 12, opacity: 0.85 }}
+                            >
+                              {t(
+                                `DPD · доставка ${editableInpostDeliveryFeeZl} zł (${countCartPieces(
+                                  cartItems
+                                )} шт.)`,
+                                `DPD · dostawa ${editableInpostDeliveryFeeZl} zł (${countCartPieces(
+                                  cartItems
+                                )} szt.)`
+                              )}
+                            </div>
+                          )}
+
+                          {showSavedInpostOffer && deliveryCountry === "PL" && inpostService === "locker" && (
                             <button
                               type="button"
                               className="inpostReuseOffer"
@@ -5394,7 +5552,16 @@ if (pointBlob.includes("srodmiescie")) {
                                     nextDraft = sanitizeEmail(rawValue);
                                   } else if (fieldName === "lockerAddress") {
                                     nextDraft = sanitizeLatinAddress(rawValue);
-                                  } else if (fieldName === "fullName" || fieldName === "city") {
+                                  } else if (
+                                    fieldName === "fullName" ||
+                                    fieldName === "firstName" ||
+                                    fieldName === "lastName" ||
+                                    fieldName === "city" ||
+                                    fieldName === "street" ||
+                                    fieldName === "postalCode" ||
+                                    fieldName === "houseNumber" ||
+                                    fieldName === "apartment"
+                                  ) {
                                     nextDraft = sanitizeLatinText(rawValue);
                                   }
 
@@ -5645,76 +5812,11 @@ if (pointBlob.includes("srodmiescie")) {
                             </div>
                           )}
 
-                          <div className="pickupCheckoutArrival">
-                            <span className="pickupCheckoutArrivalLabel">
-                              {t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}
-                            </span>
-
-                            <div
-                              className="pickupTimeControl"
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <div
-                                className="pickupTimeBtn"
-                                role="button"
-                                tabIndex={0}
-                                onClick={() => {
-                                  if (!selectedPickupPoint) {
-                                    haptic.heavy();
-                                    showTgAlert(t("Сначала выберите точку самовывоза", "Najpierw wybierz punkt odbioru"));
-                                    return;
-                                  }
-
-                                  if (!todayPickupSchedule?.isOpen) {
-                                    haptic.heavy();
-                                    showTgAlert(
-                                      t(
-                                        "Сегодня для этой точки нет доступного времени прибытия.",
-                                        "Dla tego punktu na dziś nie ma dostępnych godzin przybycia."
-                                      )
-                                    );
-                                    return;
-                                  }
-
-                                  timeRef.current?.showPicker?.();
-                                  timeRef.current?.focus?.();
-                                }}
-                              >
-                                {arrivalTime ? arrivalTime : t("указать", "podaj")}
-                              </div>
-
-                              <input
-                                ref={timeRef}
-                                type="time"
-                                value={arrivalTime}
-                                min={pickupTimeMin || undefined}
-                                max={pickupTimeMax || undefined}
-                                onChange={(e) => {
-                                  const nextTime = String(e.target.value || "");
-                                  const selectedMinutes = timeToMinutes(nextTime);
-                                  const minAllowed = getWarsawNowMinutes() + 10;
-
-                                  if (selectedMinutes < minAllowed) {
-                                    const nearest = minutesToTime(minAllowed);
-
-                                    showTelegramWarning(
-                                      t("Слишком рано", "Za wcześnie"),
-                                      t(
-                                        `Можно выбрать ближайшее время: ${nearest}`,
-                                        `Najbliższy dostępny czas: ${nearest}`
-                                      )
-                                    );
-
-                                    setArrivalTime(nearest);
-                                    return;
-                                  }
-
-                                  setArrivalTime(nextTime);
-                                }}
-                                className="pickupTimeNative"
-                                aria-label={t("Время прибытия", "Godzina przybycia")}
-                              />
-                            </div>
+                          <div className="pickupCheckoutArrivalHint text-[11px] opacity-80">
+                            {t(
+                              "Время прибытия выберете после оплаты — так менеджер получит актуальный запас на сборку.",
+                              "Godzinę przybycia wybierzesz po płatności — menedżer dostanie aktualny zapas na kompletację."
+                            )}
                           </div>
 
                         </div>
@@ -5973,25 +6075,22 @@ if (pointBlob.includes("srodmiescie")) {
                           }
                         }
 
-                        if (deliveryType === "delivery" && deliveryMethod === "inpost") {
-                          const requiredInpostFields = [
-                            { key: "fullName", label: t("Имя и Фамилия", "Imię i nazwisko") },
-                            { key: "phone", label: t("Номер телефона", "Numer telefonu") },
-                            { key: "email", label: t("Электронная почта", "Adres e-mail") },
-                            { key: "city", label: t("Город", "Miasto") },
-                            { key: "lockerAddress", label: t("Адрес пачкомата InPost", "Adres paczkomatu InPost") },
-                          ];
-
-                          const missingField = requiredInpostFields.find(
-                            (f) => !String(inpostForm?.[f.key] || "").trim()
+                        if (
+                          deliveryType === "delivery" &&
+                          (deliveryMethod === "inpost" || deliveryMethod === "dpd")
+                        ) {
+                          const missingField = parcelFormSteps.find(
+                            (f) =>
+                              !f.optional &&
+                              !String(inpostForm?.[f.key] || "").trim()
                           );
 
                           if (missingField) {
                             showTelegramWarning(
                               t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
                               t(
-                                `Для доставки InPost нужно заполнить поле: ${missingField.label}.`,
-                                `Aby skorzystać z dostawy InPost, uzupełnij pole: ${missingField.label}.`
+                                `Для доставки нужно заполнить поле: ${missingField.label}.`,
+                                `Aby skorzystać z dostawy, uzupełnij pole: ${missingField.label}.`
                               )
                             );
                             return;
@@ -6013,21 +6112,13 @@ if (pointBlob.includes("srodmiescie")) {
                           saveGuestProfile(guestContact);
                         }
 
-                        // 0.1) Время прибытия обязательно только для самовывоза
-                        if (deliveryType === "pickup" && !String(arrivalTime || "").trim()) {
-                          showTelegramWarning(
-                            t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
-                            t("Для самовывоза нужно указать время прибытия перед подтверждением заказа.", "Aby potwierdzić odbiór osobisty, trzeba podać godzinę przybycia.")
-                          );
-                          return;
-                        }
-
+                        // Самовивіз: час прибуття — після оплати (OrdersPage).
                         if (deliveryType === "pickup") {
                           const accept = canAcceptOrdersToday(
                             selectedPickupPoint,
                             new Date()
                           );
-                          if (!accept.ok || !todayPickupSchedule?.isOpen || !pickupTimeMin || !pickupTimeMax) {
+                          if (!accept.ok || !todayPickupSchedule?.isOpen) {
                             const nextLabel = formatNextOpenLabel(
                               getNextDayOpenInfo(selectedPickupPoint, new Date()),
                               t
@@ -6037,25 +6128,6 @@ if (pointBlob.includes("srodmiescie")) {
                               t(
                                 `Сегодня точка уже недоступна.${nextLabel ? ` ${nextLabel}.` : ""} Выберите другую точку или дождитесь 00:00 (график нового дня).`,
                                 `Punkt jest dziś niedostępny.${nextLabel ? ` ${nextLabel}.` : ""} Wybierz inny punkt lub poczekaj do 00:00 (grafik nowego dnia).`
-                              )
-                            );
-                            return;
-                          }
-
-                          const toMinutes = (tValue) => {
-                            const [h, m] = String(tValue || "").split(":").map(Number);
-                            return h * 60 + m;
-                          };
-
-                          if (
-                            toMinutes(arrivalTime) < toMinutes(pickupTimeMin) ||
-                            toMinutes(arrivalTime) > toMinutes(pickupTimeMax)
-                          ) {
-                            showTelegramWarning(
-                              t("⚠️ Выбранное время недоступно", "⚠️ Wybrany czas jest niedostępny"),
-                              t(
-                                `Пожалуйста, выберите время в пределах рабочего графика: ${pickupTimeMin} – ${pickupTimeMax}.`,
-                                `Wybierz godzinę w ramach czasu pracy: ${pickupTimeMin} – ${pickupTimeMax}.`
                               )
                             );
                             return;
@@ -6101,7 +6173,9 @@ if (pointBlob.includes("srodmiescie")) {
 
                         const checkoutTypeToSend = canLockCheckout ? deliveryType : null;
                         const checkoutMethodToSend =
-                          canLockCheckout && checkoutTypeToSend === "delivery" ? deliveryMethod : null;
+                          canLockCheckout && checkoutTypeToSend === "delivery"
+                            ? effectiveParcelDeliveryMethod || deliveryMethod
+                            : null;
 
                         console.time("checkout:sync-cart");
                         let syncRes;
@@ -6121,8 +6195,21 @@ if (pointBlob.includes("srodmiescie")) {
                                 courierDistrict:
                                   editableDeliveryPricing?.districtLabel || null,
                                 deliveryFeeZl: editableDeliveryFeeZl,
-                                inpostData: inpostForm,
-                                arrivalTime,
+                                inpostData: {
+                                  ...inpostForm,
+                                  country: deliveryCountry,
+                                  fullName: [inpostForm.firstName, inpostForm.lastName]
+                                    .map((p) => String(p || "").trim())
+                                    .filter(Boolean)
+                                    .join(" "),
+                                },
+                                deliveryCountry,
+                                inpostService:
+                                  checkoutMethodToSend === "inpost"
+                                    ? inpostService
+                                    : null,
+                                arrivalTime:
+                                  deliveryType === "pickup" ? "" : arrivalTime,
                                 deliveryTimeWindow,
                                 comment: normalizedOrderComment,
                                 courierContactPhone:
@@ -6161,8 +6248,21 @@ if (pointBlob.includes("srodmiescie")) {
                               courierDistrict:
                                 editableDeliveryPricing?.districtLabel || null,
                               deliveryFeeZl: editableDeliveryFeeZl,
-                              inpostData: inpostForm,
-                              arrivalTime,
+                              inpostData: {
+                                ...inpostForm,
+                                country: deliveryCountry,
+                                fullName: [inpostForm.firstName, inpostForm.lastName]
+                                  .map((p) => String(p || "").trim())
+                                  .filter(Boolean)
+                                  .join(" "),
+                              },
+                              deliveryCountry,
+                              inpostService:
+                                checkoutMethodToSend === "inpost"
+                                  ? inpostService
+                                  : null,
+                              arrivalTime:
+                                deliveryType === "pickup" ? "" : arrivalTime,
                               deliveryTimeWindow,
                               comment: normalizedOrderComment,
                               courierContactPhone:

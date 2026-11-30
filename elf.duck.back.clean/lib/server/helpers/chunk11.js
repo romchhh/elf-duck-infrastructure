@@ -641,40 +641,14 @@ export async function sendOrderCreatedNotification(order, options = {}) {
       ``,
     ];
 
-    if (order.deliveryType === "pickup" && order.arrivalTime) {
-      lines.push(`🚚 <b>Клиент будет в ${escapeHtml(order.arrivalTime)}</b>`);
-      lines.push("");
-    }
-
-    if (String(order?.deliveryType || "") === "delivery" && String(order?.deliveryMethod || "") === "courier") {
-      if (order?.courierAddress) lines.push(`📍 <b>Адрес доставки:</b> ${escapeHtml(order.courierAddress)}`);
-      if (order?.courierContactPhone) lines.push(`📞 <b>Телефон:</b> ${escapeHtml(order.courierContactPhone)}`);
-      if (order?.courierDistrict) lines.push(`🌍 <b>Район:</b> ${escapeHtml(order.courierDistrict)}`);
-      if (Number(order?.deliveryFeeZl || 0) > 0) lines.push(`🚚 <b>Стоимость доставки:</b> ${Number(order.deliveryFeeZl || 0).toFixed(2)} PLN`);
-      if (order?.deliveryTimeWindow) lines.push(`🕒 <b>Временной промежуток:</b> ${escapeHtml(order.deliveryTimeWindow)}`);
-      lines.push("");
-    }
-
-    if (order.deliveryType === "delivery" && order.deliveryMethod === "inpost") {
-      if (order.inpostData?.fullName) lines.push(`👤 <b>Получатель:</b> ${escapeHtml(order.inpostData.fullName)}`);
-      if (order.inpostData?.phone) lines.push(`📞 <b>Телефон:</b> ${escapeHtml(order.inpostData.phone)}`);
-      if (order.inpostData?.email) lines.push(`✉️ <b>Email:</b> ${escapeHtml(order.inpostData.email)}`);
-      if (order.inpostData?.city) lines.push(`🏙 <b>Город:</b> ${escapeHtml(order.inpostData.city)}`);
-      if (order.inpostData?.lockerAddress) lines.push(`📦 <b>Пачкомат:</b> ${escapeHtml(order.inpostData.lockerAddress)}`);
-      if (
-        order.inpostData?.fullName ||
-        order.inpostData?.phone ||
-        order.inpostData?.email ||
-        order.inpostData?.city ||
-        order.inpostData?.lockerAddress
-      ) {
+    {
+      const { buildDeliveryDetailLines } = await import(
+        "../../delivery/formatDeliveryLines.js"
+      );
+      const deliveryLines = buildDeliveryDetailLines(order);
+      if (deliveryLines.length) {
+        lines.push(...deliveryLines);
         lines.push("");
-      }
-      if (Number(order.inpostDeliveryFeeZl || 0) > 0) {
-        lines.push(`🚚 <b>Стоимость доставки InPost:</b> ${Number(order.inpostDeliveryFeeZl || 0).toFixed(2)} PLN`);
-      }
-      if (Number(order.inpostPackageUnits || 0) > 0) {
-        lines.push(`📦 <b>Условные единицы:</b> ${Number(order.inpostPackageUnits || 0).toFixed(2)}`);
       }
     }
 
@@ -1332,50 +1306,14 @@ export async function refreshManagerOrderMessage(order, options = {}) {
       ``,
     ];
 
-    if (order.deliveryType === "pickup" && order.arrivalTime) {
-      lines.push(`🚚 <b>Клиент будет в ${escapeHtml(order.arrivalTime)}</b>`);
-      lines.push("");
-    }
-
-    if (order.deliveryType === "delivery" && order.deliveryMethod === "courier") {
-      if (order.courierAddress) {
-        lines.push(`📍 <b>Адрес доставки:</b> ${escapeHtml(order.courierAddress)}`);
-      }
-      if (order.courierContactPhone) {
-        lines.push(`📞 <b>Телефон:</b> ${escapeHtml(order.courierContactPhone)}`);
-      }
-      if (order.courierDistrict) {
-        lines.push(`🌍 <b>Район:</b> ${escapeHtml(order.courierDistrict)}`);
-      }
-      if (Number(order.deliveryFeeZl || 0) > 0) {
-        lines.push(`🚚 <b>Стоимость доставки:</b> ${Number(order.deliveryFeeZl || 0).toFixed(2)} PLN`);
-      }
-      if (order.deliveryTimeWindow) {
-        lines.push(`🕒 <b>Временной промежуток:</b> ${escapeHtml(order.deliveryTimeWindow)}`);
-      }
-      lines.push("");
-    }
-
-    if (order.deliveryType === "delivery" && order.deliveryMethod === "inpost") {
-      if (order.inpostData?.fullName) lines.push(`👤 <b>Получатель:</b> ${escapeHtml(order.inpostData.fullName)}`);
-      if (order.inpostData?.phone) lines.push(`📞 <b>Телефон:</b> ${escapeHtml(order.inpostData.phone)}`);
-      if (order.inpostData?.email) lines.push(`✉️ <b>Email:</b> ${escapeHtml(order.inpostData.email)}`);
-      if (order.inpostData?.city) lines.push(`🏙 <b>Город:</b> ${escapeHtml(order.inpostData.city)}`);
-      if (order.inpostData?.lockerAddress) lines.push(`📦 <b>Пачкомат:</b> ${escapeHtml(order.inpostData.lockerAddress)}`);
-      if (
-        order.inpostData?.fullName ||
-        order.inpostData?.phone ||
-        order.inpostData?.email ||
-        order.inpostData?.city ||
-        order.inpostData?.lockerAddress
-      ) {
+    {
+      const { buildDeliveryDetailLines } = await import(
+        "../../delivery/formatDeliveryLines.js"
+      );
+      const deliveryLines = buildDeliveryDetailLines(order);
+      if (deliveryLines.length) {
+        lines.push(...deliveryLines);
         lines.push("");
-      }
-      if (Number(order?.inpostDeliveryFeeZl || 0) > 0) {
-        lines.push(`🚚 <b>Стоимость доставки InPost:</b> ${Number(order.inpostDeliveryFeeZl || 0).toFixed(2)} PLN`);
-      }
-      if (Number(order?.inpostPackageUnits || 0) > 0) {
-        lines.push(`📦 <b>Условные единицы:</b> ${Number(order.inpostPackageUnits || 0).toFixed(2)}`);
       }
     }
 

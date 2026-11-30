@@ -1,5 +1,14 @@
 const TZ = "Europe/Warsaw";
 
+/** Участь закривається 25-го після останньої зміни (~22:00 Варшава). */
+export const GIVEAWAY_CLOSE_HOUR_WARSAW = 22;
+
+/** Список переможців у боті показуємо 24 години після оголошення. */
+export const GIVEAWAY_WINNERS_VISIBLE_MS = 24 * 60 * 60 * 1000;
+
+/** Звіт впливу переможців: 60 днів до і 60 після визначення. */
+export const GIVEAWAY_IMPACT_WINDOW_DAYS = 60;
+
 export function getWarsawParts(date = new Date()) {
   const fmt = new Intl.DateTimeFormat("en-GB", {
     timeZone: TZ,
@@ -37,15 +46,44 @@ export function getActiveGiveawayMonthKey(date = new Date()) {
   return monthKeyFromParts(parts);
 }
 
-/** 1–25 — прийом участі; 26–31 — блок результатів (якщо розіграш проведено). */
-export function isGiveawayParticipationWindow(date = new Date()) {
-  const { day } = getWarsawParts(date);
-  return day >= 1 && day <= 25;
+/**
+ * Попередні N monthKey (YYYY-MM) від заданого.
+ * Наприклад, для 2025-11 і count=2 → ["2025-10", "2025-09"].
+ */
+export function previousGiveawayMonthKeys(monthKey, count = 2) {
+  const match = String(monthKey || "").trim().match(/^(\d{4})-(\d{2})$/);
+  if (!match) return [];
+  let year = Number(match[1]);
+  let month = Number(match[2]);
+  const keys = [];
+  for (let i = 0; i < Math.max(0, Number(count) || 0); i += 1) {
+    month -= 1;
+    if (month < 1) {
+      month = 12;
+      year -= 1;
+    }
+    keys.push(monthKeyFromParts({ year, month }));
+  }
+  return keys;
 }
 
+/**
+ * 1–24 повні дні; 25-го — до 22:00 Europe/Warsaw.
+ * Після 22:00 25-го участь закрита.
+ */
+export function isGiveawayParticipationWindow(date = new Date()) {
+  const { day, hour } = getWarsawParts(date);
+  if (day < 1 || day > 25) return false;
+  if (day < 25) return true;
+  return hour < GIVEAWAY_CLOSE_HOUR_WARSAW;
+}
+
+/** Після закриття участі в цьому місяці (з 25-го 22:00 до кінця місяця). */
 export function isGiveawayResultsWindow(date = new Date()) {
-  const { day } = getWarsawParts(date);
-  return day >= 26;
+  const { day, hour } = getWarsawParts(date);
+  if (day > 25) return true;
+  if (day === 25 && hour >= GIVEAWAY_CLOSE_HOUR_WARSAW) return true;
+  return false;
 }
 
 /** Мілісекунди до 1-го числа наступного місяця (00:00 Europe/Warsaw). */
@@ -65,28 +103,48 @@ export function msUntilNextGiveawayMonth(date = new Date()) {
   const probe = new Date(targetUtc);
   const probeParts = getWarsawParts(probe);
   if (probeParts.month !== nextMonth || probeParts.day !== 1) {
-    return Date.parse(
-      `${nextYear}-${String(nextMonth).padStart(2, "0")}-01T00:00:00+02:00`
-    ) - date.getTime();
+    return (
+      Date.parse(
+        `${nextYear}-${String(nextMonth).padStart(2, "0")}-01T00:00:00+02:00`
+      ) - date.getTime()
+    );
   }
 
   return targetUtc - date.getTime();
 }
 
+export function giveawayWinnersVisibleUntil(drawnAt) {
+  const at = drawnAt ? new Date(drawnAt) : null;
+  if (!at || !Number.isFinite(at.getTime())) return null;
+  return new Date(at.getTime() + GIVEAWAY_WINNERS_VISIBLE_MS);
+}
+
+export function isGiveawayWinnersVisible(monthDoc, date = new Date()) {
+  const status = String(monthDoc?.status || "").trim();
+  if (!["drawn", "credited", "notified"].includes(status)) return false;
+  const until = giveawayWinnersVisibleUntil(monthDoc?.drawnAt);
+  if (!until) return true;
+  return date.getTime() < until.getTime();
+}
+
+/**
+ * Фази в боті / мініапі:
+ * - active — «Розыгрыш открыт» (1–25 до 22:00)
+ * - awaiting_draw — участь закрита, переможців ще немає
+ * - results — «Победители розыгрыша» (24 год після drawnAt)
+ * - waiting_next — «До начала нового розыгрыша» (таймер до 1-го)
+ */
 export function resolveGiveawayUiPhase(monthDoc, date = new Date()) {
   const status = String(monthDoc?.status || "open").trim();
 
   if (status === "drawn" || status === "credited" || status === "notified") {
-    return "results";
+    if (isGiveawayWinnersVisible(monthDoc, date)) return "results";
+    return "waiting_next";
   }
 
   if (isGiveawayParticipationWindow(date)) {
     return "active";
   }
 
-  if (isGiveawayResultsWindow(date)) {
-    return "awaiting_draw";
-  }
-
-  return "results";
+  return "awaiting_draw";
 }

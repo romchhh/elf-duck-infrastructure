@@ -19,7 +19,7 @@ import {
 import { apiFetch } from "../api";
 
 import menuIcon from "../assets/menuIcon.webp";
-import logo from "../assets/logo3.webp"; 
+import BrandLogo from "../components/BrandLogo.jsx"; 
 import coinIcon from "../assets/coinIcon.webp";
 import swapIcon from "../assets/swapIcon.webp";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
@@ -1096,9 +1096,8 @@ const claimReferralReward = async (targetGroup = null) => {
                               openMenu();
                             }}
                           />
-                        <img
+                        <BrandLogo
                             className="ReferralLogo"
-                            src={logo}
                             alt="ELF DUCK"
                             onClick={() => {
                             haptic.heavy();

@@ -244,6 +244,7 @@ export async function processCashbackLedgerExpirations() {
           const expiredAmount = Math.max(0, Number(row.remainingZl || 0));
 
           row.expiredAt = now;
+          row.expiredAmountZl = expiredAmount;
           row.remainingZl = 0;
           changed = true;
 
@@ -1919,10 +1920,22 @@ export async function annulOrderBecauseNoPaymentConfirm(order, options = {}) {
     await refreshManagerOrderMessage(freshOrder);
 
     /*
-     * Клієнту НЕ пишемо «ЗАКАЗ АННУЛИРОВАН» — плутає, особливо якщо
-     * майже одночасно обрали наличные / менеджер уже веде замовлення.
-     * Смак просто повертається в асортимент; у міні-апі статус annulled.
+     * Таймаут 10 хв: клієнту пишемо окремо, з кнопкою на менеджера точки
+     * і номером замовлення. Інші причини аннуляції клієнту не шлемо.
      */
+    if (reason === "NO_PAYMENT_CONFIRM_TIMEOUT") {
+      try {
+        const { notifyPaymentTimeoutAnnulled } = await import(
+          "../../payments/paymentTimeoutClientNotice.js"
+        );
+        await notifyPaymentTimeoutAnnulled(freshOrder);
+      } catch (noticeErr) {
+        console.error(
+          "annulOrderBecauseNoPaymentConfirm payment timeout notice error:",
+          noticeErr
+        );
+      }
+    }
 
     return { ok: true, order: freshOrder };
   } catch (e) {
