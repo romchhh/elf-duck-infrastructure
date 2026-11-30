@@ -40,8 +40,20 @@ export default defineConfig(async () => ({
     reportCompressedSize: false,
     minify: "esbuild",
     cssMinify: "esbuild",
+    chunkSizeWarningLimit: 2500,
     rollupOptions: {
-      maxParallelFileOps: 2,
+      maxParallelFileOps: 1,
+      output: {
+        manualChunks(id) {
+          if (id.includes("/pages/Push.jsx")) {
+            return "page-push";
+          }
+          if (id.includes("node_modules")) {
+            return "vendor";
+          }
+          return undefined;
+        },
+      },
     },
   },
   server: {

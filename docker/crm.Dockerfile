@@ -10,14 +10,16 @@ ENV VITE_CRM_API_URL=$VITE_CRM_API_URL
 ENV VITE_TEGGER_URL=$VITE_TEGGER_URL
 # HMR / visual-edit від Base44 у проді не потрібні і роздувають Vite.
 ENV CRM_SKIP_BASE44=1
+# Великий Push.jsx + esbuild на слабкій RAM інакше зависає на «rendering chunks».
+ENV NODE_OPTIONS=--max-old-space-size=3072
 
 COPY elfduck.crm/package.json elfduck.crm/package-lock.json ./
 RUN --mount=type=cache,target=/root/.npm \
     npm ci --no-audit --no-fund
 
 COPY elfduck.crm/ .
-RUN --mount=type=cache,target=/app/node_modules/.vite \
-    npm run build
+# Без shared Vite-cache: після довгих збірок він часто «залипає» на rendering chunks.
+RUN npm run build
 
 FROM nginx:1.27-alpine
 
