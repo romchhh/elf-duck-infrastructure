@@ -10,7 +10,6 @@ from uuid import uuid4
 
 from fastapi import Depends, File, Form, HTTPException, Request, UploadFile
 from fastapi import APIRouter
-from pydantic import BaseModel, Field
 
 from config import DATA_DIR, DRY_RUN, SESSIONS_DIR
 from src.mailing_publish import MailingStopped, publish_mailing
@@ -474,52 +473,82 @@ def register_mailing_routes(app, *, get_current_user):
                 _mailing_write(items)
         return {"ok": True, "id": mailing_id, "status": "stopping"}
 
-    class CrmMailingIn(BaseModel):
-        campaignId: str = ""
-        captionRu: str = ""
-        captionPl: str = ""
-        buttonUrl: str = ""
-        buttonTextRu: str = ""
-        buttonTextPl: str = ""
-        photoUrlRu: str
-        photoUrlPl: str = ""
-        targets: list[str] = Field(default_factory=list)
+    def _crm_text(value) -> str:
+        if value is None:
+            return ""
+        if isinstance(value, str):
+            return value.strip()
+        return str(value).strip()
 
     def _download_photo(url: str, dest: Path) -> None:
+        import urllib.error
         import urllib.request
 
         request = urllib.request.Request(url, headers={"User-Agent": "tegger-mailing"})
-        with urllib.request.urlopen(request, timeout=40) as response:
-            raw = response.read(8 * 1024 * 1024 + 1)
+        try:
+            with urllib.request.urlopen(request, timeout=40) as response:
+                raw = response.read(8 * 1024 * 1024 + 1)
+        except urllib.error.HTTPError as exc:
+            raise HTTPException(
+                422,
+                f"Фото недоступне ({exc.code}): {url[:160]}",
+            ) from exc
+        except Exception as exc:
+            raise HTTPException(
+                422,
+                f"Не вдалося завантажити фото: {type(exc).__name__}: {exc}. URL: {url[:160]}",
+            ) from exc
         if not raw or len(raw) > 8 * 1024 * 1024:
             raise HTTPException(422, "Фото рассылки слишком большое или пустое")
+        if not raw.startswith(b"\xff\xd8") and not raw.startswith(b"\x89PNG") and not raw.startswith(b"RIFF"):
+            raise HTTPException(422, "За посиланням не JPEG/PNG/WebP, а інша відповідь сервера")
         dest.write_bytes(raw)
 
     @app.post("/api/internal/mailings/from-crm")
-    async def mailing_from_crm(payload: CrmMailingIn, request: Request):
+    async def mailing_from_crm(request: Request):
         expected = str(os.environ.get("TEGGER_CRM_INGEST_TOKEN") or "").strip()
         got = str(request.headers.get("x-tegger-ingest-token") or "").strip()
         if not expected or got != expected:
-            raise HTTPException(401, "forbidden")
+            raise HTTPException(401, "Не збігається TEGGER_CRM_INGEST_TOKEN")
+        try:
+            payload = await request.json()
+        except Exception as exc:
+            raise HTTPException(422, "Тіло запиту не JSON") from exc
+        if not isinstance(payload, dict):
+            raise HTTPException(422, "Очікується JSON-об'єкт")
         allowed, _meta = _mailing_allowed_senders()
         senders = sorted(allowed)
         if not senders:
-            raise HTTPException(409, "Нет Telegram-аккаунтов с сессией")
-        text = "\n".join(str(item or "").strip() for item in payload.targets)
+            raise HTTPException(409, "Немає Telegram-акаунтів із сесією")
+        raw_targets = payload.get("targets") or []
+        if isinstance(raw_targets, str):
+            target_lines = [line.strip() for line in raw_targets.splitlines() if line.strip()]
+        elif isinstance(raw_targets, list):
+            target_lines = [_crm_text(item) for item in raw_targets if _crm_text(item)]
+        else:
+            raise HTTPException(422, "targets має бути списком отримувачів")
+        text = "\n".join(target_lines)
         parsed = parse_mailing_targets(text, senders)
-        caption_ru = str(payload.captionRu or "").strip()
+        caption_ru = _crm_text(payload.get("captionRu"))
         if not caption_ru:
-            raise HTTPException(422, "Пустой текст RU")
+            raise HTTPException(422, "Порожній текст RU")
         if len(caption_ru) > 1024:
             caption_ru = caption_ru[:1024]
-        caption_pl = str(payload.captionPl or "").strip()[:1024]
+        caption_pl = _crm_text(payload.get("captionPl"))[:1024]
+        photo_url_ru = _crm_text(payload.get("photoUrlRu"))
+        photo_url_pl = _crm_text(payload.get("photoUrlPl"))
+        if not photo_url_ru.lower().startswith(("http://", "https://")):
+            raise HTTPException(
+                422,
+                "Потрібне публічне http(s) фото. file_id бота акаунти не бачать",
+            )
         job_id = uuid4().hex
         _MAILING_MEDIA_DIR.mkdir(parents=True, exist_ok=True)
         photo_ru = _MAILING_MEDIA_DIR / f"{job_id}_ru.jpg"
         photo_pl = _MAILING_MEDIA_DIR / f"{job_id}_pl.jpg"
-        await asyncio.to_thread(_download_photo, payload.photoUrlRu, photo_ru)
-        if str(payload.photoUrlPl or "").strip() and payload.photoUrlPl != payload.photoUrlRu:
-            await asyncio.to_thread(_download_photo, payload.photoUrlPl, photo_pl)
+        await asyncio.to_thread(_download_photo, photo_url_ru, photo_ru)
+        if photo_url_pl.lower().startswith(("http://", "https://")) and photo_url_pl != photo_url_ru:
+            await asyncio.to_thread(_download_photo, photo_url_pl, photo_pl)
             photo_pl_value = str(photo_pl)
         else:
             photo_pl_value = ""
@@ -530,14 +559,14 @@ def register_mailing_routes(app, *, get_current_user):
             "targets": parsed,
             "captionRu": caption_ru,
             "captionPl": caption_pl,
-            "buttonUrl": str(payload.buttonUrl or "").strip(),
-            "buttonTextRu": str(payload.buttonTextRu or "Открыть").strip(),
-            "buttonTextPl": str(payload.buttonTextPl or "Otwórz").strip(),
+            "buttonUrl": _crm_text(payload.get("buttonUrl")),
+            "buttonTextRu": _crm_text(payload.get("buttonTextRu")) or "Открыть",
+            "buttonTextPl": _crm_text(payload.get("buttonTextPl")) or "Otwórz",
             "defaultLanguage": "ru",
             "photoPathRu": str(photo_ru),
             "photoPathPl": photo_pl_value,
             "status": "draft",
-            "crmCampaignId": str(payload.campaignId or ""),
+            "crmCampaignId": _crm_text(payload.get("campaignId")),
         }
         async with _mailing_lock:
             items = _mailing_read()

@@ -1739,11 +1739,30 @@ const deleteTemplate =
             }),
           ]);
 
+          const relayError = (() => {
+            const value = data?.relay?.error;
+            if (!value) return 'помилка';
+            if (typeof value === 'string') return value;
+            if (Array.isArray(value)) {
+              return value
+                .map((item) =>
+                  typeof item === 'string'
+                    ? item
+                    : item?.msg || item?.message || ''
+                )
+                .filter(Boolean)
+                .join('; ');
+            }
+            if (typeof value === 'object') {
+              return value.message || value.msg || value.error || 'помилка';
+            }
+            return String(value);
+          })();
           const relayNote = !duplicateViaAccounts
             ? ''
             : data?.relay?.ok
               ? ` Також з акаунтів: ${data.relay.targets || 0}.`
-              : ` Дубль з акаунтів не стартував: ${data?.relay?.error || 'помилка'}.`;
+              : ` Дубль з акаунтів не стартував: ${relayError}.`;
           toast({
             title: 'Рассылка запущена',
             description: `Бот: @elfduck_store_bot · в аудитории: ${

@@ -1,6 +1,31 @@
 import mongoose from "mongoose";
 import BroadcastCampaign from "../../models/BroadcastCampaign.js";
 import User from "../../models/User.js";
+
+function formatRelayError(payload, status) {
+  const detail = payload?.detail ?? payload?.error ?? payload?.message;
+  const textOf = (value) => {
+    if (typeof value === "string") return value.trim();
+    if (Array.isArray(value)) {
+      return value
+        .map((item) => {
+          if (typeof item === "string") return item.trim();
+          const loc = Array.isArray(item?.loc)
+            ? item.loc.filter((part) => part !== "body").join(".")
+            : "";
+          const msg = String(item?.msg || item?.message || "").trim();
+          return [loc, msg].filter(Boolean).join(": ");
+        })
+        .filter(Boolean)
+        .join("; ");
+    }
+    if (value && typeof value === "object") {
+      return String(value.message || value.msg || value.error || "").trim();
+    }
+    return "";
+  };
+  return textOf(detail) || `Tegger відхилив дубль (${status})`;
+}
 import {
   buildPushMessageHtmlByLanguage,
   resolvePushButtonsForLanguage,
@@ -134,7 +159,7 @@ export async function relayCampaignViaAccounts(campaignId) {
     return {
       ok: false,
       status: response.status,
-      error: payload.detail || payload.error || "TEGGER_RELAY_FAILED",
+      error: formatRelayError(payload, response.status),
     };
   }
   await BroadcastCampaign.updateOne(
