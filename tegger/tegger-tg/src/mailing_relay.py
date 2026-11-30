@@ -152,6 +152,34 @@ def _build_reply_markup(button_text: str, button_url: str) -> str | None:
     )
 
 
+def ensure_https(url: str) -> str:
+    raw = str(url or "").strip()
+    if raw.startswith("https://"):
+        return raw
+    if raw.startswith("http://"):
+        return "https://" + raw[len("http://") :]
+    if raw.startswith("t.me/") or raw.startswith("telegram.me/"):
+        return "https://" + raw
+    return raw
+
+
+def append_https_link(caption: str, url: str) -> str:
+    """Посилання внизу тексту, окремим рядком, лише як https://."""
+    link = ensure_https(url)
+    if not link.startswith("https://"):
+        return str(caption or "").strip()
+    text = str(caption or "").rstrip()
+    if text.endswith(link):
+        return text
+    suffix = f"\n\n{link}"
+    room = 1024 - len(suffix)
+    if room < 1:
+        return link[:1024]
+    if len(text) > room:
+        text = text[:room].rstrip()
+    return f"{text}{suffix}" if text else link
+
+
 def stamp_bot_start(url: str, start_param: str) -> str:
     """Додає ?start= до посилання t.me/<bot>, щоб CRM бачила перехід з цієї розсилки."""
     from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
@@ -196,15 +224,17 @@ def send_template_photo(
 ) -> int:
     if not photo_path.is_file():
         raise FileNotFoundError(f"Фото не найдено: {photo_path}")
-    cap = str(caption or "").strip()
-    if len(cap) > 1024:
-        raise ValueError("Подпись слишком длинная (макс. 1024)")
+    stamped = stamp_bot_start(button_url, start_param) or stamp_bot_start(
+        "https://t.me/elfduck_store_bot",
+        start_param,
+    )
+    cap = append_https_link(caption, stamped)
     fields: dict[str, str] = {
         "chat_id": str(chat_id),
         "caption": cap,
         "parse_mode": "HTML",
     }
-    markup = _build_reply_markup(button_text, stamp_bot_start(button_url, start_param))
+    markup = _build_reply_markup(button_text, stamped)
     if markup:
         fields["reply_markup"] = markup
     result = _multipart_send(token, "sendPhoto", fields, "photo", photo_path)
