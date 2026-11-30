@@ -4,6 +4,13 @@ import {
   getNewYearSnowFlakeCount,
   prefersReducedMotion,
 } from "../utils/newYearDecor";
+import flake1 from "../assets/newyear/ny-snowflake-1.webp";
+import flake2 from "../assets/newyear/ny-snowflake-2.webp";
+import flake3 from "../assets/newyear/ny-snowflake-3.webp";
+import flake4 from "../assets/newyear/ny-snowflake-4.webp";
+import flake5 from "../assets/newyear/ny-snowflake-5.webp";
+
+const SNOWFLAKE_SRC = [flake1, flake2, flake3, flake4, flake5];
 
 /**
  * Lightweight falling snow overlay. Pointer-events none; pauses when tab hidden
@@ -54,17 +61,20 @@ export default function NewYearSnow() {
       aria-hidden="true"
     >
       {flakes.map((flake) => (
-        <span
+        <img
           key={flake.id}
           className="nySnowFlake"
+          src={SNOWFLAKE_SRC[flake.variant] || flake1}
+          alt=""
+          draggable={false}
           style={{
             left: `${flake.left}%`,
             width: `${flake.size}px`,
-            height: `${flake.size}px`,
             opacity: flake.opacity,
             ["--ny-duration"]: `${flake.duration}s`,
             ["--ny-delay"]: `${flake.delay}s`,
             ["--ny-drift"]: `${flake.drift}px`,
+            ["--ny-spin"]: `${flake.spin}deg`,
           }}
         />
       ))}

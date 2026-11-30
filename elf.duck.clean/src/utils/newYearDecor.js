@@ -38,9 +38,9 @@ export function getNewYearSnowFlakeCount() {
     memory = 4;
   }
 
-  if (cores <= 4 || memory <= 2) return 16;
-  if (cores <= 6 || memory <= 4) return 22;
-  return 28;
+  if (cores <= 4 || memory <= 2) return 6;
+  if (cores <= 6 || memory <= 4) return 8;
+  return 10;
 }
 
 /** Deterministic flake props so SSR/hydration and remounts stay stable. */
@@ -50,11 +50,13 @@ export function buildNewYearSnowFlakes(count = 22) {
   for (let i = 0; i < n; i += 1) {
     const seed = (i * 97 + 13) % 1000;
     const left = (seed % 1000) / 10;
-    const size = 2 + (seed % 5);
-    const duration = 10 + (seed % 14);
+    const size = 10 + (seed % 7);
+    const duration = 12 + (seed % 14);
     const delay = -((seed % 160) / 10);
-    const drift = 8 + (seed % 18);
-    const opacity = 0.28 + ((seed % 45) / 100);
+    const drift = 12 + (seed % 36);
+    const opacity = 0.72 + ((seed % 24) / 100);
+    const variant = seed % 5;
+    const spin = seed % 2 === 0 ? 140 + (seed % 80) : -(140 + (seed % 80));
     flakes.push({
       id: `ny-flake-${i}`,
       left,
@@ -63,6 +65,8 @@ export function buildNewYearSnowFlakes(count = 22) {
       delay,
       drift,
       opacity,
+      variant,
+      spin,
     });
   }
   return flakes;

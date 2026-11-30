@@ -5412,16 +5412,20 @@ html {
 
 .nySnowFlake {
   position: absolute;
-  top: -12px;
-  border-radius: 50%;
-  background: rgba(255, 255, 255, 0.92);
-  box-shadow: 0 0 4px rgba(210, 225, 255, 0.35);
+  top: -36px;
+  height: auto;
+  object-fit: contain;
+  background: none;
+  border-radius: 0;
+  box-shadow: none;
   will-change: transform;
   animation-name: nySnowFall;
   animation-duration: var(--ny-duration, 14s);
   animation-delay: var(--ny-delay, 0s);
   animation-timing-function: linear;
   animation-iteration-count: infinite;
+  pointer-events: none;
+  user-select: none;
 }
 
 .nySnowLayer.is-paused .nySnowFlake {
@@ -5430,10 +5434,10 @@ html {
 
 @keyframes nySnowFall {
   0% {
-    transform: translate3d(0, -4vh, 0);
+    transform: translate3d(0, -8vh, 0) rotate(0deg);
   }
   100% {
-    transform: translate3d(var(--ny-drift, 12px), 110vh, 0);
+    transform: translate3d(var(--ny-drift, 18px), 112vh, 0) rotate(var(--ny-spin, 160deg));
   }
 }
 
