@@ -1066,6 +1066,22 @@ body {
   transform: rotate(12deg);
 }
 
+/* Ялинка і кулька — правий верх картки, не під кнопкою покупки */
+.nyCardSticker--topRight {
+  top: 8px;
+  right: 6px;
+  bottom: auto;
+  left: auto;
+  width: 32px;
+  z-index: 7;
+  transform: rotate(8deg);
+}
+
+.productCard--nyCorner .productTitle {
+  padding-right: 28px;
+  box-sizing: border-box;
+}
+
 .nyCardFlake {
   top: 6px;
   right: 8px;

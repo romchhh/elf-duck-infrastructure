@@ -187,6 +187,8 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const nyStickerSrc =
     nyDecorVariant >= 0 ? NY_CARD_STICKERS[nyDecorVariant] : null;
   const nyStickerPos = newYearDecor ? cardIndex % 6 : -1;
+  const nyStickerCorner =
+    nyStickerSrc === stickerTree || nyStickerSrc === stickerBauble;
 
   return (
     <div
@@ -194,7 +196,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
       }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
         newYearDecor ? " productCard--ny" : ""
-      }`}
+      }${nyStickerCorner ? " productCard--nyCorner" : ""}`}
       data-product-key={String(product?.productKey || "").trim()}
       onClick={() => {
         onOpenProduct(product);
@@ -206,7 +208,9 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
 
       {nyStickerSrc ? (
         <img
-          className={`nyCardSticker nyCardSticker--${nyStickerPos}`}
+          className={`nyCardSticker nyCardSticker--${nyStickerPos}${
+            nyStickerCorner ? " nyCardSticker--topRight" : ""
+          }`}
           src={nyStickerSrc}
           alt=""
           aria-hidden="true"
