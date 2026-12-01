@@ -89,6 +89,7 @@
 }
 
 .giveawayJoinCta {
+  position: relative;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -96,18 +97,43 @@
   width: calc(100% - 8px);
   margin: 10px auto 0;
   min-height: 56px;
-  border: 0;
+  isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
-  background: linear-gradient(180deg, #ffe14a 0%, #ffc400 100%);
-  color: #111;
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(40, 0, 8, 0.45);
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 22px;
   font-weight: 800;
   letter-spacing: -0.02em;
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 26%, transparent 44%),
+    linear-gradient(180deg, #9a2c40 0%, #6e1528 62%, #4a0e1c 100%);
   box-shadow:
-    0 0 22px rgba(255, 196, 0, 0.45),
-    inset 0 1px 0 rgba(255, 255, 255, 0.55);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 8px 18px rgba(48, 6, 16, 0.4);
   cursor: pointer;
+  overflow: visible;
+}
+
+.giveawayJoinCta .giveawayJoinOrnament {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.giveawayJoinCta .giveawayJoinOrnament--bow {
+  width: 42px;
+  left: 6px;
+  top: -16px;
+}
+
+.giveawayJoinCta .giveawayJoinOrnament--bauble {
+  width: 36px;
+  right: 8px;
+  top: 14px;
 }
 
 .giveawayJoinCta:disabled {

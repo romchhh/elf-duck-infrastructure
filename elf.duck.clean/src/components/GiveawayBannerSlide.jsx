@@ -2,21 +2,41 @@ import { useCallback, useEffect, useMemo, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import doneIcon from "../assets/doneIcon.webp";
+import nyBow from "../assets/newyear/sticker-bow.webp";
+import nyBauble from "../assets/newyear/sticker-bauble.webp";
 import { appPath } from "../utils/appMode.js";
 import { getCurrentLanguage, t } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
 import { getCachedGiveawayBannerSrc } from "../utils/bannerImageCache.js";
-import "../styles/GiveawayBanner.css";
-import GiveawayRulesContent from "./GiveawayRulesContent.jsx";
-
-export const GIVEAWAY_TEST_PREVIEWS = ["join", "joined", "countdown", "winners"];
-
 import {
   fetchGiveawayCurrent,
   getGiveawayCache,
   participateGiveaway,
   subscribeGiveaway,
 } from "../utils/giveawayPublicState.js";
+import "../styles/GiveawayBanner.css";
+import GiveawayRulesContent from "./GiveawayRulesContent.jsx";
+
+export const GIVEAWAY_TEST_PREVIEWS = ["join", "joined", "countdown", "winners"];
+
+export function GiveawayJoinOrnaments() {
+  return (
+    <>
+      <img
+        src={nyBow}
+        alt=""
+        className="giveawayJoinOrnament giveawayJoinOrnament--bow"
+        draggable={false}
+      />
+      <img
+        src={nyBauble}
+        alt=""
+        className="giveawayJoinOrnament giveawayJoinOrnament--bauble"
+        draggable={false}
+      />
+    </>
+  );
+}
 
 function formatCountdown(ms, lang) {
   const totalSec = Math.max(0, Math.floor(Number(ms || 0) / 1000));
@@ -402,6 +422,7 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
               onPointerDown={(e) => e.stopPropagation()}
               onClick={participate}
             >
+              <GiveawayJoinOrnaments />
               {loading
                 ? t("Секунду…", "Chwila…")
                 : t("Участвовать", "Weź udział")}

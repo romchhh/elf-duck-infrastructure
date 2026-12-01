@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import { getCurrentLanguage, t } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
 import { getCachedGiveawayBannerSrc } from "../utils/bannerImageCache.js";
+import { GiveawayJoinOrnaments } from "./GiveawayBannerSlide.jsx";
 import {
   fetchGiveawayCurrent,
   getGiveawayCache,
@@ -242,6 +243,7 @@ export default function GiveawayJoinModal() {
           disabled={loading}
           onClick={participate}
         >
+          <GiveawayJoinOrnaments />
           <span>
             {loading
               ? t("Секунду…", "Chwila…")

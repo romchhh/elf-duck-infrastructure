@@ -367,7 +367,10 @@ const MainPage = () => {
   const [activeProduct, setActiveProduct] = useState(null);
   const [isCheckoutOpen, setIsCheckoutOpen] = useState(false);
   const [isCheckoutClosing, setIsCheckoutClosing] = useState(false);
-  const [flavorTasteFilter, setFlavorTasteFilter] = useState(""); // sweet | sour | ""
+  const [flavorTasteFilters, setFlavorTasteFilters] = useState({
+    sweet: false,
+    sour: false,
+  });
   const [flavorCoolingFilter, setFlavorCoolingFilter] = useState(""); // ice | no_ice | ""
   const [cartridgeHintOpen, setCartridgeHintOpen] = useState(false);
 
@@ -375,7 +378,7 @@ const MainPage = () => {
     (product) => {
       haptic.heavy();
       setActiveProduct(product);
-      setFlavorTasteFilter("");
+      setFlavorTasteFilters({ sweet: false, sour: false });
       setFlavorCoolingFilter("");
       setCartridgeHintOpen(false);
       setIsCheckoutClosing(false);
@@ -1931,7 +1934,7 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     if (!targetProduct) return;
 
     setActiveProduct(targetProduct);
-    setFlavorTasteFilter("");
+    setFlavorTasteFilters({ sweet: false, sour: false });
     setFlavorCoolingFilter("");
     setCartridgeHintOpen(false);
     setIsCheckoutClosing(false);
@@ -2048,7 +2051,7 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
       setIsCheckoutClosing(false);
       setOrderFlavors([]);
       setSelectedFlavor(null);
-      setFlavorTasteFilter("");
+      setFlavorTasteFilters({ sweet: false, sour: false });
       setFlavorCoolingFilter("");
       setCartridgeHintOpen(false);
       setShowPostAddOverlay(false);
@@ -3072,7 +3075,7 @@ navigate("/cart");
     // т.к. наличие может отличаться между складами
     setSelectedFlavor(null);
     setOrderFlavors([]);
-    setFlavorTasteFilter("");
+    setFlavorTasteFilters({ sweet: false, sour: false });
     setFlavorCoolingFilter("");
   }, [deliveryType]);
 
@@ -3083,7 +3086,7 @@ navigate("/cart");
     if (deliveryType === "delivery") {
       setSelectedFlavor(null);
       setOrderFlavors([]);
-      setFlavorTasteFilter("");
+      setFlavorTasteFilters({ sweet: false, sour: false });
       setFlavorCoolingFilter("");
     }
   }, [deliveryMethod, deliveryType]);
@@ -3204,7 +3207,10 @@ navigate("/cart");
   const matchesFlavorFilters = (flavor) => {
     const taste = String(flavor?.tasteTag || "").trim().toLowerCase();
     const cooling = String(flavor?.coolingTag || "").trim().toLowerCase();
-    if (flavorTasteFilter && taste !== flavorTasteFilter) return false;
+    const selectedTastes = ["sweet", "sour"].filter(
+      (tag) => flavorTasteFilters[tag]
+    );
+    if (selectedTastes.length && !selectedTastes.includes(taste)) return false;
     if (flavorCoolingFilter && cooling !== flavorCoolingFilter) return false;
     return true;
   };
@@ -3247,12 +3253,14 @@ navigate("/cart");
   };
 
   const resetFlavorFilters = () => {
-    setFlavorTasteFilter("");
+    setFlavorTasteFilters({ sweet: false, sour: false });
     setFlavorCoolingFilter("");
   };
 
+  const hasFlavorTasteFilter = flavorTasteFilters.sweet || flavorTasteFilters.sour;
+
   const toggleFlavorTasteFilter = (value) => {
-    setFlavorTasteFilter((prev) => (prev === value ? "" : value));
+    setFlavorTasteFilters((prev) => ({ ...prev, [value]: !prev[value] }));
   };
 
   const toggleFlavorCoolingFilter = (value) => {
@@ -4972,7 +4980,7 @@ navigate("/cart");
                                         </svg>
                                         {t("Фильтр", "Filtr")}
                                       </span>
-                                      {flavorTasteFilter || flavorCoolingFilter ? (
+                                      {hasFlavorTasteFilter || flavorCoolingFilter ? (
                                         <button
                                           type="button"
                                           className="flavorFilterReset"
@@ -4990,14 +4998,14 @@ navigate("/cart");
                                         {
                                           key: "sour",
                                           label: t("кислое", "kwaśne"),
-                                          active: flavorTasteFilter === "sour",
+                                          active: flavorTasteFilters.sour,
                                           onClick: () =>
                                             toggleFlavorTasteFilter("sour"),
                                         },
                                         {
                                           key: "sweet",
                                           label: t("сладкое", "słodkie"),
-                                          active: flavorTasteFilter === "sweet",
+                                          active: flavorTasteFilters.sweet,
                                           onClick: () =>
                                             toggleFlavorTasteFilter("sweet"),
                                         },

@@ -45,9 +45,9 @@
 .giveawayCtaSlot {
   position: absolute;
   left: 4.2%;
-  bottom: 7%;
+  bottom: 4%;
   z-index: 2;
-  max-width: 58%;
+  max-width: 52%;
   touch-action: manipulation;
   -webkit-user-select: none;
   user-select: none;
@@ -59,19 +59,24 @@
 }
 
 .giveawayJoinBtn {
-  border: 2px solid #0a0a0a;
+  position: relative;
+  isolation: isolate;
+  border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
-  padding: 11px 22px;
+  padding: 11px 26px 11px 24px;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: clamp(12px, 3.4vw, 15px);
   font-weight: 800;
   letter-spacing: 0.04em;
   text-transform: uppercase;
-  color: #0a0a0a;
-  background: linear-gradient(180deg, #ffe95a 0%, #ffd012 100%);
+  color: #fff;
+  text-shadow: 0 1px 2px rgba(40, 0, 8, 0.45);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.42) 0%, rgba(255, 255, 255, 0.06) 26%, transparent 44%),
+    linear-gradient(180deg, #9a2c40 0%, #6e1528 62%, #4a0e1c 100%);
   box-shadow:
-    0 0 18px rgba(255, 210, 40, 0.55),
-    0 8px 18px rgba(0, 0, 0, 0.4);
+    inset 0 1px 0 rgba(255, 255, 255, 0.55),
+    0 8px 16px rgba(48, 6, 16, 0.45);
   cursor: pointer;
   line-height: 1.15;
   white-space: nowrap;
@@ -80,6 +85,98 @@
   -webkit-tap-highlight-color: transparent;
   -webkit-user-select: none;
   user-select: none;
+}
+
+.giveawayJoinBtn::before,
+.giveawayJoinCta::before,
+.giveawayJoinBtn::after,
+.giveawayJoinCta::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  pointer-events: none;
+  z-index: -1;
+  background-repeat: repeat;
+}
+
+.giveawayJoinBtn::before,
+.giveawayJoinCta::before {
+  background-image:
+    radial-gradient(circle at 8% 11%, rgba(255, 255, 255, 0.95) 0 1.1px, rgba(255, 255, 255, 0.28) 1.7px, transparent 3px),
+    radial-gradient(circle at 27% 34%, rgba(255, 255, 255, 0.72) 0 0.6px, transparent 1.8px),
+    radial-gradient(circle at 44% 9%, rgba(255, 255, 255, 0.5) 0 1.8px, transparent 4.2px),
+    radial-gradient(circle at 63% 47%, #fff 0 0.8px, rgba(255, 255, 255, 0.35) 1.4px, transparent 2.6px),
+    radial-gradient(circle at 81% 18%, rgba(255, 255, 255, 0.85) 0 0.5px, transparent 1.6px),
+    radial-gradient(circle at 16% 68%, rgba(255, 255, 255, 0.78) 0 1.3px, transparent 2.8px),
+    radial-gradient(circle at 38% 82%, rgba(255, 255, 255, 0.42) 0 2.1px, transparent 4.6px),
+    radial-gradient(circle at 57% 71%, rgba(255, 255, 255, 0.92) 0 0.45px, transparent 1.4px),
+    radial-gradient(circle at 74% 88%, rgba(255, 255, 255, 0.66) 0 1px, transparent 2.2px),
+    radial-gradient(circle at 91% 58%, rgba(255, 255, 255, 0.8) 0 0.7px, transparent 2px),
+    radial-gradient(circle at 5% 93%, rgba(255, 255, 255, 0.55) 0 1.5px, transparent 3.2px),
+    radial-gradient(circle at 49% 26%, rgba(255, 255, 255, 0.88) 0 0.35px, transparent 1.2px);
+  background-size: 176px 214px;
+  animation: giveawaySnowDrift 7.4s linear infinite;
+}
+
+.giveawayJoinBtn::after,
+.giveawayJoinCta::after {
+  background-image:
+    radial-gradient(circle at 13% 7%, #fff 0 0.45px, transparent 1.2px),
+    radial-gradient(circle at 31% 24%, rgba(255, 255, 255, 0.9) 0 0.9px, transparent 1.9px),
+    radial-gradient(circle at 52% 4%, rgba(255, 255, 255, 0.55) 0 0.3px, transparent 1px),
+    radial-gradient(circle at 68% 36%, #fff 0 0.55px, transparent 1.35px),
+    radial-gradient(circle at 86% 15%, rgba(255, 255, 255, 0.75) 0 1.15px, transparent 2.3px),
+    radial-gradient(circle at 4% 41%, rgba(255, 255, 255, 0.85) 0 0.4px, transparent 1.15px),
+    radial-gradient(circle at 22% 63%, rgba(255, 255, 255, 0.6) 0 0.7px, transparent 1.7px),
+    radial-gradient(circle at 41% 79%, #fff 0 0.35px, transparent 1px),
+    radial-gradient(circle at 59% 52%, rgba(255, 255, 255, 0.7) 0 1px, transparent 2.1px),
+    radial-gradient(circle at 77% 88%, rgba(255, 255, 255, 0.95) 0 0.5px, transparent 1.3px),
+    radial-gradient(circle at 93% 67%, rgba(255, 255, 255, 0.5) 0 0.8px, transparent 1.8px),
+    radial-gradient(circle at 18% 94%, #fff 0 0.3px, transparent 0.9px),
+    radial-gradient(circle at 47% 43%, rgba(255, 255, 255, 0.8) 0 0.6px, transparent 1.5px),
+    radial-gradient(circle at 72% 21%, rgba(255, 255, 255, 0.4) 0 1.4px, transparent 2.8px);
+  background-size: 128px 156px;
+  animation: giveawaySnowFall 3.9s linear infinite;
+}
+
+@keyframes giveawaySnowDrift {
+  from { background-position: 0 0; }
+  to { background-position: 22px 214px; }
+}
+
+@keyframes giveawaySnowFall {
+  from { background-position: 6px -8px; }
+  to { background-position: -16px 148px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .giveawayJoinBtn::before,
+  .giveawayJoinCta::before,
+  .giveawayJoinBtn::after,
+  .giveawayJoinCta::after {
+    animation: none;
+  }
+}
+
+.giveawayJoinOrnament {
+  position: absolute;
+  z-index: 2;
+  pointer-events: none;
+  object-fit: contain;
+  filter: drop-shadow(0 2px 3px rgba(0, 0, 0, 0.35));
+}
+
+.giveawayJoinOrnament--bow {
+  width: 30px;
+  left: -8px;
+  top: -14px;
+}
+
+.giveawayJoinOrnament--bauble {
+  width: 26px;
+  right: -6px;
+  top: 6px;
 }
 
 .giveawayJoinBtn:disabled {
