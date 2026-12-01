@@ -58,6 +58,16 @@
   bottom: 5.5%;
 }
 
+.giveawayCtaSlot--wide {
+  max-width: min(72%, 260px);
+}
+
+.giveawayCtaSlot--wide .giveawayJoinBtn {
+  padding: 10px 16px;
+  font-size: clamp(11px, 3vw, 14px);
+  letter-spacing: 0.02em;
+}
+
 .giveawayJoinBtn {
   position: relative;
   isolation: isolate;

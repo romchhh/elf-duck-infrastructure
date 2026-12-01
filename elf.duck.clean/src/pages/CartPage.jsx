@@ -661,6 +661,7 @@ const CartPage = () => {
   // InPost / DPD
   const [deliveryCountry, setDeliveryCountry] = useState("PL");
   const [inpostService, setInpostService] = useState("locker"); // locker | courier
+  const [isInpostCountryOpen, setIsInpostCountryOpen] = useState(false);
   const [inpostForm, setInpostForm] = useState({
     fullName: "",
     firstName: "",
@@ -2473,8 +2474,10 @@ const incQty = (key) => {
       (deliveryMethod === "inpost" || deliveryMethod === "dpd")
     ) {
       if (inpostStep < 1 || inpostStep > parcelStepsCount) setInpostStep(1);
+    } else if (isInpostCountryOpen) {
+      setIsInpostCountryOpen(false);
     }
-  }, [deliveryType, deliveryMethod, parcelStepsCount, inpostService, deliveryCountry, inpostStep]);
+  }, [deliveryType, deliveryMethod, parcelStepsCount, inpostService, deliveryCountry, inpostStep, isInpostCountryOpen]);
 
   const openCourierEditor = () => {
     setEditingFieldKey("courierAddress");
@@ -2744,11 +2747,6 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
   const currentParcelStep =
     parcelFormSteps[Math.max(0, inpostStep - 1)] || parcelFormSteps[0];
 
-  const inpostLabel =
-    inpostValue ||
-    currentParcelStep?.label ||
-    t("Заполните данные", "Uzupełnij dane");
-
   const normalizedSavedInpost = useMemo(() => {
     const d = savedInpostData && typeof savedInpostData === "object"
       ? savedInpostData
@@ -2787,16 +2785,29 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
   const applySavedInpostData = () => {
     if (!normalizedSavedInpost) return;
     haptic.light();
-    setInpostForm({
+    const nameParts = String(normalizedSavedInpost.fullName || "")
+      .trim()
+      .split(/\s+/)
+      .filter(Boolean);
+    const firstName = nameParts[0] || "";
+    const lastName = nameParts.slice(1).join(" ");
+    setInpostForm((prev) => ({
+      ...prev,
       fullName: normalizedSavedInpost.fullName,
+      firstName,
+      lastName,
       phone: normalizedSavedInpost.phone,
       email: normalizedSavedInpost.email,
       city: normalizedSavedInpost.city,
       lockerAddress: normalizedSavedInpost.lockerAddress,
-    });
-    setInpostStep(5);
+      country: deliveryCountry || "PL",
+    }));
+    setInpostService("locker");
+    setDeliveryMethod("inpost");
+    setInpostStep(5); // locker: 5 кроків
     setIsAddressEditing(false);
     setEditingFieldKey(null);
+    setIsInpostCountryOpen(false);
   };
 
   const keepAddressInputInView = () => {
@@ -4591,44 +4602,39 @@ if (pointBlob.includes("srodmiescie")) {
 
                                 <div className="inpostStepsRow">
                                   <div className="inpostStepsLeft">
-                                    <span className="inpostStepsIcon" aria-hidden="true">👣</span>
                                     <span className="inpostStepsText">{t("ШАГ", "KROK")}</span>
-                                    <span className="inpostStepsPill">{step}</span>
+                                    <span className="inpostStepsPill">{step}/5</span>
                                   </div>
 
                                   <div className="inpostStepsActions">
                                     {(() => {
-                                      const isLastStep = step === 5;
+                                      const totalSteps = 5;
+                                      const isLastStep = step >= totalSteps;
 
                                       return (
                                         <>
                                           <button
                                             type="button"
-                                            className={`inpostStepBtn ${isLastStep ? "back" : ""}`}
+                                            className={`inpostStepBtn ${isLastStep ? "back" : "next"}`}
                                             onClick={() => {
-                                              if (step === 1) {
-                                                setOrderDetailsInpostStep(2);
+                                              haptic.light();
+                                              if (isLastStep) {
+                                                setOrderDetailsInpostStep((s) =>
+                                                  Math.max(1, Number(s || 1) - 1)
+                                                );
                                                 return;
                                               }
-                                              if (step === 2) {
-                                                setOrderDetailsInpostStep(3);
-                                                return;
-                                              }
-                                              if (step === 3) {
-                                                setOrderDetailsInpostStep(4);
-                                                return;
-                                              }
-                                              if (step === 4) {
-                                                setOrderDetailsInpostStep(5);
-                                                return;
-                                              }
-                                              if (step === 5) {
-                                                setOrderDetailsInpostStep(4);
-                                                return;
-                                              }
+                                              setOrderDetailsInpostStep((s) =>
+                                                Math.min(
+                                                  totalSteps,
+                                                  Number(s || 1) + 1
+                                                )
+                                              );
                                             }}
                                           >
-                                            {isLastStep ? t("вернуться", "wróć") : t("cледующий", "następny")}
+                                            {isLastStep
+                                              ? t("вернуться", "wróć")
+                                              : t("следующий", "następny")}
                                           </button>
 
                                           {!isLastStep && step > 1 && (
@@ -4636,18 +4642,10 @@ if (pointBlob.includes("srodmiescie")) {
                                               type="button"
                                               className="inpostStepBtn backArrow"
                                               onClick={() => {
-                                                if (step === 2) {
-                                                  setOrderDetailsInpostStep(1);
-                                                  return;
-                                                }
-                                                if (step === 3) {
-                                                  setOrderDetailsInpostStep(2);
-                                                  return;
-                                                }
-                                                if (step === 4) {
-                                                  setOrderDetailsInpostStep(3);
-                                                  return;
-                                                }
+                                                haptic.light();
+                                                setOrderDetailsInpostStep((s) =>
+                                                  Math.max(1, Number(s || 1) - 1)
+                                                );
                                               }}
                                               aria-label={t("Вернуться", "Wróć")}
                                             >
@@ -5368,19 +5366,22 @@ if (pointBlob.includes("srodmiescie")) {
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
                           )}`}
                         onClick={(e) => {
-                          if (!isAddressEditing) return;
+                          const target = e.target;
+                          const keepOpen =
+                            target.closest(".pickupCheckoutSelect") ||
+                            target.closest(".deliveryAddressEditor") ||
+                            target.closest(".pickupTimeBtn") ||
+                            target.closest(".inpostCountryDropdown") ||
+                            target.closest(".inpostServiceSwitch") ||
+                            target.closest(".inpostStepsRow") ||
+                            target.closest(".inpostReuseOffer");
 
-                          const t = e.target;
-
-                          // не закрываем редактор, если тапнули по интерактивным зонам
-                          if (
-                            t.closest(".pickupCheckoutSelect") ||
-                            t.closest(".deliveryAddressEditor") ||
-                            t.closest(".pickupTimeBtn")
-                          ) {
-                            return;
+                          if (isInpostCountryOpen && !target.closest(".inpostCountryBlock")) {
+                            setIsInpostCountryOpen(false);
                           }
 
+                          if (!isAddressEditing) return;
+                          if (keepOpen) return;
                           closeAddressEditor();
                         }}
                       >
@@ -5398,46 +5399,108 @@ if (pointBlob.includes("srodmiescie")) {
                             </span>
                           </div>
 
-                          <div className="pickupCheckoutRow" style={{ marginTop: 8 }}>
-                            <span className="pickupCheckoutLabel">
-                              {t("Страна доставки:", "Kraj dostawy:")}
-                            </span>
-                          </div>
-                          <select
-                            className="pickupCheckoutSelect"
-                            value={deliveryCountry}
-                            onChange={(e) => {
-                              const code = String(e.target.value || "PL").toUpperCase();
-                              setDeliveryCountry(code);
-                              setInpostForm((prev) => ({ ...prev, country: code }));
-                              if (code === "PL") {
-                                setDeliveryMethod("inpost");
-                                setInpostService("locker");
-                              } else {
-                                setDeliveryMethod("dpd");
-                                setInpostService("courier");
-                              }
-                              setInpostStep(1);
-                            }}
+                          <div
+                            className={`inpostCountryBlock ${isInpostCountryOpen ? "open" : ""}`}
                           >
-                            <option value="PL">
-                              {t("Польша", "Polska")}
-                            </option>
-                            {DPD_COUNTRIES.map((row) => (
-                              <option key={row.code} value={row.code}>
-                                {getDpdCountryLabel(row.code, getCurrentLanguage())}
-                              </option>
-                            ))}
-                          </select>
-
-                          {deliveryCountry === "PL" ? (
-                            <div
-                              className="deliveryMethodSwitch"
-                              style={{ display: "flex", gap: 8, marginTop: 10 }}
-                            >
+                            <span className="inpostCountryLabel">
+                              {t("Страна доставки", "Kraj dostawy")}
+                            </span>
+                            <div className="inpostCountryMain">
                               <button
                                 type="button"
-                                className={`deliveryMethodBtn-2 ${
+                                className="pickupCheckoutSelect inpostCountrySelect"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  haptic.light();
+                                  setIsInpostCountryOpen((prev) => !prev);
+                                }}
+                              >
+                                <span className="inpostFieldValue">
+                                  {deliveryCountry === "PL"
+                                    ? t("Польша", "Polska")
+                                    : getDpdCountryLabel(
+                                        deliveryCountry,
+                                        getCurrentLanguage()
+                                      )}
+                                </span>
+                                <span
+                                  className={`pickupCheckoutCaret ${isInpostCountryOpen ? "open" : ""}`}
+                                />
+                              </button>
+
+                              {isInpostCountryOpen && (
+                                <div
+                                  className="pickupTimeDropdown inpostCountryDropdown"
+                                  onClick={(e) => e.stopPropagation()}
+                                >
+                                  {[
+                                    {
+                                      code: "PL",
+                                      label: t("Польша", "Polska"),
+                                    },
+                                    ...DPD_COUNTRIES.map((row) => ({
+                                      code: row.code,
+                                      label: getDpdCountryLabel(
+                                        row.code,
+                                        getCurrentLanguage()
+                                      ),
+                                    })),
+                                  ].map((opt, index) => (
+                                    <div
+                                      className="pickupTimeDropdownOptionRow"
+                                      key={opt.code}
+                                    >
+                                      <span className="pickupTimeDropdownOptionIndex">
+                                        {index + 1}.
+                                      </span>
+                                      <span className="pickupTimeDropdownOptionValue">
+                                        {opt.label}
+                                      </span>
+                                      <button
+                                        type="button"
+                                        className={`pickupTimeDropdownChooseBtn ${
+                                          deliveryCountry === opt.code
+                                            ? "active"
+                                            : ""
+                                        }`}
+                                        onClick={(e) => {
+                                          e.preventDefault();
+                                          e.stopPropagation();
+                                          haptic.light();
+                                          const code = String(
+                                            opt.code || "PL"
+                                          ).toUpperCase();
+                                          setDeliveryCountry(code);
+                                          setInpostForm((prev) => ({
+                                            ...prev,
+                                            country: code,
+                                          }));
+                                          if (code === "PL") {
+                                            setDeliveryMethod("inpost");
+                                            setInpostService("locker");
+                                          } else {
+                                            setDeliveryMethod("dpd");
+                                            setInpostService("courier");
+                                          }
+                                          setInpostStep(1);
+                                          setIsInpostCountryOpen(false);
+                                        }}
+                                      >
+                                        {t("выбрать", "wybierz")}
+                                      </button>
+                                    </div>
+                                  ))}
+                                </div>
+                              )}
+                            </div>
+                          </div>
+
+                          {deliveryCountry === "PL" ? (
+                            <div className="inpostServiceSwitch">
+                              <button
+                                type="button"
+                                className={`inpostServiceBtn ${
                                   inpostService === "locker" ? "active" : ""
                                 }`}
                                 onClick={() => {
@@ -5445,13 +5508,14 @@ if (pointBlob.includes("srodmiescie")) {
                                   setInpostService("locker");
                                   setDeliveryMethod("inpost");
                                   setInpostStep(1);
+                                  setIsInpostCountryOpen(false);
                                 }}
                               >
                                 {t("Пачкомат", "Paczkomat")}
                               </button>
                               <button
                                 type="button"
-                                className={`deliveryMethodBtn-2 ${
+                                className={`inpostServiceBtn ${
                                   inpostService === "courier" ? "active" : ""
                                 }`}
                                 onClick={() => {
@@ -5459,69 +5523,73 @@ if (pointBlob.includes("srodmiescie")) {
                                   setInpostService("courier");
                                   setDeliveryMethod("inpost");
                                   setInpostStep(1);
+                                  setIsInpostCountryOpen(false);
                                 }}
                               >
                                 {t("Курьер InPost", "Kurier InPost")}
                               </button>
                             </div>
                           ) : (
-                            <div
-                              className="pickupCheckoutRow"
-                              style={{ marginTop: 8, fontSize: 12, opacity: 0.85 }}
-                            >
+                            <p className="inpostDpdHint">
                               {t(
-                                `DPD · доставка ${editableInpostDeliveryFeeZl} zł (${countCartPieces(
-                                  cartItems
-                                )} шт.)`,
-                                `DPD · dostawa ${editableInpostDeliveryFeeZl} zł (${countCartPieces(
-                                  cartItems
-                                )} szt.)`
+                                `DPD · ${countCartPieces(cartItems)} шт.`,
+                                `DPD · ${countCartPieces(cartItems)} szt.`
                               )}
-                            </div>
+                            </p>
                           )}
 
-                          {showSavedInpostOffer && deliveryCountry === "PL" && inpostService === "locker" && (
-                            <button
-                              type="button"
-                              className="inpostReuseOffer"
-                              onClick={(e) => {
-                                e.preventDefault();
-                                e.stopPropagation();
-                                applySavedInpostData();
-                              }}
-                            >
-                              <span className="inpostReuseOfferTitle">
-                                {t(
-                                  "Использовать прошлые данные",
-                                  "Użyj poprzednich danych"
-                                )}
-                              </span>
-                              <span className="inpostReuseOfferMeta">
-                                {[
-                                  normalizedSavedInpost.fullName,
-                                  normalizedSavedInpost.phone,
-                                ]
-                                  .filter(Boolean)
-                                  .join(" · ")}
-                              </span>
-                            </button>
-                          )}
+                          {showSavedInpostOffer &&
+                            deliveryCountry === "PL" &&
+                            inpostService === "locker" && (
+                              <button
+                                type="button"
+                                className="inpostReuseOffer"
+                                onClick={(e) => {
+                                  e.preventDefault();
+                                  e.stopPropagation();
+                                  applySavedInpostData();
+                                }}
+                              >
+                                <span className="inpostReuseOfferTitle">
+                                  {t(
+                                    "Использовать прошлые данные",
+                                    "Użyj poprzednich danych"
+                                  )}
+                                </span>
+                                <span className="inpostReuseOfferMeta">
+                                  {[
+                                    normalizedSavedInpost.fullName,
+                                    normalizedSavedInpost.phone,
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" · ")}
+                                </span>
+                              </button>
+                            )}
 
-                          {/* кнопка-«инпут» */}
                           <button
                             type="button"
-                            className="pickupCheckoutSelect"
+                            className="pickupCheckoutSelect inpostFieldBtn"
                             onPointerDown={(e) => {
                               e.preventDefault();
                               e.stopPropagation();
+                              setIsInpostCountryOpen(false);
                               openAddressEditor(inpostFieldKey, inpostValue);
                             }}
                           >
-                            {inpostLabel}
+                            <span className="inpostFieldBtnText">
+                              <span className="inpostFieldCaption">
+                                {currentParcelStep?.label ||
+                                  t("Данные", "Dane")}
+                              </span>
+                              <span className="inpostFieldValue">
+                                {inpostValue ||
+                                  t("указать", "podaj")}
+                              </span>
+                            </span>
                             <span className="pickupCheckoutCaret" />
                           </button>
 
-                          {/* inline editor */}
                           {isAddressEditing && (
                             <div
                               className="deliveryAddressEditor"
@@ -5536,10 +5604,16 @@ if (pointBlob.includes("srodmiescie")) {
                                 onChange={(e) => {
                                   const rawValue = e.target.value;
 
-                                  const rawFieldKey = String(editingFieldKey || "").trim();
+                                  const rawFieldKey = String(
+                                    editingFieldKey || ""
+                                  ).trim();
 
-                                  const fieldName = rawFieldKey.startsWith("inpost.")
-                                    ? rawFieldKey.replace(/^inpost\./, "").trim()
+                                  const fieldName = rawFieldKey.startsWith(
+                                    "inpost."
+                                  )
+                                    ? rawFieldKey
+                                        .replace(/^inpost\./, "")
+                                        .trim()
                                     : rawFieldKey;
 
                                   let nextDraft = rawValue;
@@ -5565,14 +5639,16 @@ if (pointBlob.includes("srodmiescie")) {
 
                                   setAddressDraft(nextDraft);
                                 }}
-                                placeholder={getPlaceholderForField(editingFieldKey)}
-                                inputMode={getInputModeForField(editingFieldKey)}
+                                placeholder={getPlaceholderForField(
+                                  editingFieldKey
+                                )}
+                                inputMode={getInputModeForField(
+                                  editingFieldKey
+                                )}
                                 autoComplete="off"
-                         
                                 onFocus={() => keepAddressInputInView()}
                                 onInput={() => keepAddressInputInView()}
                                 onBlur={() => {
-                                  // чтобы save не ломался из-за blur
                                   if (isSavingAddressRef.current) return;
                                   closeAddressEditor();
                                 }}
@@ -5588,78 +5664,78 @@ if (pointBlob.includes("srodmiescie")) {
                                   saveAddress();
                                 }}
                               >
-                                <img src={saveIcon} className="deliveryAddressDoneIcon" alt="" />
+                                <img
+                                  src={saveIcon}
+                                  className="deliveryAddressDoneIcon"
+                                  alt=""
+                                />
                               </button>
                             </div>
                           )}
 
-                          {deliveryType === "delivery" && deliveryMethod === "inpost" && (
+                          {(deliveryMethod === "inpost" ||
+                            deliveryMethod === "dpd") && (
                             <div className="pickupCheckoutDeliveryFeeRow">
                               <span className="pickupCheckoutDeliveryFeeLabel">
-                                {t("Стоимость доставки", "Koszt dostawy")} 
-                                  <br />
-                                {t("InPost:", "InPost:")}
+                                {t("Стоимость доставки", "Koszt dostawy")}
+                                <br />
+                                {deliveryMethod === "dpd"
+                                  ? t("DPD:", "DPD:")
+                                  : t("InPost:", "InPost:")}
                               </span>
 
                               <div className="pickupCheckoutDeliveryFeePill">
                                 <span className="pickupCheckoutDeliveryFeeValue">
                                   {editableInpostDeliveryFeeZl}
                                 </span>
-
                                 <img
-
                                   className="pickupCheckoutDeliveryFeeCoin"
-
                                   src={zlotyIcon}
-
                                   alt=""
-
                                 />
                               </div>
                             </div>
                           )}
 
-                          {/* шаги */}
                           <div className="inpostStepsRow">
                             <div className="inpostStepsLeft">
-                              <span className="inpostStepsIcon" aria-hidden="true">👣</span>
-                              <span className="inpostStepsText">{t("ШАГ", "KROK")}</span>
-                              <span className="inpostStepsPill">{inpostStep}</span>
+                              <span className="inpostStepsText">
+                                {t("ШАГ", "KROK")}
+                              </span>
+                              <span className="inpostStepsPill">
+                                {inpostStep}/{parcelStepsCount}
+                              </span>
                             </div>
 
                             <div className="inpostStepsActions">
                               {(() => {
-                                const isLastStep = inpostStep === 5;
+                                const isLastStep =
+                                  inpostStep >= parcelStepsCount;
 
                                 return (
                                   <>
                                     <button
                                       type="button"
-                                      className={`inpostStepBtn ${isLastStep ? "back" : ""}`}
+                                      className={`inpostStepBtn ${
+                                        isLastStep ? "back" : "next"
+                                      }`}
                                       onClick={() => {
-                                        if (inpostStep === 1) {
-                                          setInpostStep(2);
+                                        haptic.light();
+                                        setIsInpostCountryOpen(false);
+                                        if (isLastStep) {
+                                          setInpostStep((s) =>
+                                            Math.max(1, s - 1)
+                                          );
                                           return;
                                         }
-                                        if (inpostStep === 2) {
-                                          setInpostStep(3);
-                                          return;
-                                        }
-                                        if (inpostStep === 3) {
-                                          setInpostStep(4);
-                                          return;
-                                        }
-                                        if (inpostStep === 4) {
-                                          setInpostStep(5);
-                                          return;
-                                        }
-                                        if (inpostStep === 5) {
-                                          setInpostStep(4);
-                                          return;
-                                        }
+                                        setInpostStep((s) =>
+                                          Math.min(parcelStepsCount, s + 1)
+                                        );
                                       }}
                                     >
-                                      {isLastStep ? t("вернуться", "wróć") : t("cледующий", "następny")}
+                                      {isLastStep
+                                        ? t("вернуться", "wróć")
+                                        : t("следующий", "następny")}
                                     </button>
 
                                     {!isLastStep && inpostStep > 1 && (
@@ -5667,22 +5743,19 @@ if (pointBlob.includes("srodmiescie")) {
                                         type="button"
                                         className="inpostStepBtn backArrow"
                                         onClick={() => {
-                                          if (inpostStep === 2) {
-                                            setInpostStep(1);
-                                            return;
-                                          }
-                                          if (inpostStep === 3) {
-                                            setInpostStep(2);
-                                            return;
-                                          }
-                                          if (inpostStep === 4) {
-                                            setInpostStep(3);
-                                            return;
-                                          }
+                                          haptic.light();
+                                          setIsInpostCountryOpen(false);
+                                          setInpostStep((s) =>
+                                            Math.max(1, s - 1)
+                                          );
                                         }}
                                         aria-label={t("Вернуться", "Wróć")}
                                       >
-                                        <img className="inpostBackArrowIcon" src={arrowBack} alt="" />
+                                        <img
+                                          className="inpostBackArrowIcon"
+                                          src={arrowBack}
+                                          alt=""
+                                        />
                                       </button>
                                     )}
                                   </>
@@ -5690,7 +5763,6 @@ if (pointBlob.includes("srodmiescie")) {
                               })()}
                             </div>
                           </div>
-
                         </div>
 
                     <img

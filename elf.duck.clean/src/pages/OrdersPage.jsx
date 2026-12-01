@@ -322,7 +322,8 @@ useEffect(() => {
     const [arrivalConfirmOrder, setArrivalConfirmOrder] = useState(null);
     const [arrivalConfirmTime, setArrivalConfirmTime] = useState("");
     const [arrivalConfirmSubmitting, setArrivalConfirmSubmitting] = useState(false);
-    const arrivalTimeInputRef = useRef(null);
+    const [isArrivalTimePickerOpen, setIsArrivalTimePickerOpen] = useState(true);
+    const arrivalTimeListRef = useRef(null);
 
     const minutesToTimeLabel = (totalMinutes) => {
       const safe = Math.max(0, Math.min(24 * 60 - 1, Number(totalMinutes) || 0));
@@ -354,6 +355,53 @@ useEffect(() => {
         suggested: minutesToTimeLabel(minMin),
       };
     }, [arrivalConfirmOrder, pickupPoints, nowTs]);
+
+    const arrivalConfirmTimeOptions = useMemo(() => {
+      const minMin = timeToMinutes(arrivalConfirmBounds.min);
+      const maxMin = timeToMinutes(arrivalConfirmBounds.max);
+      if (!Number.isFinite(minMin) || !Number.isFinite(maxMin) || maxMin < minMin) {
+        return [];
+      }
+      const step = 5;
+      const first = Math.ceil(minMin / step) * step;
+      const list = [];
+      // якщо now+10 не кратне 5 — додаємо точний мінімум першим слотом
+      if (first !== minMin && minMin <= maxMin) {
+        list.push(minutesToTimeLabel(minMin));
+      }
+      for (let m = first; m <= maxMin; m += step) {
+        list.push(minutesToTimeLabel(m));
+      }
+      return Array.from(new Set(list));
+    }, [arrivalConfirmBounds.min, arrivalConfirmBounds.max]);
+
+    useEffect(() => {
+      if (!isArrivalConfirmOpen) return;
+      if (!arrivalConfirmTimeOptions.length) {
+        if (arrivalConfirmTime) setArrivalConfirmTime("");
+        return;
+      }
+      if (!arrivalConfirmTimeOptions.includes(arrivalConfirmTime)) {
+        setArrivalConfirmTime(
+          arrivalConfirmBounds.suggested || arrivalConfirmTimeOptions[0] || ""
+        );
+      }
+    }, [
+      isArrivalConfirmOpen,
+      arrivalConfirmTimeOptions,
+      arrivalConfirmBounds.suggested,
+      arrivalConfirmTime,
+    ]);
+
+    useEffect(() => {
+      if (!isArrivalConfirmOpen || !isArrivalTimePickerOpen) return;
+      const root = arrivalTimeListRef.current;
+      if (!root) return;
+      const active = root.querySelector(".arrivalTimeSlot.active");
+      if (active?.scrollIntoView) {
+        active.scrollIntoView({ block: "nearest", inline: "center" });
+      }
+    }, [isArrivalConfirmOpen, isArrivalTimePickerOpen, arrivalConfirmTime]);
 
     useEffect(() => {
         // Tick while arrival sheet is open (10-хв буфер); інакше раз на секунду для таймерів.
@@ -674,6 +722,7 @@ useEffect(() => {
     const closeArrivalConfirm = () => {
         setIsArrivalConfirmOpen(false);
         setArrivalConfirmSubmitting(false);
+        setIsArrivalTimePickerOpen(false);
         setTimeout(() => {
             setArrivalConfirmOrder(null);
             setArrivalConfirmTime("");
@@ -1604,6 +1653,7 @@ useEffect(() => {
                     Math.max(getWarsawNowMinutes() + 10, fromMin)
                 );
                 setArrivalConfirmTime(suggested);
+                setIsArrivalTimePickerOpen(true);
                 setIsArrivalConfirmOpen(true);
             }
         } catch (e) {
@@ -2544,60 +2594,84 @@ useEffect(() => {
                                 "Wybierz, kiedy będziesz na punkcie. Do tej godziny musi zostać min. 10 minut — zamówienie od razu trafi do menedżera."
                             )}
                         </p>
-                        <div className="pickupCheckoutArrival" style={{ marginBottom: 16 }}>
-                            <span className="pickupCheckoutArrivalLabel">
-                                {t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}
-                            </span>
-                            <div
-                                className="pickupTimeControl"
-                                onClick={() => {
-                                    arrivalTimeInputRef.current?.showPicker?.();
-                                    arrivalTimeInputRef.current?.focus?.();
-                                }}
-                            >
-                                <div className="pickupTimeBtn" role="button" tabIndex={0}>
-                                    {arrivalConfirmTime || t("указать", "podaj")}
-                                </div>
-                                <input
-                                    ref={arrivalTimeInputRef}
-                                    type="time"
-                                    value={arrivalConfirmTime}
-                                    min={arrivalConfirmBounds.min || undefined}
-                                    max={arrivalConfirmBounds.max || undefined}
-                                    onChange={(e) => {
-                                        const next = String(e.target.value || "");
-                                        const selected = timeToMinutes(next);
-                                        const minAllowed = timeToMinutes(
-                                            arrivalConfirmBounds.min
-                                        );
-                                        if (selected < minAllowed) {
-                                            const nearest =
-                                                arrivalConfirmBounds.suggested ||
-                                                arrivalConfirmBounds.min;
-                                            setArrivalConfirmTime(nearest);
-                                            showTgAlert(
-                                                t(
-                                                    `Слишком рано. Ближайшее: ${nearest}`,
-                                                    `Za wcześnie. Najbliższa: ${nearest}`
-                                                )
-                                            );
-                                            return;
-                                        }
-                                        setArrivalConfirmTime(next);
+                        <div className="arrivalConfirmPicker">
+                            <div className="arrivalConfirmPickerHead">
+                                <span className="arrivalConfirmPickerLabel">
+                                    {t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}
+                                </span>
+                                <button
+                                    type="button"
+                                    className={`arrivalConfirmPickerValue ${isArrivalTimePickerOpen ? "open" : ""}`}
+                                    onClick={() => {
+                                        haptic.light();
+                                        setIsArrivalTimePickerOpen((prev) => !prev);
                                     }}
-                                    className="pickupTimeNative"
-                                    aria-label={t(
-                                        "Время прибытия",
-                                        "Godzina przybycia"
-                                    )}
-                                />
+                                    aria-expanded={isArrivalTimePickerOpen}
+                                >
+                                    <span>
+                                        {arrivalConfirmTime || t("выбрать", "wybierz")}
+                                    </span>
+                                    <span className="arrivalConfirmPickerCaret" aria-hidden="true" />
+                                </button>
                             </div>
+
+                            {isArrivalTimePickerOpen && (
+                                <div
+                                    ref={arrivalTimeListRef}
+                                    className="arrivalTimeSlotList"
+                                    role="listbox"
+                                    aria-label={t(
+                                        "Доступное время прибытия",
+                                        "Dostępne godziny przybycia"
+                                    )}
+                                >
+                                    {arrivalConfirmTimeOptions.length > 0 ? (
+                                        arrivalConfirmTimeOptions.map((slot) => {
+                                            const active = arrivalConfirmTime === slot;
+                                            return (
+                                                <button
+                                                    key={slot}
+                                                    type="button"
+                                                    role="option"
+                                                    aria-selected={active}
+                                                    className={`arrivalTimeSlot ${active ? "active" : ""}`}
+                                                    onClick={() => {
+                                                        haptic.light();
+                                                        setArrivalConfirmTime(slot);
+                                                        setIsArrivalTimePickerOpen(false);
+                                                    }}
+                                                >
+                                                    {slot}
+                                                </button>
+                                            );
+                                        })
+                                    ) : (
+                                        <p className="arrivalTimeSlotEmpty">
+                                            {t(
+                                                "Сейчас нет доступного времени до закрытия точки",
+                                                "Teraz nie ma dostępnych godzin do zamknięcia punktu"
+                                            )}
+                                        </p>
+                                    )}
+                                </div>
+                            )}
+
+                            {arrivalConfirmBounds.min && arrivalConfirmBounds.max ? (
+                                <p className="arrivalConfirmRangeHint">
+                                    {t(
+                                        `Можно выбрать с ${arrivalConfirmBounds.min} до ${arrivalConfirmBounds.max}`,
+                                        `Można wybrać od ${arrivalConfirmBounds.min} do ${arrivalConfirmBounds.max}`
+                                    )}
+                                </p>
+                            ) : null}
                         </div>
                         <button
                             type="button"
                             className="paymentInputBtn primary arrivalConfirmSubmit"
                             disabled={
-                                arrivalConfirmSubmitting || !arrivalConfirmTime
+                                arrivalConfirmSubmitting ||
+                                !arrivalConfirmTime ||
+                                !arrivalConfirmTimeOptions.length
                             }
                             onClick={() => {
                                 haptic.medium();
@@ -4129,6 +4203,7 @@ useEffect(() => {
                                                 haptic.light();
                                                 setArrivalConfirmOrder(o);
                                                 setArrivalConfirmTime("");
+                                                setIsArrivalTimePickerOpen(true);
                                                 setIsArrivalConfirmOpen(true);
                                             }}
                                         >

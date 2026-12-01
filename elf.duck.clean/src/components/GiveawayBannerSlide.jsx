@@ -364,7 +364,9 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
           className={`giveawayCtaSlot${
             mode === "joined" || mode === "countdown"
               ? " giveawayCtaSlot--compact"
-              : ""
+              : mode === "needOrder" || mode === "winners"
+                ? " giveawayCtaSlot--wide"
+                : ""
           }`}
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
