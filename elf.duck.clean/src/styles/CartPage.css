@@ -2407,6 +2407,16 @@ body {
   z-index: 2;
 }
 
+.pickupCheckoutArrivalHint {
+  margin: 10px 96px 0 3px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.82);
+  white-space: normal;
+}
+
 /* утка поверх фона, прижата к правому краю */
 .pickupCheckoutDuck{
   position: absolute;

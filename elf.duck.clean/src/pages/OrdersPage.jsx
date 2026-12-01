@@ -2537,8 +2537,8 @@ useEffect(() => {
                         </span>
                         <span className="checkoutSectionLine" />
                     </div>
-                    <div className="checkoutContent" style={{ paddingBottom: 24 }}>
-                        <p style={{ fontSize: 13, opacity: 0.85, marginBottom: 12 }}>
+                    <div className="checkoutContent checkoutContentStack">
+                        <p className="arrivalConfirmCopy">
                             {t(
                                 "Выберите, когда будете на точке. До этого времени должно оставаться минимум 10 минут — заказ сразу уйдёт менеджеру.",
                                 "Wybierz, kiedy będziesz na punkcie. Do tej godziny musi zostać min. 10 minut — zamówienie od razu trafi do menedżera."
@@ -2595,8 +2595,7 @@ useEffect(() => {
                         </div>
                         <button
                             type="button"
-                            className="paymentInputBtn primary"
-                            style={{ width: "100%" }}
+                            className="paymentInputBtn primary arrivalConfirmSubmit"
                             disabled={
                                 arrivalConfirmSubmitting || !arrivalConfirmTime
                             }

@@ -1,7 +1,6 @@
 export const REPORT_TAB_GRID_ROWS = 650;
 export const REPORT_TAB_GRID_COLS = 702; // A..ZZ
 
-const DAY_PAIR_ROW_STRIDE = 32;
 const DAY_BLOCK_STARTS = [0, 11];
 const MONTH_RIGHT_START_COL = 11;
 const MONTH_SOLD_COL = MONTH_RIGHT_START_COL + 3;
@@ -54,10 +53,6 @@ export function transformCellToNextMonth(
     return targetRange;
   }
 
-  if (s === `${pad2(sourceLastDay)}.${sm}`) {
-    return `${pad2(targetLastDay)}.${tm}`;
-  }
-
   const range = s.match(/^(\d{2})\.(\d{2})-(\d{2})\.(\d{2})$/);
   if (range && range[2] === sm && range[4] === sm) {
     return targetRange;
@@ -91,13 +86,48 @@ export function isCellRefFormula(value) {
   return isSheetFormula(s) && /[A-Z]{1,3}\d+/i.test(s);
 }
 
+/** `=12+5` — це перенесене число, не структура листа. */
+export function isConstantFormula(value) {
+  const s = String(value ?? "").trim();
+  return isSheetFormula(s) && !isCellRefFormula(s);
+}
+
+export function isCopiedReportData(value) {
+  const s = String(value ?? "").trim();
+  if (!s) return false;
+  if (isConstantFormula(s)) return true;
+  if (isSheetFormula(s)) return false;
+  if (/zl|zł|%/i.test(s)) return true;
+  return /^-?\d[\d\s.,]*$/.test(s);
+}
+
+export function stripReportCellText(value) {
+  return String(value ?? "").trim().replace(/^'/, "");
+}
+
+/** Денні міні-таблиці: рядок DD.MM, під ним MODEL | БЫЛО. */
+export function listReportDayBlocks(rows) {
+  const blocks = [];
+  for (let r = 0; r < (rows || []).length; r += 1) {
+    for (const blockStart of DAY_BLOCK_STARTS) {
+      const header = stripReportCellText(rows[r]?.[blockStart]);
+      if (!/^\d{2}\.\d{2}$/.test(header)) continue;
+      const model = stripReportCellText(rows[r + 1]?.[blockStart]);
+      const bylo = stripReportCellText(rows[r + 1]?.[blockStart + 1]);
+      if (!/^model$/i.test(model) || !/^было$/i.test(bylo)) continue;
+      blocks.push({ titleRow: r, blockStart, header });
+    }
+  }
+  return blocks;
+}
+
 function ensureCell(out, rowIndex, colIndex) {
   if (!out[rowIndex]) out[rowIndex] = [];
 }
 
 function clearCell(out, rowIndex, colIndex) {
   ensureCell(out, rowIndex, colIndex);
-  if (isSheetFormula(out[rowIndex][colIndex])) return;
+  if (isCellRefFormula(out[rowIndex][colIndex])) return;
   out[rowIndex][colIndex] = "";
 }
 
@@ -218,35 +248,34 @@ export function resetReportStatsInGrid(
 
   const out = rows.map((row) => (row ? [...row] : []));
 
-  for (let titleRow = 0; titleRow < 480; titleRow += DAY_PAIR_ROW_STRIDE) {
-    for (const blockStart of DAY_BLOCK_STARTS) {
-      const header = String(out[titleRow]?.[blockStart] || "").trim();
-      if (!new RegExp(`^\\d{2}\\.${tm}$`).test(header)) continue;
+  for (const { titleRow, blockStart } of listReportDayBlocks(out)) {
+    const header = String(out[titleRow]?.[blockStart] || "").trim();
+    if (!new RegExp(`^\\d{2}\\.${tm}$`).test(stripReportCellText(header))) continue;
 
-      for (let r = titleRow + 2; r < titleRow + DAY_PAIR_ROW_STRIDE - 1; r++) {
-        const label = String(out[r]?.[blockStart] || "").trim();
-        if (!label) continue;
-        if (/^касса$/i.test(label)) {
-          for (let c = blockStart + 1; c <= blockStart + 7; c += 1) {
-            clearCell(out, r, c);
-          }
-          clearCell(out, r, blockStart + 8);
-          clearCell(out, r, blockStart + 9);
-          continue;
-        }
-        if (/^зарплата$/i.test(label)) {
-          clearCell(out, r, blockStart + 1);
-          continue;
-        }
-
-        if (!isModelDataRowLabel(label)) continue;
-
-        clearCell(out, r, blockStart + 1);
-        clearCell(out, r, blockStart + 2);
-        clearCell(out, r, blockStart + 3);
-        for (let c = blockStart + 4; c <= blockStart + 9; c += 1) {
+    for (let r = titleRow + 2; r < out.length; r += 1) {
+      const label = String(out[r]?.[blockStart] || "").trim();
+      if (/^\d{2}\.\d{2}/.test(stripReportCellText(label))) break;
+      if (!label) continue;
+      if (/^касса$/i.test(label)) {
+        for (let c = blockStart + 1; c <= blockStart + 7; c += 1) {
           clearCell(out, r, c);
         }
+        clearCell(out, r, blockStart + 8);
+        clearCell(out, r, blockStart + 9);
+        continue;
+      }
+      if (/^зарплата$/i.test(label)) {
+        clearCell(out, r, blockStart + 1);
+        break;
+      }
+
+      if (/^model$/i.test(label) || /^итого$/i.test(label)) continue;
+
+      clearCell(out, r, blockStart + 1);
+      clearCell(out, r, blockStart + 2);
+      clearCell(out, r, blockStart + 3);
+      for (let c = blockStart + 4; c <= blockStart + 9; c += 1) {
+        clearCell(out, r, c);
       }
     }
   }

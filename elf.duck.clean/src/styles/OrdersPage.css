@@ -1942,6 +1942,51 @@ body {
   /* opacity: 0.9; */
 }
 
+.checkoutContent.checkoutContentStack {
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
+  gap: 14px;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 2px 24px;
+}
+
+.checkoutContentStack > * {
+  min-width: 0;
+  max-width: 100%;
+}
+
+.arrivalConfirmCopy {
+  margin: 0;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 13px;
+  line-height: 1.45;
+  text-align: left;
+  color: rgba(255, 255, 255, 0.88);
+  white-space: normal;
+}
+
+.checkoutContentStack .pickupCheckoutArrival {
+  flex-wrap: wrap;
+  width: 100%;
+  margin-left: 0;
+}
+
+.checkoutContentStack .pickupCheckoutArrivalLabel {
+  white-space: normal;
+}
+
+.paymentInputBtn.arrivalConfirmSubmit {
+  flex: none;
+  width: 100%;
+  height: auto;
+  min-height: 44px;
+  padding: 10px 14px;
+  white-space: normal;
+  line-height: 1.3;
+}
+
 .paymentSheet {
   --payment-accent: rgb(var(--accent-color, 137, 117, 201));
 }
@@ -2681,11 +2726,16 @@ button.paymentCashbackField {
 
 .paymentInputBtn {
   flex: 1;
-  height: 40px;
+  min-width: 0;
+  height: auto;
+  min-height: 40px;
+  padding: 8px 12px;
   border: none;
   border-radius: 12px;
   font-family: Unbounded-Regular;
   font-size: 12px;
+  line-height: 1.25;
+  white-space: normal;
   color: #fff;
 }
 

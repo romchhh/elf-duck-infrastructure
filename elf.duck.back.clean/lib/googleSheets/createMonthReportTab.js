@@ -8,10 +8,15 @@ import {
 } from "./client.js";
 import {
   isCellRefFormula,
+  isCopiedReportData,
   isSheetFormula,
+  lastDayOfMonth,
+  listReportDayBlocks,
+  pad2,
   prefixReportDateText,
   reportTabTitleForMonth,
   REPORT_TAB_GRID_ROWS,
+  stripReportCellText,
   transformReportGridToNextMonth,
 } from "./monthTransform.js";
 
@@ -190,7 +195,7 @@ function diffReportGridEdits(originalRows, nextRows, tabTitle) {
     const next = nextRows[r] || [];
     const width = Math.max(original.length, next.length);
     for (let c = 0; c < width; c += 1) {
-      if (isSheetFormula(original[c]) || isSheetFormula(next[c])) continue;
+      if (isCellRefFormula(original[c]) || isCellRefFormula(next[c])) continue;
       const before = cellText(original[c]);
       const after = cellText(next[c]);
       if (before === after) continue;
@@ -204,6 +209,241 @@ function diffReportGridEdits(originalRows, nextRows, tabTitle) {
   }
 
   return { updates, clears };
+}
+
+function dayBlockEndRow(rows, titleRow, blockStart) {
+  for (let r = titleRow + 2; r < rows.length; r += 1) {
+    const label = stripReportCellText(rows[r]?.[blockStart]);
+    if (/^\d{2}\.\d{2}/.test(label)) return r;
+    if (/^зарплата$/i.test(label)) return r + 1;
+  }
+  return rows.length;
+}
+
+/**
+ * Прибирає з уже створеного листа числа, скопійовані з попереднього місяця.
+ * Формули СТАЛО / ПРОДАНО / КАССА / перенос БЫЛО (=C3, =N406) лишаються.
+ */
+export async function clearCopiedReportInputs({ spreadsheetId, tabTitle }) {
+  const gridRange = `${escapeSheetTitle(tabTitle)}!A1:U${REPORT_TAB_GRID_ROWS}`;
+  const formulas = await readSheetFormulas(spreadsheetId, gridRange);
+  if (!formulas) return { ok: false, reason: "SHEETS_DISABLED" };
+
+  const clears = [];
+  for (const block of listReportDayBlocks(formulas)) {
+    const end = dayBlockEndRow(formulas, block.titleRow, block.blockStart);
+    for (let r = block.titleRow + 2; r < end; r += 1) {
+      const label = stripReportCellText(formulas[r]?.[block.blockStart]);
+      const isKassa = /^касса$/i.test(label);
+      const isSalary = /^зарплата$/i.test(label);
+      if (!label) continue;
+      const offsets = isKassa || isSalary ? [1, 8, 9] : [1, 2, 3, 4, 5, 6, 7, 8, 9];
+      for (const off of offsets) {
+        const col = block.blockStart + off;
+        if (!isCopiedReportData(formulas[r]?.[col])) continue;
+        clears.push(`${escapeSheetTitle(tabTitle)}!${colToA1(col)}${r + 1}`);
+      }
+    }
+  }
+
+  if (clears.length) await batchClearValues(spreadsheetId, clears);
+  return { ok: true, clearedCells: clears.length, tabTitle };
+}
+
+function kassaOffsetInBlock(rows, titleRow, blockStart) {
+  for (let r = titleRow + 2; r < rows.length; r += 1) {
+    const label = stripReportCellText(rows[r]?.[blockStart]);
+    if (/^касса$/i.test(label)) return r - titleRow;
+    if (/^\d{2}\.\d{2}/.test(label)) break;
+  }
+  return -1;
+}
+
+/**
+ * 30-денний місяць, скопійований у 31-денний, не має останнього дня.
+ * Якщо підпис 31-го стоїть поруч із 29-м, це насправді 30-й: повертаємо йому дату
+ * і додаємо порожній блок останнього дня.
+ */
+export async function ensureLastCalendarDay({
+  spreadsheetId,
+  tabTitle,
+  year,
+  month,
+}) {
+  const sheets = getSheetsApi();
+  if (!sheets) return { ok: false, reason: "SHEETS_DISABLED" };
+
+  const sheetId = await getSheetIdByTitle(spreadsheetId, tabTitle);
+  if (sheetId == null) return { ok: false, reason: "TAB_NOT_FOUND", tabTitle };
+
+  const formulas = await readSheetFormulas(
+    spreadsheetId,
+    `${escapeSheetTitle(tabTitle)}!A1:U${REPORT_TAB_GRID_ROWS}`
+  );
+  if (!formulas) return { ok: false, reason: "SHEETS_DISABLED" };
+
+  const mm = pad2(month);
+  const lastDay = lastDayOfMonth(year, month);
+  const lastHeader = `${pad2(lastDay)}.${mm}`;
+  const prevHeader = `${pad2(lastDay - 1)}.${mm}`;
+  const anchorHeader = `${pad2(lastDay - 2)}.${mm}`;
+
+  const working = formulas.map((row) => [...(row || [])]);
+  const renames = [];
+
+  for (const block of listReportDayBlocks(working)) {
+    if (block.blockStart !== 11 || block.header !== lastHeader) continue;
+    const left = stripReportCellText(working[block.titleRow]?.[0]);
+    if (left !== anchorHeader) continue;
+    working[block.titleRow][11] = prevHeader;
+    renames.push(block.titleRow + 1);
+  }
+
+  const blocks = listReportDayBlocks(working);
+  if (blocks.some((block) => block.header === lastHeader)) {
+    if (renames.length) {
+      await batchUpdateValues(
+        spreadsheetId,
+        renames.map((rowNumber) => ({
+          range: `${escapeSheetTitle(tabTitle)}!L${rowNumber}`,
+          values: [[`'${prevHeader}`]],
+        }))
+      );
+    }
+    return { ok: true, appended: false, renamed: renames.length, tabTitle };
+  }
+
+  const leftBlocks = blocks.filter((block) => block.blockStart === 0);
+  const anchor = leftBlocks.find((block) => block.header === anchorHeader);
+  const prev = blocks.find(
+    (block) => block.header === prevHeader && block.blockStart === 11
+  );
+  const stride =
+    leftBlocks.length >= 2 ? leftBlocks[1].titleRow - leftBlocks[0].titleRow : 0;
+
+  if (!anchor || !prev || stride < 28) {
+    return { ok: false, reason: "DAY_LAYOUT_UNKNOWN", tabTitle, anchorHeader, prevHeader };
+  }
+
+  const insertAt = anchor.titleRow + stride;
+  const monthCell = stripReportCellText(working[insertAt]?.[11]);
+  if (!monthCell.startsWith(`01.${mm}`)) {
+    return {
+      ok: false,
+      reason: "MONTH_SUMMARY_NOT_WHERE_EXPECTED",
+      tabTitle,
+      insertAt: insertAt + 1,
+      monthCell,
+    };
+  }
+
+  const kassaOffset = kassaOffsetInBlock(working, anchor.titleRow, anchor.blockStart);
+  if (kassaOffset < 0) return { ok: false, reason: "KASSA_ROW_NOT_FOUND", tabTitle };
+
+  await sheets.spreadsheets.batchUpdate({
+    spreadsheetId,
+    requestBody: {
+      requests: [
+        {
+          insertDimension: {
+            range: {
+              sheetId,
+              dimension: "ROWS",
+              startIndex: insertAt,
+              endIndex: insertAt + stride,
+            },
+            inheritFromBefore: true,
+          },
+        },
+        {
+          copyPaste: {
+            source: {
+              sheetId,
+              startRowIndex: anchor.titleRow,
+              endRowIndex: anchor.titleRow + stride,
+              startColumnIndex: 0,
+              endColumnIndex: 10,
+            },
+            destination: {
+              sheetId,
+              startRowIndex: insertAt,
+              endRowIndex: insertAt + stride,
+              startColumnIndex: 0,
+              endColumnIndex: 10,
+            },
+            pasteType: "PASTE_NORMAL",
+          },
+        },
+      ],
+    },
+  });
+
+  const updates = [
+    {
+      range: `${escapeSheetTitle(tabTitle)}!A${insertAt + 1}`,
+      values: [[`'${lastHeader}`]],
+    },
+    ...renames.map((rowNumber) => ({
+      range: `${escapeSheetTitle(tabTitle)}!L${rowNumber}`,
+      values: [[`'${prevHeader}`]],
+    })),
+  ];
+
+  const newModelRows = new Map();
+  for (let r = anchor.titleRow + 2; r < anchor.titleRow + stride; r += 1) {
+    const label = stripReportCellText(working[r]?.[0]);
+    if (/^касса$/i.test(label)) break;
+    if (!label || /^model$/i.test(label)) continue;
+    const copiedRow = insertAt + (r - anchor.titleRow);
+    newModelRows.set(label, copiedRow + 1);
+  }
+
+  for (let r = insertAt + 2; r < working.length; r += 1) {
+    const label = stripReportCellText(working[r]?.[0]);
+    if (/^касса$/i.test(label)) break;
+    const staloRow = newModelRows.get(label);
+    if (!staloRow) continue;
+    const current = stripReportCellText(working[r]?.[1]);
+    if (current && !isCellRefFormula(current) && !isCopiedReportData(current)) continue;
+    updates.push({
+      range: `${escapeSheetTitle(tabTitle)}!B${r + stride + 1}`,
+      values: [[`=C${staloRow}`]],
+    });
+  }
+
+  const itogoRow = working.findIndex((row) =>
+    /^итого$/i.test(stripReportCellText(row?.[11]))
+  );
+  if (itogoRow >= 0) {
+    const newKassaRow = insertAt + kassaOffset + 1;
+    const newSalaryRow = newKassaRow + 1;
+    const terms = [
+      [12, `B${newKassaRow}`],
+      [13, `B${newSalaryRow}`],
+      [19, `I${newKassaRow}`],
+      [20, `J${newKassaRow}`],
+    ];
+    for (const [col, leftCell] of terms) {
+      let formula = String(working[itogoRow]?.[col] || "").trim();
+      if (!formula.startsWith("=")) continue;
+      if (!formula.includes(leftCell)) formula += `+${leftCell}`;
+      updates.push({
+        range: `${escapeSheetTitle(tabTitle)}!${colToA1(col)}${itogoRow + stride + 1}`,
+        values: [[formula]],
+      });
+    }
+  }
+
+  await batchUpdateValues(spreadsheetId, updates);
+
+  return {
+    ok: true,
+    appended: true,
+    renamed: renames.length,
+    tabTitle,
+    lastHeader,
+    insertedRows: stride,
+  };
 }
 
 /**
