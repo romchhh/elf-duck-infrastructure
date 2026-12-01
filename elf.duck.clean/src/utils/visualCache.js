@@ -1,6 +1,6 @@
 import { enrichProductVisuals } from "../lib/productImages.js";
 
-const STORAGE_KEY = "product_visual_cache_v34";
+const STORAGE_KEY = "product_visual_cache_v35";
 
 const pickVisualFields = (product) => {
   if (!product || typeof product !== "object") return null;
@@ -12,6 +12,7 @@ const pickVisualFields = (product) => {
 
   return {
     productKey,
+    categoryKey: String(product.categoryKey || "").trim().toLowerCase(),
     title1: String(product.title1 || ""),
     title2: String(product.title2 || ""),
     cardBgUrl: String(product.cardBgUrl || ""),
