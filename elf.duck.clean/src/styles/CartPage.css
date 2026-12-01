@@ -2428,7 +2428,31 @@ body {
 /* контент выше фона */
 .pickupCheckoutLeft{
   position: relative;
-  z-index: 2;
+  z-index: 3;
+}
+
+.pickupCheckoutCard.managerCheckoutInPost .pickupCheckoutLeft,
+.pickupCheckoutCard.managerCheckoutCourier .pickupCheckoutLeft {
+  padding-right: 88px;
+  padding-bottom: 8px;
+  box-sizing: border-box;
+  position: relative;
+  z-index: 4;
+}
+
+.pickupCheckoutCard.managerCheckoutInPost .pickupCheckoutSelect,
+.pickupCheckoutCard.managerCheckoutCourier .pickupCheckoutSelect,
+.pickupCheckoutCard.managerCheckoutInPost .inpostFieldBtn,
+.pickupCheckoutCard.managerCheckoutCourier .inpostFieldBtn,
+.pickupCheckoutCard.managerCheckoutInPost .inpostReuseOffer,
+.pickupCheckoutCard.managerCheckoutCourier .inpostReuseOffer,
+.pickupCheckoutCard.managerCheckoutInPost .inpostCountryBlock,
+.pickupCheckoutCard.managerCheckoutInPost .inpostServiceSwitch,
+.pickupCheckoutCard.managerCheckoutInPost .inpostStepsRow,
+.pickupCheckoutCard.managerCheckoutInPost .inpostDpdHint {
+  position: relative;
+  z-index: 5;
+  max-width: 100%;
 }
 
 .pickupCheckoutArrivalHint {
@@ -2441,14 +2465,14 @@ body {
   white-space: normal;
 }
 
-/* утка поверх фона, прижата к правому краю */
+/* утка поверх фона, прижата к правому краю — нижче кнопок */
 .pickupCheckoutDuck{
   position: absolute;
   right: 0;
   bottom: 0;
   height: 160px;
   width: auto;
-  z-index: 2;
+  z-index: 1;
   pointer-events: none;
   object-fit: contain;
   object-position: bottom right;
@@ -2585,24 +2609,29 @@ body {
 }
 
 .inpostServiceSwitch {
-  width: 75%;
+  width: min(75%, calc(100% - 8px));
+  max-width: 100%;
   display: grid;
   grid-template-columns: 1fr 1fr;
   gap: 8px;
   margin: 10px 0 0;
+  position: relative;
+  z-index: 4;
 }
 
 .inpostServiceBtn {
   min-height: 38px;
-  padding: 0 10px;
+  min-width: 0;
+  padding: 0 8px;
   border-radius: 12px;
   border: 1px solid rgba(255, 255, 255, 0.28);
   background: rgba(255, 255, 255, 0.06);
   color: rgba(255, 255, 255, 0.92);
   font-family: Unbounded-Regular;
-  font-size: 12px;
+  font-size: clamp(10px, 2.9vw, 12px);
   line-height: 1.15;
   letter-spacing: 0.01em;
+  white-space: normal;
   cursor: pointer;
   touch-action: manipulation;
   -webkit-tap-highlight-color: transparent;
@@ -3140,23 +3169,29 @@ body {
 /* Кнопки выбора способа доставки (Курьер / InPost) */
 .deliveryMethodButtons{
   display: flex;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 10px;
   margin: 10px 0 16px;
   justify-content: center;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
 }
 
 .deliveryMethodBtn-2{
-  /* flex: 1; */
+  flex: 1 1 140px;
+  max-width: calc(50% - 5px);
+  min-width: 0;
   height: 40px;
-  width: 36%;
 
   display: flex;
   align-items: center;
   justify-content: flex-start;
-  gap: 16px;
+  gap: 10px;
 
-  padding: 0 14px 0 0px;
+  padding: 0 10px 0 0;
   border-radius: 14px;
+  box-sizing: border-box;
 
   border: 1px solid rgba(255,255,255,0.28);
   background: rgba(255, 255, 255, 0.05);
@@ -3178,14 +3213,20 @@ body {
 .deliveryMethodIcon{
   height: 100%;
   width: auto;
+  max-width: 44px;
   object-fit: contain;
   border-radius: 14px;
+  flex-shrink: 0;
 }
 
 .deliveryMethodText{
   font-family: Unbounded-Regular;
-  font-size: 15px;
+  font-size: clamp(12px, 3.4vw, 15px);
   letter-spacing: 0.2px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .deliveryMethodBtn-2.scheduleDimmed .deliveryMethodText {
@@ -3398,9 +3439,25 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  width: 75%;
-  gap: 10px;
-  margin: 14px 0 0;
+  flex-wrap: wrap;
+  width: min(75%, calc(100% - 8px));
+  max-width: 100%;
+  gap: 8px 10px;
+  margin: 14px 0 4px;
+  position: relative;
+  z-index: 5;
+  box-sizing: border-box;
+}
+
+.inpostStepsRow .inpostStepBtn,
+.inpostStepsRow .inpostStepBtn.backArrow {
+  position: relative;
+  z-index: 6;
+}
+
+.pickupCheckoutCard:has(.inpostCountryBlock.open) {
+  overflow: visible;
+  z-index: 8;
 }
 
 .inpostStepsLeft{

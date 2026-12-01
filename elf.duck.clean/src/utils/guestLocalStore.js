@@ -4,6 +4,7 @@ const FAVORITES_KEY = "elfduck_guest_favorites_v1";
 const PROFILE_KEY = "elfduck_guest_profile_v1";
 const ORDERS_KEY = "elfduck_guest_orders_v1";
 const SAVED_INPOST_KEY = "elfduck_saved_inpost_v1";
+const SAVED_COURIER_KEY = "elfduck_saved_courier_v1";
 /** Legacy MainPage cart (items array only) — migrated into guest cart on read */
 const LEGACY_CART_ITEMS_KEY = "elfduck_cart_v1";
 
@@ -178,14 +179,24 @@ export function getGuestSavedInpostData() {
     const raw = window.localStorage.getItem(SAVED_INPOST_KEY);
     const p = safeParse(raw, null);
     if (!p || typeof p !== "object") return null;
+    const fullName = String(p.fullName || "").trim() || null;
+    const firstName = String(p.firstName || "").trim() || null;
+    const lastName = String(p.lastName || "").trim() || null;
     const next = {
-      fullName: String(p.fullName || "").trim() || null,
+      fullName,
+      firstName,
+      lastName,
       phone: String(p.phone || "").trim() || null,
       email: String(p.email || "").trim() || null,
       city: String(p.city || "").trim() || null,
+      postalCode: String(p.postalCode || "").trim() || null,
+      street: String(p.street || "").trim() || null,
+      houseNumber: String(p.houseNumber || "").trim() || null,
+      apartment: String(p.apartment || "").trim() || null,
       lockerAddress: String(p.lockerAddress || "").trim() || null,
+      country: String(p.country || "").trim().toUpperCase() || null,
     };
-    if (!next.fullName && !next.phone) return null;
+    if (!next.fullName && !next.phone && !next.firstName) return null;
     return next;
   } catch {
     return null;
@@ -193,16 +204,57 @@ export function getGuestSavedInpostData() {
 }
 
 export function saveGuestSavedInpostData(data) {
+  const fullNameRaw = String(data?.fullName || "").trim();
+  const firstName = String(data?.firstName || "").trim() || null;
+  const lastName = String(data?.lastName || "").trim() || null;
+  const fullName =
+    fullNameRaw ||
+    [firstName, lastName].filter(Boolean).join(" ") ||
+    null;
   const next = {
-    fullName: String(data?.fullName || "").trim() || null,
+    fullName,
+    firstName,
+    lastName,
     phone: String(data?.phone || "").trim() || null,
     email: String(data?.email || "").trim() || null,
     city: String(data?.city || "").trim() || null,
+    postalCode: String(data?.postalCode || "").trim() || null,
+    street: String(data?.street || "").trim() || null,
+    houseNumber: String(data?.houseNumber || "").trim() || null,
+    apartment: String(data?.apartment || "").trim() || null,
     lockerAddress: String(data?.lockerAddress || "").trim() || null,
+    country: String(data?.country || "").trim().toUpperCase() || null,
   };
-  if (!next.fullName && !next.phone) return null;
+  if (!next.fullName && !next.phone && !next.firstName) return null;
   try {
     window.localStorage.setItem(SAVED_INPOST_KEY, JSON.stringify(next));
+  } catch {
+    /* ignore */
+  }
+  return next;
+}
+
+export function getGuestSavedCourierData() {
+  try {
+    const raw = window.localStorage.getItem(SAVED_COURIER_KEY);
+    const p = safeParse(raw, null);
+    if (!p || typeof p !== "object") return null;
+    const address = String(p.address || "").trim() || null;
+    const phone = String(p.phone || "").trim() || null;
+    if (!address && !phone) return null;
+    return { address, phone };
+  } catch {
+    return null;
+  }
+}
+
+export function saveGuestSavedCourierData(data) {
+  const address = String(data?.address || "").trim() || null;
+  const phone = String(data?.phone || "").trim() || null;
+  if (!address && !phone) return null;
+  const next = { address, phone };
+  try {
+    window.localStorage.setItem(SAVED_COURIER_KEY, JSON.stringify(next));
   } catch {
     /* ignore */
   }

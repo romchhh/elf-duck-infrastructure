@@ -61,13 +61,20 @@ const userSchema = new mongoose.Schema(
 
     favoriteProductKeys: { type: [String], default: [] },
 
-    /** Останні дані InPost (ім'я, телефон…) — для швидкого повторного замовлення. */
+    /** Останні дані InPost/DPD — для автопідстановки при наступному замовленні. */
     savedInpostData: {
       fullName: { type: String, default: null },
+      firstName: { type: String, default: null },
+      lastName: { type: String, default: null },
       phone: { type: String, default: null },
       email: { type: String, default: null },
       city: { type: String, default: null },
+      postalCode: { type: String, default: null },
+      street: { type: String, default: null },
+      houseNumber: { type: String, default: null },
+      apartment: { type: String, default: null },
       lockerAddress: { type: String, default: null },
+      country: { type: String, default: null },
       updatedAt: { type: Date, default: null },
     },
 

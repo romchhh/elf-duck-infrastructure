@@ -1029,11 +1029,11 @@ app.post("/orders/confirm", async (req, res) => {
     created.stockReservedAt = new Date();
     await created.save();
 
-    // Зберігаємо останні дані InPost для наступних замовлень (Telegram-користувачі).
+    // Зберігаємо останні дані InPost/DPD для автопідстановки (Telegram-користувачі).
     if (
       !isGuestOrder &&
       deliveryType === "delivery" &&
-      deliveryMethod === "inpost"
+      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
     ) {
       try {
         await persistSavedInpostData({

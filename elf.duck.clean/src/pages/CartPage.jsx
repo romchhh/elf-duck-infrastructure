@@ -88,6 +88,8 @@ import {
   addGuestOrder,
   getGuestSavedInpostData,
   saveGuestSavedInpostData,
+  getGuestSavedCourierData,
+  saveGuestSavedCourierData,
 } from "../utils/guestLocalStore";
 import { peekPendingCart, clearPendingCart } from "../pendingCart";
 import { readProductVisualCache, writeProductVisualCache } from "../utils/visualCache";
@@ -103,6 +105,40 @@ import {
   t,
 
 } from "../utils/i18n";
+
+function buildInpostFormState(raw = {}, countryFallback = "PL") {
+  const d = raw && typeof raw === "object" ? raw : {};
+  const fullName = String(d.fullName || "").trim();
+  const explicitFirst = String(d.firstName || "").trim();
+  const explicitLast = String(d.lastName || "").trim();
+  const nameParts = fullName.split(/\s+/).filter(Boolean);
+  const firstName = explicitFirst || nameParts[0] || "";
+  const lastName = explicitLast || nameParts.slice(1).join(" ") || "";
+  const composedFull =
+    fullName || [firstName, lastName].filter(Boolean).join(" ");
+  return {
+    fullName: composedFull,
+    firstName,
+    lastName,
+    phone: String(d.phone || "").trim(),
+    email: String(d.email || "").trim(),
+    city: String(d.city || "").trim(),
+    postalCode: String(d.postalCode || "").trim(),
+    street: String(d.street || "").trim(),
+    houseNumber: String(d.houseNumber || "").trim(),
+    apartment: String(d.apartment || "").trim(),
+    lockerAddress: String(d.lockerAddress || "").trim(),
+    country:
+      String(d.country || countryFallback || "PL")
+        .trim()
+        .toUpperCase() || "PL",
+  };
+}
+
+function inpostDataHasUsableFields(raw) {
+  const f = buildInpostFormState(raw);
+  return Boolean(f.fullName || f.phone || f.firstName || f.lockerAddress);
+}
 
 const CartPage = () => {
   const navigate = useNavigate();
@@ -1611,34 +1647,52 @@ useEffect(() => {
             Array.isArray(cart?.items) ? cart.items : []
           );
           setCartItems(loadedItems);
-          setCourierAddress(String(cart?.courierAddress || ""));
+          const guestCourierSaved = getGuestSavedCourierData();
+          setCourierAddress(
+            String(
+              cart?.courierAddress || guestCourierSaved?.address || ""
+            )
+          );
           setDeliveryTimeWindow(String(cart?.deliveryTimeWindow || ""));
           setOrderComment(String(cart?.comment || "").slice(0, 500));
           setCourierContactPhone(
             sanitizePhone(
               String(
                 cart?.courierContactPhone ||
+                  guestCourierSaved?.phone ||
                   (isGuestBrowser ? guestProfileForm?.phone : "") ||
                   ""
               )
             ).slice(0, 40)
           );
           setArrivalTime(cart?.arrivalTime || "");
-          if (cart?.inpostData) {
-            setInpostForm({
-              fullName: cart.inpostData.fullName || "",
-              phone: cart.inpostData.phone || "",
-              email: cart.inpostData.email || "",
-              city: cart.inpostData.city || "",
-              lockerAddress: cart.inpostData.lockerAddress || "",
-            });
-          }
           const guestSaved =
             cart?.savedInpostData ||
             cartResponse?.savedInpostData ||
             getGuestSavedInpostData();
           if (guestSaved) {
             setSavedInpostData(guestSaved);
+          }
+          {
+            const source = inpostDataHasUsableFields(cart?.inpostData)
+              ? cart.inpostData
+              : guestSaved;
+            if (inpostDataHasUsableFields(source)) {
+              const filled = buildInpostFormState(source, "PL");
+              setInpostForm((prev) => ({ ...prev, ...filled }));
+              if (filled.country) setDeliveryCountry(filled.country);
+              if (
+                !String(
+                  cart?.courierContactPhone ||
+                    guestCourierSaved?.phone ||
+                    guestProfileForm?.phone ||
+                    ""
+                ).trim() &&
+                filled.phone
+              ) {
+                setCourierContactPhone(sanitizePhone(filled.phone).slice(0, 40));
+              }
+            }
           }
           const lockedType =
             cart?.checkoutDeliveryType ||
@@ -1693,13 +1747,9 @@ useEffect(() => {
         if (typeof pending.arrivalTime === "string") setArrivalTime(pending.arrivalTime);
         if (typeof pending.deliveryTimeWindow === "string") setDeliveryTimeWindow(pending.deliveryTimeWindow);
         if (pending.inpostData) {
-          setInpostForm({
-            fullName: pending.inpostData.fullName || "",
-            phone: pending.inpostData.phone || "",
-            email: pending.inpostData.email || "",
-            city: pending.inpostData.city || "",
-            lockerAddress: pending.inpostData.lockerAddress || "",
-          });
+          const filled = buildInpostFormState(pending.inpostData, "PL");
+          setInpostForm((prev) => ({ ...prev, ...filled }));
+          if (filled.country) setDeliveryCountry(filled.country);
         }
       }
 
@@ -1747,20 +1797,21 @@ useEffect(() => {
             );
           }
 
-        if (cart?.inpostData) {
-          setInpostForm({
-            fullName: cart.inpostData.fullName || "",
-            phone: cart.inpostData.phone || "",
-            email: cart.inpostData.email || "",
-            city: cart.inpostData.city || "",
-            lockerAddress: cart.inpostData.lockerAddress || "",
-          });
-        }
-
         const nextSavedInpost =
           cart?.savedInpostData || cartResponse?.savedInpostData || null;
         if (nextSavedInpost) {
           setSavedInpostData(nextSavedInpost);
+        }
+
+        {
+          const source = inpostDataHasUsableFields(cart?.inpostData)
+            ? cart.inpostData
+            : nextSavedInpost;
+          if (inpostDataHasUsableFields(source)) {
+            const filled = buildInpostFormState(source, "PL");
+            setInpostForm((prev) => ({ ...prev, ...filled }));
+            if (filled.country) setDeliveryCountry(filled.country);
+          }
         }
 
         const loadedItems = applyMerryOnePlusOne(
@@ -1770,9 +1821,23 @@ useEffect(() => {
         setReferralFirstOrderDiscount(referralDiscount);
         setArrivalTime(cart?.arrivalTime || "");
         setOrderComment(String(cart?.comment || "").slice(0, 500));
-        setCourierContactPhone(
-          sanitizePhone(String(cart?.courierContactPhone || "")).slice(0, 40)
-        );
+        {
+          const phoneFromCart = sanitizePhone(
+            String(cart?.courierContactPhone || "")
+          ).slice(0, 40);
+          if (phoneFromCart) {
+            setCourierContactPhone(phoneFromCart);
+          } else {
+            const fallbackPhone = sanitizePhone(
+              String(
+                cart?.inpostData?.phone ||
+                  nextSavedInpost?.phone ||
+                  ""
+              )
+            ).slice(0, 40);
+            if (fallbackPhone) setCourierContactPhone(fallbackPhone);
+          }
+        }
         syncedCartQtyRef.current = sumCartQty(loadedItems);
 
         const lockedType =
@@ -2789,13 +2854,7 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
       ? savedInpostData
       : null;
     if (!d) return null;
-    const next = {
-      fullName: String(d.fullName || "").trim(),
-      phone: String(d.phone || "").trim(),
-      email: String(d.email || "").trim(),
-      city: String(d.city || "").trim(),
-      lockerAddress: String(d.lockerAddress || "").trim(),
-    };
+    const next = buildInpostFormState(d);
     if (!next.fullName || !next.phone) return null;
     return next;
   }, [savedInpostData]);
@@ -2803,7 +2862,12 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
   const inpostFormMatchesSaved = useMemo(() => {
     if (!normalizedSavedInpost) return false;
     return (
-      String(inpostForm.fullName || "").trim() === normalizedSavedInpost.fullName &&
+      String(inpostForm.fullName || "").trim() ===
+        normalizedSavedInpost.fullName &&
+      String(inpostForm.firstName || "").trim() ===
+        normalizedSavedInpost.firstName &&
+      String(inpostForm.lastName || "").trim() ===
+        normalizedSavedInpost.lastName &&
       String(inpostForm.phone || "").trim() === normalizedSavedInpost.phone &&
       String(inpostForm.email || "").trim() === normalizedSavedInpost.email &&
       String(inpostForm.city || "").trim() === normalizedSavedInpost.city &&
@@ -2819,33 +2883,55 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
     Boolean(normalizedSavedInpost) &&
     !inpostFormMatchesSaved;
 
-  const applySavedInpostData = () => {
+  const applySavedInpostData = (opts = {}) => {
     if (!normalizedSavedInpost) return;
-    haptic.light();
-    const nameParts = String(normalizedSavedInpost.fullName || "")
-      .trim()
-      .split(/\s+/)
-      .filter(Boolean);
-    const firstName = nameParts[0] || "";
-    const lastName = nameParts.slice(1).join(" ");
-    setInpostForm((prev) => ({
-      ...prev,
-      fullName: normalizedSavedInpost.fullName,
-      firstName,
-      lastName,
-      phone: normalizedSavedInpost.phone,
-      email: normalizedSavedInpost.email,
-      city: normalizedSavedInpost.city,
-      lockerAddress: normalizedSavedInpost.lockerAddress,
-      country: deliveryCountry || "PL",
-    }));
-    setInpostService("locker");
-    setDeliveryMethod("inpost");
-    setInpostStep(5); // locker: 5 кроків
+    if (!opts.silent) haptic.light();
+    const filled = buildInpostFormState(
+      { ...normalizedSavedInpost, ...(savedInpostData || {}) },
+      deliveryCountry || "PL"
+    );
+    setInpostForm((prev) => ({ ...prev, ...filled }));
+    if (filled.country && filled.country !== "PL") {
+      setDeliveryCountry(filled.country);
+      setDeliveryMethod("dpd");
+      setInpostService("courier");
+      if (!opts.keepStep) setInpostStep(1);
+    } else {
+      setDeliveryCountry("PL");
+      setInpostService("locker");
+      setDeliveryMethod("inpost");
+      if (!opts.keepStep) setInpostStep(5);
+    }
+    if (filled.phone && !normalizedCourierContactPhone) {
+      setCourierContactPhone(sanitizePhone(filled.phone).slice(0, 40));
+    }
     setIsAddressEditing(false);
     setEditingFieldKey(null);
     setIsInpostCountryOpen(false);
   };
+
+  const inpostAutofillDoneRef = useRef(false);
+  useEffect(() => {
+    if (!cartHydrated) return;
+    if (isOrderDetailsMode) return;
+    if (deliveryType !== "delivery") return;
+    if (deliveryMethod !== "inpost" && deliveryMethod !== "dpd") return;
+    if (!normalizedSavedInpost) return;
+    if (inpostDataHasUsableFields(inpostForm)) {
+      inpostAutofillDoneRef.current = true;
+      return;
+    }
+    if (inpostAutofillDoneRef.current) return;
+    inpostAutofillDoneRef.current = true;
+    applySavedInpostData({ silent: true, keepStep: true });
+  }, [
+    cartHydrated,
+    isOrderDetailsMode,
+    deliveryType,
+    deliveryMethod,
+    normalizedSavedInpost,
+    inpostForm,
+  ]);
 
   const keepAddressInputInView = () => {
     const input = addressInputRef.current;
@@ -5126,7 +5212,15 @@ if (pointBlob.includes("srodmiescie")) {
                                   targetLabel: "Доставка — InPost",
                                 });
 
-                                if (ok) setInpostStep(1);
+                                if (ok) {
+                                  setInpostStep(1);
+                                  if (
+                                    normalizedSavedInpost &&
+                                    !inpostDataHasUsableFields(inpostForm)
+                                  ) {
+                                    applySavedInpostData();
+                                  }
+                                }
                               }}
                             >
                               <img className="deliveryMethodIcon" src={curierInPostIcon} alt="" />
@@ -6625,23 +6719,37 @@ if (pointBlob.includes("srodmiescie")) {
 
                         if (
                           deliveryType === "delivery" &&
-                          deliveryMethod === "inpost" &&
-                          inpostForm?.fullName &&
+                          (deliveryMethod === "inpost" ||
+                            deliveryMethod === "dpd") &&
+                          (inpostForm?.fullName || inpostForm?.firstName) &&
                           inpostForm?.phone
                         ) {
-                          const justSaved = {
-                            fullName: String(inpostForm.fullName || "").trim(),
-                            phone: String(inpostForm.phone || "").trim(),
-                            email: String(inpostForm.email || "").trim(),
-                            city: String(inpostForm.city || "").trim(),
-                            lockerAddress: String(
-                              inpostForm.lockerAddress || ""
-                            ).trim(),
-                          };
+                          const justSaved = buildInpostFormState(
+                            {
+                              ...inpostForm,
+                              country: deliveryCountry,
+                            },
+                            deliveryCountry
+                          );
                           setSavedInpostData(justSaved);
                           if (isGuestBrowser) {
                             saveGuestSavedInpostData(justSaved);
                           }
+                        }
+
+                        if (
+                          isGuestBrowser &&
+                          deliveryType === "delivery" &&
+                          deliveryMethod === "courier" &&
+                          String(courierAddress || "").trim()
+                        ) {
+                          saveGuestSavedCourierData({
+                            address: courierAddress,
+                            phone:
+                              normalizedCourierContactPhone ||
+                              guestProfileForm?.phone ||
+                              "",
+                          });
                         }
 
                         if (isGuestBrowser && createdOrder) {
