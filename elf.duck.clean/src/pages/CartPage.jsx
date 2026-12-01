@@ -2379,19 +2379,8 @@ const incQty = (key) => {
   };
 
   const goInpostNext = () =>
-    setInpostStep((s) => Math.min(parcelStepsCount, s + 1));
+    setInpostStep((s) => Math.min(parcelFormSteps.length, s + 1));
   const goInpostBack = () => setInpostStep((s) => Math.max(1, s - 1));
-
-  // когда переключаемся на InPost — начинаем со шага 1
-  useEffect(() => {
-    if (
-      deliveryType === "delivery" &&
-      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
-    ) {
-      if (inpostStep < 1 || inpostStep > parcelStepsCount) setInpostStep(1);
-    }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [deliveryType, deliveryMethod, parcelStepsCount, inpostService, deliveryCountry]);
 
   useEffect(() => {
     const fullName = [inpostForm.firstName, inpostForm.lastName]
@@ -2477,6 +2466,15 @@ const incQty = (key) => {
   }, [parcelFormSteps]);
 
   const parcelStepsCount = parcelFormSteps.length;
+
+  useEffect(() => {
+    if (
+      deliveryType === "delivery" &&
+      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
+    ) {
+      if (inpostStep < 1 || inpostStep > parcelStepsCount) setInpostStep(1);
+    }
+  }, [deliveryType, deliveryMethod, parcelStepsCount, inpostService, deliveryCountry, inpostStep]);
 
   const openCourierEditor = () => {
     setEditingFieldKey("courierAddress");
