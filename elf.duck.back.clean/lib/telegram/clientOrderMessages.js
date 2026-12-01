@@ -72,9 +72,28 @@ export function buildClientPayOrderWebAppUrl(orderId = "") {
   return `${base}/cart`;
 }
 
+/** Deep-link: замовлення з авто-відкриттям часу прибуття. */
+export function buildClientArrivalConfirmWebAppUrl(orderId = "") {
+  const base = getClientWebAppBaseUrl();
+  if (!base) return "";
+  const id = String(orderId || "").trim();
+  if (id) {
+    return `${base}/orders?arrivalOrderId=${encodeURIComponent(id)}`;
+  }
+  return `${base}/orders`;
+}
+
 export function buildClientCartWebAppUrl() {
   const base = getClientWebAppBaseUrl();
   return base ? `${base}/cart` : "";
+}
+
+export function arrivalConfirmButtonText(lang) {
+  return pickClientCopy(
+    lang,
+    "⏰ Указать время прибытия",
+    "⏰ Podaj godzinę przybycia"
+  );
 }
 
 /** Inline web_app кнопка «Перейти к оплате». */
@@ -86,6 +105,22 @@ export function buildPayOrderWebAppKeyboard(lang, orderId) {
       [
         {
           text: payOrderButtonText(lang),
+          web_app: { url },
+        },
+      ],
+    ],
+  };
+}
+
+/** Inline web_app: вказати час прибуття (після оплати, до менеджера). */
+export function buildArrivalConfirmWebAppKeyboard(lang, orderId) {
+  const url = buildClientArrivalConfirmWebAppUrl(orderId);
+  if (!url) return undefined;
+  return {
+    inline_keyboard: [
+      [
+        {
+          text: arrivalConfirmButtonText(lang),
           web_app: { url },
         },
       ],
@@ -367,8 +402,31 @@ export function fallbackDeliveryWindow(lang) {
 export function buildPaymentSubmittedClientMessage({
   lang = "ru",
   orderNo = "",
+  awaitingArrivalConfirm = false,
 }) {
   const no = escapeHtml(orderNo || "—");
+  if (awaitingArrivalConfirm) {
+    if (lang === "pl") {
+      return [
+        `✅ <b>PŁATNOŚĆ WYBRANA</b>`,
+        ``,
+        `Zamówienie <b>#${no}</b> jeszcze nie trafiło do menedżera.`,
+        ``,
+        `Otwórz miniapp i wskaż godzinę przybycia — dopiero potem menedżer otrzyma zamówienie.`,
+        ``,
+        `Nie trzeba ponownie wybierać płatności ani składać zamówienia jeszcze raz.`,
+      ].join("\n");
+    }
+    return [
+      `✅ <b>ОПЛАТА ВЫБРАНА</b>`,
+      ``,
+      `Заказ <b>#${no}</b> ещё не у менеджера.`,
+      ``,
+      `Откройте миниапп и укажите время прибытия — только после этого менеджер получит заказ.`,
+      ``,
+      `Не нужно снова выбирать оплату и оформлять заказ повторно.`,
+    ].join("\n");
+  }
   if (lang === "pl") {
     return [
       `✅ <b>PŁATNOŚĆ PRZEKAZANA</b>`,

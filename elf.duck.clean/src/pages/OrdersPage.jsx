@@ -642,7 +642,40 @@ useEffect(() => {
         }
     };
 
+    const orderNeedsArrivalConfirm = (order) =>
+        String(order?.deliveryType || "")
+            .trim()
+            .toLowerCase() === "pickup" &&
+        Boolean(order?.payment?.awaitingArrivalConfirm) &&
+        !String(order?.arrivalTime || "").trim() &&
+        ["checking", "awaiting"].includes(
+            String(order?.payment?.status || "")
+                .trim()
+                .toLowerCase()
+        );
+
+    const openArrivalConfirmForOrder = (order) => {
+        if (!order?._id) return;
+        haptic.light();
+        setArrivalConfirmOrder(order);
+        const point = getOrderPickupPoint(order);
+        const openState = getPointOpenStateNow(point);
+        const periods = Array.isArray(openState?.periods) ? openState.periods : [];
+        const fromMin = periods.length
+            ? timeToMinutes(periods[0].openFrom)
+            : openState?.openFrom
+              ? timeToMinutes(openState.openFrom)
+              : 0;
+        const suggested = minutesToTimeLabel(
+            Math.max(getWarsawNowMinutes() + 10, fromMin)
+        );
+        setArrivalConfirmTime(suggested);
+        setIsArrivalTimePickerOpen(true);
+        setIsArrivalConfirmOpen(true);
+    };
+
     const paymentAutoOpenHandledRef = useRef("");
+    const arrivalAutoOpenHandledRef = useRef("");
 
     useEffect(() => {
         const seedOrder = location.state?.seedOrder;
@@ -662,6 +695,9 @@ useEffect(() => {
                 new URLSearchParams(location.search).get("orderId") ||
                 ""
         ).trim();
+        const queryArrivalOrderId = String(
+            new URLSearchParams(location.search).get("arrivalOrderId") || ""
+        ).trim();
         const orderId = String(
             location.state?.openPaymentOrderId ||
             location.state?.justCreatedOrderId ||
@@ -669,10 +705,32 @@ useEffect(() => {
             ""
         ).trim();
 
+        const seedOrder = location.state?.seedOrder;
+
+        if (queryArrivalOrderId) {
+            if (arrivalAutoOpenHandledRef.current === queryArrivalOrderId) return;
+            const arrivalTarget =
+                orders.find(
+                    (order) => String(order?._id || "") === queryArrivalOrderId
+                ) ||
+                (seedOrder && String(seedOrder?._id || "") === queryArrivalOrderId
+                    ? seedOrder
+                    : null);
+            if (!arrivalTarget) return;
+            arrivalAutoOpenHandledRef.current = queryArrivalOrderId;
+            if (orderNeedsArrivalConfirm(arrivalTarget)) {
+                openArrivalConfirmForOrder(arrivalTarget);
+            }
+            navigate(location.pathname, {
+                replace: true,
+                state: {},
+            });
+            return;
+        }
+
         if (!orderId) return;
         if (paymentAutoOpenHandledRef.current === orderId) return;
 
-        const seedOrder = location.state?.seedOrder;
         const targetOrder =
             orders.find((order) => String(order?._id || "") === orderId) ||
             (seedOrder && String(seedOrder?._id || "") === orderId ? seedOrder : null);
@@ -680,7 +738,11 @@ useEffect(() => {
         if (!targetOrder) return;
 
         paymentAutoOpenHandledRef.current = orderId;
-        openPaymentRoll(targetOrder);
+        if (orderNeedsArrivalConfirm(targetOrder)) {
+            openArrivalConfirmForOrder(targetOrder);
+        } else {
+            openPaymentRoll(targetOrder);
+        }
 
         navigate(location.pathname, {
             replace: true,
@@ -695,6 +757,17 @@ useEffect(() => {
         navigate,
         location.pathname,
     ]);
+
+    // Якщо клієнт вийшов після оплати без часу — знову показуємо шторку.
+    useEffect(() => {
+        if (ordersLoading || isPaymentOpen || isArrivalConfirmOpen) return;
+        const stuck = (orders || []).find((o) => orderNeedsArrivalConfirm(o));
+        if (!stuck?._id) return;
+        const stuckId = String(stuck._id);
+        if (arrivalAutoOpenHandledRef.current === stuckId) return;
+        arrivalAutoOpenHandledRef.current = stuckId;
+        openArrivalConfirmForOrder(stuck);
+    }, [orders, ordersLoading, isPaymentOpen, isArrivalConfirmOpen]);
 
     const closePaymentRoll = () => {
         paymentDragActiveRef.current = false;
@@ -719,7 +792,19 @@ useEffect(() => {
         }, 220);
     };
 
-    const closeArrivalConfirm = () => {
+    const closeArrivalConfirm = ({ warn = true } = {}) => {
+        if (
+            warn &&
+            arrivalConfirmOrder &&
+            orderNeedsArrivalConfirm(arrivalConfirmOrder)
+        ) {
+            showTgAlert(
+                t(
+                    "Пока не укажете время прибытия, заказ не уйдёт менеджеру.",
+                    "Dopóki nie podasz godziny przybycia, zamówienie nie trafi do menedżera."
+                )
+            );
+        }
         setIsArrivalConfirmOpen(false);
         setArrivalConfirmSubmitting(false);
         setIsArrivalTimePickerOpen(false);
@@ -1361,6 +1446,13 @@ useEffect(() => {
         const isCourierDelivery =
             deliveryType === "delivery" && deliveryMethod === "courier";
 
+        if (orderNeedsArrivalConfirm(order)) {
+            return {
+                label: t("Укажите время", "Podaj godzinę"),
+                className: "processing",
+            };
+        }
+
         if (status === "completed") {
             return {
                 label: isCourierDelivery
@@ -1429,6 +1521,17 @@ useEffect(() => {
                 disabled: isRepeatSubmitting,
                 hidden: false,
                 action: isRepeatSubmitting ? "none" : "repeat",
+            };
+        }
+
+        // Поки час прибуття не вибрано — головна CTA саме про час, не «на проверке».
+        if (orderNeedsArrivalConfirm(order)) {
+            return {
+                label: t("Указать время прибытия", "Podaj godzinę przybycia"),
+                className: "pay",
+                disabled: false,
+                hidden: false,
+                action: "arrival",
             };
         }
 
@@ -1638,23 +1741,8 @@ useEffect(() => {
             closePaymentRoll();
 
             if (needsArrival && updatedOrder?._id) {
-                setArrivalConfirmOrder(updatedOrder);
-                const point = getOrderPickupPoint(updatedOrder);
-                const openState = getPointOpenStateNow(point);
-                const periods = Array.isArray(openState?.periods)
-                    ? openState.periods
-                    : [];
-                const fromMin = periods.length
-                    ? timeToMinutes(periods[0].openFrom)
-                    : openState?.openFrom
-                      ? timeToMinutes(openState.openFrom)
-                      : 0;
-                const suggested = minutesToTimeLabel(
-                    Math.max(getWarsawNowMinutes() + 10, fromMin)
-                );
-                setArrivalConfirmTime(suggested);
-                setIsArrivalTimePickerOpen(true);
-                setIsArrivalConfirmOpen(true);
+                arrivalAutoOpenHandledRef.current = String(updatedOrder._id);
+                openArrivalConfirmForOrder(updatedOrder);
             }
         } catch (e) {
             console.error("submitPaymentForCheck error", e);
@@ -4186,34 +4274,9 @@ useEffect(() => {
                       <div className="orderCardActions">
                         {(() => {
                             const paymentBtn = getPaymentButtonState(o);
-                            const needsArrivalConfirm =
-                              String(o?.deliveryType || "")
-                                .trim()
-                                .toLowerCase() === "pickup" &&
-                              Boolean(o?.payment?.awaitingArrivalConfirm) &&
-                              !String(o?.arrivalTime || "").trim();
 
                             return (
                                 <>
-                                    {needsArrivalConfirm && (
-                                        <button
-                                            type="button"
-                                            className="orderCardActionBtn pay"
-                                            onClick={() => {
-                                                haptic.light();
-                                                setArrivalConfirmOrder(o);
-                                                setArrivalConfirmTime("");
-                                                setIsArrivalTimePickerOpen(true);
-                                                setIsArrivalConfirmOpen(true);
-                                            }}
-                                        >
-                                            {t(
-                                              "Указать время прибытия",
-                                              "Podaj godzinę przybycia"
-                                            )}
-                                        </button>
-                                    )}
-
                                     {!paymentBtn.hidden && (
                                         <button
                                             type="button"
@@ -4225,6 +4288,11 @@ useEffect(() => {
 
                                                 if (paymentBtn.action === "repeat") {
                                                     handleRepeatOrder(o);
+                                                    return;
+                                                }
+
+                                                if (paymentBtn.action === "arrival") {
+                                                    openArrivalConfirmForOrder(o);
                                                     return;
                                                 }
 

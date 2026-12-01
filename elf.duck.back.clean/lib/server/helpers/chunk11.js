@@ -26,6 +26,7 @@ import crmRouter from "../../../routes/crm.js";
 import { formatOrderFlavorCharacteristicLabel } from "../../orderFlavorLabel.js";
 import {
   buildAlmostReadyClientMessage,
+  buildArrivalConfirmWebAppKeyboard,
   buildPayOrderWebAppKeyboard,
   buildPaymentSubmittedClientMessage,
   getClientAppLanguage,
@@ -2393,10 +2394,19 @@ export async function clearClientPaymentPromptButtons(order) {
     if (!Number.isFinite(messageId) || messageId <= 0 || !chatId) return;
 
     const clientLang = await getClientAppLanguage(order.userTelegramId);
+    const awaitingArrivalConfirm = Boolean(
+      order?.payment?.awaitingArrivalConfirm
+    ) && !String(order?.arrivalTime || "").trim();
     const updatedText = buildPaymentSubmittedClientMessage({
       lang: clientLang,
       orderNo: order?.orderNo || "",
+      awaitingArrivalConfirm,
     });
+    const replyMarkup = awaitingArrivalConfirm
+      ? buildArrivalConfirmWebAppKeyboard(clientLang, order?._id) || {
+          inline_keyboard: [],
+        }
+      : { inline_keyboard: [] };
 
     const preferredBotIndex = Number(order?.shopBotIndex);
 
@@ -2411,7 +2421,7 @@ export async function clearClientPaymentPromptButtons(order) {
             updatedText,
             {
               parse_mode: "HTML",
-              reply_markup: { inline_keyboard: [] },
+              reply_markup: replyMarkup,
             }
           );
           return true;
@@ -2425,7 +2435,7 @@ export async function clearClientPaymentPromptButtons(order) {
               {
                 parse_mode: "HTML",
                 disable_web_page_preview: true,
-                reply_markup: { inline_keyboard: [] },
+                reply_markup: replyMarkup,
               }
             );
             return true;
@@ -2434,7 +2444,7 @@ export async function clearClientPaymentPromptButtons(order) {
               chatId,
               messageId,
               undefined,
-              { inline_keyboard: [] }
+              replyMarkup
             ).catch(() => {});
             return false;
           }
