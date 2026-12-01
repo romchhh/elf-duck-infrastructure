@@ -38,6 +38,7 @@ import {
   isDpdCountry,
   resolveDpdDeliveryFeeZl,
 } from "../utils/dpdDelivery";
+import { appPath } from "../utils/appMode";
 
 import menuIcon from "../assets/menuIcon.webp";
 import BrandLogo from "../components/BrandLogo.jsx";
@@ -1241,14 +1242,49 @@ const selectedPickupPoint = checkoutPickupPointId
         .toFixed(2)
     );
 
-    const climbing = pools.filter((row) => !row.isMax);
-    const focusPool = (
-      (climbing.length ? climbing : pools).slice().sort((a, b) => {
+    const climbing = pools
+      .filter((row) => !row.isMax && row.nextTier)
+      .slice()
+      .sort((a, b) => {
         if (a.nextMissing !== b.nextMissing) {
           return a.nextMissing - b.nextMissing;
         }
         return b.extraToNext - a.extraToNext;
-      })[0] || null
+      });
+
+    const focusPool = climbing[0] || pools[0] || null;
+
+    const poolTitle = (key) => {
+      if (key === "liquids") return t("Жидкости", "Płyny");
+      if (key === "disposables") return t("Одноразки", "Jednorazówki");
+      if (key === "cartridges") return t("Картриджи", "Kartridże");
+      return key;
+    };
+
+    const suggestions = climbing.slice(0, 2).map((row) => {
+      const nextTier = Number(row.nextTier || 0);
+      const qty = Number(row.qty || 0);
+      const missing = Number(row.nextMissing || 0);
+      const progressPct =
+        nextTier > 0
+          ? Math.min(100, Math.max(0, (qty / nextTier) * 100))
+          : 100;
+      return {
+        key: row.key,
+        title: poolTitle(row.key),
+        qty,
+        nextTier,
+        missing,
+        saving: Number(row.extraToNext || 0),
+        progressPct: Number(progressPct.toFixed(1)),
+        categoryFilter: row.key,
+      };
+    });
+
+    const potentialExtraSavings = Number(
+      suggestions
+        .reduce((sum, row) => sum + Number(row.saving || 0), 0)
+        .toFixed(2)
     );
 
     const scale = focusPool
@@ -1259,15 +1295,41 @@ const selectedPickupPoint = checkoutPickupPointId
       hasSmartItems: pools.length > 0,
       qty: Number(focusPool?.qty || 0),
       currentSavings,
+      potentialExtraSavings,
+      suggestions,
       extraToNext: Number(focusPool?.extraToNext || 0),
       nextMissing: Number(focusPool?.nextMissing || 0),
       nextTier: focusPool?.nextTier || null,
-      isMax: Boolean(focusPool?.isMax),
+      isMax: Boolean(pools.length > 0 && climbing.length === 0),
       progress: scale.progress,
       stepIndex: scale.stepIndex,
       steps: scale.steps,
     };
   }, [cartItems, productsByKey]);
+
+  const goAddMoreSmart = (categoryKey = "") => {
+    haptic.light();
+    const key = String(categoryKey || "").trim().toLowerCase();
+    navigate(appPath("/"), {
+      state: {
+        openCatalogView: "all",
+        categoryFilter: key
+          ? {
+              key,
+              title:
+                key === "liquids"
+                  ? t("Жидкости", "Płyny")
+                  : key === "disposables"
+                    ? t("Одноразки", "Jednorazówki")
+                    : key === "cartridges"
+                      ? t("Картриджи", "Kartridże")
+                      : key,
+            }
+          : undefined,
+        scrollToCatalog: true,
+      },
+    });
+  };
 
   const showReferralFirstOrderDiscountAlert = () => {
     const percent = referralFirstOrderDiscountPercent || 10;
@@ -4766,101 +4828,116 @@ if (pointBlob.includes("srodmiescie")) {
                               <span className="cartSmartPanelStar" aria-hidden="true">
                                 ★
                               </span>
-                              SMART CENA
+                              {t("SMART CENA В КОРЗИНЕ", "SMART CENA W KOSZYKU")}
+                              <small className="cartSmartPanelSubInline">
+                                {t(
+                                  "• Чем больше купишь — тем меньше за штуку",
+                                  "• Im więcej kupisz - mniej płacisz za sztukę!"
+                                )}
+                              </small>
                             </span>
-                            <p className="cartSmartPanelSub">
-                              {t(
-                                "Чем больше штук — тем ниже цена за штуку",
-                                "Im więcej sztuk — tym niższa cena za sztukę"
-                              )}
-                            </p>
                           </div>
-                          {smartInfo.hasSmartItems && smartInfo.currentSavings > 0 ? (
+                          {smartInfo.hasSmartItems &&
+                          (smartInfo.potentialExtraSavings > 0 ||
+                            smartInfo.currentSavings > 0) ? (
                             <span className="cartSmartSavePill">
-                              {t("экономия", "oszczędność")}{" "}
-                              {formatZlValue(smartInfo.currentSavings)} zł
+                              {smartInfo.potentialExtraSavings > 0
+                                ? t(
+                                    `Можно сэкономить до ${formatZlValue(smartInfo.potentialExtraSavings)} zł`,
+                                    `Możesz oszczędzić do ${formatZlValue(smartInfo.potentialExtraSavings)} zł`
+                                  )
+                                : t(
+                                    `экономия ${formatZlValue(smartInfo.currentSavings)} zł`,
+                                    `oszczędność ${formatZlValue(smartInfo.currentSavings)} zł`
+                                  )}
                             </span>
                           ) : null}
                         </div>
 
                         {!smartInfo.hasSmartItems ? (
-                          <p className="cartSmartHint">
-                            {t(
-                              "Добавьте smart-товары в корзину, чтобы активировать Smart Cena.",
-                              "Dodaj smart-produkty do koszyka, aby aktywować Smart Cena."
-                            )}
-                          </p>
-                        ) : (
                           <>
-                            <div className="cartSmartMeta">
-                              <span className="cartSmartQty">
-                                {smartInfo.qty}
-                                <small>
-                                  {t(" шт.", " szt.")}
-                                </small>
-                              </span>
-                              <p className="cartSmartHintInline">
-                                {smartInfo.isMax
-                                  ? t("Лучшая цена", "Najlepsza cena")
-                                  : t(
-                                      `Ещё ${smartInfo.nextMissing} шт. до цены от ${smartInfo.nextTier} шт.`,
-                                      `Jeszcze ${smartInfo.nextMissing} szt. do ceny od ${smartInfo.nextTier} szt.`
-                                    )}
-                              </p>
-                            </div>
-
-                            <div
-                              className={`cartSmartRail ${smartInfo.isMax ? "is-max" : ""}`}
-                              style={{
-                                "--smart-progress": `${smartInfo.isMax ? 100 : smartInfo.progress}%`,
-                              }}
-                              role="img"
-                              aria-label={`Smart Cena: ${smartInfo.qty} ${t("шт.", "szt.")}`}
+                            <p className="cartSmartHint">
+                              {t(
+                                "Добавьте smart-товары в корзину, чтобы активировать Smart Cena.",
+                                "Dodaj smart-produkty do koszyka, aby aktywować Smart Cena."
+                              )}
+                            </p>
+                            <button
+                              type="button"
+                              className="cartSmartAddBtn"
+                              onClick={() => goAddMoreSmart("")}
                             >
-                              <span className="cartSmartRailFill" aria-hidden="true" />
-                              {smartInfo.steps.map((step, index) => (
-                                <i
-                                  key={step.key}
-                                  className={
-                                    index <= smartInfo.stepIndex ? "is-active" : ""
-                                  }
-                                  aria-hidden="true"
-                                />
-                              ))}
-                            </div>
-
-                            <div className="cartSmartStepLabels">
-                              {smartInfo.steps.map((step, index) => (
-                                <span
-                                  key={`label-${step.key}`}
-                                  className={
-                                    index === smartInfo.stepIndex
-                                      ? "is-current"
-                                      : index < smartInfo.stepIndex
-                                        ? "is-done"
-                                        : ""
+                              {t("ДОБАВИТЬ ТОВАР", "DODAJ PRODUKT")}
+                              <span aria-hidden="true">›</span>
+                            </button>
+                          </>
+                        ) : smartInfo.suggestions.length > 0 ? (
+                          <div className="cartSmartSuggestions">
+                            {smartInfo.suggestions.map((s) => (
+                              <div className="cartSmartSuggestion" key={s.key}>
+                                <div className="cartSmartSuggestionBody">
+                                  <h3 className="cartSmartSuggestionTitle">
+                                    {s.title}
+                                  </h3>
+                                  <div className="cartSmartSuggestionProgress">
+                                    <div className="cartSmartSuggestionTrack">
+                                      <div
+                                        className="cartSmartSuggestionFill"
+                                        style={{ width: `${s.progressPct}%` }}
+                                      />
+                                    </div>
+                                    <span>
+                                      {s.qty} / {s.nextTier}{" "}
+                                      {t("шт.", "szt.")}
+                                    </span>
+                                  </div>
+                                  <p className="cartSmartSuggestionCopy">
+                                    {t(
+                                      `Не хватает ${s.missing} шт. до меньшей цены`,
+                                      `Brakuje ${s.missing} szt. do niższej ceny`
+                                    )}
+                                    {s.saving > 0 ? (
+                                      <>
+                                        {" · "}
+                                        {t("Сэкономите", "Oszczędzisz")}{" "}
+                                        <span className="cartSmartSuggestionSave">
+                                          {formatZlValue(s.saving)} zł
+                                        </span>
+                                      </>
+                                    ) : null}
+                                  </p>
+                                </div>
+                                <button
+                                  type="button"
+                                  className="cartSmartSuggestionCta"
+                                  onClick={() =>
+                                    goAddMoreSmart(s.categoryFilter)
                                   }
                                 >
-                                  {step.label}
-                                  <small>{t(" шт.", " szt.")}</small>
-                                </span>
-                              ))}
-                            </div>
-
-                            {smartInfo.isMax ? (
-                              <p className="cartSmartFoot is-max">
-                                {t(
-                                  `Лучшая цена. Вы сэкономили ${formatZlValue(smartInfo.currentSavings)} zł`,
-                                  `Najlepsza cena. Zaoszczędziłeś ${formatZlValue(smartInfo.currentSavings)} zł`
-                                )}
-                              </p>
-                            ) : (
-                              <p className="cartSmartFoot">
-                                {t("Доп. экономия на следующей цене:", "Dodatkowa oszczędność na kolejnej cenie:")}{" "}
-                                <b>+{formatZlValue(smartInfo.extraToNext)} zł</b>
-                              </p>
+                                  {s.missing === 1 ? (
+                                    <>
+                                      {t("Добавить ещё", "Dobierz")}
+                                      <br />
+                                      {t("1 шт. →", "1 szt. →")}
+                                    </>
+                                  ) : (
+                                    <>
+                                      {t("Добавить ещё", "Dobierz")}
+                                      <br />
+                                      {`${s.missing} ${t("шт.", "szt.")} →`}
+                                    </>
+                                  )}
+                                </button>
+                              </div>
+                            ))}
+                          </div>
+                        ) : (
+                          <p className="cartSmartFoot is-max">
+                            {t(
+                              `Лучшая цена. Вы сэкономили ${formatZlValue(smartInfo.currentSavings)} zł`,
+                              `Najlepsza cena. Zaoszczędziłeś ${formatZlValue(smartInfo.currentSavings)} zł`
                             )}
-                          </>
+                          </p>
                         )}
                       </div>
                     </div>
