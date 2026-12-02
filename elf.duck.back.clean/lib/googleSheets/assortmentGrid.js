@@ -442,25 +442,14 @@ export function findAssortmentFlavorRow(rows, block, flavorLabel) {
   return resolveAssortmentFlavorRow(rows, block, [flavorLabel]).row;
 }
 
+/** Усі рядки смаків у блоці: { row (0-based), cell }. */
+export function listAssortmentFlavorEntriesInBlock(rows, block) {
+  return collectBlockFlavorRows(rows, block);
+}
+
 /** Усі рядки смаків у блоці моделі (як у sync). */
 export function listAssortmentFlavorsInBlock(rows, block) {
-  const flavors = [];
-  const startRow = block.headerRow + 1;
-
-  for (let r = startRow; r < rows.length; r++) {
-    const row = rows[r] || [];
-    const flavorCell = String(row[block.flavorCol] || "").trim();
-    if (!flavorCell) {
-      if (r > startRow + 1 && !row.some((c) => String(c || "").trim())) {
-        break;
-      }
-      continue;
-    }
-    if (/^total\b/i.test(flavorCell)) break;
-    flavors.push(flavorCell);
-  }
-
-  return flavors;
+  return listAssortmentFlavorEntriesInBlock(rows, block).map((x) => x.cell);
 }
 
 /** Дублікати смаків у одному блоці (різні рядки, той самий compactSheetFlavor). */

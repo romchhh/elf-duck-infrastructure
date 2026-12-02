@@ -7,7 +7,9 @@
  *  - cron ~кожні 5 хв — fingerprint по листу; Mongo лише якщо залишки змінились;
  *  - після кожного замовлення (створення, виконання, InPost-відправка, повернення) — відповідна таблиця.
  *
- * reservedQty (резерви кошиків) не змінюється, лише обрізається до totalQty.
+ * Нові рядки смаків на листі (яких ще немає в Product.flavors) автододаються в каталог
+ * активного товару, потім підтягується totalQty. reservedQty не змінюється, лише
+ * обрізається до totalQty.
  */
 import mongoose from "mongoose";
 import Product from "../../models/Product.js";
@@ -16,10 +18,12 @@ import {
   findAssortmentBlockForModel,
   findAssortmentModelBlocks,
   fingerprintAssortmentStockGrid,
+  listAssortmentFlavorEntriesInBlock,
   loadAssortmentGrid,
   matchCatalogFlavorInAssortmentBlock,
   parseAssortmentQty,
 } from "./assortmentGrid.js";
+import { compactSheetFlavor } from "./normalize.js";
 import SheetAssortmentFingerprint from "../../models/SheetAssortmentFingerprint.js";
 import {
   getSheetStockPullCronConfig,
@@ -30,6 +34,7 @@ import {
 import { getAssortmentSheetModelName } from "../server/helpers/chunk09.js";
 import { cacheInvalidate } from "../server/helpers/chunk01.js";
 import { getSyncedPickupPointKeysByKey } from "../server/pickupPointSync.js";
+import { gradientForFlavorLabel } from "../flavorGradients.js";
 
 export const STOCK_PULL_POINT_KEYS = [
   "praga",
@@ -87,6 +92,159 @@ function normKey(value) {
     .trim()
     .toLowerCase()
     .replace(/,+$/, "");
+}
+
+function slugFlavorKey(label = "") {
+  return String(label || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
+}
+
+/** Чи можна автододати рядок з листа як новий смак у каталог. */
+export function isAutoCreatableSheetFlavorLabel(sheetLabel = "") {
+  const label = String(sheetLabel || "").trim();
+  if (!label) return false;
+  if (/^(кол-?во|qty|quantity|total|sum|итог|разом)(\s|$)/i.test(label)) {
+    return false;
+  }
+  if (
+    /^(liq|puffy|vozol|elf|chaser|merry|xros|oxva|pod|cartridge)(\s|$)/i.test(
+      label
+    ) &&
+    /(\d+\s*%|\d+\s*mg|prime|blade|30k|bc|\bml\b)/i.test(label)
+  ) {
+    // Заголовок моделі, що випадково потрапив у колонку смаків.
+    return false;
+  }
+  const compact = compactSheetFlavor(label);
+  if (!compact || compact.length < 3) return false;
+  if (/^\d+([.,]\d+)?$/.test(label.trim())) return false;
+  return true;
+}
+
+export function buildAutoFlavorKey(productKey = "", sheetLabel = "") {
+  const pk = String(productKey || "").trim().toLowerCase();
+  let key = slugFlavorKey(sheetLabel);
+  if (!key) return "";
+  if (pk === "puffy-30-ml-70-mg" && !key.startsWith("70mg-")) {
+    key = `70mg-${key}`;
+  }
+  return key;
+}
+
+function inferCoolingTag(label = "") {
+  return /\b(ice|icy|mint|menthol|cool|frost|frozen)\b/i.test(String(label || ""))
+    ? "ice"
+    : "no_ice";
+}
+
+function findCatalogFlavorForSheetLabel(product, sheetLabel) {
+  const flavors = Array.isArray(product?.flavors) ? product.flavors : [];
+  const wantedKey = buildAutoFlavorKey(product?.productKey, sheetLabel);
+  const wantedCompact = compactSheetFlavor(sheetLabel);
+
+  for (const flavor of flavors) {
+    const fk = String(flavor?.flavorKey || "").trim().toLowerCase();
+    if (wantedKey && fk === wantedKey) return flavor;
+    if (
+      wantedCompact &&
+      compactSheetFlavor(flavor?.label || "") === wantedCompact
+    ) {
+      return flavor;
+    }
+  }
+  return null;
+}
+
+/**
+ * Рядки АССОРТИМЕНТ, яких ще немає в Mongo → нові flavors у каталозі.
+ * Після $push перечитує flavors, щоб були _id для stock ops.
+ */
+async function ensureCatalogFlavorsFromAssortmentBlock({
+  product,
+  rows,
+  block,
+  dryRun,
+  result,
+}) {
+  if (!product || product.isActive === false || !block) return [];
+
+  const entries = listAssortmentFlavorEntriesInBlock(rows, block);
+  if (!entries.length) return [];
+
+  const matchedRows = new Set();
+  for (const flavor of product.flavors || []) {
+    const match = matchCatalogFlavorInAssortmentBlock(
+      rows,
+      block,
+      flavor,
+      product.productKey
+    );
+    if (match?.ok && Number.isFinite(match.rowIndex) && match.rowIndex >= 0) {
+      matchedRows.add(match.rowIndex);
+    }
+  }
+
+  const existingKeys = new Set(
+    (product.flavors || [])
+      .map((f) => String(f.flavorKey || "").trim().toLowerCase())
+      .filter(Boolean)
+  );
+  const pendingByKey = new Map();
+
+  for (const { row, cell } of entries) {
+    if (matchedRows.has(row)) continue;
+    if (!isAutoCreatableSheetFlavorLabel(cell)) continue;
+    if (findCatalogFlavorForSheetLabel(product, cell)) continue;
+
+    const flavorKey = buildAutoFlavorKey(product.productKey, cell);
+    if (!flavorKey || existingKeys.has(flavorKey) || pendingByKey.has(flavorKey)) {
+      continue;
+    }
+
+    pendingByKey.set(flavorKey, {
+      flavorKey,
+      label: String(cell).trim(),
+      isActive: true,
+      gradient: gradientForFlavorLabel(cell),
+      coolingTag: inferCoolingTag(cell),
+      tasteTag: "",
+      stockByPickupPoint: [],
+    });
+  }
+
+  const toCreate = [...pendingByKey.values()];
+  if (!toCreate.length) return [];
+
+  result.flavorsCreated = Number(result.flavorsCreated || 0) + toCreate.length;
+  if ((result.createdFlavors || []).length < 100) {
+    result.createdFlavors = [
+      ...(result.createdFlavors || []),
+      ...toCreate.slice(0, 100 - (result.createdFlavors || []).length).map((f) => ({
+        productKey: product.productKey,
+        flavorKey: f.flavorKey,
+        label: f.label,
+        block: block.header,
+      })),
+    ];
+  }
+
+  if (dryRun) {
+    product.flavors = [...(product.flavors || []), ...toCreate];
+    return toCreate;
+  }
+
+  await Product.updateOne(
+    { _id: product._id },
+    { $push: { flavors: { $each: toCreate } } }
+  );
+  const fresh = await Product.findById(product._id).select({ flavors: 1 }).lean();
+  product.flavors = Array.isArray(fresh?.flavors) ? fresh.flavors : product.flavors;
+  return toCreate;
 }
 
 /** pointKey → { spreadsheetId, pointKeys[] } (wola + delivery-2 — одна таблиця). */
@@ -232,6 +390,8 @@ async function pullOneSpreadsheet(
     updated: 0,
     created: 0,
     unchanged: 0,
+    flavorsCreated: 0,
+    createdFlavors: [],
     missingRows: [],
     changes: [],
   };
@@ -313,6 +473,19 @@ async function pullOneSpreadsheet(
 
     const pointKeysLabel = pointKeys.join("+");
 
+    // Нові рядки на листі → нові flavors у каталозі (раніше pull їх ігнорував).
+    if (activeProduct) {
+      await ensureCatalogFlavorsFromAssortmentBlock({
+        product,
+        rows,
+        block,
+        dryRun,
+        result,
+      });
+    }
+
+    const listedFlavorIds = new Set();
+
     for (const flavor of product.flavors || []) {
       result.flavorsChecked += 1;
 
@@ -324,37 +497,10 @@ async function pullOneSpreadsheet(
       );
 
       if (!match.ok) {
-        if (activeProduct && flavor.isActive !== false) {
-          result.missingRows.push({
-            kind: match.ambiguous ? "AMBIGUOUS" : "NO_ROW",
-            productKey: product.productKey,
-            flavorKey: flavor.flavorKey,
-            label: flavor.label,
-            block: block.header,
-          });
-        }
-
-        const meta = {
-          listedOnAssortment: false,
-          sheetLabel: "",
-          assortmentRowIndex: -1,
-        };
-        for (const pointId of pointIds) {
-          const existing = (flavor.stockByPickupPoint || []).find(
-            (s) => String(s.pickupPointId) === String(pointId)
-          );
-          queueAssortmentStockOp(ops, result, {
-            product,
-            flavor,
-            pointId,
-            pointKeysLabel,
-            existing,
-            sheetQty: 0,
-            meta,
-          });
-        }
         continue;
       }
+
+      listedFlavorIds.add(String(flavor._id || flavor.flavorKey));
 
       // На листі від’ємне значення = «продано більше, ніж було» → у Mongo 0.
       const sheetQty = Math.max(
@@ -378,6 +524,85 @@ async function pullOneSpreadsheet(
           pointKeysLabel,
           existing,
           sheetQty,
+          meta,
+        });
+      }
+    }
+
+    // Рядки листа без звичайного match → прив’язка по flavorKey/label (нові або alias-gap).
+    const claimedRows = new Set();
+    for (const flavor of product.flavors || []) {
+      const match = matchCatalogFlavorInAssortmentBlock(
+        rows,
+        block,
+        flavor,
+        product.productKey
+      );
+      if (match?.ok) claimedRows.add(match.rowIndex);
+    }
+
+    for (const { row, cell } of listAssortmentFlavorEntriesInBlock(rows, block)) {
+      if (claimedRows.has(row)) continue;
+      if (!isAutoCreatableSheetFlavorLabel(cell)) continue;
+
+      const flavor = findCatalogFlavorForSheetLabel(product, cell);
+      if (!flavor?._id && !flavor?.flavorKey) continue;
+      if (listedFlavorIds.has(String(flavor._id || flavor.flavorKey))) continue;
+
+      listedFlavorIds.add(String(flavor._id || flavor.flavorKey));
+      claimedRows.add(row);
+
+      const sheetQty = Math.max(0, parseAssortmentQty(rows[row]?.[block.qtyCol]));
+      const meta = {
+        listedOnAssortment: true,
+        sheetLabel: cell,
+        assortmentRowIndex: row,
+      };
+      for (const pointId of pointIds) {
+        const existing = (flavor.stockByPickupPoint || []).find(
+          (s) => String(s.pickupPointId) === String(pointId)
+        );
+        queueAssortmentStockOp(ops, result, {
+          product,
+          flavor,
+          pointId,
+          pointKeysLabel,
+          existing,
+          sheetQty,
+          meta,
+        });
+      }
+    }
+
+    for (const flavor of product.flavors || []) {
+      if (listedFlavorIds.has(String(flavor._id || flavor.flavorKey))) continue;
+
+      if (activeProduct && flavor.isActive !== false) {
+        result.missingRows.push({
+          kind: "NO_ROW",
+          productKey: product.productKey,
+          flavorKey: flavor.flavorKey,
+          label: flavor.label,
+          block: block.header,
+        });
+      }
+
+      const meta = {
+        listedOnAssortment: false,
+        sheetLabel: "",
+        assortmentRowIndex: -1,
+      };
+      for (const pointId of pointIds) {
+        const existing = (flavor.stockByPickupPoint || []).find(
+          (s) => String(s.pickupPointId) === String(pointId)
+        );
+        queueAssortmentStockOp(ops, result, {
+          product,
+          flavor,
+          pointId,
+          pointKeysLabel,
+          existing,
+          sheetQty: 0,
           meta,
         });
       }
@@ -515,7 +740,12 @@ async function syncStockPull(opts = {}) {
   }
 
   const wroteMongo = sheets.some(
-    (s) => s.ok && !s.skipped && (Number(s.updated) > 0 || Number(s.created) > 0)
+    (s) =>
+      s.ok &&
+      !s.skipped &&
+      (Number(s.updated) > 0 ||
+        Number(s.created) > 0 ||
+        Number(s.flavorsCreated) > 0)
   );
   if (!dryRun && wroteMongo) {
     try {
@@ -528,12 +758,21 @@ async function syncStockPull(opts = {}) {
       acc.updated += Number(s.updated || 0);
       acc.created += Number(s.created || 0);
       acc.unchanged += Number(s.unchanged || 0);
+      acc.flavorsCreated += Number(s.flavorsCreated || 0);
       acc.skipped += s.skipped ? 1 : 0;
       acc.missing += (s.missingRows || []).length;
       if (!s.ok) acc.failedSheets += 1;
       return acc;
     },
-    { updated: 0, created: 0, unchanged: 0, skipped: 0, missing: 0, failedSheets: 0 }
+    {
+      updated: 0,
+      created: 0,
+      unchanged: 0,
+      flavorsCreated: 0,
+      skipped: 0,
+      missing: 0,
+      failedSheets: 0,
+    }
   );
 
   const summary = {
@@ -555,6 +794,15 @@ async function syncStockPull(opts = {}) {
     } else if ((s.missingRows || []).length) {
       console.warn(
         `[stockPull] ${s.pointKeys.join("+")}: немає рядка на листі для ${s.missingRows.length} позицій (у Mongo: listedOnAssortment=false, залишок не обнуляється)`
+      );
+    }
+    if (Number(s.flavorsCreated || 0) > 0) {
+      console.log(
+        `[stockPull] ${s.pointKeys.join("+")}: автододано смаків у каталог: ${s.flavorsCreated}`,
+        (s.createdFlavors || [])
+          .slice(0, 12)
+          .map((f) => `${f.productKey}/${f.flavorKey}`)
+          .join(", ")
       );
     }
   }

@@ -419,6 +419,30 @@ export const ASSORTMENT_FLAVOR_ALIASES_BY_PRODUCT = {
       "Sweet Orange Grapefruit",
       "SWEET ORANGE GRAPEFRUIT",
     ],
+    "70mg-sweet-orange-grapefruit": [
+      "Sweet Orange Grapefruit",
+      "Sweet orange grapefruit",
+      "SWEET ORANGE GRAPEFRUIT",
+    ],
+    "70mg-peach-blueberry-ice": [
+      "Peach blueberry ice",
+      "Peach Blueberry Ice",
+    ],
+    "70mg-grape": ["Grape", "GRAPE"],
+    "70mg-apple-grape-blueberry": [
+      "Apple grape blueberry",
+      "Apple Grape Blueberry",
+      "Apple Grape blueberry",
+    ],
+    "70mg-turbo-mint": ["Turbo mint", "Turbo Mint"],
+    "70mg-rose-milk": ["Rose milk", "Rose Milk"],
+    "70mg-lemon-mint": ["Lemon mint", "Lemon Mint"],
+    "70mg-sour-strawberry": ["Sour strawberry", "Sour Strawberry"],
+    "70mg-cola-orange": ["Cola orange", "Cola Orange"],
+    "70mg-blueberry-pomegranate": [
+      "Blueberry pomegranate",
+      "Blueberry Pomegranate",
+    ],
     "berri-kiwi": ["Berri kiwi", "Kiwi Berry", "Berry kiwi"],
   },
   "chaser-for-pods-30-ml": {
@@ -468,6 +492,22 @@ export const ASSORTMENT_FLAVOR_ALIASES_BY_PRODUCT = {
     "apple-grape-blueberry": [
       "Apple grape blueberry",
       "Apple Grape Blueberry",
+      "Apple Grape blueberry",
+    ],
+    "peach-blueberry-ice": ["Peach blueberry ice", "Peach Blueberry Ice"],
+    grape: ["Grape", "GRAPE"],
+    "turbo-mint": ["Turbo mint", "Turbo Mint"],
+    "rose-milk": ["Rose milk", "Rose Milk"],
+    "lemon-mint": ["Lemon mint", "Lemon Mint"],
+    "sweet-orange-grapefruit": [
+      "Sweet orange grapefruit",
+      "Sweet Orange Grapefruit",
+    ],
+    "sour-strawberry": ["Sour strawberry", "Sour Strawberry"],
+    "cola-orange": ["Cola orange", "Cola Orange"],
+    "blueberry-pomegranate": [
+      "Blueberry pomegranate",
+      "Blueberry Pomegranate",
     ],
   },
   "chaser-black-30-ml": {
