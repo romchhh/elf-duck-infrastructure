@@ -160,7 +160,41 @@ def ensure_https(url: str) -> str:
         return "https://" + raw[len("http://") :]
     if raw.startswith("t.me/") or raw.startswith("telegram.me/"):
         return "https://" + raw
+    if raw.startswith("@") and len(raw) > 1:
+        return f"https://t.me/{raw.lstrip('@')}"
     return raw
+
+
+def bot_username_from_url(url: str, fallback: str = "elfduck_store_bot") -> str:
+    """Витягує @username з t.me/<bot> або повертає fallback."""
+    from urllib.parse import urlparse
+
+    raw = str(url or "").strip()
+    if raw.startswith("@"):
+        name = raw.lstrip("@").split("?", 1)[0].strip()
+        return name or fallback
+    parsed = urlparse(ensure_https(raw) if raw else "")
+    host = (parsed.netloc or "").lower()
+    if host in {"t.me", "telegram.me"}:
+        path = parsed.path.strip("/")
+        if path and "/" not in path and not path.startswith("+"):
+            return path.split("?", 1)[0].strip() or fallback
+    return fallback
+
+
+def append_bot_mention(caption: str, url: str = "", fallback: str = "elfduck_store_bot") -> str:
+    """У тексті розсилки з акаунтів — просто @bot, без https://t.me/...?start= (менше схоже на фішинг)."""
+    mention = f"@{bot_username_from_url(url, fallback=fallback)}"
+    text = str(caption or "").rstrip()
+    if text.endswith(mention):
+        return text
+    suffix = f"\n\n{mention}"
+    room = 1024 - len(suffix)
+    if room < 1:
+        return mention[:1024]
+    if len(text) > room:
+        text = text[:room].rstrip()
+    return f"{text}{suffix}" if text else mention
 
 
 def append_https_link(caption: str, url: str) -> str:
@@ -181,7 +215,7 @@ def append_https_link(caption: str, url: str) -> str:
 
 
 def stamp_bot_start(url: str, start_param: str) -> str:
-    """Додає ?start= до посилання t.me/<bot>, щоб CRM бачила перехід з цієї розсилки."""
+    """Додає ?start= до посилання t.me/<bot> (лише для кнопки; у текст більше не пишемо)."""
     from urllib.parse import parse_qsl, urlencode, urlparse, urlunparse
 
     raw = str(url or "").strip()
@@ -224,11 +258,16 @@ def send_template_photo(
 ) -> int:
     if not photo_path.is_file():
         raise FileNotFoundError(f"Фото не найдено: {photo_path}")
-    stamped = stamp_bot_start(button_url, start_param) or stamp_bot_start(
-        "https://t.me/elfduck_store_bot",
-        start_param,
+    base_bot_url = (
+        ensure_https(button_url)
+        if str(button_url or "").strip()
+        else "https://t.me/elfduck_store_bot"
     )
-    cap = append_https_link(caption, stamped)
+    if not str(base_bot_url or "").startswith("https://t.me/"):
+        base_bot_url = "https://t.me/elfduck_store_bot"
+    # У тексті — лише @bot. Tracking ?start= лишаємо на кнопці (її URL не світиться в чаті).
+    stamped = stamp_bot_start(base_bot_url, start_param) or base_bot_url
+    cap = append_bot_mention(caption, base_bot_url)
     fields: dict[str, str] = {
         "chat_id": str(chat_id),
         "caption": cap,

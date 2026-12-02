@@ -155,7 +155,9 @@ export async function relayCampaignViaAccounts(campaignId) {
       campaignId: id,
       captionRu: html.ru || "",
       captionPl: html.pl || "",
-      buttonUrl: `https://t.me/elfduck_store_bot?start=c${id}`,
+      // У тексті акаунтної розсилки tegger пише @elfduck_store_bot (без ?start=).
+      // Tracking start=… лишається на кнопці шаблону в mailing_relay.
+      buttonUrl: "https://t.me/elfduck_store_bot",
       buttonTextRu: String(ruBtn?.text || message.buttonText || "Открыть магазин"),
       buttonTextPl: String(plBtn?.text || "Otwórz sklep"),
       photoUrlRu,
