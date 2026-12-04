@@ -18,6 +18,12 @@ const userSchema = new mongoose.Schema(
 
     cashbackBalance: { type: Number, default: 0 },
 
+    /** Пасхалка з качкою: один раз на акаунт. */
+    duckEgg: {
+      claimedAt: { type: Date, default: null },
+      amountZl: { type: Number, default: 0 },
+    },
+
     promoCodeActivations: {
       type: [
         new mongoose.Schema(

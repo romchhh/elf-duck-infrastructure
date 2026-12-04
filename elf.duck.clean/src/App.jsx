@@ -6,6 +6,7 @@ import OrdersPage from "./pages/OrdersPage";
 import DesktopShell from "./components/DesktopShell.jsx";
 import GiveawayJoinModal from "./components/GiveawayJoinModal.jsx";
 import NewYearDecorRoot from "./components/NewYearDecorRoot.jsx";
+import DuckEgg from "./components/duckEgg/DuckEgg.jsx";
 import { subscribeDesktopLayout } from "./utils/desktopLayout.js";
 
 const ReferralPage = React.lazy(() => import("./pages/ReferralPage"));
@@ -78,6 +79,7 @@ const App = () => {
     <DesktopShell>
       <NewYearDecorRoot />
       <GiveawayJoinModal />
+      <DuckEgg />
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<MainPage />} />

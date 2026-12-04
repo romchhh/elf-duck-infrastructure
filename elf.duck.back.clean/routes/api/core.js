@@ -416,4 +416,88 @@ app.post("/referral/claim", async (req, res) => {
   }
 });
 
+const DUCK_EGG_AMOUNTS = [5, 7, 10];
+
+function duckEggClaimAllowed(req) {
+  if (String(process.env.DUCK_EGG_ENABLED || "") === "0") return false;
+  if (String(process.env.DUCK_EGG_LIVE || "") === "1") return true;
+  const raw = String(req.get("origin") || req.get("referer") || "").trim();
+  if (!raw) return true;
+  try {
+    const host = new URL(raw).hostname;
+    if (host === "elfduck.telebots.site" || host === "www.elfduck.telebots.site") {
+      return false;
+    }
+  } catch {
+    return true;
+  }
+  return true;
+}
+
+app.post("/duck-egg/claim", async (req, res) => {
+  try {
+    if (!duckEggClaimAllowed(req)) {
+      return res.status(403).json({ ok: false, error: "DUCK_EGG_DISABLED" });
+    }
+
+    const telegramId = requireTrustedTelegramId(req, res);
+    if (!telegramId) return;
+
+    const user = await User.findOne({ telegramId });
+    if (!user) {
+      return res.status(404).json({ ok: false, error: "USER_NOT_FOUND" });
+    }
+
+    const claimedAt = user?.duckEgg?.claimedAt;
+    const previousAmount = Number(user?.duckEgg?.amountZl || 0);
+    const repeat = String(process.env.DUCK_EGG_REPEAT || "") === "1";
+
+    if (claimedAt && !repeat) {
+      return res.json({
+        ok: true,
+        already: true,
+        amountZl: previousAmount,
+        cashbackBalance: Number(user.cashbackBalance || 0),
+      });
+    }
+
+    const amountZl =
+      DUCK_EGG_AMOUNTS[Math.floor(Math.random() * DUCK_EGG_AMOUNTS.length)];
+    const now = new Date();
+
+    user.cashbackLedger = Array.isArray(user.cashbackLedger)
+      ? user.cashbackLedger
+      : [];
+    user.cashbackLedger.push({
+      source: "duck_egg",
+      amountZl,
+      remainingZl: amountZl,
+      earnedAt: now,
+      expiresAt: addDays(now, 30),
+      warnedAt: null,
+      expiredAt: null,
+    });
+    user.duckEgg = {
+      claimedAt: now,
+      amountZl,
+    };
+    if (typeof user.markModified === "function") {
+      user.markModified("cashbackLedger");
+      user.markModified("duckEgg");
+    }
+    recalcUserCashbackBalanceFromLedger(user);
+    await user.save();
+
+    return res.json({
+      ok: true,
+      already: false,
+      amountZl,
+      cashbackBalance: Number(user.cashbackBalance || 0),
+    });
+  } catch (e) {
+    console.error("POST /duck-egg/claim error:", e);
+    return res.status(500).json({ ok: false, error: "SERVER_ERROR" });
+  }
+});
+
 }
