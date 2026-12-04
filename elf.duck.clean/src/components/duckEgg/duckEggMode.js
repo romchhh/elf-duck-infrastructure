@@ -1,10 +1,9 @@
-/** Основний магазин — без пасхалки, поки окремо не ввімкнемо. */
-const PROD_HOSTS = new Set(["elfduck.telebots.site", "www.elfduck.telebots.site"]);
+import { isTestAppMode } from "../../utils/appMode.js";
 
 /**
- * off — не показувати
- * always — кожен захід (тест / localhost / інший хост)
- * random — рідкісна поява (для основної, коли скажуть)
+ * off — звичайний магазин (/start)
+ * always — тестова мініапп /test, качка на кожному заході
+ * random — рідкісна поява (коли скажуть увімкнути на основній)
  */
 export function duckEggMode() {
   const flag = String(import.meta.env.VITE_DUCK_EGG || "")
@@ -13,9 +12,6 @@ export function duckEggMode() {
   if (flag === "off" || flag === "0" || flag === "false") return "off";
   if (flag === "always" || flag === "1" || flag === "true") return "always";
   if (flag === "random") return "random";
-
-  const host =
-    typeof window !== "undefined" ? String(window.location.hostname || "") : "";
-  if (PROD_HOSTS.has(host)) return "off";
-  return "always";
+  if (isTestAppMode()) return "always";
+  return "off";
 }

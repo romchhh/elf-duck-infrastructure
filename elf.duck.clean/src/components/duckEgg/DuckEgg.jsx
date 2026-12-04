@@ -88,6 +88,7 @@ export default function DuckEgg() {
         headers: {
           "Content-Type": "application/json",
           "x-telegram-init-data": window.Telegram?.WebApp?.initData || "",
+          "x-elf-duck-egg": "test",
         },
         body: JSON.stringify({}),
       });

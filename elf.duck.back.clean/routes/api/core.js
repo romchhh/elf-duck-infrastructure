@@ -1,5 +1,6 @@
 import { bindApiGlobals } from "./bindApiGlobals.js";
 import { normalizeAppLanguage } from "../../lib/crm/userLanguage.js";
+import { isGiveawayTestAdmin } from "../../lib/telegram/testShopBot.js";
 
 export function registerRoutes(app) {
   bindApiGlobals();
@@ -418,30 +419,37 @@ app.post("/referral/claim", async (req, res) => {
 
 const DUCK_EGG_AMOUNTS = [5, 7, 10];
 
-function duckEggClaimAllowed(req) {
+function duckEggClaimAllowed(req, telegramId) {
   if (String(process.env.DUCK_EGG_ENABLED || "") === "0") return false;
   if (String(process.env.DUCK_EGG_LIVE || "") === "1") return true;
-  const raw = String(req.get("origin") || req.get("referer") || "").trim();
-  if (!raw) return true;
+
+  const surface = String(req.get("x-elf-duck-egg") || "").trim();
+  const referer = String(req.get("referer") || "");
+  const fromTestApp =
+    surface === "test" || /\/test(\/|\?|$)/.test(referer);
+  if (fromTestApp) return isGiveawayTestAdmin(telegramId);
+
+  const raw = String(req.get("origin") || referer || "").trim();
+  if (!raw) return false;
   try {
     const host = new URL(raw).hostname;
     if (host === "elfduck.telebots.site" || host === "www.elfduck.telebots.site") {
       return false;
     }
   } catch {
-    return true;
+    return false;
   }
-  return true;
+  return false;
 }
 
 app.post("/duck-egg/claim", async (req, res) => {
   try {
-    if (!duckEggClaimAllowed(req)) {
-      return res.status(403).json({ ok: false, error: "DUCK_EGG_DISABLED" });
-    }
-
     const telegramId = requireTrustedTelegramId(req, res);
     if (!telegramId) return;
+
+    if (!duckEggClaimAllowed(req, telegramId)) {
+      return res.status(403).json({ ok: false, error: "DUCK_EGG_DISABLED" });
+    }
 
     const user = await User.findOne({ telegramId });
     if (!user) {
