@@ -16,6 +16,16 @@ import dash from "../../assets/duckEgg/15-dash.png";
 import hold from "../../assets/duckEgg/16-hold.png";
 import wave from "../../assets/duckEgg/17-wave.png";
 
+/** Одна репліка на тап. Кадр міняється, текст стоїть. */
+export const DUCK_LINES = [
+  { ru: "Бонус есть. Объяснять не буду.", pl: "Bonus jest. Tłumaczyć nie będę." },
+  { ru: "Моргаю по сценарию.", pl: "Mrugam według scenariusza." },
+  { ru: "В мешке не обед.", pl: "W worku nie ma obiadu." },
+  { ru: "Злотые настоящие. Почти.", pl: "Złotówki prawdziwe. Prawie." },
+  { ru: "Не благодари. Я и так молодец.", pl: "Nie dziękuj. I tak jestem dobry." },
+  { ru: "Последний номер, потом касса.", pl: "Ostatni numer, potem kasa." },
+];
+
 /** Усі пози з аркуша, по порядку. Остання — монета і нагорода. */
 export const DUCK_SEQUENCE = [
   { id: "peek", src: peek },

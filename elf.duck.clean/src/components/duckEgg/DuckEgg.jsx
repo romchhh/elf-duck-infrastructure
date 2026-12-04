@@ -4,7 +4,7 @@ import { API_URL } from "../../api.js";
 import { t } from "../../utils/i18n";
 import { haptic } from "../../utils/haptics";
 import { duckEggMode } from "./duckEggMode.js";
-import { DUCK_SEQUENCE } from "./frames.js";
+import { DUCK_LINES, DUCK_SEQUENCE } from "./frames.js";
 import "./DuckEgg.css";
 
 const REWARD_AMOUNTS = [5, 7, 10];
@@ -29,6 +29,7 @@ export default function DuckEgg() {
   const [pressed, setPressed] = useState(false);
   const [amount, setAmount] = useState(null);
   const [already, setAlready] = useState(false);
+  const [line, setLine] = useState(0);
   const [busy, setBusy] = useState(false);
   const indexRef = useRef(0);
   const playingRef = useRef(false);
@@ -108,6 +109,9 @@ export default function DuckEgg() {
 
     playingRef.current = true;
     const end = Math.min(LAST_INDEX, indexRef.current + FRAMES_PER_TAP);
+    if (end < LAST_INDEX) {
+      setLine((current) => Math.min(current + 1, DUCK_LINES.length - 1));
+    }
     let landedOnReward = false;
     for (let next = indexRef.current + 1; next <= end; next += 1) {
       indexRef.current = next;
@@ -128,12 +132,12 @@ export default function DuckEgg() {
     setPhase("reward");
   };
 
-  const caption =
-    amount == null
-      ? ""
-      : already
-        ? t("вже на балансі", "już na saldzie")
-        : `+${amount} zł`;
+  const speech = (() => {
+    if (amount == null) return t(DUCK_LINES[line].ru, DUCK_LINES[line].pl);
+    if (already) return t("Второй раз не выступаю.", "Drugi raz nie występuję.");
+    return t("На баланс, не в шапку.", "Na saldo, nie do czapki.");
+  })();
+  const badge = amount != null && !already ? `+${amount} zł` : "";
 
   return (
     <div
@@ -145,6 +149,9 @@ export default function DuckEgg() {
         onClick={onTap}
         aria-label={t("Качур", "Kaczor")}
       >
+        <span className="duckEggBubble" key={speech}>
+          {speech}
+        </span>
         <span className="duckEggStage">
           <span className={`duckEggFlip${side === "left" ? " is-left" : ""}`}>
             <img
@@ -154,11 +161,7 @@ export default function DuckEgg() {
               draggable="false"
             />
           </span>
-          {caption && (
-            <span className={`duckEggAmount${already ? " is-quiet" : ""}`}>
-              {caption}
-            </span>
-          )}
+          {badge && <span className="duckEggAmount">{badge}</span>}
         </span>
       </button>
     </div>
