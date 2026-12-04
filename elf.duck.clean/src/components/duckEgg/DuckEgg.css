@@ -1,33 +1,34 @@
 .duckEgg {
   position: fixed;
   z-index: 40;
-  bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  width: min(48vw, 220px);
-  height: min(54vw, 250px);
+  bottom: calc(16px + env(safe-area-inset-bottom, 0px));
+  width: min(46vw, 210px);
+  height: min(52vw, 240px);
   pointer-events: none;
 }
 
 .duckEgg--right.is-in {
-  right: 0;
-  animation: duckEggInRight 0.55s cubic-bezier(0.22, 0.8, 0.2, 1) both;
+  right: 10px;
+  animation: duckEggInRight 0.9s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 
 .duckEgg--left.is-in {
-  left: 0;
-  animation: duckEggInLeft 0.55s cubic-bezier(0.22, 0.8, 0.2, 1) both;
+  left: 10px;
+  animation: duckEggInLeft 0.9s cubic-bezier(0.22, 0.8, 0.24, 1) both;
 }
 
 .duckEgg--right.is-out {
-  right: 0;
-  animation: duckEggOutRight 0.6s ease-in forwards;
+  right: 10px;
+  animation: duckEggOutRight 0.7s ease-in forwards;
 }
 
 .duckEgg--left.is-out {
-  left: 0;
-  animation: duckEggOutLeft 0.6s ease-in forwards;
+  left: 10px;
+  animation: duckEggOutLeft 0.7s ease-in forwards;
 }
 
 .duckEggBtn {
+  position: relative;
   display: block;
   width: 100%;
   height: 100%;
@@ -44,12 +45,52 @@
   display: block;
   width: 100%;
   height: 100%;
-  animation: duckEggBob 2.8s ease-in-out 0.55s infinite;
+  animation: duckEggBob 3.4s ease-in-out 0.9s infinite;
+}
+
+.duckEggGlow {
+  position: absolute;
+  left: 8%;
+  right: 8%;
+  top: 18%;
+  bottom: 4%;
+  border-radius: 50%;
+  background:
+    radial-gradient(circle, rgba(255, 226, 120, 0.85) 0%, rgba(255, 176, 48, 0.28) 42%, transparent 72%);
+  filter: blur(6px);
+  animation: duckEggGlow 2.8s ease-in-out infinite;
+  pointer-events: none;
+}
+
+.duckEgg.is-pressed .duckEggGlow {
+  animation: duckEggFlash 0.55s ease;
+}
+
+.duckEggSparks {
+  position: absolute;
+  left: 50%;
+  top: 46%;
+  width: 0;
+  height: 0;
+  pointer-events: none;
+  z-index: 2;
+}
+
+.duckEggSparks i {
+  position: absolute;
+  width: 7px;
+  height: 7px;
+  margin: -3px 0 0 -3px;
+  border-radius: 50%;
+  background: #ffe58a;
+  box-shadow: 0 0 10px 3px rgba(255, 206, 70, 0.85);
+  animation: duckEggSpark 0.7s ease-out forwards;
 }
 
 .duckEggFlip {
   position: absolute;
   inset: 0;
+  z-index: 1;
 }
 
 .duckEggFlip.is-left {
@@ -65,88 +106,185 @@
   object-position: center bottom;
   user-select: none;
   pointer-events: none;
-  filter: drop-shadow(0 8px 12px rgba(0, 0, 0, 0.22));
+  filter: drop-shadow(0 10px 14px rgba(0, 0, 0, 0.28));
+  animation: duckEggFadeIn 0.42s ease both;
+}
+
+.duckEggImg--prev {
+  animation: duckEggFadeOut 0.42s ease forwards;
 }
 
 .duckEgg.is-pressed .duckEggStage {
-  animation: duckEggTap 0.16s ease;
+  animation: duckEggTap 0.28s ease;
 }
 
 .duckEggBubble {
-  position: absolute;
-  left: 50%;
-  bottom: calc(100% - 4px);
-  transform: translateX(-50%);
+  position: fixed;
+  z-index: 41;
+  bottom: calc(min(52vw, 240px) + 28px + env(safe-area-inset-bottom, 0px));
+  box-sizing: border-box;
   width: max-content;
-  max-width: 210px;
-  padding: 8px 10px;
-  border-radius: 14px;
-  background: rgba(255, 248, 230, 0.96);
+  max-width: calc(100vw - 32px);
+  margin: 0;
+  padding: 10px 12px;
+  border-radius: 16px;
+  background: rgba(255, 248, 230, 0.97);
   color: #2a2118;
   font-family: Unbounded-Regular, sans-serif;
-  font-size: 12px;
+  font-size: 13px;
   line-height: 1.35;
-  text-align: center;
-  box-shadow: 0 8px 18px rgba(0, 0, 0, 0.16);
+  text-align: left;
+  white-space: normal;
+  overflow-wrap: anywhere;
+  box-shadow: 0 10px 24px rgba(0, 0, 0, 0.18);
   pointer-events: none;
+}
+
+.duckEggBubble--left {
+  left: 16px;
+  right: auto;
+}
+
+.duckEggBubble--right {
+  right: 16px;
+  left: auto;
+  text-align: right;
 }
 
 .duckEggBubble::after {
   content: "";
   position: absolute;
-  left: 50%;
   bottom: -6px;
   width: 12px;
   height: 12px;
-  background: rgba(255, 248, 230, 0.96);
-  transform: translateX(-50%) rotate(45deg);
+  background: rgba(255, 248, 230, 0.97);
+  transform: rotate(45deg);
 }
 
-.duckEggAmount {
-  position: absolute;
-  left: 50%;
-  top: 6%;
-  transform: translateX(-50%);
+.duckEggBubble--left::after {
+  left: 36px;
+}
+
+.duckEggBubble--right::after {
+  right: 36px;
+}
+
+.duckEggFinale {
+  position: fixed;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px 20px calc(24px + env(safe-area-inset-bottom, 0px));
+  background: rgba(8, 6, 4, 0.78);
+  animation: duckEggDim 0.35s ease both;
+}
+
+.duckEggFinaleCard {
+  width: min(100%, 360px);
+  text-align: center;
+}
+
+.duckEggFinaleAmount {
+  margin: 0;
   font-family: Unbounded-Medium, sans-serif;
-  font-size: 18px;
+  font-size: clamp(52px, 16vw, 88px);
   line-height: 1;
-  color: #f4c542;
-  white-space: nowrap;
-  text-shadow: 0 2px 0 #6a3b08, 0 8px 16px rgba(0, 0, 0, 0.35);
-  animation: duckEggAmount 0.35s ease both;
-  pointer-events: none;
+  letter-spacing: -0.03em;
+  color: #ffe38a;
+  text-shadow:
+    0 0 12px rgba(255, 214, 90, 0.95),
+    0 0 32px rgba(255, 176, 40, 0.85),
+    0 0 72px rgba(255, 150, 20, 0.55);
+  animation: duckEggShine 1.8s ease-in-out infinite;
+}
+
+.duckEggFinaleNote {
+  margin: 18px 0 0;
+  color: #fff8ea;
+  font-family: Unbounded-Regular, sans-serif;
+  font-size: 16px;
+  line-height: 1.4;
+}
+
+.duckEggFinaleOk {
+  margin-top: 28px;
+  min-width: 148px;
+  height: 48px;
+  padding: 0 28px;
+  border: 0;
+  border-radius: 999px;
+  background: #ffe38a;
+  color: #2a2118;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 16px;
+  cursor: pointer;
+  box-shadow: 0 0 24px rgba(255, 214, 90, 0.45);
 }
 
 @keyframes duckEggInRight {
-  from { transform: translateX(110%); }
-  to { transform: translateX(4%); }
+  from { transform: translateX(120%); }
+  to { transform: translateX(0); }
 }
 
 @keyframes duckEggInLeft {
-  from { transform: translateX(-110%); }
-  to { transform: translateX(-4%); }
+  from { transform: translateX(-120%); }
+  to { transform: translateX(0); }
 }
 
 @keyframes duckEggOutRight {
-  from { transform: translateX(4%); }
-  to { transform: translateX(120%); }
+  from { transform: translateX(0); }
+  to { transform: translateX(130%); }
 }
 
 @keyframes duckEggOutLeft {
-  from { transform: translateX(-4%); }
-  to { transform: translateX(-120%); }
+  from { transform: translateX(0); }
+  to { transform: translateX(-130%); }
 }
 
 @keyframes duckEggBob {
   0%, 100% { transform: translateY(0); }
-  50% { transform: translateY(-5px); }
+  50% { transform: translateY(-6px); }
 }
 
 @keyframes duckEggTap {
-  50% { transform: translateY(3px); }
+  40% { transform: translateY(4px) scale(0.97); }
+  100% { transform: translateY(0) scale(1); }
 }
 
-@keyframes duckEggAmount {
-  from { opacity: 0; transform: translateX(-50%) translateY(6px); }
-  to { opacity: 1; transform: translateX(-50%) translateY(0); }
+@keyframes duckEggGlow {
+  0%, 100% { opacity: 0.55; transform: scale(0.96); }
+  50% { opacity: 0.95; transform: scale(1.06); }
+}
+
+@keyframes duckEggFlash {
+  0% { opacity: 0.5; transform: scale(0.9); }
+  35% { opacity: 1; transform: scale(1.18); }
+  100% { opacity: 0.7; transform: scale(1); }
+}
+
+@keyframes duckEggSpark {
+  from { opacity: 1; transform: translate(0, 0) scale(1); }
+  to { opacity: 0; transform: translate(var(--spark-x), var(--spark-y)) scale(0.3); }
+}
+
+@keyframes duckEggFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes duckEggFadeOut {
+  from { opacity: 1; }
+  to { opacity: 0; }
+}
+
+@keyframes duckEggDim {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+@keyframes duckEggShine {
+  0%, 100% { text-shadow: 0 0 12px rgba(255, 214, 90, 0.8), 0 0 28px rgba(255, 176, 40, 0.55); }
+  50% { text-shadow: 0 0 18px rgba(255, 236, 160, 1), 0 0 48px rgba(255, 190, 50, 0.95), 0 0 90px rgba(255, 150, 20, 0.7); }
 }

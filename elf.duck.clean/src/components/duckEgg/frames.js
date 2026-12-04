@@ -16,14 +16,16 @@ import dash from "../../assets/duckEgg/15-dash.png";
 import hold from "../../assets/duckEgg/16-hold.png";
 import wave from "../../assets/duckEgg/17-wave.png";
 
-/** Одна репліка на тап. Кадр міняється, текст стоїть. */
+/** Одна репліка на тап. Кадр міняється повільніше, текст стоїть. */
 export const DUCK_LINES = [
-  { ru: "Бонус есть. Объяснять не буду.", pl: "Bonus jest. Tłumaczyć nie będę." },
-  { ru: "Моргаю по сценарию.", pl: "Mrugam według scenariusza." },
-  { ru: "В мешке не обед.", pl: "W worku nie ma obiadu." },
-  { ru: "Злотые настоящие. Почти.", pl: "Złotówki prawdziwe. Prawie." },
-  { ru: "Не благодари. Я и так молодец.", pl: "Nie dziękuj. I tak jestem dobry." },
-  { ru: "Последний номер, потом касса.", pl: "Ostatni numer, potem kasa." },
+  { ru: "О, живой клиент.", pl: "O, żywy klient." },
+  { ru: "Не уходи. У меня смена.", pl: "Nie wychodź. Mam zmianę." },
+  { ru: "В мешке не жижа.", pl: "W worku nie ma liquidu." },
+  { ru: "Злотые греют лучше шапки.", pl: "Złotówki grzeją lepiej niż czapka." },
+  { ru: "Считаю в уме. Почти.", pl: "Licę w głowie. Prawie." },
+  { ru: "Отдал бы больше, но касса не моя.", pl: "Oddałbym więcej, ale kasa nie moja." },
+  { ru: "Не хлопай. Я работаю.", pl: "Nie klaszcz. Pracuję." },
+  { ru: "Тише. Сейчас касса.", pl: "Ciszej. Zaraz kasa." },
 ];
 
 /** Усі пози з аркуша, по порядку. Остання — монета і нагорода. */
