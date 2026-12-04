@@ -5,7 +5,7 @@ import { t } from "../../utils/i18n";
 import { haptic } from "../../utils/haptics";
 import { duckEggMode } from "./duckEggMode.js";
 import { DUCK_LINES, DUCK_SEQUENCE } from "./frames.js";
-import { playDuckReward, playDuckTap } from "./duckSounds.js";
+import { playDuckCoins, playDuckReward, playDuckTap, stopDuckCoins } from "./duckSounds.js";
 import "./DuckEgg.css";
 
 const REWARD_AMOUNTS = [5, 7, 10];
@@ -50,6 +50,8 @@ export default function DuckEgg() {
   const [flash, setFlash] = useState(0);
   const indexRef = useRef(0);
   const playingRef = useRef(false);
+
+  useEffect(() => () => stopDuckCoins(), []);
 
   useEffect(() => {
     DUCK_SEQUENCE.forEach((frame) => {
@@ -146,11 +148,13 @@ export default function DuckEgg() {
     setBusy(false);
     haptic.medium?.();
     playDuckReward();
+    playDuckCoins();
     setPhase("reward");
   };
 
   const closeReward = () => {
     if (phase !== "reward") return;
+    stopDuckCoins();
     setPhase("gone");
   };
 

@@ -1,4 +1,8 @@
+import coinsUrl from "../../assets/cashback.mp3";
+
 let audioContext = null;
+let coinsAudio = null;
+let coinsStopTimer = null;
 
 function context() {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
@@ -41,4 +45,25 @@ export function playDuckReward() {
   tone(ctx, { freq: 523, dur: 0.22, type: "sine", gain: 0.06 });
   tone(ctx, { freq: 659, dur: 0.22, type: "sine", gain: 0.06, delay: 0.1 });
   tone(ctx, { freq: 784, dur: 0.36, type: "triangle", gain: 0.07, delay: 0.2 });
+}
+
+export function playDuckCoins() {
+  if (!coinsAudio) {
+    coinsAudio = new Audio(coinsUrl);
+    coinsAudio.preload = "auto";
+  }
+  coinsAudio.pause();
+  coinsAudio.currentTime = 0;
+  coinsAudio.volume = 0.75;
+  window.clearTimeout(coinsStopTimer);
+  coinsAudio.play().catch(() => {});
+  coinsStopTimer = window.setTimeout(stopDuckCoins, 6000);
+}
+
+export function stopDuckCoins() {
+  window.clearTimeout(coinsStopTimer);
+  coinsStopTimer = null;
+  if (!coinsAudio) return;
+  coinsAudio.pause();
+  coinsAudio.currentTime = 0;
 }
