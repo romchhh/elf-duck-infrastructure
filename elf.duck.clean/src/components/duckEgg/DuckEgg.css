@@ -7,14 +7,15 @@
   pointer-events: none;
 }
 
-.duckEgg--right.is-in {
-  right: 10px;
-  animation: duckEggInRight 0.9s cubic-bezier(0.22, 0.8, 0.24, 1) both;
-}
-
-.duckEgg--left.is-in {
+.duckEgg.is-left {
   left: 10px;
   animation: duckEggInLeft 0.9s cubic-bezier(0.22, 0.8, 0.24, 1) both;
+}
+
+.duckEgg.is-right {
+  left: calc(100vw - min(46vw, 210px) - 10px);
+  animation: none;
+  transition: left 0.9s cubic-bezier(0.22, 0.8, 0.24, 1);
 }
 
 .duckEgg--right.is-out {

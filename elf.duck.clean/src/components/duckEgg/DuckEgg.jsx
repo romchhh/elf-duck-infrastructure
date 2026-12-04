@@ -38,7 +38,8 @@ export default function DuckEgg() {
   const mode = duckEggMode();
   const { setUser } = useUser();
   const [phase, setPhase] = useState("idle");
-  const [side, setSide] = useState("right");
+  const [side, setSide] = useState("left");
+  const [crossing, setCrossing] = useState(false);
   const [index, setIndex] = useState(0);
   const [prevIndex, setPrevIndex] = useState(null);
   const [pressed, setPressed] = useState(false);
@@ -50,6 +51,7 @@ export default function DuckEgg() {
   const [flash, setFlash] = useState(0);
   const indexRef = useRef(0);
   const playingRef = useRef(false);
+  const sideRef = useRef("left");
 
   useEffect(() => () => stopDuckCoins(), []);
 
@@ -63,10 +65,7 @@ export default function DuckEgg() {
   useEffect(() => {
     if (mode === "off") return undefined;
     if (mode === "random" && Math.random() > 0.18) return undefined;
-    const timer = window.setTimeout(() => {
-      setSide(Math.random() < 0.45 ? "left" : "right");
-      setPhase("in");
-    }, 700);
+    const timer = window.setTimeout(() => setPhase("in"), 700);
     return () => window.clearTimeout(timer);
   }, [mode]);
 
@@ -117,6 +116,20 @@ export default function DuckEgg() {
   const onTap = async () => {
     if (busy || playingRef.current || phase === "out" || phase === "reward") return;
     if (indexRef.current >= LAST_INDEX) return;
+    if (sideRef.current === "left") {
+      haptic.light();
+      playDuckTap();
+      setPressed(true);
+      window.setTimeout(() => setPressed(false), 280);
+      sideRef.current = "right";
+      setSide("right");
+      setCrossing(true);
+      playingRef.current = true;
+      await wait(920);
+      playingRef.current = false;
+      setCrossing(false);
+      return;
+    }
     haptic.light();
     playDuckTap();
     setPressed(true);
@@ -170,7 +183,7 @@ export default function DuckEgg() {
     <>
       {phase !== "gone" && (
         <div
-          className={`duckEgg duckEgg--${side} is-in${pressed ? " is-pressed" : ""}`}
+          className={`duckEgg ${side === "right" ? "is-right" : "is-left"}${pressed ? " is-pressed" : ""}`}
         >
           <button
             type="button"
@@ -210,7 +223,7 @@ export default function DuckEgg() {
         </div>
       )}
 
-      {phase === "in" && (
+      {phase === "in" && !crossing && (
         <p className={`duckEggBubble duckEggBubble--${side}`} key={speech}>
           {speech}
         </p>
