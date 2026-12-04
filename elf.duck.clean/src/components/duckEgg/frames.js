@@ -16,32 +16,23 @@ import dash from "../../assets/duckEgg/15-dash.png";
 import hold from "../../assets/duckEgg/16-hold.png";
 import wave from "../../assets/duckEgg/17-wave.png";
 
-export const DUCK_FRAMES = {
-  peek,
-  curious,
-  wink,
-  shy,
-  sackBack,
-  sackFront,
-  hug,
-  openSack,
-  coinsBag,
-  coinWink,
-  coin,
-  coinsFly,
-  dance,
-  jump,
-  dash,
-  hold,
-  wave,
-};
-
-/** Кроки після першого тапа. Останній — нагорода. */
-export const DUCK_STEPS = [
-  { frame: "wink", ru: "Нажми ещё, я не кусаюсь", pl: "Kliknij jeszcze, nie gryzę" },
-  { frame: "shy", ru: "Ну же, ещё разочек", pl: "No dalej, jeszcze raz" },
-  { frame: "sackFront", ru: "Кажется, я кое-что принесла", pl: "Chyba coś przyniosłam" },
-  { frame: "openSack", ru: "Загляни в мешок", pl: "Zajrzyj do worka" },
-  { frame: "coinsBag", ru: "О, там злотые", pl: "O, są złotówki" },
-  { frame: "hold", ru: "", pl: "", reward: true },
+/** Усі пози з аркуша, по порядку. Остання — монета і нагорода. */
+export const DUCK_SEQUENCE = [
+  { id: "peek", src: peek },
+  { id: "curious", src: curious },
+  { id: "wink", src: wink },
+  { id: "shy", src: shy },
+  { id: "sackBack", src: sackBack },
+  { id: "sackFront", src: sackFront },
+  { id: "hug", src: hug },
+  { id: "openSack", src: openSack },
+  { id: "coinsBag", src: coinsBag },
+  { id: "coinWink", src: coinWink },
+  { id: "coin", src: coin },
+  { id: "coinsFly", src: coinsFly },
+  { id: "dance", src: dance },
+  { id: "jump", src: jump },
+  { id: "dash", src: dash },
+  { id: "wave", src: wave },
+  { id: "hold", src: hold, reward: true },
 ];

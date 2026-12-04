@@ -1,13 +1,20 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { useUser } from "../../UserContext";
 import { API_URL } from "../../api.js";
 import { t } from "../../utils/i18n";
 import { haptic } from "../../utils/haptics";
 import { duckEggMode } from "./duckEggMode.js";
-import { DUCK_FRAMES, DUCK_STEPS } from "./frames.js";
+import { DUCK_SEQUENCE } from "./frames.js";
 import "./DuckEgg.css";
 
 const REWARD_AMOUNTS = [5, 7, 10];
+const LAST_INDEX = DUCK_SEQUENCE.length - 1;
+const FRAMES_PER_TAP = 3;
+const FRAME_MS = 140;
+
+function wait(ms) {
+  return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
 
 function pickPreviewAmount() {
   return REWARD_AMOUNTS[Math.floor(Math.random() * REWARD_AMOUNTS.length)];
@@ -18,67 +25,46 @@ export default function DuckEgg() {
   const { setUser } = useUser();
   const [phase, setPhase] = useState("idle");
   const [side, setSide] = useState("right");
-  const [step, setStep] = useState(-1);
+  const [index, setIndex] = useState(0);
   const [pressed, setPressed] = useState(false);
   const [amount, setAmount] = useState(null);
   const [already, setAlready] = useState(false);
   const [busy, setBusy] = useState(false);
+  const indexRef = useRef(0);
+  const playingRef = useRef(false);
+
+  useEffect(() => {
+    DUCK_SEQUENCE.forEach((frame) => {
+      const img = new Image();
+      img.src = frame.src;
+    });
+  }, []);
 
   useEffect(() => {
     if (mode === "off") return undefined;
     if (mode === "random" && Math.random() > 0.18) return undefined;
     const timer = window.setTimeout(() => {
       setSide(Math.random() < 0.45 ? "left" : "right");
-      setPhase("enter");
+      setPhase("in");
     }, 700);
     return () => window.clearTimeout(timer);
   }, [mode]);
 
   useEffect(() => {
     if (phase !== "reward") return undefined;
-    const timer = window.setTimeout(() => setPhase("leave"), 2600);
+    const timer = window.setTimeout(() => setPhase("out"), 2200);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
   useEffect(() => {
-    if (phase !== "leave") return undefined;
-    const timer = window.setTimeout(() => setPhase("gone"), 700);
+    if (phase !== "out") return undefined;
+    const timer = window.setTimeout(() => setPhase("gone"), 680);
     return () => window.clearTimeout(timer);
   }, [phase]);
 
   if (mode === "off" || phase === "idle" || phase === "gone") return null;
 
-  const current =
-    step >= 0 ? DUCK_STEPS[Math.min(step, DUCK_STEPS.length - 1)] : null;
-  const frameKey =
-    phase === "reward" || phase === "leave"
-      ? "wave"
-      : current?.frame || (phase === "enter" ? "peek" : "curious");
-  const frame = DUCK_FRAMES[frameKey] || DUCK_FRAMES.curious;
-
-  const bubble = (() => {
-    if (phase === "reward" || phase === "leave") {
-      if (!amount) {
-        return t("Лови!", "Łap!");
-      }
-      if (already) {
-        return t(
-          `Эти ${amount} zł уже на балансе`,
-          `Te ${amount} zł już są na saldzie`
-        );
-      }
-      return t(`Держи ${amount} zł`, `Masz ${amount} zł`);
-    }
-    if (!current) {
-      return t("Псс… это я", "Psst… to ja");
-    }
-    if (current.reward && amount) {
-      return already
-        ? t(`Уже забрала: ${amount} zł`, `Już odebrane: ${amount} zł`)
-        : t(`+${amount} zł тебе`, `+${amount} zł dla ciebie`);
-    }
-    return t(current.ru, current.pl);
-  })();
+  const frame = DUCK_SEQUENCE[index];
 
   const claimReward = async () => {
     const preview = pickPreviewAmount();
@@ -114,56 +100,66 @@ export default function DuckEgg() {
   };
 
   const onTap = async () => {
-    if (busy || phase === "leave" || phase === "reward") return;
+    if (busy || playingRef.current || phase === "out" || phase === "reward") return;
+    if (indexRef.current >= LAST_INDEX) return;
     haptic.light();
     setPressed(true);
-    window.setTimeout(() => setPressed(false), 180);
+    window.setTimeout(() => setPressed(false), 160);
 
-    if (phase === "enter") {
-      setPhase("play");
-      setStep(0);
-      return;
+    playingRef.current = true;
+    const end = Math.min(LAST_INDEX, indexRef.current + FRAMES_PER_TAP);
+    let landedOnReward = false;
+    for (let next = indexRef.current + 1; next <= end; next += 1) {
+      indexRef.current = next;
+      setIndex(next);
+      if (DUCK_SEQUENCE[next]?.reward) {
+        landedOnReward = true;
+        break;
+      }
+      if (next < end) await wait(FRAME_MS);
     }
+    playingRef.current = false;
+    if (!landedOnReward) return;
 
-    const next = step + 1;
-    if (next >= DUCK_STEPS.length) return;
-    const nextStep = DUCK_STEPS[next];
-    if (nextStep?.reward) {
-      setBusy(true);
-      setStep(next);
-      await claimReward();
-      setBusy(false);
-      haptic.medium?.();
-      window.setTimeout(() => setPhase("reward"), 900);
-      return;
-    }
-    setStep(next);
+    setBusy(true);
+    await claimReward();
+    setBusy(false);
+    haptic.medium?.();
+    setPhase("reward");
   };
+
+  const caption =
+    amount == null
+      ? ""
+      : already
+        ? t("вже на балансі", "już na saldzie")
+        : `+${amount} zł`;
 
   return (
     <div
-      className={`duckEgg duckEgg--${side} duckEgg--${phase}${pressed ? " is-pressed" : ""}`}
-      style={{ "--duck-bob": phase === "play" ? "1" : "1" }}
+      className={`duckEgg duckEgg--${side}${phase === "out" ? " is-out" : " is-in"}${pressed ? " is-pressed" : ""}`}
     >
       <button
         type="button"
         className="duckEggBtn"
         onClick={onTap}
-        aria-label={t("Секретная утка", "Sekretna kaczka")}
+        aria-label={t("Качур", "Kaczor")}
       >
-        <span className="duckEggBubble" key={`${phase}-${step}-${bubble}`}>
-          {bubble}
+        <span className="duckEggStage">
+          <span className={`duckEggFlip${side === "left" ? " is-left" : ""}`}>
+            <img
+              className="duckEggImg"
+              src={frame.src}
+              alt=""
+              draggable="false"
+            />
+          </span>
+          {caption && (
+            <span className={`duckEggAmount${already ? " is-quiet" : ""}`}>
+              {caption}
+            </span>
+          )}
         </span>
-        <img
-          key={`${frameKey}-${step}-${phase}`}
-          className="duckEggImg"
-          src={frame}
-          alt=""
-          draggable="false"
-        />
-        {(phase === "reward" || (current?.reward && amount)) && (
-          <span className="duckEggAmount">+{amount} zł</span>
-        )}
       </button>
     </div>
   );
