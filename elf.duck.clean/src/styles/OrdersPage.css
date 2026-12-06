@@ -1104,7 +1104,7 @@ body {
 
 .footerBar {
   height: auto;
-  padding: 0 28px;
+  padding: 0 22px;
 
   display: flex;
   align-items: center;
@@ -1115,13 +1115,13 @@ body {
 
   box-sizing: border-box;
 
-  margin-top: auto;   /* push footer to bottom when content is short */
-  margin-bottom: 28px;
+  margin-top: 12px;
+  margin-bottom: 0;
   flex-shrink: 0;
 }
 
 .checkoutFooter {
-  padding: 20px 28px 0 28px;
+  padding: 16px 10px 8px;
 
   display: flex;
   justify-content: space-between;
@@ -1129,6 +1129,21 @@ body {
 
   font-size: 12px;
   color: rgba(255,255,255,0.6);
+  flex-shrink: 0;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* Checkout sheets: footer scrolls with content, not stuck to sheet bottom */
+.paymentSheet .checkoutScrollArea {
+  display: flex;
+  flex-direction: column;
+}
+
+.paymentSheet .checkoutFooter,
+.paymentSheet .footerBar {
+  margin-top: 8px;
+  margin-bottom: 4px;
 }
 
 .checkoutSheet {
@@ -1648,6 +1663,28 @@ body {
   position: relative;
 }
 
+.paymentCheckoutHero--composed {
+  min-height: 168px;
+  border: 1px solid rgba(188, 160, 255, 0.55);
+  background:
+    radial-gradient(120% 140% at 78% 40%, rgba(168, 120, 255, 0.38) 0%, rgba(40, 18, 70, 0.2) 42%, rgba(8, 4, 18, 0.92) 100%),
+    linear-gradient(135deg, rgba(92, 58, 160, 0.55), rgba(20, 10, 40, 0.95));
+  box-shadow:
+    0 0 0 1px rgba(180, 140, 255, 0.18),
+    0 0 28px rgba(137, 117, 201, 0.42),
+    inset 0 0 40px rgba(160, 120, 255, 0.12);
+  overflow: hidden;
+}
+
+.paymentHeroGlow {
+  position: absolute;
+  inset: -20% -10% auto auto;
+  width: 70%;
+  height: 120%;
+  background: radial-gradient(circle, rgba(190, 150, 255, 0.35) 0%, transparent 68%);
+  pointer-events: none;
+}
+
 .paymentHeroOverlay {
   position: absolute;
   inset: 0;
@@ -1655,25 +1692,47 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: 18px 18px 0 18px;
+  gap: 8px;
+  padding: 16px 8px 8px 18px;
   box-sizing: border-box;
   pointer-events: none;
+}
+
+.paymentHeroCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 52%;
+  z-index: 2;
 }
 
 .paymentHeroText {
   font-family: Unbounded-Medium;
   font-size: 18px;
-  line-height: 1.15;
-  color: #fff;
+  line-height: 1.12;
+  color: #f3eaff;
   text-align: left;
   text-transform: uppercase;
+  text-shadow: 0 2px 12px rgba(40, 10, 80, 0.55);
+}
+
+.paymentHeroSub {
+  margin-top: 8px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(235, 220, 255, 0.82);
+  text-align: left;
 }
 
 .paymentHeroDuck {
-  height: 72%;
+  height: 96%;
+  max-height: 168px;
   width: auto;
+  max-width: 58%;
   align-self: flex-end;
   object-fit: contain;
+  object-position: right bottom;
+  filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
 }
 
 .paymentOrderName {
@@ -3128,4 +3187,469 @@ width:100%;
   -webkit-user-drag: none;
   z-index: 2;
   opacity: 0.95;
+}
+/* ===== Arrival / Thanks redesign ===== */
+.nyCheckoutHero {
+  position: relative;
+  width: 100%;
+  min-height: 168px;
+  border-radius: 22px;
+  overflow: hidden;
+  border: 1px solid rgba(188, 160, 255, 0.5);
+  background:
+    radial-gradient(120% 140% at 78% 40%, rgba(168, 120, 255, 0.36) 0%, rgba(40, 18, 70, 0.18) 45%, rgba(8, 4, 18, 0.94) 100%),
+    linear-gradient(135deg, rgba(92, 58, 160, 0.5), rgba(16, 8, 32, 0.96));
+  box-shadow:
+    0 0 0 1px rgba(180, 140, 255, 0.16),
+    0 0 28px rgba(137, 117, 201, 0.38);
+  box-sizing: border-box;
+}
+
+.arrivalHeroCard {
+  display: flex;
+  align-items: stretch;
+  min-height: 176px;
+  padding: 16px 6px 8px 16px;
+}
+
+.nyCheckoutHeroCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+  max-width: 54%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  z-index: 2;
+}
+
+.nyCheckoutHeroTitle {
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 15px;
+  line-height: 1.2;
+  color: #f4ebff;
+  text-transform: uppercase;
+  text-align: left;
+  text-shadow: 0 2px 12px rgba(40, 10, 80, 0.5);
+}
+
+.nyCheckoutHeroSub {
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 11px;
+  line-height: 1.4;
+  color: rgba(230, 216, 255, 0.8);
+  text-align: left;
+}
+
+.nyCheckoutHeroDuck {
+  width: auto;
+  max-width: 48%;
+  height: 100%;
+  max-height: 168px;
+  object-fit: contain;
+  object-position: right bottom;
+  align-self: flex-end;
+  pointer-events: none;
+  filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
+}
+
+.arrivalMinHint {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  width: 100%;
+  padding: 12px 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.42);
+  box-sizing: border-box;
+}
+
+.arrivalMinHintIcon {
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+
+.arrivalMinHint p {
+  margin: 0;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.88);
+  text-align: left;
+}
+
+.arrivalMinHint strong {
+  font-family: Unbounded-Medium, sans-serif;
+  color: #fff;
+}
+
+.arrivalWheelWrap {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.arrivalWheelHead {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr;
+  align-items: center;
+  gap: 8px;
+  padding: 0 8px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: center;
+}
+
+.arrivalWheelBody {
+  display: grid;
+  grid-template-columns: 1fr 24px 1fr;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.arrivalWheelColon {
+  text-align: center;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 28px;
+  color: rgba(255, 255, 255, 0.85);
+  line-height: 1;
+}
+
+.arrivalWheelCol {
+  position: relative;
+  height: 132px;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.35);
+  overflow: hidden;
+}
+
+.arrivalWheelHighlight {
+  position: absolute;
+  left: 8px;
+  right: 8px;
+  top: 50%;
+  height: 44px;
+  transform: translateY(-50%);
+  border-radius: 12px;
+  background: rgba(137, 117, 201, 0.28);
+  box-shadow: inset 0 0 0 1px rgba(190, 160, 255, 0.35);
+  pointer-events: none;
+  z-index: 1;
+}
+
+.arrivalWheelFade {
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 36px;
+  z-index: 2;
+  pointer-events: none;
+}
+
+.arrivalWheelFade--top {
+  top: 0;
+  background: linear-gradient(180deg, rgba(8, 4, 18, 0.92), transparent);
+}
+
+.arrivalWheelFade--bottom {
+  bottom: 0;
+  background: linear-gradient(0deg, rgba(8, 4, 18, 0.92), transparent);
+}
+
+.arrivalWheelList {
+  height: 100%;
+  overflow-y: auto;
+  scroll-snap-type: y mandatory;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  position: relative;
+  z-index: 0;
+}
+
+.arrivalWheelList::-webkit-scrollbar {
+  display: none;
+}
+
+.arrivalWheelSpacer {
+  height: 44px;
+}
+
+.arrivalWheelItem {
+  height: 44px;
+  width: 100%;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.42);
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 20px;
+  line-height: 44px;
+  text-align: center;
+  scroll-snap-align: center;
+  cursor: pointer;
+}
+
+.arrivalWheelItem.is-active {
+  color: #fff;
+}
+
+.arrivalSelectedRow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.8);
+}
+
+.arrivalSelectedPill {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 72px;
+  min-height: 34px;
+  padding: 0 14px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #151515;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 15px;
+}
+
+.nyCheckoutPrimaryBtn {
+  width: 100%;
+  min-height: 48px;
+  border-radius: 16px !important;
+  font-family: Unbounded-Medium, sans-serif !important;
+  font-size: 14px !important;
+  letter-spacing: 0.02em;
+  background: linear-gradient(90deg, #7b5cff 0%, #5b3dff 45%, #3d6bff 100%) !important;
+  box-shadow: 0 10px 28px rgba(90, 70, 220, 0.35);
+}
+
+.orderThanksSheet .checkoutScrollArea {
+  padding-bottom: 18px;
+}
+
+.orderThanksContent {
+  gap: 16px !important;
+}
+
+.orderThanksStatus {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+  text-align: center;
+}
+
+.orderThanksCheck {
+  width: 52px;
+  height: 52px;
+  border-radius: 14px;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #5dff8a 0%, #22c55e 100%);
+  box-shadow:
+    0 0 0 6px rgba(52, 211, 120, 0.12),
+    0 0 28px rgba(52, 211, 120, 0.45);
+}
+
+.orderThanksTitle {
+  margin: 0;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 20px;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.orderThanksHero {
+  min-height: 190px;
+  display: grid;
+  place-items: center;
+  background:
+    radial-gradient(70% 80% at 50% 55%, rgba(52, 211, 120, 0.28) 0%, rgba(12, 40, 24, 0.15) 42%, rgba(6, 8, 14, 0.95) 100%),
+    linear-gradient(180deg, rgba(20, 40, 28, 0.7), rgba(8, 8, 14, 0.95));
+  border-color: rgba(110, 220, 150, 0.28);
+  box-shadow:
+    0 0 0 1px rgba(80, 200, 130, 0.12),
+    0 0 30px rgba(52, 211, 120, 0.22);
+}
+
+.orderThanksDuck {
+  width: min(92%, 340px);
+  height: auto;
+  max-height: 210px;
+  object-fit: contain;
+  filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.4));
+}
+
+.orderThanksMetaCard,
+.orderThanksItemsCard {
+  width: 100%;
+  border-radius: 18px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(0, 0, 0, 0.42);
+  overflow: hidden;
+}
+
+.orderThanksMetaRow,
+.orderThanksItemRow,
+.orderThanksTotalRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 13px 14px;
+  box-sizing: border-box;
+}
+
+.orderThanksMetaRow + .orderThanksMetaRow,
+.orderThanksItemRow + .orderThanksItemRow,
+.orderThanksItemRow + .orderThanksTotalRow {
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.orderThanksMetaLeft,
+.orderThanksTotalLeft {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-width: 0;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.9);
+  text-align: left;
+}
+
+.orderThanksMetaIcon,
+.orderThanksMetaIconSoft {
+  opacity: 0.75;
+  flex-shrink: 0;
+}
+
+.orderThanksIconBtn {
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  padding: 4px;
+  display: inline-flex;
+  cursor: pointer;
+}
+
+.orderThanksPin {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  opacity: 0.85;
+}
+
+.orderThanksItemLeft {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  min-width: 0;
+}
+
+.orderThanksThumb {
+  width: 42px;
+  height: 42px;
+  border-radius: 10px;
+  overflow: hidden;
+  background: rgba(255, 255, 255, 0.06);
+  flex-shrink: 0;
+}
+
+.orderThanksThumb img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.orderThanksItemText {
+  min-width: 0;
+}
+
+.orderThanksItemName {
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 12px;
+  color: #fff;
+  text-align: left;
+}
+
+.orderThanksItemFlavor {
+  margin-top: 4px;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.orderThanksFlavorDot {
+  width: 8px;
+  height: 8px;
+  border-radius: 999px;
+  background: #a78bfa;
+  flex-shrink: 0;
+}
+
+.orderThanksItemRight {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.orderThanksQty {
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.orderThanksItemPrice,
+.orderThanksTotalPill {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 12px;
+  color: #fff;
+}
+
+.orderThanksItemPrice img,
+.orderThanksTotalPill img {
+  width: 14px;
+  height: 14px;
+}
+
+.orderThanksTotalPill {
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.92);
+  color: #151515;
+  font-size: 14px;
+}
+
+@media (max-width: 390px) {
+  .nyCheckoutHeroTitle {
+    font-size: 13px;
+  }
+
+  .paymentHeroText {
+    font-size: 16px;
+  }
+
+  .orderThanksTitle {
+    font-size: 18px;
+  }
 }

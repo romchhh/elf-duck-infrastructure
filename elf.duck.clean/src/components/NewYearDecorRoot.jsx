@@ -5,7 +5,7 @@ import "../styles/newYearDecor.css";
 
 /**
  * App-wide New Year layer: html class and falling snow.
- * Page-specific card bits stay local; modals/pages pick up via CSS.
+ * Footer garland + bottom banner live in page flow via NewYearFooterDecor.
  */
 export default function NewYearDecorRoot() {
   const active = useMemo(() => isNewYearDecorActive(), []);

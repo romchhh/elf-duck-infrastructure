@@ -42,8 +42,14 @@ import { appPath } from "../utils/appMode";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
 import { useGiveawayPublic } from "../hooks/useGiveawayPublic.js";
 import PaymentBlikPreferCashCopy from "../components/PaymentBlikPreferCashCopy.jsx";
+import ArrivalTimeWheels from "../components/checkout/ArrivalTimeWheels.jsx";
 import ComplaintSheet from "../components/ComplaintSheet.jsx";
 import OrderClosedModal from "../components/OrderClosedModal.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
+import duckPaymentHero from "../assets/checkout/duck-payment.webp";
+import duckArrivalHero from "../assets/checkout/duck-arrival.webp";
+import duckConfirmedHero from "../assets/checkout/duck-confirmed.webp";
+import googlePinIcon from "../assets/googlePinIcon.webp";
 import {
   isOrderClosedApiError,
   orderClosedKindFromError,
@@ -82,7 +88,6 @@ import selectPaymentMethod from "../assets/selectPaymentMethod.webp";
 import promoTicketIcon from "../assets/promoTicketIcon.svg";
 import cashbackCoinsIcon from "../assets/cashbackCoinsIcon.svg";
 
-import paymentDefaultIMG from "../assets/paymentDefaultIMG.webp";
 import paymentBlikIMG from "../assets/paymentBlikIMG.webp";
 import paymentCryptoIMG from "../assets/paymentCryptoIMG.webp";
 import paymentUaCardIMG from "../assets/paymentUaCardIMG.webp";
@@ -322,8 +327,8 @@ useEffect(() => {
     const [arrivalConfirmOrder, setArrivalConfirmOrder] = useState(null);
     const [arrivalConfirmTime, setArrivalConfirmTime] = useState("");
     const [arrivalConfirmSubmitting, setArrivalConfirmSubmitting] = useState(false);
-    const [isArrivalTimePickerOpen, setIsArrivalTimePickerOpen] = useState(true);
-    const arrivalTimeListRef = useRef(null);
+    const [isOrderThanksOpen, setIsOrderThanksOpen] = useState(false);
+    const [thanksOrder, setThanksOrder] = useState(null);
 
     const minutesToTimeLabel = (totalMinutes) => {
       const safe = Math.max(0, Math.min(24 * 60 - 1, Number(totalMinutes) || 0));
@@ -392,16 +397,6 @@ useEffect(() => {
       arrivalConfirmBounds.suggested,
       arrivalConfirmTime,
     ]);
-
-    useEffect(() => {
-      if (!isArrivalConfirmOpen || !isArrivalTimePickerOpen) return;
-      const root = arrivalTimeListRef.current;
-      if (!root) return;
-      const active = root.querySelector(".arrivalTimeSlot.active");
-      if (active?.scrollIntoView) {
-        active.scrollIntoView({ block: "nearest", inline: "center" });
-      }
-    }, [isArrivalConfirmOpen, isArrivalTimePickerOpen, arrivalConfirmTime]);
 
     useEffect(() => {
         // Tick while arrival sheet is open (10-хв буфер); інакше раз на секунду для таймерів.
@@ -670,7 +665,6 @@ useEffect(() => {
             Math.max(getWarsawNowMinutes() + 10, fromMin)
         );
         setArrivalConfirmTime(suggested);
-        setIsArrivalTimePickerOpen(true);
         setIsArrivalConfirmOpen(true);
     };
 
@@ -760,14 +754,104 @@ useEffect(() => {
 
     // Якщо клієнт вийшов після оплати без часу — знову показуємо шторку.
     useEffect(() => {
-        if (ordersLoading || isPaymentOpen || isArrivalConfirmOpen) return;
+        if (ordersLoading || isPaymentOpen || isArrivalConfirmOpen || isOrderThanksOpen) return;
         const stuck = (orders || []).find((o) => orderNeedsArrivalConfirm(o));
         if (!stuck?._id) return;
         const stuckId = String(stuck._id);
         if (arrivalAutoOpenHandledRef.current === stuckId) return;
         arrivalAutoOpenHandledRef.current = stuckId;
         openArrivalConfirmForOrder(stuck);
-    }, [orders, ordersLoading, isPaymentOpen, isArrivalConfirmOpen]);
+    }, [orders, ordersLoading, isPaymentOpen, isArrivalConfirmOpen, isOrderThanksOpen]);
+
+    const openOrderThanks = (order) => {
+        if (!order) return;
+        setThanksOrder(order);
+        setIsOrderThanksOpen(true);
+    };
+
+    const closeOrderThanks = () => {
+        setIsOrderThanksOpen(false);
+        setTimeout(() => setThanksOrder(null), 220);
+    };
+
+    const thanksItems = useMemo(() => {
+        const raw = Array.isArray(thanksOrder?.items)
+            ? thanksOrder.items
+            : Array.isArray(thanksOrder?.lines)
+              ? thanksOrder.lines
+              : [];
+        return raw.flatMap((it) => {
+            const productTitle = String(
+                it?.productTitle ||
+                    it?.title ||
+                    it?.name ||
+                    it?.product?.title ||
+                    it?.snapshot?.productTitle ||
+                    it?.snapshot?.title ||
+                    it?.productKey ||
+                    "ELF DUCK"
+            ).trim();
+            const flavorLabel = String(
+                it?.flavorLabel ||
+                    it?.flavor?.label ||
+                    it?.snapshot?.flavorLabel ||
+                    it?.snapshot?.label ||
+                    ""
+            ).trim();
+            const qty = Math.max(1, Number(it?.qty || it?.quantity || 1) || 1);
+            const unitPrice = Number(
+                it?.unitPrice || it?.price || it?.snapshot?.unitPrice || 0
+            );
+            const thumb =
+                it?.orderImgUrl ||
+                it?.cardDuckUrl ||
+                it?.cardBgUrl ||
+                it?.snapshot?.orderImgUrl ||
+                it?.snapshot?.cardDuckUrl ||
+                it?.product?.orderImgUrl ||
+                "";
+            const gradient = Array.isArray(it?.flavor?.gradient)
+                ? it.flavor.gradient.slice(0, 2)
+                : Array.isArray(it?.gradient)
+                  ? it.gradient.slice(0, 2)
+                  : Array.isArray(it?.snapshot?.gradient)
+                    ? it.snapshot.gradient.slice(0, 2)
+                    : null;
+            if (Array.isArray(it?.flavors) && it.flavors.length) {
+                return it.flavors.map((fl) => ({
+                    key: `${productTitle}-${fl?.flavorKey || fl?.label || Math.random()}`,
+                    productTitle,
+                    flavorLabel: String(
+                        fl?.flavorLabel || fl?.label || fl?.snapshot?.flavorLabel || ""
+                    ).trim(),
+                    qty: Math.max(1, Number(fl?.qty || fl?.quantity || 1) || 1),
+                    unitPrice: Number(
+                        fl?.unitPrice || it?.unitPrice || it?.price || 0
+                    ),
+                    thumb:
+                        fl?.orderImgUrl ||
+                        fl?.cardDuckUrl ||
+                        it?.orderImgUrl ||
+                        it?.cardDuckUrl ||
+                        "",
+                    gradient: Array.isArray(fl?.gradient)
+                        ? fl.gradient.slice(0, 2)
+                        : gradient,
+                }));
+            }
+            return [
+                {
+                    key: `${productTitle}-${flavorLabel}-${qty}`,
+                    productTitle,
+                    flavorLabel,
+                    qty,
+                    unitPrice,
+                    thumb,
+                    gradient,
+                },
+            ];
+        });
+    }, [thanksOrder]);
 
     const closePaymentRoll = () => {
         paymentDragActiveRef.current = false;
@@ -807,7 +891,6 @@ useEffect(() => {
         }
         setIsArrivalConfirmOpen(false);
         setArrivalConfirmSubmitting(false);
-        setIsArrivalTimePickerOpen(false);
         setTimeout(() => {
             setArrivalConfirmOrder(null);
             setArrivalConfirmTime("");
@@ -892,13 +975,11 @@ useEffect(() => {
                 );
             }
             haptic.light();
-            closeArrivalConfirm();
-            showTgAlert(
-                t(
-                    "Заказ отправлен менеджеру",
-                    "Zamówienie wysłano do menedżera"
-                )
-            );
+            closeArrivalConfirm({ warn: false });
+            openOrderThanks(updatedOrder || {
+                ...arrivalConfirmOrder,
+                arrivalTime: nextTime,
+            });
         } catch (e) {
             console.error("confirm-pickup-arrival error", e);
             const msg = String(e?.message || "");
@@ -1300,11 +1381,16 @@ useEffect(() => {
         }
         : {
             accent: "137, 117, 201",
-            title: t("Выберите\nметод\nоплаты", "Wybierz\nmetodę\npłatności"),
+            title: t("УДОБНАЯ\nОПЛАТА", "WYGODNA\nPŁATNOŚĆ"),
+            subtitle: t(
+                "Выберите подходящий способ оплаты",
+                "Wybierz dogodny sposób płatności"
+            ),
             heroClass: "theme-default",
-            heroImage: paymentDefaultIMG,
+            heroImage: duckPaymentHero,
             detailsValue: "",
             badge: "",
+            composed: true,
         };
 
     const paymentThemeDeferred = useDeferredValue(paymentThemeImmediate);
@@ -1743,6 +1829,8 @@ useEffect(() => {
             if (needsArrival && updatedOrder?._id) {
                 arrivalAutoOpenHandledRef.current = String(updatedOrder._id);
                 openArrivalConfirmForOrder(updatedOrder);
+            } else if (updatedOrder) {
+                openOrderThanks(updatedOrder);
             }
         } catch (e) {
             console.error("submitPaymentForCheck error", e);
@@ -2663,7 +2751,7 @@ useEffect(() => {
                 onClick={closeArrivalConfirm}
                 aria-hidden="true"
             />
-            <div className="checkoutSheet paymentSheet">
+            <div className="checkoutSheet paymentSheet arrivalConfirmSheet">
                 <div className="checkoutSheetDragZone">
                     <div className="sheetHandle" />
                 </div>
@@ -2676,86 +2764,79 @@ useEffect(() => {
                         <span className="checkoutSectionLine" />
                     </div>
                     <div className="checkoutContent checkoutContentStack">
-                        <p className="arrivalConfirmCopy">
-                            {t(
-                                "Выберите, когда будете на точке. До этого времени должно оставаться минимум 10 минут — заказ сразу уйдёт менеджеру.",
-                                "Wybierz, kiedy będziesz na punkcie. Do tej godziny musi zostać min. 10 minut — zamówienie od razu trafi do menedżera."
-                            )}
-                        </p>
-                        <div className="arrivalConfirmPicker">
-                            <div className="arrivalConfirmPickerHead">
-                                <span className="arrivalConfirmPickerLabel">
-                                    {t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}
-                                </span>
-                                <button
-                                    type="button"
-                                    className={`arrivalConfirmPickerValue ${isArrivalTimePickerOpen ? "open" : ""}`}
-                                    onClick={() => {
-                                        haptic.light();
-                                        setIsArrivalTimePickerOpen((prev) => !prev);
-                                    }}
-                                    aria-expanded={isArrivalTimePickerOpen}
-                                >
-                                    <span>
-                                        {arrivalConfirmTime || t("выбрать", "wybierz")}
-                                    </span>
-                                    <span className="arrivalConfirmPickerCaret" aria-hidden="true" />
-                                </button>
-                            </div>
-
-                            {isArrivalTimePickerOpen && (
-                                <div
-                                    ref={arrivalTimeListRef}
-                                    className="arrivalTimeSlotList"
-                                    role="listbox"
-                                    aria-label={t(
-                                        "Доступное время прибытия",
-                                        "Dostępne godziny przybycia"
-                                    )}
-                                >
-                                    {arrivalConfirmTimeOptions.length > 0 ? (
-                                        arrivalConfirmTimeOptions.map((slot) => {
-                                            const active = arrivalConfirmTime === slot;
-                                            return (
-                                                <button
-                                                    key={slot}
-                                                    type="button"
-                                                    role="option"
-                                                    aria-selected={active}
-                                                    className={`arrivalTimeSlot ${active ? "active" : ""}`}
-                                                    onClick={() => {
-                                                        haptic.light();
-                                                        setArrivalConfirmTime(slot);
-                                                        setIsArrivalTimePickerOpen(false);
-                                                    }}
-                                                >
-                                                    {slot}
-                                                </button>
-                                            );
-                                        })
-                                    ) : (
-                                        <p className="arrivalTimeSlotEmpty">
-                                            {t(
-                                                "Сейчас нет доступного времени до закрытия точки",
-                                                "Teraz nie ma dostępnych godzin do zamknięcia punktu"
-                                            )}
-                                        </p>
+                        <div className="nyCheckoutHero arrivalHeroCard">
+                            <div className="nyCheckoutHeroCopy">
+                                <div className="nyCheckoutHeroTitle">
+                                    {t(
+                                        "УКАЖИТЕ УДОБНОЕ ВРЕМЯ ПРИБЫТИЯ",
+                                        "PODAJ WYGODNĄ GODZINĘ PRZYBYCIA"
                                     )}
                                 </div>
-                            )}
-
-                            {arrivalConfirmBounds.min && arrivalConfirmBounds.max ? (
-                                <p className="arrivalConfirmRangeHint">
+                                <div className="nyCheckoutHeroSub">
                                     {t(
-                                        `Можно выбрать с ${arrivalConfirmBounds.min} до ${arrivalConfirmBounds.max}`,
-                                        `Można wybrać od ${arrivalConfirmBounds.min} do ${arrivalConfirmBounds.max}`
+                                        "Выберите время, когда будете на точке, чтобы менеджер подготовил ваш заказ.",
+                                        "Wybierz godzinę, kiedy będziesz na punkcie, żeby menedżer przygotował zamówienie."
                                     )}
-                                </p>
-                            ) : null}
+                                </div>
+                            </div>
+                            <img
+                                src={duckArrivalHero}
+                                className="nyCheckoutHeroDuck"
+                                alt=""
+                            />
                         </div>
+
+                        <div className="arrivalMinHint" role="note">
+                            <span className="arrivalMinHintIcon" aria-hidden>
+                                <svg width="18" height="18" viewBox="0 0 24 24" fill="none">
+                                    <circle cx="12" cy="12" r="9" stroke="#7eb6ff" strokeWidth="1.8" />
+                                    <path d="M12 7.5V12l3 2" stroke="#7eb6ff" strokeWidth="1.8" strokeLinecap="round" />
+                                </svg>
+                            </span>
+                            <p>
+                                {t(
+                                    "Можно выбрать любое время, но не ранее чем",
+                                    "Można wybrać dowolną godzinę, ale nie wcześniej niż"
+                                )}{" "}
+                                <strong>
+                                    {t("через 10 минут", "za 10 minut")}
+                                </strong>{" "}
+                                {t(
+                                    "от текущего момента.",
+                                    "od bieżącej chwili."
+                                )}
+                            </p>
+                        </div>
+
+                        {arrivalConfirmTimeOptions.length > 0 ? (
+                            <ArrivalTimeWheels
+                                value={arrivalConfirmTime}
+                                options={arrivalConfirmTimeOptions}
+                                onChange={setArrivalConfirmTime}
+                                hourLabel={t("Часы", "Godziny")}
+                                minuteLabel={t("Минуты", "Minuty")}
+                            />
+                        ) : (
+                            <p className="arrivalTimeSlotEmpty">
+                                {t(
+                                    "Сейчас нет доступного времени до закрытия точки",
+                                    "Teraz nie ma dostępnych godzin do zamknięcia punktu"
+                                )}
+                            </p>
+                        )}
+
+                        <div className="arrivalSelectedRow">
+                            <span>
+                                {t("Вы приедете в:", "Przyjedziesz o:")}
+                            </span>
+                            <span className="arrivalSelectedPill">
+                                {arrivalConfirmTime || "--:--"}
+                            </span>
+                        </div>
+
                         <button
                             type="button"
-                            className="paymentInputBtn primary arrivalConfirmSubmit"
+                            className="paymentInputBtn primary arrivalConfirmSubmit nyCheckoutPrimaryBtn"
                             disabled={
                                 arrivalConfirmSubmitting ||
                                 !arrivalConfirmTime ||
@@ -2768,8 +2849,274 @@ useEffect(() => {
                         >
                             {arrivalConfirmSubmitting
                                 ? t("Отправка…", "Wysyłanie…")
-                                : t("Подтвердить заказ", "Potwierdź zamówienie")}
+                                : t("ПОДТВЕРДИТЬ ВРЕМЯ", "POTWIERDŹ GODZINĘ")}
+                            <span aria-hidden> →</span>
                         </button>
+
+                        <div className="checkoutFooter">
+                            <div
+                                className="footerLeft"
+                                onClick={() => {
+                                    haptic.light();
+                                    const channelUrl = "https://t.me/elfduck_channel";
+                                    const tg = window.Telegram?.WebApp;
+                                    try {
+                                        if (tg?.openLink) {
+                                            tg.openLink(channelUrl);
+                                            return;
+                                        }
+                                        if (tg?.openTelegramLink) {
+                                            tg.openTelegramLink(channelUrl);
+                                            return;
+                                        }
+                                    } catch (e) {
+                                        console.error("Failed to open Telegram channel:", e);
+                                    }
+                                    window.open(channelUrl, "_blank", "noopener,noreferrer");
+                                }}
+                            >
+                                <span>{t("ELF DUCK", "ELF DUCK")}</span>
+                                <img src={telegramIcon} alt="" />
+                            </div>
+                            <div
+                                className="footerRight"
+                                onClick={() => {
+                                    haptic.light();
+                                    navigate("/managers");
+                                }}
+                            >
+                                <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
+                                <img src={supportIcon} alt="" />
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </>
+        )}
+
+        {isOrderThanksOpen && thanksOrder && (
+        <>
+            <div
+                className="checkoutBackdrop"
+                onClick={() => {
+                    haptic.light();
+                    closeOrderThanks();
+                }}
+                aria-hidden="true"
+            />
+            <div className="checkoutSheet paymentSheet orderThanksSheet">
+                <div className="checkoutSheetDragZone">
+                    <div className="sheetHandle" />
+                </div>
+                <div className="checkoutScrollArea">
+                    <div className="checkoutContent checkoutContentStack orderThanksContent">
+                        <div className="orderThanksStatus">
+                            <div className="orderThanksCheck" aria-hidden>
+                                <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
+                                    <path
+                                        d="M5 12.5l4.2 4.2L19 7.5"
+                                        stroke="#fff"
+                                        strokeWidth="2.6"
+                                        strokeLinecap="round"
+                                        strokeLinejoin="round"
+                                    />
+                                </svg>
+                            </div>
+                            <h2 className="orderThanksTitle">
+                                {t(
+                                    "Спасибо! Заказ подтверждён",
+                                    "Dziękujemy! Zamówienie potwierdzone"
+                                )}
+                            </h2>
+                        </div>
+
+                        <div className="nyCheckoutHero orderThanksHero">
+                            <img
+                                src={duckConfirmedHero}
+                                className="orderThanksDuck"
+                                alt=""
+                            />
+                        </div>
+
+                        <div className="orderThanksMetaCard">
+                            <div className="orderThanksMetaRow">
+                                <span className="orderThanksMetaLeft">
+                                    <span className="orderThanksMetaIcon" aria-hidden>▦</span>
+                                    <span>
+                                        {t("Номер заказа", "Numer zamówienia")}{" "}
+                                        #{thanksOrder?.orderNo || "—"}
+                                    </span>
+                                </span>
+                                <button
+                                    type="button"
+                                    className="orderThanksIconBtn"
+                                    aria-label={t("Скопировать", "Kopiuj")}
+                                    onClick={() => {
+                                        const no = String(thanksOrder?.orderNo || "").trim();
+                                        if (!no) return;
+                                        navigator.clipboard?.writeText?.(no);
+                                        haptic.light();
+                                    }}
+                                >
+                                    <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                        <rect x="8" y="8" width="11" height="11" rx="2" stroke="currentColor" strokeWidth="1.7" />
+                                        <path d="M6 16V6a2 2 0 0 1 2-2h10" stroke="currentColor" strokeWidth="1.7" strokeLinecap="round" />
+                                    </svg>
+                                </button>
+                            </div>
+                            {(() => {
+                                const point = getOrderPickupPoint(thanksOrder);
+                                const pointTitle = String(
+                                    point?.title ||
+                                        thanksOrder?.pickupPointTitle ||
+                                        thanksOrder?.pickupPoint?.title ||
+                                        ""
+                                ).trim();
+                                if (!pointTitle) return null;
+                                return (
+                                    <div className="orderThanksMetaRow">
+                                        <span className="orderThanksMetaLeft">
+                                            <span className="orderThanksMetaIcon" aria-hidden>⌂</span>
+                                            <span>
+                                                {t("Точка самовывоза", "Punkt odbioru")}{" "}
+                                                {pointTitle}
+                                            </span>
+                                        </span>
+                                        <img
+                                            src={googlePinIcon}
+                                            className="orderThanksPin"
+                                            alt=""
+                                        />
+                                    </div>
+                                );
+                            })()}
+                            {thanksOrder?.arrivalTime ? (
+                                <div className="orderThanksMetaRow">
+                                    <span className="orderThanksMetaLeft">
+                                        <span className="orderThanksMetaIcon" aria-hidden>◷</span>
+                                        <span>
+                                            {t("Время прибытия", "Godzina przybycia")}{" "}
+                                            {thanksOrder.arrivalTime}
+                                        </span>
+                                    </span>
+                                    <span className="orderThanksMetaIconSoft" aria-hidden>▦</span>
+                                </div>
+                            ) : null}
+                        </div>
+
+                        <div className="orderThanksItemsCard">
+                            {thanksItems.map((it) => (
+                                <div className="orderThanksItemRow" key={it.key}>
+                                    <div className="orderThanksItemLeft">
+                                        <div className="orderThanksThumb">
+                                            {it.thumb ? (
+                                                <img src={it.thumb} alt="" />
+                                            ) : null}
+                                        </div>
+                                        <div className="orderThanksItemText">
+                                            <div className="orderThanksItemName">
+                                                {it.productTitle}
+                                            </div>
+                                            {it.flavorLabel ? (
+                                                <div className="orderThanksItemFlavor">
+                                                    <span
+                                                        className="orderThanksFlavorDot"
+                                                        style={
+                                                            it.gradient?.length
+                                                                ? {
+                                                                      background: `linear-gradient(90deg, ${it.gradient[0]}, ${it.gradient[1] || it.gradient[0]})`,
+                                                                  }
+                                                                : undefined
+                                                        }
+                                                    />
+                                                    {it.flavorLabel}
+                                                </div>
+                                            ) : null}
+                                        </div>
+                                    </div>
+                                    <div className="orderThanksItemRight">
+                                        <span className="orderThanksQty">×{it.qty}</span>
+                                        <span className="orderThanksItemPrice">
+                                            {formatMoney(Number(it.unitPrice || 0) * it.qty)}
+                                            <img src={zlotyIcon} alt="" />
+                                        </span>
+                                    </div>
+                                </div>
+                            ))}
+                            <div className="orderThanksTotalRow">
+                                <span className="orderThanksTotalLeft">
+                                    <span className="orderThanksMetaIcon" aria-hidden>✦</span>
+                                    {t("Итого к оплате:", "Razem do zapłaty:")}
+                                </span>
+                                <span className="orderThanksTotalPill">
+                                    {formatMoney(
+                                        Math.max(
+                                            0,
+                                            Number(thanksOrder?.totalZl || 0) -
+                                                Number(
+                                                    thanksOrder?.payment
+                                                        ?.promoDiscountZl || 0
+                                                ) -
+                                                Number(
+                                                    thanksOrder?.payment
+                                                        ?.cashbackAppliedZl || 0
+                                                )
+                                        ) || Number(thanksOrder?.totalZl || 0)
+                                    )}
+                                    <img src={zlotyIcon} alt="" />
+                                </span>
+                            </div>
+                        </div>
+
+                        <button
+                            type="button"
+                            className="paymentInputBtn primary nyCheckoutPrimaryBtn"
+                            onClick={() => {
+                                haptic.light();
+                                closeOrderThanks();
+                            }}
+                        >
+                            {t("Вернуться", "Wróć")}
+                            <span aria-hidden> →</span>
+                        </button>
+
+                        <div className="checkoutFooter">
+                            <div
+                                className="footerLeft"
+                                onClick={() => {
+                                    haptic.light();
+                                    const channelUrl = "https://t.me/elfduck_channel";
+                                    const tg = window.Telegram?.WebApp;
+                                    try {
+                                        if (tg?.openLink) {
+                                            tg.openLink(channelUrl);
+                                            return;
+                                        }
+                                        if (tg?.openTelegramLink) {
+                                            tg.openTelegramLink(channelUrl);
+                                            return;
+                                        }
+                                    } catch (e) {
+                                        console.error("Failed to open Telegram channel:", e);
+                                    }
+                                    window.open(channelUrl, "_blank", "noopener,noreferrer");
+                                }}
+                            >
+                                <span>{t("ELF DUCK", "ELF DUCK")}</span>
+                                <img src={telegramIcon} alt="" />
+                            </div>
+                            <div
+                                className="footerRight"
+                                onClick={() => {
+                                    haptic.light();
+                                    navigate("/managers");
+                                }}
+                            >
+                                <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
+                                <img src={supportIcon} alt="" />
+                            </div>
+                        </div>
                     </div>
                 </div>
             </div>
@@ -3032,20 +3379,56 @@ useEffect(() => {
 
                 <div className="checkoutSectionTitle-pay paymentSectionTitle">
                     <span className="checkoutSectionLine" />
-                    <span className="checkoutSectionText">{t("Оплата заказа", "Płatność za zamówienie")}</span>
+                    <span className="checkoutSectionText">{t("Способ оплаты", "Sposób płatności")}</span>
                     <span className="checkoutSectionLine" />
                 </div>
 
                 <div className="checkoutContent">
                 <div className="checkoutCard paymentCheckoutCard">
-                    <div className="checkoutHero paymentCheckoutHero">
-
-                        <img
-                            src={paymentTheme.heroImage || activePaymentOrder?.bgUrl || orderBG}
-                            className="checkoutHeroImg"
-                            alt=""
-                        />
-
+                    <div
+                        className={`checkoutHero paymentCheckoutHero ${
+                            paymentTheme.composed ? "paymentCheckoutHero--composed" : ""
+                        } ${paymentTheme.heroClass || ""}`}
+                    >
+                        {paymentTheme.composed ? (
+                            <>
+                                <div className="paymentHeroGlow" aria-hidden />
+                                <div className="paymentHeroOverlay">
+                                    <div className="paymentHeroCopy">
+                                        <div className="paymentHeroText">
+                                            {String(paymentTheme.title || "")
+                                                .split("\n")
+                                                .map((line) => (
+                                                    <span key={line}>
+                                                        {line}
+                                                        <br />
+                                                    </span>
+                                                ))}
+                                        </div>
+                                        {paymentTheme.subtitle ? (
+                                            <div className="paymentHeroSub">
+                                                {paymentTheme.subtitle}
+                                            </div>
+                                        ) : null}
+                                    </div>
+                                    <img
+                                        src={paymentTheme.heroImage || duckPaymentHero}
+                                        className={`paymentHeroDuck ${paymentTheme.heroClass || ""}`}
+                                        alt=""
+                                    />
+                                </div>
+                            </>
+                        ) : (
+                            <img
+                                src={
+                                    paymentTheme.heroImage ||
+                                    activePaymentOrder?.bgUrl ||
+                                    orderBG
+                                }
+                                className="checkoutHeroImg"
+                                alt=""
+                            />
+                        )}
                     </div>
 
                     <div className="checkoutCardBody">
@@ -3604,7 +3987,6 @@ useEffect(() => {
                     </div>
                 </div>
                 </div>
-            </div>
 
             <div className="checkoutFooter">
             <div
@@ -3645,6 +4027,7 @@ useEffect(() => {
             >
               <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
               <img src={supportIcon} alt="" />
+            </div>
             </div>
             </div>
             
@@ -4523,7 +4906,7 @@ useEffect(() => {
                     })}
                     </div>
 
-                    <div className="checkoutFooter">
+                    <div className={`footerBar reveal delay-6 ${mounted ? "visible" : ""}`}>
                     <div
                         className="footerLeft"
                         onClick={() => {
@@ -4564,6 +4947,7 @@ useEffect(() => {
                         <img src={supportIcon} alt="" />
                     </div>
             </div>
+            <NewYearFooterDecor />
         </div>
     </div>
     </div>

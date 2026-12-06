@@ -41,6 +41,7 @@ import refferalDucksIMG from "../assets/refferalDucksIMG.webp"
 import supportDuckIMG from "../assets/supportDuckIMG.webp"
 import savedDuckIMG from "../assets/savedDuckIMG.webp";
 import ComplaintSheet from "../components/ComplaintSheet.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
 
 import srodmiescieManagerDuck from "../assets/srodmiescieManagerDuck.webp";
 import mokotowManagerDuck from "../assets/mokotowManagerDuck.webp";
@@ -998,9 +999,9 @@ const ManagersPage = () => {
             ))}
           </div>
 
-          <div className="managersFooter">
+          <div className="footerBar">
             <div
-              className="managersFooterLeft"
+              className="footerLeft"
               onClick={() => {
                 haptic.light();
 
@@ -1024,25 +1025,22 @@ const ManagersPage = () => {
                 window.open(channelUrl, "_blank", "noopener,noreferrer");
               }}
             >
-              <span className="managersFooterBrand">{t("ELF DUCK", "ELF DUCK")}</span>
-              <img src={telegramIcon} alt="" className="managersFooterIcon" />
+              <span>{t("ELF DUCK", "ELF DUCK")}</span>
+              <img src={telegramIcon} alt="" />
             </div>
 
             <div
-              className="managersFooterRight"
+              className="footerRight"
               onClick={() => {
                 haptic.light();
                 navigate("/managers");
               }}
             >
-              <span className="managersFooterSupport">{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
-              <img
-                src={supportIcon}
-                alt=""
-                className="managersFooterIcon managersFooterIconMuted"
-              />
+              <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
+              <img src={supportIcon} alt="" />
             </div>
-          </div>  
+          </div>
+          <NewYearFooterDecor />
 
         </div>
       </div>

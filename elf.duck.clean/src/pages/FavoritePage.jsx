@@ -42,7 +42,11 @@ import {
 } from "../utils/homeBanners";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import menuIcon from "../assets/menuIcon.webp";
-import BrandLogo from "../components/BrandLogo.jsx"; 
+import BrandLogo from "../components/BrandLogo.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
+import NewYearGarland from "../components/NewYearGarland.jsx";
+import { isNewYearDecorActive } from "../utils/newYearDecor";
+import { getChristmasCardFrame } from "../utils/christmasCardFrames.js"; 
 import buyIcon from "../assets/buyIcon.webp";
 import likedIcon from "../assets/likedIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
@@ -365,8 +369,10 @@ const FavoritePage = () => {
         showTgAlert(text);
       };
 
+    const newYearDecorActive = useMemo(() => isNewYearDecorActive(), []);
+
     return (
-        <div className={`App reveal delay-5 ${mounted ? "visible" : ""}`}>
+        <div className={`App reveal delay-5 ${mounted ? "visible" : ""}${newYearDecorActive ? " App--ny" : ""}`}>
         {menuVisible && (
         <>
           <div
@@ -704,6 +710,8 @@ const FavoritePage = () => {
 
         </div>
 
+        <NewYearGarland className="nyGarland--banners" />
+
         <div className="scrollContent">
 
             {/* <div className={`sectionTitle reveal delay-2 ${mounted ? "visible" : ""}`}>
@@ -791,8 +799,11 @@ const FavoritePage = () => {
                 </div>
                 </button>
 
-                {favoriteProducts.map((product) => {
+                {favoriteProducts.map((product, cardIndex) => {
                   const promoOnlyCard = isPromoOnlyCatalogCard(product);
+                  const christmasFrame = newYearDecorActive
+                    ? getChristmasCardFrame(cardIndex)
+                    : null;
                   return (
                 <div
                     key={product._id}
@@ -802,7 +813,9 @@ const FavoritePage = () => {
                       isCartridgesCategory(product)
                         ? " productCard--cartridgeDuck"
                         : ""
-                    }${promoOnlyCard ? " productCard--promoPhoto" : ""}`}
+                    }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
+                      newYearDecorActive ? " productCard--ny" : ""
+                    }`}
                     data-product-key={String(product?.productKey || "").trim()}
                     onClick={() => {
                       haptic.heavy();
@@ -820,6 +833,25 @@ const FavoritePage = () => {
                     {!promoOnlyCard ? <div className="cardBg" /> : null}
 
                     <CatalogCardMedia item={product} />
+
+                    {christmasFrame ? (
+                      <>
+                        <img
+                          className="nyCardHeader"
+                          src={christmasFrame.headerSrc}
+                          alt=""
+                          aria-hidden="true"
+                          draggable="false"
+                        />
+                        <img
+                          className="nyCardFooter"
+                          src={christmasFrame.footerSrc}
+                          alt=""
+                          aria-hidden="true"
+                          draggable="false"
+                        />
+                      </>
+                    ) : null}
 
                     <div className="productTop">
                     <div className="productTitle">
@@ -942,6 +974,7 @@ const FavoritePage = () => {
                 <img src={supportIcon} alt="" />
               </div>
             </div>
+            <NewYearFooterDecor />
         
         </div>
         </div>

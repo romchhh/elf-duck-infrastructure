@@ -2147,7 +2147,7 @@ body {
 
 .footerBar {
   height: auto;
-  padding: 10px 22px 0px 22px;
+  padding: 0 22px;
 
   display: flex;
   align-items: center;
@@ -2158,8 +2158,10 @@ body {
 
   box-sizing: border-box;
 
-  margin-top: auto;   /* push footer to bottom when content is short */
-  margin-bottom: 24px;
+  /* In document flow under checkout CTA — not pinned to viewport */
+  margin-top: 12px;
+  margin-bottom: 0;
+  flex-shrink: 0;
 }
 
 .checkoutFooter {

@@ -19,7 +19,8 @@ import {
 import { apiFetch } from "../api";
 
 import menuIcon from "../assets/menuIcon.webp";
-import BrandLogo from "../components/BrandLogo.jsx"; 
+import BrandLogo from "../components/BrandLogo.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx"; 
 import coinIcon from "../assets/coinIcon.webp";
 import swapIcon from "../assets/swapIcon.webp";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
@@ -1354,6 +1355,7 @@ const claimReferralReward = async (targetGroup = null) => {
                         </div>
                             
                     </div>
+                    <NewYearFooterDecor />
 
                 </div>
 

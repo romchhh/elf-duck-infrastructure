@@ -11,6 +11,7 @@ import "../styles/MainPage.css";
 import menuIcon from "../assets/menuIcon.webp";
 import promoIcon from "../assets/promoIcon.webp";
 import BrandLogo from "../components/BrandLogo.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
 import coinIcon from "../assets/coinIcon.webp";
 import telegramIcon from "../assets/telegramIcon.webp";
 import supportIcon from "../assets/supportIcon.webp";
@@ -900,6 +901,7 @@ export default function PromoPage() {
                 />
             </div>
             </footer>
+            <NewYearFooterDecor />
           </main>
         </div>
       </div>

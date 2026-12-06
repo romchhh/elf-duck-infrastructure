@@ -180,14 +180,23 @@ html.layout-desktop .desktopMainStage .cartContentWrapper {
 }
 
 html.layout-desktop .desktopMainStage .footerBar {
-  position: sticky;
-  bottom: 0;
-  z-index: 120;
+  /* Keep footer in document flow (not sticky) so NY border scrolls with content */
+  position: relative;
+  bottom: auto;
+  z-index: 1;
   max-width: 1040px;
   margin-left: auto;
   margin-right: auto;
   width: 100%;
   box-sizing: border-box;
+}
+
+html.layout-desktop .desktopMainStage .nyFooterDecor {
+  position: relative;
+  max-width: 1040px;
+  margin-left: auto;
+  margin-right: auto;
+  width: 100%;
 }
 
 /* ——— Orders ——— */

@@ -42,6 +42,7 @@ import { appPath } from "../utils/appMode";
 
 import menuIcon from "../assets/menuIcon.webp";
 import BrandLogo from "../components/BrandLogo.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
 import coinIcon from "../assets/coinIcon.webp";
 import swapIcon from "../assets/swapIcon.webp";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
@@ -6803,7 +6804,6 @@ if (pointBlob.includes("srodmiescie")) {
 
                         </div>
                         )}
-                        </div>
                         <div className={`footerBar reveal delay-6 ${mounted ? "visible" : ""}`}>
 
                           <div
@@ -6846,6 +6846,8 @@ if (pointBlob.includes("srodmiescie")) {
                             <img src={supportIcon} alt="" />
                           </div>
 
+                        </div>
+                        <NewYearFooterDecor />
                         </div>
                         
                       </div>

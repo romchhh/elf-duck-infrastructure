@@ -126,46 +126,10 @@ import {
 import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
 import CatalogCardMedia from "../components/CatalogCardMedia.jsx";
 import BrandLogo from "../components/BrandLogo.jsx";
+import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
+import NewYearGarland from "../components/NewYearGarland.jsx";
 import { isNewYearDecorActive } from "../utils/newYearDecor";
-import nySnowflake1 from "../assets/newyear/ny-snowflake-1.webp";
-import nySnowflake2 from "../assets/newyear/ny-snowflake-2.webp";
-import nySnowflake3 from "../assets/newyear/ny-snowflake-3.webp";
-import nySnowflake4 from "../assets/newyear/ny-snowflake-4.webp";
-import nySock from "../assets/newyear/ny-sock.webp";
-import stickerSantaHat from "../assets/newyear/sticker-santa-hat.webp";
-import stickerStocking from "../assets/newyear/sticker-stocking.webp";
-import stickerSnowflake from "../assets/newyear/sticker-snowflake.webp";
-import stickerGift from "../assets/newyear/sticker-gift.webp";
-import stickerCandyCane from "../assets/newyear/sticker-candy-cane.webp";
-import stickerTree from "../assets/newyear/sticker-tree.webp";
-import stickerBauble from "../assets/newyear/sticker-bauble.webp";
-import stickerBow from "../assets/newyear/sticker-bow.webp";
-import stickerSnowman from "../assets/newyear/sticker-snowman.webp";
-import stickerAntlers from "../assets/newyear/sticker-antlers.webp";
-import stickerSnowball from "../assets/newyear/sticker-snowball.webp";
-import stickerWreath from "../assets/newyear/sticker-wreath.webp";
-import stickerGingerbread from "../assets/newyear/sticker-gingerbread.webp";
-
-const NY_CARD_STICKERS = [
-  stickerSantaHat,
-  stickerStocking,
-  stickerSnowflake,
-  stickerGift,
-  stickerCandyCane,
-  stickerTree,
-  stickerBauble,
-  stickerBow,
-  stickerSnowman,
-  stickerAntlers,
-  stickerSnowball,
-  stickerWreath,
-  stickerGingerbread,
-  nySock,
-  nySnowflake1,
-  nySnowflake2,
-  nySnowflake3,
-  nySnowflake4,
-];
+import { getChristmasCardFrame } from "../utils/christmasCardFrames.js";
 
 const MainPageProductCard = React.memo(function MainPageProductCard({
   product,
@@ -183,12 +147,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const compactDuck = isCompactCatalogDuck(product);
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
-  const nyDecorVariant = newYearDecor ? cardIndex % NY_CARD_STICKERS.length : -1;
-  const nyStickerSrc =
-    nyDecorVariant >= 0 ? NY_CARD_STICKERS[nyDecorVariant] : null;
-  const nyStickerPos = newYearDecor ? cardIndex % 6 : -1;
-  const nyStickerCorner =
-    nyStickerSrc === stickerTree || nyStickerSrc === stickerBauble;
+  const christmasFrame = newYearDecor ? getChristmasCardFrame(cardIndex) : null;
 
   return (
     <div
@@ -196,7 +155,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
       }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
         newYearDecor ? " productCard--ny" : ""
-      }${nyStickerCorner ? " productCard--nyCorner" : ""}`}
+      }`}
       data-product-key={String(product?.productKey || "").trim()}
       onClick={() => {
         onOpenProduct(product);
@@ -206,15 +165,23 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
 
       <CatalogCardMedia item={product} eager={eager} />
 
-      {nyStickerSrc ? (
-        <img
-          className={`nyCardSticker nyCardSticker--${nyStickerPos}${
-            nyStickerCorner ? " nyCardSticker--topRight" : ""
-          }`}
-          src={nyStickerSrc}
-          alt=""
-          aria-hidden="true"
-        />
+      {christmasFrame ? (
+        <>
+          <img
+            className="nyCardHeader"
+            src={christmasFrame.headerSrc}
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+          <img
+            className="nyCardFooter"
+            src={christmasFrame.footerSrc}
+            alt=""
+            aria-hidden="true"
+            draggable="false"
+          />
+        </>
       ) : null}
 
       <div className="productTop">
@@ -3928,6 +3895,8 @@ navigate("/cart");
             
           </div>
 
+          <NewYearGarland className="nyGarland--banners" />
+
           <div className="scrollContent">
 
           {/* <div className={`sectionTitle reveal delay-2 ${mounted ? "visible" : ""}`}>
@@ -4373,10 +4342,14 @@ navigate("/cart");
                 key={catalogView}
                 className={`categoriesGrid ${!initialEnterPlayed ? "initial-enter" : ""}`}
               >
-                {categories.map((c, idx) => (
+                {categories.map((c, idx) => {
+                  const christmasFrame = newYearDecorActive
+                    ? getChristmasCardFrame(idx)
+                    : null;
+                  return (
                   <div
                     key={c._id}
-                    className="categoryCard"
+                    className={`categoryCard${newYearDecorActive ? " categoryCard--ny" : ""}`}
                     onClick={() => {
                       haptic.heavy();
                       setCatalogSearchQuery("");
@@ -4391,6 +4364,25 @@ navigate("/cart");
                     <div className="cardBg" />
 
                     <CatalogCardMedia item={c} eager={idx < 4} />
+
+                    {christmasFrame ? (
+                      <>
+                        <img
+                          className="nyCardHeader"
+                          src={christmasFrame.headerSrc}
+                          alt=""
+                          aria-hidden="true"
+                          draggable="false"
+                        />
+                        <img
+                          className="nyCardFooter"
+                          src={christmasFrame.footerSrc}
+                          alt=""
+                          aria-hidden="true"
+                          draggable="false"
+                        />
+                      </>
+                    ) : null}
 
                     <div className="cardContent">
                       {c.badgeText ? (
@@ -4407,7 +4399,8 @@ navigate("/cart");
                       <div className={c.titleClass || "cardTitle"}>{getCategoryTitle(c)}</div>
                     </div>
                   </div>
-                ))}
+                  );
+                })}
               </div>
             )}
 
@@ -4497,6 +4490,7 @@ navigate("/cart");
                 <img src={supportIcon} alt="" />
               </div>
             </div>
+            <NewYearFooterDecor />
           
           </div>
 
