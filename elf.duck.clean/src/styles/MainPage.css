@@ -977,7 +977,7 @@ body {
 .productCard--ny,
 .App--ny .categoryCard,
 .categoryCard--ny {
-  overflow: hidden; /* clip header/footer PNGs to card radius */
+  overflow: hidden; /* clip PNGs to rounded card frame */
   border-color: rgba(210, 225, 255, 0.72);
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
@@ -988,34 +988,32 @@ body {
 .nyCardFooter {
   position: absolute;
   left: 0;
-  right: 0;
   width: 100%;
-  max-width: 100%;
   height: auto;
-  max-height: 34%;
+  margin: 0;
+  padding: 0;
+  border: 0;
+  display: block;
   pointer-events: none;
   user-select: none;
-  object-fit: cover;
-  /* Stay inside the card — corners cropped by overflow:hidden + border-radius */
+  -webkit-user-drag: none;
+  object-fit: fill;
+  /* Full-bleed strip; rounded corners come from card overflow:hidden */
 }
 
 .nyCardHeader {
-  top: 0;
+  top: -8px;
   z-index: 4;
-  object-position: center top;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.2));
 }
 
 .nyCardFooter {
   bottom: 0;
   z-index: 3;
-  object-position: center bottom;
-  filter: drop-shadow(0 -2px 6px rgba(0, 0, 0, 0.25));
 }
 
 .App--ny .productCard .productTop,
 .productCard--ny .productTop {
-  top: 18px;
+  top: 12px;
   z-index: 5;
 }
 
