@@ -1738,6 +1738,16 @@ body {
   flex-direction: column;
   align-items: center;
   gap: 22px;
+  position: relative;
+  z-index: 1;
+  overflow: visible;
+}
+
+.cartAfter:has(.pickupCheckoutSelectWrap.open),
+.cartAfter:has(.inpostCountryBlock.open),
+.cartAfter:has(.pickupCheckoutArrivalWindow.open) {
+  z-index: 30;
+  overflow: visible;
 }
 
 .cartContinueLink {
@@ -2294,16 +2304,19 @@ body {
   overflow: hidden;
   border-radius: 25px;
   padding: 22px 25px;
-  isolation: isolate;
+  /* no isolation — open dropdowns must paint above siblings */
 
   background: rgba(217,217,217,0.2);
   border: 1px solid rgba(206,206,206,1);
 }
 
-/* Dropdown часу absolute — не роздуваємо картку (інакше ::before/банер тягнеться по висоті) */
-.pickupCheckoutCard:has(.pickupCheckoutArrivalWindow.open) {
+/* Open lists overlay the card — do not stretch it */
+.pickupCheckoutCard:has(.pickupCheckoutArrivalWindow.open),
+.pickupCheckoutCard:has(.inpostCountryBlock.open),
+.pickupCheckoutCard:has(.pickupCheckoutSelectWrap.open),
+.pickupCheckoutCard.is-dropdown-open {
   overflow: visible;
-  z-index: 6;
+  z-index: 40;
 }
 
 .pickupCheckoutReadonly{
@@ -2457,6 +2470,16 @@ body {
   max-width: 100%;
 }
 
+/* Open trigger must beat sibling z-index:5 rules above */
+.pickupCheckoutCard .pickupCheckoutSelectWrap.open,
+.pickupCheckoutCard.managerCheckoutInPost .inpostCountryBlock.open,
+.pickupCheckoutCard.managerCheckoutCourier .inpostCountryBlock.open,
+.pickupCheckoutCard .pickupCheckoutArrivalWindow.open,
+.pickupCheckoutCard.managerCheckoutInPost .pickupCheckoutArrivalWindow.open,
+.pickupCheckoutCard.managerCheckoutCourier .pickupCheckoutArrivalWindow.open {
+  z-index: 50;
+}
+
 .pickupCheckoutArrivalHint {
   margin: 10px 96px 0 3px;
   font-family: Unbounded-Light, sans-serif;
@@ -2467,18 +2490,24 @@ body {
   white-space: normal;
 }
 
-/* утка поверх фона, прижата к правому краю — нижче кнопок */
+/* утка поверх фона, прижата к правому краю — під списками */
 .pickupCheckoutDuck{
   position: absolute;
   right: 0;
   bottom: 0;
   height: 160px;
   width: auto;
-  z-index: 1;
+  z-index: 0;
   pointer-events: none;
   object-fit: contain;
   object-position: bottom right;
   max-height: 160px;
+}
+
+.pickupCheckoutCard:has(.pickupCheckoutSelectWrap.open) .pickupCheckoutDuck,
+.pickupCheckoutCard:has(.inpostCountryBlock.open) .pickupCheckoutDuck,
+.pickupCheckoutCard:has(.pickupCheckoutArrivalWindow.open) .pickupCheckoutDuck {
+  opacity: 0.28;
 }
 
 .pickupCheckoutHeader {
@@ -2539,6 +2568,11 @@ body {
   text-align: left;
 }
 
+.pickupCheckoutSelectWrap > .pickupCheckoutSelect {
+  width: 100%;
+  margin-bottom: 0;
+}
+
 .pickupCheckoutSelectReadonly,
 .pickupTimeControlReadonly,
 .pickupTimeBtnReadonly {
@@ -2581,7 +2615,7 @@ body {
 }
 
 .inpostCountryBlock.open {
-  z-index: 14;
+  z-index: 50;
 }
 
 .inpostCountryLabel {
@@ -2595,6 +2629,10 @@ body {
 .inpostCountryMain {
   position: relative;
   width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  gap: 0;
 }
 
 .inpostCountrySelect {
@@ -2603,11 +2641,14 @@ body {
 }
 
 .inpostCountryDropdown {
-  top: calc(100% + 8px);
+  position: absolute;
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
   width: 100%;
   max-width: none;
+  margin-top: 0;
+  z-index: 60;
 }
 
 .inpostServiceSwitch {
@@ -2826,24 +2867,23 @@ body {
 
 .pickupCheckoutArrivalWindow {
   position: relative;
-  align-items: flex-start;
-  width: calc(100% - 108px);
+  display: flex;
   align-items: center;
+  width: calc(100% - 108px);
   max-width: 330px;
   gap: 8px;
   --pickup-arrival-label-width: 156px;
 }
 
 .pickupCheckoutArrivalWindow.open {
-  /* раніше margin-bottom: 96px розтягував картку і manager-банер */
   position: relative;
-  z-index: 8;
+  z-index: 25;
 }
 
 .pickupCheckoutArrivalMain {
   position: relative;
   flex: 1;
-  /* min-width: 0; */
+  min-width: 0;
 }
 
 .pickupCheckoutArrivalLabel {
@@ -2965,17 +3005,28 @@ body {
   color: #fff;
 }
 
+.pickupCheckoutSelectWrap {
+  position: relative;
+  width: 75%;
+  z-index: 1;
+}
+
+.pickupCheckoutSelectWrap.open {
+  z-index: 50;
+}
+
 .pickupCheckoutDropdown {
-  /* position: absolute;
+  position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% + 8px);
-  z-index: 9999; */
+  top: calc(100% + 6px);
+  z-index: 60;
 
-  width: 71%;
+  width: 100%;
+  box-sizing: border-box;
 
   border: 1px solid rgba(255,255,255,0.25);
-  background: rgba(255,255,255,0.12);
+  background: rgba(40, 40, 48, 0.98);
 
   border-radius: 16px;
   padding: 8px 6px;
@@ -2986,8 +3037,10 @@ body {
 
   max-height: 200px;
   overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
 
-  margin-bottom: 18px;
+  margin: 0;
+  box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
 }
 
 .pickupCheckoutOption {
@@ -3459,7 +3512,7 @@ body {
 
 .pickupCheckoutCard:has(.inpostCountryBlock.open) {
   overflow: visible;
-  z-index: 8;
+  z-index: 20;
 }
 
 .inpostStepsLeft{
@@ -3672,35 +3725,41 @@ body {
 
 .pickupTimeDropdown {
   position: absolute;
-  top: calc(100% + 8px);
+  top: calc(100% + 6px);
   left: 0;
   right: 0;
+  width: 100%;
+  margin-top: 0;
+  box-sizing: border-box;
 
   display: flex;
   flex-direction: column;
   gap: 8px;
 
-  padding: 10px 18px 12px;
+  padding: 10px 12px 12px;
   border-radius: 14px;
 
-  background: rgba(40, 40, 48, 0.94);
+  background: rgba(40, 40, 48, 0.98);
+  border: 1px solid rgba(255, 255, 255, 0.16);
   box-shadow:
     inset 0 1px 0 rgba(255,255,255,0.12),
-    0 10px 28px rgba(0, 0, 0, 0.35);
+    0 12px 28px rgba(0, 0, 0, 0.45);
 
-  z-index: 12;
-  max-height: min(240px, 42dvh);
+  z-index: 60;
+  max-height: min(220px, 38dvh);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
 }
 
 .pickupTimeDropdownWindow {
-  top: calc(100% + 10px);
-  left: calc(-0.92 * var(--pickup-arrival-label-width, 156px));
-  width: calc(88% + var(--pickup-arrival-label-width, 156px));
+  top: calc(100% + 6px);
+  left: 0;
+  right: 0;
+  width: 100%;
   max-width: none;
-  right: auto;
+  margin-top: 0;
   box-sizing: border-box;
+  z-index: 60;
 }
 
 .pickupTimeDropdownOptionRow {

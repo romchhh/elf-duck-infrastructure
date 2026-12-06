@@ -5446,6 +5446,8 @@ if (pointBlob.includes("srodmiescie")) {
                                   className="pickupTimeBtn pickupTimeBtnSelect"
                                   onClick={() => {
                                     haptic.light();
+                                    setIsInpostCountryOpen(false);
+                                    setIsPickupOpen(false);
                                     setIsDeliveryTimeWindowOpen((prev) => !prev);
                                   }}
                                 >
@@ -5455,39 +5457,39 @@ if (pointBlob.includes("srodmiescie")) {
 
                                   <span className="pickupCheckoutCaret" />
                                 </button>
-                              </div>
 
-                              {isDeliveryTimeWindowOpen && (
-                                <div className="pickupTimeDropdown pickupTimeDropdownWindow">
-                                  {courierTimeWindowOptions.length > 0 ? (
-                                    courierTimeWindowOptions.map((opt, index) => (
-                                      <div className="pickupTimeDropdownOptionRow" key={opt.value}>
-                                        <span className="pickupTimeDropdownOptionIndex">{index + 1}.</span>
-                                        <span className="pickupTimeDropdownOptionValue">{opt.label}</span>
-                                        <button
-                                          type="button"
-                                          className={`pickupTimeDropdownChooseBtn ${deliveryTimeWindow === opt.value ? "active" : ""}`}
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            haptic.light();
-                                            setDeliveryTimeWindow(opt.value);
-                                            setIsDeliveryTimeWindowOpen(false);
-                                          }}
-                                        >
-                                          {t("выбрать", "wybierz")}
-                                        </button>
+                                {isDeliveryTimeWindowOpen && (
+                                  <div className="pickupTimeDropdown pickupTimeDropdownWindow">
+                                    {courierTimeWindowOptions.length > 0 ? (
+                                      courierTimeWindowOptions.map((opt, index) => (
+                                        <div className="pickupTimeDropdownOptionRow" key={opt.value}>
+                                          <span className="pickupTimeDropdownOptionIndex">{index + 1}.</span>
+                                          <span className="pickupTimeDropdownOptionValue">{opt.label}</span>
+                                          <button
+                                            type="button"
+                                            className={`pickupTimeDropdownChooseBtn ${deliveryTimeWindow === opt.value ? "active" : ""}`}
+                                            onClick={(e) => {
+                                              e.preventDefault();
+                                              e.stopPropagation();
+                                              haptic.light();
+                                              setDeliveryTimeWindow(opt.value);
+                                              setIsDeliveryTimeWindowOpen(false);
+                                            }}
+                                          >
+                                            {t("выбрать", "wybierz")}
+                                          </button>
+                                        </div>
+                                      ))
+                                    ) : (
+                                      <div className="pickupTimeDropdownOptionRow">
+                                        <span className="pickupTimeDropdownOptionValue">
+                                          {t("Нет доступных временных периодов", "Brak dostępnych przedziałów czasowych")}
+                                        </span>
                                       </div>
-                                    ))
-                                  ) : (
-                                    <div className="pickupTimeDropdownOptionRow">
-                                      <span className="pickupTimeDropdownOptionValue">
-                                        {t("Нет доступных временных периодов", "Brak dostępnych przedziałów czasowych")}
-                                      </span>
-                                    </div>
-                                  )}
-                                </div>
-                              )}
+                                    )}
+                                  </div>
+                                )}
+                              </div>
                             </div>
                           </div>
                         </div>
@@ -5562,6 +5564,8 @@ if (pointBlob.includes("srodmiescie")) {
                                   e.preventDefault();
                                   e.stopPropagation();
                                   haptic.light();
+                                  setIsDeliveryTimeWindowOpen(false);
+                                  setIsPickupOpen(false);
                                   setIsInpostCountryOpen((prev) => !prev);
                                 }}
                               >
@@ -5940,6 +5944,7 @@ if (pointBlob.includes("srodmiescie")) {
 
                           if (
                             tTarget.closest(".pickupCheckoutSelect") ||
+                            tTarget.closest(".pickupCheckoutSelectWrap") ||
                             tTarget.closest(".pickupCheckoutDropdown") ||
                             tTarget.closest(".pickupTimeBtn")
                           ) {
@@ -5965,71 +5970,75 @@ if (pointBlob.includes("srodmiescie")) {
                             </span>
                           </div>
 
-                          <button
-                            type="button"
-                            className="pickupCheckoutSelect"
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              haptic.light();
-                              setIsPickupOpen((v) => !v);
-                            }}
-                          >
-                            {pickupLabel}
-                            <span className="pickupCheckoutCaret" />
-                          </button>
+                          <div className={`pickupCheckoutSelectWrap ${isPickupOpen ? "open" : ""}`}>
+                            <button
+                              type="button"
+                              className="pickupCheckoutSelect"
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                haptic.light();
+                                setIsDeliveryTimeWindowOpen(false);
+                                setIsInpostCountryOpen(false);
+                                setIsPickupOpen((v) => !v);
+                              }}
+                            >
+                              {pickupLabel}
+                              <span className="pickupCheckoutCaret" />
+                            </button>
 
-                          {isPickupOpen && (
-                            <div className="pickupCheckoutDropdown" onClick={(e) => e.stopPropagation()}>
-                              {pickupPointsLoading ? (
-                                <div className="pickupCheckoutOption disabled">
-                                  {t("Загрузка…", "Ładowanie…")}
-                                </div>
-                              ) : pickupPoints.length === 0 ? (
-                                <div className="pickupCheckoutOption disabled">
-                                  {t("Нет доступных точек", "Brak dostępnych punktów")}
-                                </div>
-                              ) : (
-                                visiblePickupPoints.map((p) => {
-                                  const ui = getPointScheduleUiState(p, scheduleNow);
-                                  const available = ui.selectable;
-                                  const closedHint =
-                                    !available && (ui.closedLabelRu || ui.closedLabelPl)
-                                      ? t(ui.closedLabelRu || "", ui.closedLabelPl || "")
-                                      : "";
+                            {isPickupOpen && (
+                              <div className="pickupCheckoutDropdown" onClick={(e) => e.stopPropagation()}>
+                                {pickupPointsLoading ? (
+                                  <div className="pickupCheckoutOption disabled">
+                                    {t("Загрузка…", "Ładowanie…")}
+                                  </div>
+                                ) : pickupPoints.length === 0 ? (
+                                  <div className="pickupCheckoutOption disabled">
+                                    {t("Нет доступных точек", "Brak dostępnych punktów")}
+                                  </div>
+                                ) : (
+                                  visiblePickupPoints.map((p) => {
+                                    const ui = getPointScheduleUiState(p, scheduleNow);
+                                    const available = ui.selectable;
+                                    const closedHint =
+                                      !available && (ui.closedLabelRu || ui.closedLabelPl)
+                                        ? t(ui.closedLabelRu || "", ui.closedLabelPl || "")
+                                        : "";
 
-                                  return (
-                                  <button
-                                    key={p._id}
-                                    type="button"
-                                    className={`pickupCheckoutOption ${!available ? "disabled scheduleClosed" : ""}`}
-                                    disabled={!available}
-                                    onClick={(e) => {
-                                      e.stopPropagation();
-                                      if (!available) return;
-                                      haptic.light();
+                                    return (
+                                    <button
+                                      key={p._id}
+                                      type="button"
+                                      className={`pickupCheckoutOption ${!available ? "disabled scheduleClosed" : ""}`}
+                                      disabled={!available}
+                                      onClick={(e) => {
+                                        e.stopPropagation();
+                                        if (!available) return;
+                                        haptic.light();
 
-                                      const ok = trySwitchCheckout({
-                                        nextType: "pickup",
-                                        nextMethod: null,
-                                        nextPickupPointId: p._id,
-                                        targetLabel: `${t("Самовывоз", "Odbiór osobisty")} — ${p.address || p.title || t("точка", "punkt")}`,
-                                      });
+                                        const ok = trySwitchCheckout({
+                                          nextType: "pickup",
+                                          nextMethod: null,
+                                          nextPickupPointId: p._id,
+                                          targetLabel: `${t("Самовывоз", "Odbiór osobisty")} — ${p.address || p.title || t("точка", "punkt")}`,
+                                        });
 
-                                      if (ok) setIsPickupOpen(false);
-                                    }}
-                                  >
-                                    <span className="pickupCheckoutOptionMain">
-                                      {p.address || p.title || t("Без адреса", "Bez adresu")}
-                                    </span>
-                                    {!available && closedHint ? (
-                                      <span className="pickupScheduleHint">{closedHint}</span>
-                                    ) : null}
-                                  </button>
-                                  );
-                                })
-                              )}
-                            </div>
-                          )}
+                                        if (ok) setIsPickupOpen(false);
+                                      }}
+                                    >
+                                      <span className="pickupCheckoutOptionMain">
+                                        {p.address || p.title || t("Без адреса", "Bez adresu")}
+                                      </span>
+                                      {!available && closedHint ? (
+                                        <span className="pickupScheduleHint">{closedHint}</span>
+                                      ) : null}
+                                    </button>
+                                    );
+                                  })
+                                )}
+                              </div>
+                            )}
+                          </div>
 
                           <div className="pickupCheckoutArrivalHint text-[11px] opacity-80">
                             {t(
