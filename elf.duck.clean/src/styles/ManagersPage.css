@@ -20,6 +20,11 @@
   overflow: hidden;
 }
 
+.Managers_Window > .headerContainer,
+.Managers_Window > .nyGarland--banners {
+  flex-shrink: 0;
+}
+
 .Managers_Window .mainHomePageContainer {
   flex: 1;
   min-height: 0;

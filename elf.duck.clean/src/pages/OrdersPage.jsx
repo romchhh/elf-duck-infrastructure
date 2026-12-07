@@ -47,6 +47,7 @@ import ArrivalTimeWheels from "../components/checkout/ArrivalTimeWheels.jsx";
 import ComplaintSheet from "../components/ComplaintSheet.jsx";
 import OrderClosedModal from "../components/OrderClosedModal.jsx";
 import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
+import NewYearGarland from "../components/NewYearGarland.jsx";
 import {
   orderNeedsArrivalConfirm,
   getOrderPaymentStepLabel,
@@ -4369,6 +4370,8 @@ useEffect(() => {
                         </div>
                         </div>
 
+                        <NewYearGarland className="nyGarland--banners" />
+
                         <div className="scrollContent">
 
                         <div className={`bannerSection reveal delay-2 ${mounted ? "visible" : ""}`}>
@@ -4896,6 +4899,8 @@ useEffect(() => {
                     })}
                     </div>
 
+                        </div>
+
                     <div className={`footerBar reveal delay-6 ${mounted ? "visible" : ""}`}>
                     <div
                         className="footerLeft"
@@ -4939,7 +4944,6 @@ useEffect(() => {
             </div>
             <NewYearFooterDecor />
         </div>
-    </div>
     </div>
     </div>
 

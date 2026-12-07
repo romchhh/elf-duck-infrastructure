@@ -933,6 +933,8 @@ const FavoritePage = () => {
               </button>
             </div>
 
+        </div>
+
             <div className={`footerBar reveal delay-5 ${mounted ? "visible" : ""}`}>
               <div
                 className="footerLeft"
@@ -976,7 +978,6 @@ const FavoritePage = () => {
             </div>
             <NewYearFooterDecor />
         
-        </div>
         </div>
         </div>
     </div>

@@ -144,8 +144,13 @@ body {
 }
 
 .scrollContent {
-  height: calc(100dvh - 66px); /* высота хедера */
+  flex: 1 1 auto;
+  min-height: 0;
+  height: auto;
+  max-height: none;
   overflow-y: auto;
+  overflow-x: hidden;
+  overscroll-behavior: none;
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
@@ -162,13 +167,20 @@ body {
   box-sizing: border-box;
 
   height: 100%;
-  overflow-y: auto;
-
-  overscroll-behavior-y: none;
+  min-height: 0;
+  overflow: hidden;
+  overscroll-behavior: none;
 
   display: flex;
   flex-direction: column;
   align-items: stretch;
+}
+
+.OrdersPageContainer > .headerContainer,
+.OrdersPageContainer > .nyGarland--banners,
+.OrdersPageContainer > .footerBar,
+.OrdersPageContainer > .nyFooterDecor {
+  flex-shrink: 0;
 }
 
 .reveal {

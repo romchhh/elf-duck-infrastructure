@@ -42,6 +42,7 @@ import supportDuckIMG from "../assets/supportDuckIMG.webp"
 import savedDuckIMG from "../assets/savedDuckIMG.webp";
 import ComplaintSheet from "../components/ComplaintSheet.jsx";
 import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
+import NewYearGarland from "../components/NewYearGarland.jsx";
 
 import srodmiescieManagerDuck from "../assets/srodmiescieManagerDuck.webp";
 import mokotowManagerDuck from "../assets/mokotowManagerDuck.webp";
@@ -831,6 +832,8 @@ const ManagersPage = () => {
                 </div>
             </div>
         </div>
+
+        <NewYearGarland className="nyGarland--banners" />
 
         <div className="mainHomePageContainer">
           <div className="bannerSection">

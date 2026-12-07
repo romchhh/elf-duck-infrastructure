@@ -51,8 +51,13 @@
   z-index: 1;
   width: 100%;
   height: auto;
+  max-height: 72px;
   object-fit: contain;
   object-position: center bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  touch-action: none;
 }
 
 html.ny-season .footerBar,
@@ -207,6 +212,10 @@ html.ny-season .desktopSidebarNav {
   max-width: 150px;
   object-fit: contain;
   object-position: left center;
+  /* Regular .logo uses align-self:flex-end at 58px — NY mark is shorter, so center it */
+  align-self: center !important;
+  margin-top: 0;
+  margin-bottom: 0;
 }
 
 html.ny-season .ReferralLogo.logo--ny,
@@ -215,6 +224,13 @@ html.ny-season .CartLogo.logo--ny {
   height: 40px;
   max-width: 140px;
   width: auto;
+  align-self: center !important;
+}
+
+html.ny-season .headerLeft,
+html.ny-season .CartHeaderLeft,
+html.ny-season .ReferralHeaderLeft {
+  align-items: center;
 }
 
 .nyCornerSock {

@@ -2,10 +2,29 @@
  * iOS WebKit tweaks — full visuals stay on; smooth scrolling only.
  */
 
+html,
+body,
+#root,
+.App,
+.Main_Window,
+.Cart_Window,
+.Orders_Window {
+  overscroll-behavior: none;
+}
+
+.scrollContent,
+.scrollCartContent,
+.scrollReferralContent,
+.ReferralScrollContent {
+  overscroll-behavior: none;
+  -webkit-overflow-scrolling: touch;
+}
+
 html.platform-ios .scrollContent,
 html.platform-ios .checkoutScrollArea,
 html.platform-ios .sideMenuScroll,
-html.platform-ios .cartScrollArea {
+html.platform-ios .cartScrollArea,
+html.platform-ios .scrollCartContent {
   -webkit-overflow-scrolling: touch;
 }
 
