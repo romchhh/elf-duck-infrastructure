@@ -2868,45 +2868,45 @@ useEffect(() => {
                                 : t("ПОДТВЕРДИТЬ ВРЕМЯ", "POTWIERDŹ GODZINĘ")}
                             <span aria-hidden> →</span>
                         </button>
-
-                        <div className="checkoutFooter">
-                            <div
-                                className="footerLeft"
-                                onClick={() => {
-                                    haptic.light();
-                                    const channelUrl = "https://t.me/elfduck_channel";
-                                    const tg = window.Telegram?.WebApp;
-                                    try {
-                                        if (tg?.openLink) {
-                                            tg.openLink(channelUrl);
-                                            return;
-                                        }
-                                        if (tg?.openTelegramLink) {
-                                            tg.openTelegramLink(channelUrl);
-                                            return;
-                                        }
-                                    } catch (e) {
-                                        console.error("Failed to open Telegram channel:", e);
-                                    }
-                                    window.open(channelUrl, "_blank", "noopener,noreferrer");
-                                }}
-                            >
-                                <span>{t("ELF DUCK", "ELF DUCK")}</span>
-                                <img src={telegramIcon} alt="" />
-                            </div>
-                            <div
-                                className="footerRight"
-                                onClick={() => {
-                                    haptic.light();
-                                    navigate("/managers");
-                                }}
-                            >
-                                <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
-                                <img src={supportIcon} alt="" />
-                            </div>
-                        </div>
-                        <NewYearFooterDecor />
                     </div>
+
+                    <div className="checkoutFooter footerBar">
+                        <div
+                            className="footerLeft"
+                            onClick={() => {
+                                haptic.light();
+                                const channelUrl = "https://t.me/elfduck_channel";
+                                const tg = window.Telegram?.WebApp;
+                                try {
+                                    if (tg?.openLink) {
+                                        tg.openLink(channelUrl);
+                                        return;
+                                    }
+                                    if (tg?.openTelegramLink) {
+                                        tg.openTelegramLink(channelUrl);
+                                        return;
+                                    }
+                                } catch (e) {
+                                    console.error("Failed to open Telegram channel:", e);
+                                }
+                                window.open(channelUrl, "_blank", "noopener,noreferrer");
+                            }}
+                        >
+                            <span>{t("ELF DUCK", "ELF DUCK")}</span>
+                            <img src={telegramIcon} alt="" />
+                        </div>
+                        <div
+                            className="footerRight"
+                            onClick={() => {
+                                haptic.light();
+                                navigate("/managers");
+                            }}
+                        >
+                            <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
+                            <img src={supportIcon} alt="" />
+                        </div>
+                    </div>
+                    <NewYearFooterDecor />
                 </div>
             </div>
         </>
@@ -3098,45 +3098,45 @@ useEffect(() => {
                             {t("Вернуться", "Wróć")}
                             <span aria-hidden> →</span>
                         </button>
-
-                        <div className="checkoutFooter">
-                            <div
-                                className="footerLeft"
-                                onClick={() => {
-                                    haptic.light();
-                                    const channelUrl = "https://t.me/elfduck_channel";
-                                    const tg = window.Telegram?.WebApp;
-                                    try {
-                                        if (tg?.openLink) {
-                                            tg.openLink(channelUrl);
-                                            return;
-                                        }
-                                        if (tg?.openTelegramLink) {
-                                            tg.openTelegramLink(channelUrl);
-                                            return;
-                                        }
-                                    } catch (e) {
-                                        console.error("Failed to open Telegram channel:", e);
-                                    }
-                                    window.open(channelUrl, "_blank", "noopener,noreferrer");
-                                }}
-                            >
-                                <span>{t("ELF DUCK", "ELF DUCK")}</span>
-                                <img src={telegramIcon} alt="" />
-                            </div>
-                            <div
-                                className="footerRight"
-                                onClick={() => {
-                                    haptic.light();
-                                    navigate("/managers");
-                                }}
-                            >
-                                <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
-                                <img src={supportIcon} alt="" />
-                            </div>
-                        </div>
-                        <NewYearFooterDecor />
                     </div>
+
+                    <div className="checkoutFooter footerBar">
+                        <div
+                            className="footerLeft"
+                            onClick={() => {
+                                haptic.light();
+                                const channelUrl = "https://t.me/elfduck_channel";
+                                const tg = window.Telegram?.WebApp;
+                                try {
+                                    if (tg?.openLink) {
+                                        tg.openLink(channelUrl);
+                                        return;
+                                    }
+                                    if (tg?.openTelegramLink) {
+                                        tg.openTelegramLink(channelUrl);
+                                        return;
+                                    }
+                                } catch (e) {
+                                    console.error("Failed to open Telegram channel:", e);
+                                }
+                                window.open(channelUrl, "_blank", "noopener,noreferrer");
+                            }}
+                        >
+                            <span>{t("ELF DUCK", "ELF DUCK")}</span>
+                            <img src={telegramIcon} alt="" />
+                        </div>
+                        <div
+                            className="footerRight"
+                            onClick={() => {
+                                haptic.light();
+                                navigate("/managers");
+                            }}
+                        >
+                            <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
+                            <img src={supportIcon} alt="" />
+                        </div>
+                    </div>
+                    <NewYearFooterDecor />
                 </div>
             </div>
         </>
@@ -3987,7 +3987,7 @@ useEffect(() => {
                     </button>
                 </div>
 
-            <div className="checkoutFooter">
+            <div className="checkoutFooter footerBar">
             <div
               className="footerLeft"
                 onClick={() => {
