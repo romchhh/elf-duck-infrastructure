@@ -53,7 +53,7 @@ function summarizeOrders(orders) {
   };
 }
 
-function prizeFromLedger(user, monthKey, fallbackAmount) {
+export function prizeFromLedger(user, monthKey, fallbackAmount) {
   const ledger = Array.isArray(user?.cashbackLedger) ? user.cashbackLedger : [];
   const row = ledger.find(
     (entry) =>
@@ -61,21 +61,45 @@ function prizeFromLedger(user, monthKey, fallbackAmount) {
       String(entry?.giveawayMonthKey || "") === String(monthKey || "")
   );
   const creditedZl = round2(Number(row?.amountZl ?? fallbackAmount ?? 0));
-  const remainingLive = Math.max(0, Number(row?.remainingZl || 0));
+
+  if (!row) {
+    return {
+      creditedZl,
+      spentZl: 0,
+      spentPct: 0,
+      remainingZl: creditedZl,
+      remainingPct: creditedZl > 0 ? 100 : 0,
+      burnedZl: 0,
+      creditedAt: null,
+      expiresAt: null,
+    };
+  }
+
+  const amountZl = round2(Number(row.amountZl || creditedZl || 0));
   const burnedZl = row?.expiredAt
-    ? round2(Math.max(0, Number(row?.expiredAmountZl || 0)))
+    ? round2(
+        Math.max(0, Number(row.expiredAmountZl ?? row.amountZl ?? amountZl ?? 0))
+      )
     : 0;
-  const remainingZl = row?.expiredAt ? 0 : remainingLive;
+
+  let remainingLive = row.remainingZl;
+  if (remainingLive == null || remainingLive === "") {
+    remainingLive = Math.max(0, amountZl - burnedZl);
+  } else {
+    remainingLive = Math.max(0, Number(remainingLive));
+  }
+
+  const remainingZl = row?.expiredAt ? 0 : round2(remainingLive);
   // Списано в оплату = нараховано − живий залишок − згоріле.
-  const spentZl = round2(Math.max(0, creditedZl - remainingZl - burnedZl));
-  const spentPct = creditedZl > 0 ? round2((spentZl / creditedZl) * 100) : 0;
+  const spentZl = round2(Math.max(0, amountZl - remainingZl - burnedZl));
+  const spentPct = amountZl > 0 ? round2((spentZl / amountZl) * 100) : 0;
   const remainingPct =
-    creditedZl > 0 ? round2((remainingZl / creditedZl) * 100) : 0;
+    amountZl > 0 ? round2((remainingZl / amountZl) * 100) : 0;
   return {
-    creditedZl,
+    creditedZl: amountZl,
     spentZl,
     spentPct,
-    remainingZl: round2(remainingZl),
+    remainingZl,
     remainingPct,
     burnedZl,
     creditedAt: row?.earnedAt || null,
@@ -247,6 +271,7 @@ export async function computeGiveawayWinnerImpact({
       firstName: row.firstName || userMap.get(tg)?.firstName || "",
       lastName: row.lastName || userMap.get(tg)?.lastName || "",
       amountZl: Number(row.amountZl || 0),
+      preDraw60: cohortBefore,
       before,
       after,
       prize,

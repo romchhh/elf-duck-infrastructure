@@ -15,7 +15,7 @@ import "../styles/GiveawayJoinModal.css";
 export const GIVEAWAY_JOIN_PROMPT_EVENT = "elfduck:giveaway-join-prompt";
 
 const PROMPTED_SESSION_KEY = "elfduck_giveaway_join_prompted_v1";
-const CLOSE_LOCK_MS = 3000;
+const CLOSE_LOCK_MS = 5000;
 
 function wasPromptedThisSession() {
   try {
@@ -50,7 +50,6 @@ export default function GiveawayJoinModal() {
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [closeLocked, setCloseLocked] = useState(true);
-  const [lockLeft, setLockLeft] = useState(3);
   const [lockProgress, setLockProgress] = useState(0);
   const closeLockedRef = useRef(true);
   const dismissedRef = useRef(wasPromptedThisSession());
@@ -140,7 +139,6 @@ export default function GiveawayJoinModal() {
 
     closeLockedRef.current = true;
     setCloseLocked(true);
-    setLockLeft(3);
     setLockProgress(0);
 
     const started = performance.now();
@@ -150,11 +148,9 @@ export default function GiveawayJoinModal() {
       const elapsed = now - started;
       const progress = Math.min(1, elapsed / CLOSE_LOCK_MS);
       setLockProgress(progress);
-      setLockLeft(Math.max(1, Math.ceil((CLOSE_LOCK_MS - elapsed) / 1000)));
       if (progress >= 1) {
         closeLockedRef.current = false;
         setCloseLocked(false);
-        setLockLeft(0);
         return;
       }
       frame = requestAnimationFrame(tick);
@@ -213,24 +209,21 @@ export default function GiveawayJoinModal() {
             style={{ transform: `scaleX(${lockProgress})` }}
           />
         </div>
-        <button
-          type="button"
-          className={`giveawayJoinClose${closeLocked ? " is-locked" : ""}`}
-          style={{ "--lock-progress": lockProgress }}
-          aria-label={
-            closeLocked
-              ? t(
-                  `Можно закрыть через ${lockLeft} с`,
-                  `Można zamknąć za ${lockLeft} s`
-                )
-              : t("Закрыть", "Zamknij")
-          }
-          aria-disabled={closeLocked}
-          disabled={closeLocked}
-          onClick={close}
-        >
-          {closeLocked ? lockLeft : "×"}
-        </button>
+        {!closeLocked ? (
+          <button
+            type="button"
+            className="giveawayJoinClose"
+            aria-label={t("Закрыть", "Zamknij")}
+            onClick={close}
+          >
+            ×
+          </button>
+        ) : (
+          <span
+            className="giveawayJoinClose giveawayJoinClose--placeholder"
+            aria-hidden="true"
+          />
+        )}
         <img
           className="giveawayJoinArt"
           src={getCachedGiveawayBannerSrc(lang)}

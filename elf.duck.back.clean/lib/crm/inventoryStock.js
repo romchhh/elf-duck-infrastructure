@@ -38,6 +38,10 @@ export async function setFlavorStockAtPickupPoint({
     pointIdsToSync.includes(String(s.pickupPointId))
   );
 
+  const previousTotalQty = existingRows.length
+    ? Math.min(...existingRows.map((row) => Number(row?.totalQty || 0)))
+    : 0;
+
   const syncedReservedQty = existingRows.length
     ? Math.max(
         ...existingRows.map((row) =>
@@ -83,5 +87,23 @@ export async function setFlavorStockAtPickupPoint({
 
   await product.save();
   cacheInvalidate("products:");
+
+  if (previousTotalQty <= 0 && nextQty > 0) {
+    try {
+      const { notifyFlavorRestockFromStockTotals } = await import(
+        "../flavorRestockAlerts.js"
+      );
+      await notifyFlavorRestockFromStockTotals({
+        productKey: product.productKey,
+        flavorKey: flavor.flavorKey,
+        pickupPointId,
+        previousTotal: previousTotalQty,
+        nextTotal: nextQty,
+      });
+    } catch (restockErr) {
+      console.error("crm inventory restock alerts error:", restockErr);
+    }
+  }
+
   return product;
 }

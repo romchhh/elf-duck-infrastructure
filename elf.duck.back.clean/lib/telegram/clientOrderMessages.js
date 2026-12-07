@@ -88,6 +88,42 @@ export function buildClientCartWebAppUrl() {
   return base ? `${base}/cart` : "";
 }
 
+/** Deep-link: головна + авто-відкриття картки товару (опційно вкус). */
+export function buildClientProductWebAppUrl({
+  productKey = "",
+  flavorKey = "",
+} = {}) {
+  const base = getClientWebAppBaseUrl();
+  const pk = String(productKey || "").trim();
+  if (!base || !pk) return base || "";
+
+  const params = new URLSearchParams();
+  params.set("openProductKey", pk);
+  const fk = String(flavorKey || "").trim();
+  if (fk) params.set("flavorKey", fk);
+
+  return `${base}/?${params.toString()}`;
+}
+
+export function openProductButtonText(lang) {
+  return pickClientCopy(lang, "🛍 Открыть товар", "🛍 Otwórz produkt");
+}
+
+export function buildProductWebAppKeyboard(lang, { productKey, flavorKey } = {}) {
+  const url = buildClientProductWebAppUrl({ productKey, flavorKey });
+  if (!url) return undefined;
+  return {
+    inline_keyboard: [
+      [
+        {
+          text: openProductButtonText(lang),
+          web_app: { url },
+        },
+      ],
+    ],
+  };
+}
+
 export function arrivalConfirmButtonText(lang) {
   return pickClientCopy(
     lang,

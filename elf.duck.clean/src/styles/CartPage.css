@@ -1892,14 +1892,18 @@ body {
   align-self: center;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   padding: 16px 14px 14px;
-  border-radius: 18px;
-  border: 1px solid rgba(138, 97, 255, 0.35);
+  border-radius: 20px;
+  border: 1px solid rgba(158, 110, 255, 0.55);
   background:
-    radial-gradient(ellipse at 50% 0%, rgba(109, 61, 255, 0.28), transparent 58%),
-    linear-gradient(145deg, rgba(22, 16, 40, 0.96), rgba(8, 8, 12, 0.98));
-  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+    radial-gradient(ellipse 120% 80% at 50% -20%, rgba(120, 70, 255, 0.38), transparent 55%),
+    radial-gradient(ellipse 80% 50% at 100% 100%, rgba(60, 200, 130, 0.08), transparent 50%),
+    linear-gradient(155deg, rgba(28, 18, 52, 0.97), rgba(6, 6, 10, 0.99));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0 28px rgba(109, 61, 255, 0.22),
+    0 12px 32px rgba(0, 0, 0, 0.35);
 }
 
 .cartSmartPanelHead {
@@ -1928,7 +1932,8 @@ body {
 }
 
 .cartSmartPanelStar {
-  color: #b69eff;
+  color: #d4b8ff;
+  text-shadow: 0 0 12px rgba(182, 158, 255, 0.85);
 }
 
 .cartSmartPanelSub {
@@ -1943,15 +1948,36 @@ body {
   flex-shrink: 0;
   display: inline-flex;
   align-items: center;
-  min-height: 26px;
-  padding: 0 10px;
+  gap: 5px;
+  min-height: 28px;
+  padding: 0 11px 0 8px;
   border-radius: 999px;
-  background: rgba(82, 220, 140, 0.14);
-  border: 1px solid rgba(82, 220, 140, 0.35);
-  color: #7dffb0;
+  background: linear-gradient(
+    135deg,
+    rgba(52, 210, 120, 0.28),
+    rgba(30, 160, 90, 0.18)
+  );
+  border: 1px solid rgba(100, 255, 170, 0.45);
+  color: #9fffc8;
   font-family: Unbounded-Regular;
   font-size: 10px;
   white-space: nowrap;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.12),
+    0 0 16px rgba(62, 220, 130, 0.28);
+}
+
+.cartSmartSavePillIcon {
+  width: 16px;
+  height: 16px;
+  object-fit: contain;
+  flex-shrink: 0;
+}
+
+.cartSmartSavePill b {
+  font-family: Unbounded-Medium;
+  font-weight: 500;
+  color: #c8ffe0;
 }
 
 .cartSmartHint {
@@ -1963,34 +1989,60 @@ body {
   text-align: left;
 }
 
-.cartSmartMeta {
+.cartSmartTierRow {
+  display: grid;
+  grid-template-columns: repeat(4, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.cartSmartTierChip {
   display: flex;
-  align-items: baseline;
-  justify-content: space-between;
-  gap: 10px;
-}
-
-.cartSmartQty {
-  font-family: Unbounded-Medium;
-  font-size: 18px;
-  line-height: 1;
-  color: #fff;
-}
-
-.cartSmartQty small {
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  min-height: 34px;
+  padding: 6px 4px;
+  border-radius: 12px;
+  border: 1px solid rgba(120, 120, 140, 0.35);
+  background: rgba(18, 18, 26, 0.85);
   font-family: Unbounded-Regular;
   font-size: 11px;
-  color: rgba(180, 180, 195, 0.9);
+  line-height: 1.15;
+  color: rgba(150, 150, 168, 0.95);
+  text-align: center;
+  transition:
+    border-color 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease,
+    color 0.22s ease;
 }
 
-.cartSmartHintInline {
-  margin: 0;
-  flex: 1;
-  font-family: Unbounded-Regular;
-  font-size: 10px;
-  line-height: 1.45;
-  color: rgba(210, 210, 225, 0.9);
-  text-align: right;
+.cartSmartTierChip small {
+  font-size: 8px;
+  opacity: 0.85;
+  margin-top: 1px;
+}
+
+.cartSmartTierChip.is-done {
+  border-color: rgba(160, 140, 220, 0.4);
+  color: rgba(210, 205, 235, 0.95);
+  background: rgba(40, 32, 62, 0.75);
+}
+
+.cartSmartTierChip.is-current {
+  border-color: rgba(180, 130, 255, 0.85);
+  color: #fff;
+  font-family: Unbounded-Medium;
+  background: linear-gradient(
+    165deg,
+    rgba(95, 55, 200, 0.55),
+    rgba(35, 22, 58, 0.92)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(140, 90, 255, 0.35),
+    0 0 22px rgba(120, 70, 255, 0.45),
+    0 6px 18px rgba(80, 40, 180, 0.35);
 }
 
 .cartSmartRail {
@@ -1999,83 +2051,73 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 28px;
-  padding: 0 10px;
+  height: 32px;
+  padding: 0 12px;
+  margin-top: 2px;
   border-radius: 999px;
-  background: linear-gradient(115deg, rgba(20, 20, 28, 0.9), rgba(48, 42, 72, 0.55));
-  box-shadow: inset 0 1px 3px rgba(255, 255, 255, 0.06);
+  background: linear-gradient(115deg, rgba(14, 14, 20, 0.95), rgba(42, 36, 68, 0.65));
+  box-shadow:
+    inset 0 2px 6px rgba(0, 0, 0, 0.35),
+    inset 0 1px 0 rgba(255, 255, 255, 0.05);
 }
 
 .cartSmartRail::before {
   content: "";
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 12px;
+  right: 12px;
   top: 50%;
-  height: 2px;
+  height: 3px;
   transform: translateY(-50%);
-  background: rgba(150, 150, 165, 0.55);
+  background: rgba(90, 90, 108, 0.75);
+  border-radius: 999px;
 }
 
 .cartSmartRailFill {
   position: absolute;
-  left: 10px;
-  right: 10px;
+  left: 12px;
+  right: 12px;
   top: 50%;
-  height: 2px;
+  height: 3px;
   transform: translateY(-50%);
   pointer-events: none;
-  background: linear-gradient(90deg, #b69eff, #6d3dff);
+  background: linear-gradient(90deg, #c9a8ff, #7b4aff 55%, #5c2eff);
   clip-path: inset(0 calc(100% - var(--smart-progress)) 0 0);
   transition: clip-path 0.28s ease;
+  box-shadow: 0 0 10px rgba(140, 90, 255, 0.5);
 }
 
 .cartSmartRail i {
   position: relative;
   z-index: 1;
-  width: 9px;
-  height: 9px;
+  width: 8px;
+  height: 8px;
   border-radius: 50%;
-  background: #8b8f9c;
-  box-shadow: 0 0 4px rgba(220, 220, 230, 0.35);
+  background: #6e7280;
+  box-shadow: 0 0 4px rgba(0, 0, 0, 0.4);
+  transition:
+    transform 0.22s ease,
+    box-shadow 0.22s ease,
+    background 0.22s ease;
 }
 
 .cartSmartRail i.is-active {
-  background: #fff;
-  box-shadow: 0 0 8px rgba(182, 158, 255, 0.65);
+  background: #e8e0ff;
+  box-shadow: 0 0 10px rgba(182, 158, 255, 0.75);
+}
+
+.cartSmartRail i.is-current {
+  width: 18px;
+  height: 18px;
+  background: radial-gradient(circle at 35% 30%, #fff 0%, #d4b8ff 45%, #7b4aff 100%);
+  box-shadow:
+    0 0 0 3px rgba(120, 70, 255, 0.35),
+    0 0 20px rgba(140, 90, 255, 0.75),
+    0 0 36px rgba(109, 61, 255, 0.45);
 }
 
 .cartSmartRail.is-max .cartSmartRailFill {
   background: linear-gradient(90deg, #3ecf7a, #7dffb0);
-}
-
-.cartSmartStepLabels {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: 4px;
-  margin-top: -2px;
-}
-
-.cartSmartStepLabels > span {
-  font-family: Unbounded-Regular;
-  font-size: 10px;
-  line-height: 1.2;
-  color: rgba(150, 150, 165, 0.9);
-  text-align: center;
-}
-
-.cartSmartStepLabels > span small {
-  font-size: 8px;
-  opacity: 0.8;
-}
-
-.cartSmartStepLabels > span.is-done {
-  color: rgba(200, 200, 215, 0.95);
-}
-
-.cartSmartStepLabels > span.is-current {
-  color: #fff;
-  font-family: Unbounded-Medium;
 }
 
 .cartSmartFoot {
@@ -2088,9 +2130,10 @@ body {
 }
 
 .cartSmartFoot b {
-  color: #b69eff;
+  color: #c9a8ff;
   font-family: Unbounded-Medium;
   font-weight: 500;
+  text-shadow: 0 0 12px rgba(182, 158, 255, 0.45);
 }
 
 .cartSmartFoot.is-max {
@@ -2104,18 +2147,31 @@ body {
   justify-content: center;
   gap: 8px;
   align-self: stretch;
-  min-height: 40px;
-  margin-top: 2px;
+  min-height: 42px;
+  margin-top: 4px;
   padding: 0 14px;
-  border-radius: 12px;
-  border: 1px solid rgba(182, 158, 255, 0.4);
-  background: rgba(109, 61, 255, 0.22);
+  border-radius: 14px;
+  border: 1px solid rgba(170, 120, 255, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(70, 38, 150, 0.35),
+    rgba(20, 14, 36, 0.92)
+  );
   color: #fff;
   font-family: Unbounded-Medium;
   font-size: 11px;
-  letter-spacing: 0.03em;
+  letter-spacing: 0.04em;
   cursor: pointer;
   touch-action: manipulation;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.1),
+    0 0 18px rgba(109, 61, 255, 0.25);
+}
+
+.cartSmartAddBtn span {
+  font-size: 14px;
+  line-height: 1;
+  opacity: 0.9;
 }
 
 .cartSmartAddBtn:active {

@@ -10,7 +10,7 @@ import {
   resolveGiveawayUiPhase,
   msUntilNextGiveawayMonth,
 } from "./schedule.js";
-import { buildWindows } from "./winnerImpact.js";
+import { buildWindows, prizeFromLedger } from "./winnerImpact.js";
 import { isBlikOrderPayment } from "./payment.js";
 
 assert.equal(prizeAmountForPlace(1), 150);
@@ -85,5 +85,28 @@ assert.equal(done.final, true);
 assert.equal(done.preliminary, false);
 assert.equal(done.days, 60);
 assert.equal(done.afterTo.getTime() - done.afterFrom.getTime(), 60 * 24 * 60 * 60 * 1000);
+
+const missingLedger = prizeFromLedger(null, "2026-11", 150);
+assert.equal(missingLedger.creditedZl, 150);
+assert.equal(missingLedger.remainingZl, 150);
+assert.equal(missingLedger.spentZl, 0);
+assert.equal(missingLedger.spentPct, 0);
+
+const partial = prizeFromLedger(
+  {
+    cashbackLedger: [
+      {
+        source: "giveaway_prize",
+        giveawayMonthKey: "2026-11",
+        amountZl: 150,
+        remainingZl: 90,
+      },
+    ],
+  },
+  "2026-11",
+  150
+);
+assert.equal(partial.spentZl, 60);
+assert.equal(partial.remainingZl, 90);
 
 console.log("giveaway tests ok");

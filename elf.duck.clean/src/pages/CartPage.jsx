@@ -54,6 +54,7 @@ import sideMenuBackIcon from "../assets/sideMenuBackIcon.webp";
 import hideSideMenuIcon from "../assets/hideSideMenuIcon.webp"
 import supportDuckIMG from "../assets/supportDuckIMG.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
+import cashbackCoinsIcon from "../assets/cashbackCoinsIcon.svg";
 import trashIcon from "../assets/trashIcon.webp";
 import uahIcon from "../assets/uahIcon.webp";
 import tetherIcon from "../assets/tetherIcon.webp";
@@ -70,6 +71,7 @@ import inpostManagerDuck from "../assets/inpostManagerDuck.webp";
 import emptyCartIMG  from "../assets/emptyCartIMG.webp"
 
 import saveIcon from "../assets/saveIcon.webp";
+import DeliveryTimeWindowPicker from "../components/checkout/DeliveryTimeWindowPicker.jsx";
 
 import arrowIcon from "../assets/arrowIcon.webp";
 import arrowBack from "../assets/arrowBack.webp";
@@ -1070,7 +1072,6 @@ const CartPage = () => {
     };
   };
 
-  const [isDeliveryTimeWindowOpen, setIsDeliveryTimeWindowOpen] = useState(false);
   const timeRef = useRef(null);
 
   // ================= CART STATE =================
@@ -1387,7 +1388,9 @@ const selectedPickupPoint = checkoutPickupPointId
 
         return {
           value: `${hh}:${mm} - ${period.to}`,
-          label: `${hh}:${mm} - ${period.to}`,
+          label: `${hh}:${mm} – ${period.to}`,
+          from: `${hh}:${mm}`,
+          to: period.to,
         };
       })
       .filter(Boolean);
@@ -1550,6 +1553,17 @@ useEffect(() => {
     setDeliveryTimeWindow("");
   }
 }, [deliveryType, deliveryMethod, deliveryTimeWindow, courierTimeWindowOptions]);
+
+  useEffect(() => {
+    if (deliveryType !== "delivery" || deliveryMethod !== "courier") return;
+    if (!courierTimeWindowOptions.length) {
+      if (deliveryTimeWindow) setDeliveryTimeWindow("");
+      return;
+    }
+    if (!courierTimeWindowOptions.some((opt) => opt.value === deliveryTimeWindow)) {
+      setDeliveryTimeWindow(courierTimeWindowOptions[0].value);
+    }
+  }, [deliveryType, deliveryMethod, courierTimeWindowOptions, deliveryTimeWindow]);
 
 useEffect(() => {
   if (deliveryType !== "delivery" || deliveryMethod !== "courier") {
@@ -4851,7 +4865,9 @@ if (pointBlob.includes("srodmiescie")) {
                         )}
 
                         <div className="pickupCheckoutArrival">
-                          <span className="pickupCheckoutArrivalLabel">{t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}</span>
+                          <span className="pickupCheckoutArrivalLabel">
+                            {t("ИНТЕРВАЛ ДОСТАВКИ:", "PRZEDZIAŁ DOSTAWY:")}
+                          </span>
 
                           <div className="pickupTimeControl pickupTimeControlReadonly">
                             <div className="pickupTimeBtn pickupTimeBtnReadonly">
@@ -4897,10 +4913,18 @@ if (pointBlob.includes("srodmiescie")) {
                               )}
                             </p>
                           </div>
-                          {smartInfo.hasSmartItems && smartInfo.currentSavings > 0 ? (
+                          {smartInfo.hasSmartItems &&
+                          smartInfo.qty >= 2 &&
+                          smartInfo.currentSavings > 0 ? (
                             <span className="cartSmartSavePill">
-                              {t("экономия", "oszczędność")}{" "}
-                              {formatZlValue(smartInfo.currentSavings)} zł
+                              <img
+                                src={cashbackCoinsIcon}
+                                className="cartSmartSavePillIcon"
+                                alt=""
+                                aria-hidden="true"
+                              />
+                              {t("Экономия", "Oszczędność")}{" "}
+                              <b>{formatZlValue(smartInfo.currentSavings)} zł</b>
                             </span>
                           ) : null}
                         </div>
@@ -4914,21 +4938,29 @@ if (pointBlob.includes("srodmiescie")) {
                           </p>
                         ) : (
                           <>
-                            <div className="cartSmartMeta">
-                              <span className="cartSmartQty">
-                                {smartInfo.qty}
-                                <small>
-                                  {t(" шт.", " szt.")}
-                                </small>
-                              </span>
-                              <p className="cartSmartHintInline">
-                                {smartInfo.isMax
-                                  ? t("Лучшая цена", "Najlepsza cena")
-                                  : t(
-                                      `Ещё ${smartInfo.nextMissing} шт. до цены от ${smartInfo.nextTier} шт.`,
-                                      `Jeszcze ${smartInfo.nextMissing} szt. do ceny od ${smartInfo.nextTier} szt.`
-                                    )}
-                              </p>
+                            <div
+                              className="cartSmartTierRow"
+                              role="group"
+                              aria-label={t("Ступени Smart Cena", "Stopnie Smart Cena")}
+                            >
+                              {smartInfo.steps.map((step, index) => (
+                                <span
+                                  key={`tier-${step.key}`}
+                                  className={[
+                                    "cartSmartTierChip",
+                                    index === smartInfo.stepIndex
+                                      ? "is-current"
+                                      : index < smartInfo.stepIndex
+                                        ? "is-done"
+                                        : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                >
+                                  {step.label}
+                                  <small>{t(" шт.", " szt.")}</small>
+                                </span>
+                              ))}
                             </div>
 
                             <div
@@ -4943,29 +4975,14 @@ if (pointBlob.includes("srodmiescie")) {
                               {smartInfo.steps.map((step, index) => (
                                 <i
                                   key={step.key}
-                                  className={
-                                    index <= smartInfo.stepIndex ? "is-active" : ""
-                                  }
+                                  className={[
+                                    index <= smartInfo.stepIndex ? "is-active" : "",
+                                    index === smartInfo.stepIndex ? "is-current" : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
                                   aria-hidden="true"
                                 />
-                              ))}
-                            </div>
-
-                            <div className="cartSmartStepLabels">
-                              {smartInfo.steps.map((step, index) => (
-                                <span
-                                  key={`label-${step.key}`}
-                                  className={
-                                    index === smartInfo.stepIndex
-                                      ? "is-current"
-                                      : index < smartInfo.stepIndex
-                                        ? "is-done"
-                                        : ""
-                                  }
-                                >
-                                  {step.label}
-                                  <small>{t(" шт.", " szt.")}</small>
-                                </span>
                               ))}
                             </div>
 
@@ -5237,20 +5254,12 @@ if (pointBlob.includes("srodmiescie")) {
                           className={`pickupCheckoutCard ${getCheckoutCardClass(
                             { deliveryType, deliveryMethod },
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}${isDeliveryTimeWindowOpen ? " is-dropdown-open" : ""}`}
+                          )}`}
                         onClick={(e) => {
                           const t = e.target;
 
-                          if (
-                            t.closest(".pickupTimeControl") ||
-                            t.closest(".pickupTimeDropdown") ||
-                            t.closest(".pickupTimeBtn")
-                          ) {
+                          if (t.closest(".deliveryTimeBlock")) {
                             return;
-                          }
-
-                          if (isDeliveryTimeWindowOpen) {
-                            setIsDeliveryTimeWindowOpen(false);
                           }
 
                           if (!isAddressEditing) return;
@@ -5437,92 +5446,16 @@ if (pointBlob.includes("srodmiescie")) {
                             );
                           })()}
 
-                          {/* время прибытия — оставляем как у самовывоза */}
-                          <div className={`pickupCheckoutArrival pickupCheckoutArrivalWindow ${isDeliveryTimeWindowOpen ? "open" : ""}`}>
-                            <span className="pickupCheckoutArrivalLabel">
-                              {t("ВРЕМЯ ПРИБЫТИЯ:", "GODZINA PRZYBYCIA:")}
-                            </span>
-
-                            <div className="pickupCheckoutArrivalMain">
-                              <div
-                                className="pickupTimeControl pickupTimeControlWindow"
-                                onClick={(e) => e.stopPropagation()}
-                              >
-                                <button
-                                  type="button"
-                                  className="pickupTimeBtn pickupTimeBtnSelect"
-                                  onClick={(e) => {
-                                    e.preventDefault();
-                                    e.stopPropagation();
-                                    haptic.light();
-                                    setIsInpostCountryOpen(false);
-                                    setIsPickupOpen(false);
-                                    const next = !isDeliveryTimeWindowOpen;
-                                    setIsDeliveryTimeWindowOpen(next);
-                                    if (next) {
-                                      // Keep control visible above keyboard/sheet in Telegram WebView
-                                      e.currentTarget.scrollIntoView({
-                                        block: "center",
-                                        behavior: "smooth",
-                                      });
-                                    }
-                                  }}
-                                >
-                                  <span className="pickupTimeBtnSelectText">
-                                    {deliveryTimeWindow || t("Указать", "Podaj")}
-                                  </span>
-
-                                  <span className="pickupCheckoutCaret" />
-                                </button>
-
-                                {isDeliveryTimeWindowOpen && (
-                                  <div
-                                    className="pickupTimeDropdown pickupTimeDropdownWindow pickupTimeDropdown--up"
-                                    role="listbox"
-                                    onClick={(e) => e.stopPropagation()}
-                                    onPointerDown={(e) => e.stopPropagation()}
-                                  >
-                                    {courierTimeWindowOptions.length > 0 ? (
-                                      courierTimeWindowOptions.map((opt, index) => (
-                                        <button
-                                          type="button"
-                                          key={opt.value}
-                                          role="option"
-                                          aria-selected={deliveryTimeWindow === opt.value}
-                                          className={`pickupTimeDropdownOptionRow pickupTimeDropdownOptionBtn ${
-                                            deliveryTimeWindow === opt.value ? "is-active" : ""
-                                          }`}
-                                          onClick={(e) => {
-                                            e.preventDefault();
-                                            e.stopPropagation();
-                                            haptic.light();
-                                            setDeliveryTimeWindow(opt.value);
-                                            setIsDeliveryTimeWindowOpen(false);
-                                          }}
-                                        >
-                                          <span className="pickupTimeDropdownOptionIndex">{index + 1}.</span>
-                                          <span className="pickupTimeDropdownOptionValue">{opt.label}</span>
-                                          <span
-                                            className={`pickupTimeDropdownChooseBtn ${
-                                              deliveryTimeWindow === opt.value ? "active" : ""
-                                            }`}
-                                          >
-                                            {t("выбрать", "wybierz")}
-                                          </span>
-                                        </button>
-                                      ))
-                                    ) : (
-                                      <div className="pickupTimeDropdownOptionRow">
-                                        <span className="pickupTimeDropdownOptionValue">
-                                          {t("Нет доступных временных периодов", "Brak dostępnych przedziałów czasowych")}
-                                        </span>
-                                      </div>
-                                    )}
-                                  </div>
-                                )}
-                              </div>
-                            </div>
-                          </div>
+                          <DeliveryTimeWindowPicker
+                            options={courierTimeWindowOptions}
+                            value={deliveryTimeWindow}
+                            onChange={setDeliveryTimeWindow}
+                            scheduleTo={
+                              todayCourierSchedule?.isOpen && todayCourierSchedule?.to
+                                ? todayCourierSchedule.to
+                                : ""
+                            }
+                          />
                         </div>
 
                         <img
@@ -5595,7 +5528,6 @@ if (pointBlob.includes("srodmiescie")) {
                                   e.preventDefault();
                                   e.stopPropagation();
                                   haptic.light();
-                                  setIsDeliveryTimeWindowOpen(false);
                                   setIsPickupOpen(false);
                                   setIsInpostCountryOpen((prev) => !prev);
                                 }}
@@ -6008,7 +5940,6 @@ if (pointBlob.includes("srodmiescie")) {
                               onClick={(e) => {
                                 e.stopPropagation();
                                 haptic.light();
-                                setIsDeliveryTimeWindowOpen(false);
                                 setIsInpostCountryOpen(false);
                                 setIsPickupOpen((v) => !v);
                               }}
@@ -6073,8 +6004,8 @@ if (pointBlob.includes("srodmiescie")) {
 
                           <div className="pickupCheckoutArrivalHint text-[11px] opacity-80">
                             {t(
-                              "Время прибытия выберете после оплаты — так менеджер получит актуальный запас на сборку.",
-                              "Godzinę przybycia wybierzesz po płatności — menedżer dostanie aktualny zapas na kompletację."
+                              "Время прибытия выберете после оплаты — так менеджер получит актуальный заказ на сборку.",
+                              "Godzinę przybycia wybierzesz po płatności — menedżer dostanie aktualne zamówienie na kompletację."
                             )}
                           </div>
 

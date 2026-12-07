@@ -11,6 +11,7 @@ import { isAndroidPlatform } from "../utils/platformPerf.js";
 import "../styles/sideMenuLanguage.css";
 import "../styles/MainPage.css";
 import "../styles/OrdersPage.css";
+import "../styles/checkoutTimePickers.css";
 import "../styles/ComplaintSheet.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation } from "react-router-dom";
@@ -46,6 +47,10 @@ import ArrivalTimeWheels from "../components/checkout/ArrivalTimeWheels.jsx";
 import ComplaintSheet from "../components/ComplaintSheet.jsx";
 import OrderClosedModal from "../components/OrderClosedModal.jsx";
 import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
+import {
+  orderNeedsArrivalConfirm,
+  getOrderPaymentStepLabel,
+} from "../utils/orderArrivalConfirm.js";
 import duckPaymentHero from "../assets/checkout/duck-payment.webp";
 import duckArrivalHero from "../assets/checkout/duck-arrival.webp";
 import duckConfirmedHero from "../assets/checkout/duck-confirmed.webp";
@@ -632,18 +637,6 @@ useEffect(() => {
             setPaymentConfigLoading(false);
         }
     };
-
-    const orderNeedsArrivalConfirm = (order) =>
-        String(order?.deliveryType || "")
-            .trim()
-            .toLowerCase() === "pickup" &&
-        Boolean(order?.payment?.awaitingArrivalConfirm) &&
-        !String(order?.arrivalTime || "").trim() &&
-        ["checking", "awaiting"].includes(
-            String(order?.payment?.status || "")
-                .trim()
-                .toLowerCase()
-        );
 
     const openArrivalConfirmForOrder = (order) => {
         if (!order?._id) return;
@@ -1629,7 +1622,7 @@ useEffect(() => {
         // Поки час прибуття не вибрано — головна CTA саме про час, не «на проверке».
         if (orderNeedsArrivalConfirm(order)) {
             return {
-                label: t("Указать время прибытия", "Podaj godzinę przybycia"),
+                label: getOrderPaymentStepLabel(order, t),
                 className: "pay",
                 disabled: false,
                 hidden: false,
@@ -1639,7 +1632,7 @@ useEffect(() => {
 
         if (status === "checking") {
             return {
-                label: t("Оплата на проверке", "Płatność w weryfikacji"),
+                label: getOrderPaymentStepLabel(order, t),
                 className: "checking",
                 disabled: true,
                 hidden: false,
@@ -1649,7 +1642,7 @@ useEffect(() => {
 
         if (status === "paid") {
             return {
-                label: t("Оплачено", "Opłacono"),
+                label: getOrderPaymentStepLabel(order, t),
                 className: "paid",
                 disabled: true,
                 hidden: false,
@@ -1659,7 +1652,7 @@ useEffect(() => {
 
         if (status === "awaiting") {
             return {
-                label: t("Ожидаю вас", "Czekam na Ciebie"),
+                label: getOrderPaymentStepLabel(order, t),
                 className: "checking",
                 disabled: true,
                 hidden: false,
@@ -1668,7 +1661,7 @@ useEffect(() => {
         }
 
         return {
-            label: t("Способ оплаты", "Metoda płatności"),
+            label: getOrderPaymentStepLabel(order, t),
             className: "pay",
             disabled: false,
             hidden: false,
@@ -2790,8 +2783,8 @@ useEffect(() => {
                                 </div>
                                 <div className="nyCheckoutHeroSub">
                                     {t(
-                                        "Выберите время, когда будете на точке, чтобы менеджер подготовил ваш заказ.",
-                                        "Wybierz godzinę, kiedy będziesz na punkcie, żeby menedżer przygotował zamówienie."
+                                        "Прокрутите часы и минуты — заказ уйдёт менеджеру только после подтверждения.",
+                                        "Przewiń godziny i minuty — zamówienie trafi do menedżera dopiero po potwierdzeniu."
                                     )}
                                 </div>
                             </div>
@@ -2841,11 +2834,11 @@ useEffect(() => {
                             </p>
                         )}
 
-                        <div className="arrivalSelectedRow">
+                        <div className="arrivalSelectedRow deliveryTimeSelectedRow">
                             <span>
-                                {t("Вы приедете в:", "Przyjedziesz o:")}
+                                {t("Время на точке:", "Godzina na punkcie:")}
                             </span>
-                            <span className="arrivalSelectedPill">
+                            <span className="deliveryTimeSelectedPill">
                                 {arrivalConfirmTime || "--:--"}
                             </span>
                         </div>

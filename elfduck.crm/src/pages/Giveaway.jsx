@@ -145,7 +145,12 @@ function ImpactSummaryCard({ impact }) {
       <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-4">
         <Metric
           label="Рост кассы у"
-          value={`${comparable.revenueGrewCount ?? 0} / ${comparable.count ?? 0}`}
+          value={`${comparable.revenueGrewCount ?? 0} / ${comparable.count ?? 0} (${formatPct(
+            comparable.count
+              ? (Number(comparable.revenueGrewCount || 0) / comparable.count) * 100
+              : 0
+          )})`}
+          small
         />
         <Metric
           label="Повторный заказ"
@@ -1779,11 +1784,12 @@ export default function Giveaway() {
                   </p>
                 ) : (
                   <div className="mt-3 overflow-x-auto">
-                    <table className="w-full min-w-[920px] text-left text-[12px]">
+                    <table className="w-full min-w-[1040px] text-left text-[12px]">
                       <thead>
                         <tr className="text-muted-2">
                           <th className="py-1 pr-3">Место</th>
                           <th className="py-1 pr-3">Клиент</th>
+                          <th className="py-1 pr-3">60 дн. до</th>
                           <th className="py-1 pr-3">До</th>
                           <th className="py-1 pr-3">После</th>
                           <th className="py-1 pr-3">Δ касса</th>
@@ -1797,6 +1803,7 @@ export default function Giveaway() {
                           const stats = impactByTelegram.get(
                             String(row.telegramId || "")
                           );
+                          const preDraw60 = stats?.preDraw60;
                           const before = stats?.before;
                           const after = stats?.after;
                           const prize = stats?.prize;
@@ -1823,6 +1830,23 @@ export default function Giveaway() {
                                   в сравнении кассы
                                 </div>
                               ) : null}
+                            </td>
+                            <td className="py-2 pr-3">
+                              {preDraw60 ? (
+                                <>
+                                  <div className="font-semibold">
+                                    {preDraw60.ordersCount} зак.
+                                  </div>
+                                  <div className="text-muted-foreground">
+                                    {formatZl(preDraw60.netEarnedZl)}
+                                  </div>
+                                  <div className="text-[10px] text-muted-2">
+                                    ср. {formatZl(preDraw60.avgCheckZl)}
+                                  </div>
+                                </>
+                              ) : (
+                                <span className="text-muted-2">—</span>
+                              )}
                             </td>
                             <td className="py-2 pr-3">
                               {before ? (

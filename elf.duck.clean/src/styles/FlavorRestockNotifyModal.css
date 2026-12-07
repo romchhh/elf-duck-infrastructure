@@ -1,0 +1,126 @@
+.flavorRestockOverlay {
+  position: fixed;
+  inset: 0;
+  z-index: 10080;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 20px;
+  box-sizing: border-box;
+  background: rgba(0, 0, 0, 0.62);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+}
+
+.flavorRestockModal {
+  position: relative;
+  width: min(100%, 340px);
+  padding: 18px 16px 16px;
+  border-radius: 22px;
+  border: 1px solid rgba(182, 158, 255, 0.35);
+  background:
+    radial-gradient(ellipse 110% 70% at 50% -15%, rgba(120, 70, 255, 0.28), transparent 55%),
+    linear-gradient(165deg, rgba(22, 16, 36, 0.98), rgba(6, 6, 10, 0.99));
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.08),
+    0 22px 48px rgba(0, 0, 0, 0.45);
+}
+
+.flavorRestockModalAccent {
+  position: absolute;
+  top: 0;
+  left: 16px;
+  right: 16px;
+  height: 3px;
+  border-radius: 999px;
+  background: linear-gradient(90deg, rgba(182, 158, 255, 0.15), #b69eff, rgba(182, 158, 255, 0.15));
+  box-shadow: 0 0 14px rgba(140, 90, 255, 0.45);
+}
+
+.flavorRestockTitle {
+  margin: 6px 0 14px;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 13px;
+  line-height: 1.35;
+  color: #fff;
+  text-align: center;
+}
+
+.flavorRestockFlavorRow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 12px;
+  padding: 10px 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.flavorRestockBar {
+  flex-shrink: 0;
+  width: 5px;
+  height: 28px;
+  border-radius: 999px;
+}
+
+.flavorRestockFlavorName {
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.95);
+  text-align: left;
+}
+
+.flavorRestockBody {
+  margin: 0;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 10px;
+  line-height: 1.55;
+  color: rgba(220, 220, 235, 0.92);
+  text-align: left;
+  white-space: pre-line;
+}
+
+.flavorRestockActions {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  margin-top: 16px;
+}
+
+.flavorRestockBtn {
+  width: 100%;
+  min-height: 44px;
+  padding: 10px 14px;
+  border-radius: 14px;
+  border: none;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.flavorRestockBtn:disabled {
+  opacity: 0.65;
+  cursor: default;
+}
+
+.flavorRestockBtn--primary {
+  color: #fff;
+  background: linear-gradient(
+    180deg,
+    rgba(var(--accent-color, 137, 117, 201), 0.95),
+    rgba(var(--accent-color, 137, 117, 201), 0.72)
+  );
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 8px 20px rgba(0, 0, 0, 0.28);
+}
+
+.flavorRestockBtn--ghost {
+  color: rgba(255, 255, 255, 0.88);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}

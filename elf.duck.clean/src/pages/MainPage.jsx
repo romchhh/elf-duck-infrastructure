@@ -75,6 +75,7 @@ import {
 } from "../utils/homeBanners";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
+import FlavorRestockNotifyModal from "../components/FlavorRestockNotifyModal.jsx";
 import { useGiveawayPublic } from "../hooks/useGiveawayPublic.js";
 import categoriesIcon from "../assets/categoriesIcon.webp";
 import allItemsIcon from "../assets/allItemsIcon.webp";    
@@ -130,6 +131,10 @@ import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
 import NewYearGarland from "../components/NewYearGarland.jsx";
 import { isNewYearDecorActive } from "../utils/newYearDecor";
 import { getChristmasCardFrame } from "../utils/christmasCardFrames.js";
+import {
+  orderNeedsArrivalConfirm,
+  getOrderPaymentStepLabel,
+} from "../utils/orderArrivalConfirm.js";
 
 const MainPageProductCard = React.memo(function MainPageProductCard({
   product,
@@ -329,6 +334,7 @@ const MainPage = () => {
   const cashbackLottieRef = useRef(null);
   const [lastShownCashbackPercent, setLastShownCashbackPercent] = useState(0);
   const [baseCartTotalForCashback, setBaseCartTotalForCashback] = useState(0);
+  const modalCartQtyRef = useRef(0);
   const [baseCartLiquidQtyForSmartPrice, setBaseCartLiquidQtyForSmartPrice] = useState(0);
 
   const [activeProduct, setActiveProduct] = useState(null);
@@ -382,6 +388,7 @@ const MainPage = () => {
   const [orderFlavors, setOrderFlavors] = useState([]);
   const [isFlavorOpen, setIsFlavorOpen] = useState(false);
   const [selectedFlavor, setSelectedFlavor] = useState(null);
+  const [restockNotifyFlavor, setRestockNotifyFlavor] = useState(null);
   const [autoOpenHandledProductKey, setAutoOpenHandledProductKey] = useState("");
 
 
@@ -1231,6 +1238,15 @@ const MainPage = () => {
 
       .includes("odbiór");
 
+  const activeOrderNeedsArrival = orderNeedsArrivalConfirm(activeOrder);
+  const activeOrderPaymentStepLabel = getOrderPaymentStepLabel(
+    activeOrder,
+    t
+  );
+  const activeOrderPaymentActionLocked =
+    ["paid", "checking", "awaiting"].includes(activeOrderPaymentStatus) &&
+    !activeOrderNeedsArrival;
+
   // «Я на месте» — тільки після підтвердження менеджером (status assembled),
   // і не для застарілих assembled (інакше потрапляють у статистику дня).
   const ARRIVAL_NOTIFY_MAX_AGE_MS = 3 * 24 * 60 * 60 * 1000;
@@ -1513,29 +1529,36 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
 
   useEffect(() => {
     if (!isCheckoutOpen || !activeProduct) {
+      modalCartQtyRef.current = 0;
       if (lastShownCashbackPercent !== 0) setLastShownCashbackPercent(0);
       return;
     }
 
     const basePercent = getCashbackPercentByTotal(baseCartTotalForCashback);
 
-    // Пока в этой модалке ещё ничего не добавлено —
-    // базовая ступень равна тому, что уже лежит в корзине
     if (!orderFlavors.length) {
+      modalCartQtyRef.current = 0;
       if (lastShownCashbackPercent !== basePercent) {
         setLastShownCashbackPercent(basePercent);
       }
       return;
     }
 
-    const currentProjectedTotal = getProjectedCashbackTotal();
-    const currentPercent = getCashbackPercentByTotal(currentProjectedTotal);
+    const totalQty = (orderFlavors || []).reduce(
+      (sum, row) => sum + Math.max(0, Number(row?.qty || 0)),
+      0
+    );
+    const prevQty = modalCartQtyRef.current;
 
-    if (currentPercent > lastShownCashbackPercent) {
+    if (totalQty > prevQty) {
       setShowPostAddOverlay(true);
       startPostAddFxOnce();
-      setLastShownCashbackPercent(currentPercent);
+      setLastShownCashbackPercent(
+        getCashbackPercentByTotal(getProjectedCashbackTotal())
+      );
     }
+
+    modalCartQtyRef.current = totalQty;
   }, [
     isCheckoutOpen,
     activeProduct,
@@ -1793,7 +1816,18 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
       window.removeEventListener("resize", measure);
     };
   }, [catalogSearchPlaceholder, lang]);
-  const pendingOpenProductKey = String(location.state?.openProductKey || "").trim();
+  const pendingOpenProductKey = useMemo(() => {
+    const fromState = String(location.state?.openProductKey || "").trim();
+    const fromUrl =
+      new URLSearchParams(location.search).get("openProductKey")?.trim() || "";
+    return fromState || fromUrl;
+  }, [location.state?.openProductKey, location.search]);
+
+  const pendingOpenFlavorKey = useMemo(() => {
+    const fromUrl =
+      new URLSearchParams(location.search).get("flavorKey")?.trim() || "";
+    return fromUrl;
+  }, [location.search]);
 
   const [initialEnterPlayed, setInitialEnterPlayed] = useState(false);
   useEffect(() => {
@@ -1888,7 +1922,11 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
   }, [location.state, location.key]);
 
   useEffect(() => {
-    if (!location.state?.autoOpenProductModal) return;
+    const openFromUrl = Boolean(
+      new URLSearchParams(location.search).get("openProductKey")?.trim()
+    );
+    const openFromState = Boolean(location.state?.autoOpenProductModal);
+    if (!openFromUrl && !openFromState) return;
     if (!pendingOpenProductKey) return;
     if (!Array.isArray(products) || !products.length) return;
     if (catalogView !== "all") return;
@@ -1906,11 +1944,34 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     setCartridgeHintOpen(false);
     setIsCheckoutClosing(false);
     setIsCheckoutOpen(true);
+
+    if (pendingOpenFlavorKey) {
+      const flavorMatch = (targetProduct.flavors || []).find(
+        (row) =>
+          String(row?.flavorKey || "").trim() === pendingOpenFlavorKey
+      );
+      if (flavorMatch) {
+        setSelectedFlavor(flavorMatch);
+      }
+    }
+
     setAutoOpenHandledProductKey(pendingOpenProductKey);
-    window.history.replaceState({}, document.title, window.location.pathname + window.location.search);
+
+    const cleanParams = new URLSearchParams(location.search);
+    cleanParams.delete("openProductKey");
+    cleanParams.delete("flavorKey");
+    const nextQs = cleanParams.toString();
+    window.history.replaceState(
+      {},
+      document.title,
+      `${location.pathname}${nextQs ? `?${nextQs}` : ""}`
+    );
   }, [
     location.state,
+    location.search,
+    location.pathname,
     pendingOpenProductKey,
+    pendingOpenFlavorKey,
     products,
     catalogView,
     autoOpenHandledProductKey,
@@ -3171,6 +3232,30 @@ navigate("/cart");
     return getAvailableQtyForContext(flavor, stockContextId) <= 0;
   };
 
+  const openFlavorRestockNotify = (flavor) => {
+    if (!flavor) return;
+    haptic.light();
+    if (!stockContextId) {
+      showTgAlert(
+        t(
+          "Сначала выберите точку самовывоза или способ доставки.",
+          "Najpierw wybierz punkt odbioru lub sposób dostawy."
+        )
+      );
+      return;
+    }
+    if (isGuestBrowser || !getEffectiveTelegramId()) {
+      showTgAlert(
+        t(
+          "Уведомления доступны при входе через Telegram.",
+          "Powiadomienia są dostępne po zalogowaniu przez Telegram."
+        )
+      );
+      return;
+    }
+    setRestockNotifyFlavor(flavor);
+  };
+
   const matchesFlavorFilters = (flavor) => {
     const taste = String(flavor?.tasteTag || "").trim().toLowerCase();
     const cooling = String(flavor?.coolingTag || "").trim().toLowerCase();
@@ -3934,8 +4019,10 @@ navigate("/cart");
                   </div>
 
                   <div className="mainActiveOrderStatus">
-                    {String(activeOrder?.status || "") ===
-                    "assembled"
+                    {activeOrderNeedsArrival
+                      ? t("Укажите время", "Podaj godzinę")
+                      : String(activeOrder?.status || "") ===
+                        "assembled"
                       ? t(
                           "Заказ собран",
                           "Zamówienie skompletowane"
@@ -3968,7 +4055,8 @@ navigate("/cart");
 
                 <div
                   className={`mainActiveOrderActions ${
-                    ["paid", "awaiting"].includes(activeOrderPaymentStatus)
+                    ["paid", "awaiting"].includes(activeOrderPaymentStatus) &&
+                    !activeOrderNeedsArrival
                       ? "single"
                       : ""
                   }`}
@@ -3976,25 +4064,13 @@ navigate("/cart");
                   <button
                     type="button"
                     className={`mainActiveOrderBtn ${
-
-                      String(activeOrder?.payment?.status || "")
-
-                        .trim()
-
-                        .toLowerCase() === "checking"
-
+                      activeOrderNeedsArrival
+                        ? "primary"
+                        : activeOrderPaymentStatus === "checking"
                         ? "checking"
-
-                        : String(activeOrder?.payment?.status || "")
-
-                            .trim()
-
-                            .toLowerCase() === "paid"
-
+                        : activeOrderPaymentStatus === "paid"
                         ? "paid"
-
                         : "primary"
-
                     }`}
                     onPointerDown={() => {
                       import("./OrdersPage");
@@ -4011,50 +4087,14 @@ navigate("/cart");
                         });
                       });
                     }}
-                    disabled={
-                      ["paid", "checking", "awaiting"].includes(
-                        String(activeOrder?.payment?.status || "")
-                          .trim()
-                          .toLowerCase()
-                      )
-                    }
+                    disabled={activeOrderPaymentActionLocked}
                   >
-                    {(() => {
-                      const paymentStatus = String(
-                        activeOrder?.payment?.status || ""
-                      )
-                        .trim()
-                        .toLowerCase();
-
-                      if (paymentStatus === "paid") {
-                        return t("Оплачено", "Opłacono");
-                      }
-
-                      if (paymentStatus === "checking") {
-                        return t(
-                          "Оплата на проверке",
-                          "Płatność jest sprawdzana"
-                        );
-                      }
-
-                      if (paymentStatus === "awaiting") {
-                        return t(
-                          "Оплата на проверке",
-                          "Płatność jest sprawdzana"
-                        );
-                      }
-
-                      return t(
-                        "Способ оплаты",
-                        "Metoda płatności"
-                      );
-                    })()}
+                    {activeOrderPaymentStepLabel}
                   </button>
 
-                  {!["paid", "awaiting"].includes(
-
-                    activeOrderPaymentStatus
-
+                  {!(
+                    ["paid", "awaiting"].includes(activeOrderPaymentStatus) &&
+                    !activeOrderNeedsArrival
                   ) && (
 
                     <button
@@ -5053,8 +5093,11 @@ navigate("/cart");
                                         key={fid}
                                         className={`flavorItem ${isOutOfStock ? "flavorOptionDisabled" : ""}`}
                                         onClick={() => {
+                                          if (isOutOfStock) {
+                                            openFlavorRestockNotify(flavor);
+                                            return;
+                                          }
                                           haptic.light();
-                                          if (isOutOfStock) return;
                                           startTransition(() => {
                                             setSelectedFlavor(flavor);
                                             setIsFlavorOpen(false);
@@ -5085,7 +5128,19 @@ navigate("/cart");
                                               ? "selected"
                                               : ""
                                           } ${isOutOfStock ? "disabled" : ""}`}
-                                          disabled={isOutOfStock}
+                                          disabled={false}
+                                          onClick={(event) => {
+                                            event.stopPropagation();
+                                            if (isOutOfStock) {
+                                              openFlavorRestockNotify(flavor);
+                                              return;
+                                            }
+                                            haptic.light();
+                                            startTransition(() => {
+                                              setSelectedFlavor(flavor);
+                                              setIsFlavorOpen(false);
+                                            });
+                                          }}
                                         >
                                           {isOutOfStock
                                             ? t(
@@ -5235,6 +5290,20 @@ navigate("/cart");
         </div> 
 
       </div>
+
+      <FlavorRestockNotifyModal
+        open={Boolean(restockNotifyFlavor)}
+        flavor={restockNotifyFlavor}
+        flavorLabel={
+          restockNotifyFlavor
+            ? getFlavorDisplayLabel(restockNotifyFlavor)
+            : ""
+        }
+        productKey={String(activeProduct?.productKey || "").trim()}
+        productTitle={String(activeProduct?.title || "").trim()}
+        pickupPointId={String(stockContextId || "")}
+        onClose={() => setRestockNotifyFlavor(null)}
+      />
     </div>
   );
 };

@@ -320,6 +320,7 @@ function queueAssortmentStockOp(
       result.changes.push({
         productKey: product.productKey,
         flavorKey: flavor.flavorKey,
+        pickupPointId: String(pointId),
         point: pointKeysLabel,
         from: total,
         to: nextTotal,
@@ -353,6 +354,16 @@ function queueAssortmentStockOp(
   }
 
   result.created += 1;
+  if (result.changes.length < 200 && meta.listedOnAssortment !== false && nextTotal > 0) {
+    result.changes.push({
+      productKey: product.productKey,
+      flavorKey: flavor.flavorKey,
+      pickupPointId: String(pointId),
+      point: pointKeysLabel,
+      from: 0,
+      to: nextTotal,
+    });
+  }
   ops.push({
     updateOne: {
       filter: { _id: product._id },
@@ -751,6 +762,15 @@ async function syncStockPull(opts = {}) {
     try {
       cacheInvalidate("products:");
     } catch (_) {}
+    try {
+      const allChanges = sheets.flatMap((sheet) => sheet.changes || []);
+      const { processStockPullRestockChanges } = await import(
+        "../flavorRestockAlerts.js"
+      );
+      await processStockPullRestockChanges(allChanges);
+    } catch (restockErr) {
+      console.error("stock pull restock alerts error:", restockErr);
+    }
   }
 
   const totals = sheets.reduce(
