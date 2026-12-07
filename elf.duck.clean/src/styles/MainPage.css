@@ -2518,6 +2518,20 @@ body {
   cursor: not-allowed;
 }
 
+.flavorAction.flavorActionNotify {
+  background: rgba(255, 255, 255, 0.18);
+  color: rgba(255, 255, 255, 0.92);
+  border: 1px solid rgba(255, 255, 255, 0.28);
+  cursor: pointer;
+  padding: 8px 14px;
+  white-space: nowrap;
+}
+
+.flavorAction.flavorActionNotify:active {
+  transform: scale(0.97);
+  opacity: 0.92;
+}
+
 /* ================= FLAVOR ADDED ================= */
 
 .addedFlavorsList {
@@ -4833,15 +4847,19 @@ html {
 }
 
 .flavorOptionDisabled {
-  opacity: 0.45;
-  cursor: not-allowed;
+  opacity: 0.78;
+  cursor: pointer;
   pointer-events: auto;
 }
 
 .flavorOptionDisabled .flavorOptionLabel,
-.flavorOptionDisabled .flavorLabel,
-.flavorOptionDisabled span {
-  color: rgba(255, 255, 255, 0.45) !important;
+.flavorOptionDisabled .flavorLabel {
+  color: rgba(255, 255, 255, 0.58) !important;
+}
+
+.flavorOptionDisabled .flavorActionNotify {
+  color: rgba(255, 255, 255, 0.95) !important;
+  opacity: 1;
 }
 
 .logoWrap {

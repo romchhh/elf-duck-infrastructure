@@ -5127,7 +5127,7 @@ navigate("/cart");
                                             getFlavorId(selectedFlavor) === fid
                                               ? "selected"
                                               : ""
-                                          } ${isOutOfStock ? "disabled" : ""}`}
+                                          } ${isOutOfStock ? "flavorActionNotify" : ""}`}
                                           disabled={false}
                                           onClick={(event) => {
                                             event.stopPropagation();
@@ -5143,10 +5143,7 @@ navigate("/cart");
                                           }}
                                         >
                                           {isOutOfStock
-                                            ? t(
-                                                "нет в наличии",
-                                                "brak w magazynie"
-                                              )
+                                            ? t("сообщить", "powiadom")
                                             : getFlavorId(selectedFlavor) ===
                                                 fid
                                               ? t("выбран", "wybrano")
