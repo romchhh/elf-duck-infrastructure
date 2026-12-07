@@ -2257,7 +2257,7 @@ body {
   gap: 12px;
 }
 
-/* Segmented tumbler (delivery / pickup and similar binary switches) */
+/* Segmented tumbler — dark site palette */
 .checkoutTabs,
 .inpostServiceSwitch,
 .deliveryMethodButtons {
@@ -2270,11 +2270,12 @@ body {
   padding: 4px;
   box-sizing: border-box;
   border-radius: 999px;
-  background: rgba(236, 238, 242, 0.94);
-  border: 0;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(206, 206, 206, 0.55);
   justify-self: center !important;
   position: relative;
   z-index: 4;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
 .checkoutTab,
@@ -2291,7 +2292,7 @@ body {
   border: 0 !important;
   border-radius: 999px;
   background: transparent;
-  color: rgba(70, 74, 84, 0.62);
+  color: rgba(255, 255, 255, 0.55);
   font-family: Unbounded-Medium, Unbounded-Regular, sans-serif;
   font-size: 12.5px;
   letter-spacing: 0.01em;
@@ -2313,11 +2314,11 @@ body {
 .checkoutTab.active,
 .inpostServiceBtn.active,
 .deliveryMethodBtn-2.active {
-  background: #fff !important;
-  color: #141414 !important;
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #fff !important;
   box-shadow:
-    0 1px 2px rgba(20, 20, 30, 0.06),
-    0 6px 16px rgba(20, 20, 30, 0.12);
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
 .checkoutTab:active,
@@ -2331,22 +2332,18 @@ body {
   opacity: 0.55;
 }
 
-.deliveryMethodBtn-2 .deliveryMethodIcon {
-  height: 22px;
-  width: auto;
-  max-width: 28px;
-  border-radius: 6px;
-  filter: none;
-}
-
 .deliveryMethodBtn-2.active .deliveryMethodText,
 .checkoutTab.active {
-  color: #141414;
+  color: #fff;
 }
 
 .deliveryMethodBtn-2 .deliveryMethodText {
   color: inherit;
-  font-size: clamp(11px, 3.1vw, 13px);
+  font-size: 12.5px;
+  line-height: 1;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 /* .checkoutTab img {
@@ -3280,24 +3277,16 @@ body {
   flex-wrap: nowrap;
 }
 
-.deliveryMethodIcon {
-  height: 22px;
-  width: auto;
-  max-width: 28px;
-  object-fit: contain;
-  border-radius: 6px;
-  flex-shrink: 0;
-}
-
 .deliveryMethodText {
   font-family: Unbounded-Medium, Unbounded-Regular, sans-serif;
-  font-size: clamp(11px, 3.1vw, 13px);
+  font-size: 12.5px;
   letter-spacing: 0.2px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
   color: inherit;
+  line-height: 1;
 }
 
 .deliveryMethodBtn-2.scheduleDimmed .deliveryMethodText {

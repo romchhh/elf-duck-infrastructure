@@ -65,8 +65,6 @@ import supportIcon from "../assets/supportIcon.webp";
 import telegramIcon from "../assets/telegramIcon.webp";
 import duckUrlOrImport from "../assets/checkoutDuck.webp"; // можно юзать как URL, так и импортт
 
-import curierIcon from "../assets/curierIcon.webp";
-import curierInPostIcon from "../assets/curier-InPost-Icon.webp";
 import courierManagerDuck from "../assets/courierManagerDuck.webp";
 import inpostManagerDuck from "../assets/inpostManagerDuck.webp";
 import emptyCartIMG  from "../assets/emptyCartIMG.webp"
@@ -5181,7 +5179,6 @@ if (pointBlob.includes("srodmiescie")) {
                                 if (ok) setInpostStep(1);
                               }}
                             >
-                              <img className="deliveryMethodIcon" src={curierIcon} alt="" />
                               <span className="deliveryMethodText">
                                 {hasAvailableCourier
                                   ? t("Курьер", "Kurier")
@@ -5224,7 +5221,6 @@ if (pointBlob.includes("srodmiescie")) {
                                 }
                               }}
                             >
-                              <img className="deliveryMethodIcon" src={curierInPostIcon} alt="" />
                               <span className="deliveryMethodText">
                                 {hasAvailableInpost
                                   ? "InPost"
