@@ -2733,8 +2733,8 @@ body {
 }
 
 .deliveryButton.scheduleDimmed,
-.deliveryMethodBtn.scheduleDimmed {
-  opacity: 0.5;
+.deliveryMethodBtn-2.scheduleDimmed {
+  opacity: 0.55;
 }
 
 .pickupAction {
@@ -3933,58 +3933,82 @@ body {
   white-space: nowrap;
 }
 
-/* Кнопки выбора способа доставки (Курьер / InPost) */
-.deliveryMethodButtons{
+/* Курьер / InPost — той самий сегментований тумблер, що в кошику */
+.deliveryMethodButtons {
   display: flex;
-  gap: 12px;
+  align-items: stretch;
+  justify-content: stretch;
+  gap: 0;
+  width: 100%;
   margin: 10px 0 16px;
-  justify-content: center;
+  padding: 4px;
+  box-sizing: border-box;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.45);
+  border: 1px solid rgba(206, 206, 206, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.04);
 }
 
-.deliveryMethodBtn{
-  /* flex: 1; */
-  height: 40px;
-  width: 36%;
-
-  display: flex;
+.deliveryMethodBtn-2 {
+  flex: 1 1 0;
+  width: auto;
+  max-width: none;
+  min-width: 0;
+  height: 42px;
+  min-height: 42px;
+  margin: 0;
+  padding: 0 12px;
+  border: 0 !important;
+  border-radius: 999px;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.55);
+  font-family: Unbounded-Medium, Unbounded-Regular, sans-serif;
+  font-size: 12.5px;
+  letter-spacing: 0.01em;
+  box-shadow: none;
+  display: inline-flex;
   align-items: center;
-  justify-content: flex-start;
-  gap: 16px;
-
-  padding: 0 14px 0 0px;
-  border-radius: 14px;
-
-  border: 1px solid rgba(255,255,255,0.28);
-  background: rgba(255, 255, 255, 0.05);
-  color: #fff;
-
+  justify-content: center;
+  gap: 8px;
+  cursor: pointer;
   -webkit-tap-highlight-color: transparent;
   touch-action: manipulation;
+  transition:
+    background 0.18s ease,
+    color 0.18s ease,
+    box-shadow 0.18s ease,
+    transform 0.12s ease;
 }
 
-.deliveryMethodBtn:active{
-  transform: translateY(1px);
+.deliveryMethodBtn-2:active {
+  transform: scale(0.985);
 }
 
-.deliveryMethodBtn.active{
-  background: rgba(var(--accent-color),.35);
-  border-color: rgba(var(--accent-color),.8);
+.deliveryMethodBtn-2.active {
+  background: rgba(255, 255, 255, 0.16) !important;
+  color: #fff !important;
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.14),
+    0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
-.deliveryMethodIcon{
-  height: 100%;
-  width: auto;
-  object-fit: contain;
-  border-radius: 14px;
-}
-
-.deliveryMethodText{
-  font-family: Unbounded-Regular;
-  font-size: 15px;
+.deliveryMethodText {
+  font-family: Unbounded-Medium, Unbounded-Regular, sans-serif;
+  font-size: 12.5px;
   letter-spacing: 0.2px;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  color: inherit;
+  line-height: 1;
 }
 
-.deliveryMethodBtn.scheduleDimmed .deliveryMethodText,
+.deliveryMethodBtn-2.active .deliveryMethodText {
+  color: #fff;
+}
+
+.deliveryMethodBtn-2.scheduleDimmed .deliveryMethodText,
 .pickupAction.disabled {
   white-space: nowrap;
 }

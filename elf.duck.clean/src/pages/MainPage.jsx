@@ -103,8 +103,6 @@ import trashIcon from "../assets/trashIcon.webp";
 import cashbackSfx from "../assets/cashback.mp3";
 import discountSfx from "../assets/cashback2.mp3";
 
-import curierIcon from "../assets/curierIcon.webp";
-import curierInPostIcon from "../assets/curier-InPost-Icon.webp";
 import editIcon from "../assets/editIcon.webp";
 
 import saveIcon from "../assets/saveIcon.webp";
@@ -4653,7 +4651,7 @@ navigate("/cart");
                         ) && (
                           <button
                             type="button"
-                            className={`deliveryMethodBtn ${deliveryMethod === "courier" ? "active" : ""} ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
+                            className={`deliveryMethodBtn-2 ${deliveryMethod === "courier" ? "active" : ""} ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
                             disabled={!hasAvailableCourier}
                             onClick={() => {
                               if (!hasAvailableCourier) return;
@@ -4662,7 +4660,6 @@ navigate("/cart");
                               setInpostStep(1);
                             }}
                           >
-                            <img className="deliveryMethodIcon" src={curierIcon} alt="" />
                             <span className="deliveryMethodText">
                               {hasAvailableCourier
                                 ? t("Курьер", "Kurier")
@@ -4678,7 +4675,7 @@ navigate("/cart");
                         ) && (
                           <button
                             type="button"
-                            className={`deliveryMethodBtn ${deliveryMethod === "inpost" ? "active" : ""} ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
+                            className={`deliveryMethodBtn-2 ${deliveryMethod === "inpost" ? "active" : ""} ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
                             disabled={!hasAvailableInpost}
                             onClick={() => {
                               if (!hasAvailableInpost) return;
@@ -4687,7 +4684,6 @@ navigate("/cart");
                               setInpostStep(1);
                             }}
                           >
-                            <img className="deliveryMethodIcon" src={curierInPostIcon} alt="" />
                             <span className="deliveryMethodText">
                               {hasAvailableInpost
                                 ? t("InPost", "InPost")
