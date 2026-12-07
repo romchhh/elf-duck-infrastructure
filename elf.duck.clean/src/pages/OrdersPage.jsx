@@ -2889,6 +2889,7 @@ useEffect(() => {
                                 <img src={supportIcon} alt="" />
                             </div>
                         </div>
+                        <NewYearFooterDecor />
                     </div>
                 </div>
             </div>
@@ -3117,6 +3118,7 @@ useEffect(() => {
                                 <img src={supportIcon} alt="" />
                             </div>
                         </div>
+                        <NewYearFooterDecor />
                     </div>
                 </div>
             </div>
@@ -4029,6 +4031,7 @@ useEffect(() => {
               <img src={supportIcon} alt="" />
             </div>
             </div>
+            <NewYearFooterDecor />
             </div>
             
             </div>

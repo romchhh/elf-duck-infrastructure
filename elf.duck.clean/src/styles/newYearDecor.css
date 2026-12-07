@@ -67,6 +67,12 @@ html.ny-season .paymentSheet .checkoutFooter {
   margin-bottom: 0;
 }
 
+html.ny-season .paymentSheet .nyFooterDecor {
+  margin-top: 0;
+  margin-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
+  flex-shrink: 0;
+}
+
 
 /* Snow sits above page chrome, below typical modal overlays (1000+) */
 .nySnowLayer {
