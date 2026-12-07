@@ -17,8 +17,9 @@ export default function CatalogCardMedia({
   const promoOnlyCard = isPromoOnlyCatalogCard(item);
   const useBaked =
     hasBakedCardImage(item) && !bakedFailed && !promoOnlyCard;
+  // Eager first cards; rest lazy. Cache API warm happens in catalogImageCache.
   const loading = eager ? "eager" : "lazy";
-  const fetchpriority = eager ? "high" : "low";
+  const fetchpriority = eager ? "high" : "auto";
 
   if (useBaked) {
     return (

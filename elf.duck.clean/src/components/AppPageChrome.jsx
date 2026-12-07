@@ -410,7 +410,7 @@ export default function AppPageChrome({
         {topExtra}
 
         <div className="appPageChromeScroll">
-          {children}
+          <div className="appPageChromeScrollBody">{children}</div>
           {footer ? (
             <>
               <div className="footerBar appPageChromeFooter">

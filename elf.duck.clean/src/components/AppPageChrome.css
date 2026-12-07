@@ -28,6 +28,11 @@
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+.appPageChromeScrollBody {
   padding: 0 16px 12px;
   box-sizing: border-box;
 }
@@ -35,6 +40,15 @@
 .appPageChromeFooter {
   margin-top: 16px;
   margin-bottom: 0;
-  padding: 12px 6px 8px;
+  padding: 12px 22px 8px;
   position: static;
+  width: 100%;
+  box-sizing: border-box;
+}
+
+/* NY footer photo must be edge-to-edge (not clipped by content padding) */
+.appPageChromeScroll > .nyFooterDecor,
+.appPageChromeScroll > .nyFooterDecor .nyFooterBorder {
+  width: 100%;
+  max-width: none;
 }

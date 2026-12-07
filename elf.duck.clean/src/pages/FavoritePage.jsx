@@ -10,7 +10,14 @@ import { haptic } from "../utils/haptics";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import { preloadImage } from "../utils/preloadImage";
 import { writeProductVisualCache } from "../utils/visualCache";
-import { fetchProductsCached } from "../utils/productsApiCache";
+import {
+  fetchProductsCached,
+  peekProductsCached,
+} from "../utils/productsApiCache";
+import {
+  warmCatalogImageCache,
+  warmProductHero,
+} from "../utils/catalogImageCache";
 import {
   isCartridgesCategory,
   isCompactCatalogDuck,
@@ -86,8 +93,13 @@ const FavoritePage = () => {
     const [avatarLoaded, setAvatarLoaded] = useState(false);
     const [mounted, setMounted] = useState(false);
 
-    const [products, setProducts] = useState([]);
-    const [productsLoading, setProductsLoading] = useState(true);
+    const cachedProductsBoot = peekProductsCached(API_URL, { active: "1" });
+    const [products, setProducts] = useState(
+      () => cachedProductsBoot?.data || []
+    );
+    const [productsLoading, setProductsLoading] = useState(
+      () => !(cachedProductsBoot?.data?.length > 0)
+    );
     const [favoriteProductKeys, setFavoriteProductKeys] = useState([]);
     const [favoritesLoading, setFavoritesLoading] = useState(false);
 
@@ -262,6 +274,7 @@ const FavoritePage = () => {
 
                 setProducts(list);
                 writeProductVisualCache(list);
+                warmCatalogImageCache(list);
             } catch (e) {
                 console.error("Failed to load products:", e);
                 if (alive) setProducts([]);
@@ -822,6 +835,7 @@ const FavoritePage = () => {
                       haptic.heavy();
                       const hero = getProductHeroUrl(product);
                       if (hero) preloadImage(hero);
+                      warmProductHero(product);
                       navigate(productPath(product?.productKey), {
                         state: { seedProduct: product },
                       });
@@ -889,6 +903,7 @@ const FavoritePage = () => {
                         e.preventDefault();
                         e.stopPropagation();
                         haptic.heavy();
+                        warmProductHero(product);
                         navigate(productPath(product?.productKey), {
                           state: { seedProduct: product },
                         });

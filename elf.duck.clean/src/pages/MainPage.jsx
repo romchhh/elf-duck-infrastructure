@@ -18,7 +18,14 @@ import { haptic } from "../utils/haptics";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import { preloadImage, preloadImages } from "../utils/preloadImage";
 import { scheduleWriteProductVisualCache } from "../utils/visualCache";
-import { fetchProductsCached } from "../utils/productsApiCache";
+import {
+  fetchProductsCached,
+  peekProductsCached,
+} from "../utils/productsApiCache";
+import {
+  warmCatalogImageCache,
+  warmProductHero,
+} from "../utils/catalogImageCache";
 import { hexToRgbTriplet } from "../lib/flavorGradients.js";
 import {
   isCartridgesCategory,
@@ -462,8 +469,13 @@ const MainPage = () => {
   );
 
   // ================= PRODUCTS FROM API =================
-  const [products, setProducts] = useState([]);
-  const [productsLoading, setProductsLoading] = useState(true);
+  const cachedProductsBoot = peekProductsCached(API_URL, { active: "1" });
+  const [products, setProducts] = useState(
+    () => cachedProductsBoot?.data || []
+  );
+  const [productsLoading, setProductsLoading] = useState(
+    () => !(cachedProductsBoot?.data?.length > 0)
+  );
   const [catalogLoadError, setCatalogLoadError] = useState("");
 
   const [activeOrder, setActiveOrder] = useState(null);
@@ -954,6 +966,12 @@ const MainPage = () => {
   };
 
   useEffect(() => {
+    if (products.length) {
+      warmCatalogImageCache(products);
+    }
+  }, []);
+
+  useEffect(() => {
     let alive = true;
 
     (async () => {
@@ -1005,6 +1023,7 @@ const MainPage = () => {
         if (!alive) return;
         setProducts(prodList);
         scheduleWriteProductVisualCache(prodList);
+        warmCatalogImageCache(prodList);
         prodOk = true;
       } catch (reason) {
         console.error("Failed to load products:", reason);
@@ -1806,6 +1825,7 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
       const key = String(product?.productKey || "").trim();
       if (!key) return;
       haptic.heavy();
+      warmProductHero(product);
       saveCatalogPageState({
         catalogView,
         catalogSearchQuery,

@@ -1,8 +1,10 @@
 import { enrichProductList } from "../lib/productImages.js";
 
-/** In-memory TTL — long enough to cover Mini App navigation without refetch storms. */
-const CACHE_MS = 5 * 60_000;
-const SESSION_KEY_PREFIX = "elfduck_products_cache_v1::";
+/** Soft TTL — serve instantly; background refresh after this. */
+const CACHE_MS = 30 * 60_000;
+/** Hard TTL for sessionStorage — discard after this. */
+const SESSION_HARD_MS = 6 * 60 * 60_000;
+const SESSION_KEY_PREFIX = "elfduck_products_cache_v2::";
 
 /** @type {Map<string, { at: number, data: unknown[] | null, promise: Promise<unknown[]> | null }>} */
 const store = new Map();
@@ -18,7 +20,7 @@ function sessionKey(key) {
   return `${SESSION_KEY_PREFIX}${key}`;
 }
 
-function readSessionCache(key) {
+function readSessionCache(key, { allowStale = false } = {}) {
   try {
     if (typeof sessionStorage === "undefined") return null;
     const raw = sessionStorage.getItem(sessionKey(key));
@@ -26,8 +28,11 @@ function readSessionCache(key) {
     const parsed = JSON.parse(raw);
     if (!parsed || !Array.isArray(parsed.data)) return null;
     const at = Number(parsed.at || 0);
-    if (!at || Date.now() - at > CACHE_MS) return null;
-    return { at, data: parsed.data };
+    if (!at) return null;
+    const age = Date.now() - at;
+    if (age > SESSION_HARD_MS) return null;
+    if (!allowStale && age > CACHE_MS) return null;
+    return { at, data: parsed.data, stale: age > CACHE_MS };
   } catch {
     return null;
   }
@@ -46,8 +51,35 @@ function writeSessionCache(key, data) {
 }
 
 /**
+ * Sync peek for instant UI hydrate on remount (Main ↔ Product).
+ * Returns memory first, then session (including soft-stale).
+ */
+export function peekProductsCached(apiUrl, options = {}) {
+  const active = String(options.active ?? "1");
+  const key = cacheKey(apiUrl, active);
+  const entry = store.get(key);
+  if (entry?.data?.length) {
+    return {
+      data: entry.data,
+      at: entry.at,
+      stale: Date.now() - entry.at > CACHE_MS,
+    };
+  }
+  const fromSession = readSessionCache(key, { allowStale: true });
+  if (fromSession?.data?.length) {
+    store.set(key, {
+      at: fromSession.at,
+      data: fromSession.data,
+      promise: null,
+    });
+    return fromSession;
+  }
+  return null;
+}
+
+/**
  * Shared in-memory + sessionStorage cache for GET /products —
- * avoids duplicate full-catalog fetches (Main → Favorites → Cart / cold reopen).
+ * avoids duplicate full-catalog fetches (Main → Product → Main).
  */
 export async function fetchProductsCached(apiUrl, options = {}) {
   const active = String(options.active ?? "1");
@@ -70,8 +102,22 @@ export async function fetchProductsCached(apiUrl, options = {}) {
 
     const fromSession = readSessionCache(key);
     if (fromSession?.data) {
-      store.set(key, { at: fromSession.at, data: fromSession.data, promise: null });
+      store.set(key, {
+        at: fromSession.at,
+        data: fromSession.data,
+        promise: null,
+      });
       return fromSession.data;
+    }
+
+    // Soft-stale: return immediately, refresh in background once.
+    const soft = readSessionCache(key, { allowStale: true });
+    if (soft?.data?.length) {
+      store.set(key, { at: soft.at, data: soft.data, promise: null });
+      if (!inflight.has(key)) {
+        void refreshProducts(apiUrl, active, key).catch(() => {});
+      }
+      return soft.data;
     }
   }
 
@@ -80,19 +126,19 @@ export async function fetchProductsCached(apiUrl, options = {}) {
     return pending;
   }
 
+  return refreshProducts(apiUrl, active, key);
+}
+
+async function refreshProducts(apiUrl, active, key) {
   const url = `${String(apiUrl || "").replace(/\/+$/, "")}/products?active=${encodeURIComponent(active)}`;
 
   const promise = fetch(url)
     .then(async (r) => {
       const data = await r.json().catch(() => ({}));
       if (!r.ok) {
-        throw new Error(
-          data?.error || data?.message || `HTTP ${r.status}`
-        );
+        throw new Error(data?.error || data?.message || `HTTP ${r.status}`);
       }
-      const raw = Array.isArray(data)
-        ? data
-        : data?.products || [];
+      const raw = Array.isArray(data) ? data : data?.products || [];
       const list = enrichProductList(raw);
       store.set(key, { at: Date.now(), data: list, promise: null });
       writeSessionCache(key, list);
@@ -116,7 +162,13 @@ export function invalidateProductsCache() {
     const toRemove = [];
     for (let i = 0; i < sessionStorage.length; i++) {
       const k = sessionStorage.key(i);
-      if (k && k.startsWith(SESSION_KEY_PREFIX)) toRemove.push(k);
+      if (
+        k &&
+        (k.startsWith(SESSION_KEY_PREFIX) ||
+          k.startsWith("elfduck_products_cache_v1::"))
+      ) {
+        toRemove.push(k);
+      }
     }
     toRemove.forEach((k) => sessionStorage.removeItem(k));
   } catch {
