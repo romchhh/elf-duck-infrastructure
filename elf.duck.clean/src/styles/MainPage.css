@@ -3992,6 +3992,19 @@ body {
     0 4px 14px rgba(0, 0, 0, 0.28);
 }
 
+.deliveryMethodBtn-2 .deliveryMethodIcon {
+  flex: 0 0 auto;
+  width: auto;
+  height: 22px;
+  max-width: 36px;
+  object-fit: contain;
+  opacity: 0.88;
+}
+
+.deliveryMethodBtn-2.active .deliveryMethodIcon {
+  opacity: 1;
+}
+
 .deliveryMethodText {
   font-family: Unbounded-Medium, Unbounded-Regular, sans-serif;
   font-size: 12.5px;

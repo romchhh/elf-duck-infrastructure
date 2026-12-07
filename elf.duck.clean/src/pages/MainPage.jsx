@@ -104,6 +104,8 @@ import cashbackSfx from "../assets/cashback.mp3";
 import discountSfx from "../assets/cashback2.mp3";
 
 import editIcon from "../assets/editIcon.webp";
+import curierIcon from "../assets/curierIcon.webp";
+import curierInPostIcon from "../assets/curier-InPost-Icon.webp";
 
 import saveIcon from "../assets/saveIcon.webp";
 import doneIcon from "../assets/doneIcon.webp";
@@ -4660,6 +4662,7 @@ navigate("/cart");
                               setInpostStep(1);
                             }}
                           >
+                            <img className="deliveryMethodIcon" src={curierIcon} alt="" />
                             <span className="deliveryMethodText">
                               {hasAvailableCourier
                                 ? t("Курьер", "Kurier")
@@ -4684,6 +4687,7 @@ navigate("/cart");
                               setInpostStep(1);
                             }}
                           >
+                            <img className="deliveryMethodIcon" src={curierInPostIcon} alt="" />
                             <span className="deliveryMethodText">
                               {hasAvailableInpost
                                 ? t("InPost", "InPost")
