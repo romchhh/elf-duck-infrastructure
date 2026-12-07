@@ -12,6 +12,10 @@ import {
   isSalePromoProduct,
   isLiquidSmartPriceProduct,
   isDisposableSmartPriceProduct,
+  repriceCartItemsWithSmartPricing,
+  getSmartDiscountPerItem as getLiquidSmartDiscountTier,
+  getDisposableSmartDiscountPerItem,
+  getCartridgeSmartUnitPrice as getCartridgeTierUnitPrice,
 } from "../utils/smartPricing";
 import {
   applyMerryOnePlusOne,
@@ -559,20 +563,12 @@ const CartPage = () => {
 
   const CARTRIDGES_CATEGORY_KEYS = new Set(["cartridges"]);
 
-  const getSmartDiscountPerItem = (unitsQty) => {
-    const qty = Math.max(0, Number(unitsQty || 0));
-    if (qty >= 5) return 15;
-    if (qty >= 3) return 10;
-    if (qty >= 2) return 5;
-    return 0;
-  };
+  const getSmartDiscountPerItem = (unitsQty) =>
+    getLiquidSmartDiscountTier(unitsQty);
 
   const getCartridgeSmartUnitPrice = (unitsQty, basePrice = 30) => {
-    const qty = Math.max(0, Number(unitsQty || 0));
-    if (qty >= 5) return 20;
-    if (qty >= 3) return 23;
-    if (qty >= 2) return 25;
-    return Number(basePrice || 30);
+    const tier = getCartridgeTierUnitPrice(unitsQty);
+    return Number.isFinite(tier) && tier > 0 ? tier : Number(basePrice || 30);
   };
 
   const formatZlValue = (value) => {
@@ -1084,6 +1080,16 @@ const CartPage = () => {
   const [isPickupOpen, setIsPickupOpen] = useState(false);
   const [productsByKey, setProductsByKey] = useState(() => readProductVisualCache());
 
+  /** Ціни з Smart Cena одразу в UI (не чекаємо PUT /cart). */
+  const pricedCartItems = useMemo(() => {
+    const products = Object.values(productsByKey || {});
+    const { repricedItems } = repriceCartItemsWithSmartPricing(
+      cartItems,
+      products
+    );
+    return applyMerryOnePlusOne(repricedItems);
+  }, [cartItems, productsByKey]);
+
   const orderDetailsPickupPoint = orderFromState?.pickupPointId
     ? (pickupPoints || []).find(
         (p) => String(p?._id || "") === String(orderFromState?.pickupPointId || "")
@@ -1174,28 +1180,17 @@ const selectedPickupPoint = checkoutPickupPointId
     (isReferralFirstOrderDiscountApplied || isReferralFirstOrderDiscountPending);
 
   const smartInfo = useMemo(() => {
-    const items = Array.isArray(cartItems) ? cartItems : [];
+    const items = Array.isArray(pricedCartItems) ? pricedCartItems : [];
 
     const bucket = {
-      liquids: { key: "liquids", qty: 0, currentSavings: 0, kind: "classic" },
-      disposables: {
-        key: "disposables",
-        qty: 0,
-        currentSavings: 0,
-        kind: "classic",
-      },
-      cartridges: {
-        key: "cartridges",
-        qty: 0,
-        currentSavings: 0,
-        kind: "cartridges",
-      },
+      liquids: { key: "liquids", qty: 0, kind: "classic" },
+      disposables: { key: "disposables", qty: 0, kind: "classic" },
+      cartridges: { key: "cartridges", qty: 0, kind: "cartridges" },
     };
 
     for (const item of items) {
       const pk = String(item?.productKey || "").trim();
       const cached = productsByKey[pk] || null;
-      // categoryKey у visual-cache / item — щоб Smart Cena була одразу, без очікування full fetch
       const product = {
         productKey: pk,
         categoryKey: String(
@@ -1212,50 +1207,34 @@ const selectedPickupPoint = checkoutPickupPointId
 
       const categoryKey = product.categoryKey;
       const qty = Math.max(1, Number(item?.qty || 1));
-      const basePrice = Number(product.price || item?.unitPrice || 0);
-      const currentUnitPrice = Number(item?.unitPrice || 0);
       const saleFixedPrice = isSalePromoProduct(product);
-      const currentItemSavings = saleFixedPrice
-        ? 0
-        : Math.max(0, (basePrice - currentUnitPrice) * qty);
 
       if (isLiquidSmartPriceProduct(product) && !saleFixedPrice) {
         bucket.liquids.qty += qty;
-        bucket.liquids.currentSavings += currentItemSavings;
       } else if (isDisposableSmartPriceProduct(product) && !saleFixedPrice) {
         bucket.disposables.qty += qty;
-        bucket.disposables.currentSavings += currentItemSavings;
       } else if (CARTRIDGES_CATEGORY_KEYS.has(categoryKey) && !saleFixedPrice) {
         bucket.cartridges.qty += qty;
-        bucket.cartridges.currentSavings += currentItemSavings;
       }
-    }
-
-    if (bucket.cartridges.qty) {
-      const cartridgeBasePrice = 30;
-      const unit = getCartridgeSmartUnitPrice(
-        bucket.cartridges.qty,
-        cartridgeBasePrice
-      );
-      bucket.cartridges.currentSavings = Math.max(
-        0,
-        bucket.cartridges.qty * (cartridgeBasePrice - unit)
-      );
     }
 
     const pools = Object.values(bucket)
       .filter((row) => row.qty > 0)
       .map((row) => {
         const scale = getSmartCenaCartScale(row.qty);
-        let projectedCurrent = Number(row.currentSavings || 0);
-        let projectedNext = projectedCurrent;
+        let projectedCurrent = 0;
+        let projectedNext = 0;
         let extraToNext = 0;
 
         if (row.kind === "classic") {
-          const currentDiscount = getSmartDiscountPerItem(row.qty);
+          const discountFn =
+            row.key === "disposables"
+              ? getDisposableSmartDiscountPerItem
+              : getSmartDiscountPerItem;
+          const currentDiscount = discountFn(row.qty);
           projectedCurrent = row.qty * currentDiscount;
           if (scale.nextTier) {
-            const nextDiscount = getSmartDiscountPerItem(scale.nextTier);
+            const nextDiscount = discountFn(scale.nextTier);
             projectedNext = scale.nextTier * nextDiscount;
             extraToNext = Math.max(0, projectedNext - projectedCurrent);
           }
@@ -1278,6 +1257,7 @@ const selectedPickupPoint = checkoutPickupPointId
         return {
           ...row,
           ...scale,
+          currentSavings: Number(projectedCurrent.toFixed(2)),
           projectedCurrent: Number(projectedCurrent.toFixed(2)),
           projectedNext: Number(projectedNext.toFixed(2)),
           extraToNext: Number(extraToNext.toFixed(2)),
@@ -1317,7 +1297,7 @@ const selectedPickupPoint = checkoutPickupPointId
       stepIndex: scale.stepIndex,
       steps: scale.steps,
     };
-  }, [cartItems, productsByKey]);
+  }, [pricedCartItems, productsByKey]);
 
   const goAddMoreSmart = (categoryKey = "") => {
     haptic.light();
@@ -1449,11 +1429,12 @@ const pickupTimeMax =
 const cartItemsSubtotalZl = useMemo(
   () =>
     Number(
-      (Array.isArray(cartItems) ? cartItems : []).reduce((sum, item) => {
-        return sum + lineChargeZl(item);
-      }, 0).toFixed(2)
+      (Array.isArray(pricedCartItems) ? pricedCartItems : []).reduce(
+        (sum, item) => sum + lineChargeZl(item),
+        0
+      ).toFixed(2)
     ),
-  [cartItems]
+  [pricedCartItems]
 );
 
 const editableDeliveryPricing = useMemo(() => {
@@ -1461,7 +1442,7 @@ const editableDeliveryPricing = useMemo(() => {
     return { matched: false, districtLabel: null, deliveryFeeZl: 0 };
   }
 
-  const itemsSubtotalZl = (Array.isArray(cartItems) ? cartItems : []).reduce(
+  const itemsSubtotalZl = (Array.isArray(pricedCartItems) ? pricedCartItems : []).reduce(
     (sum, item) => sum + lineChargeZl(item),
     0
   );
@@ -1473,18 +1454,18 @@ const editableDeliveryPricing = useMemo(() => {
     districtLabel: String(savedCourierDistrict || "").trim() || null,
     deliveryFeeZl: isFreeDelivery ? 0 : Number(savedDeliveryFeeZl || 0),
   };
-}, [deliveryType, deliveryMethod, savedCourierDistrict, savedDeliveryFeeZl, cartItems]);
+}, [deliveryType, deliveryMethod, savedCourierDistrict, savedDeliveryFeeZl, pricedCartItems]);
 
 const effectiveCourierDeliveryFeeZl = useMemo(() => {
   if (deliveryType !== "delivery" || deliveryMethod !== "courier") return 0;
 
-  const itemsSubtotalZl = (Array.isArray(cartItems) ? cartItems : []).reduce(
+  const itemsSubtotalZl = (Array.isArray(pricedCartItems) ? pricedCartItems : []).reduce(
     (sum, item) => sum + lineChargeZl(item),
     0
   );
 
   return itemsSubtotalZl >= 200 ? 0 : Number(savedDeliveryFeeZl || 0);
-}, [deliveryType, deliveryMethod, cartItems, savedDeliveryFeeZl]);
+}, [deliveryType, deliveryMethod, pricedCartItems, savedDeliveryFeeZl]);
 
 const editableDeliveryFeeZl = Number(editableDeliveryPricing?.deliveryFeeZl || 0);
 const editableTotalWithDeliveryZl = Number((cartItemsSubtotalZl + editableDeliveryFeeZl).toFixed(2));
@@ -1508,17 +1489,18 @@ const editableInpostDeliveryFeeZl = useMemo(() => {
   if (deliveryMethod !== "inpost") return 0;
 
   const pricing = resolveInpostDeliveryPricing(
-    cartItems,
+    pricedCartItems,
     productsByKey,
     Number(
-      (Array.isArray(cartItems) ? cartItems : []).reduce((sum, item) => {
-        return sum + lineChargeZl(item);
-      }, 0).toFixed(2)
+      (Array.isArray(pricedCartItems) ? pricedCartItems : []).reduce(
+        (sum, item) => sum + lineChargeZl(item),
+        0
+      ).toFixed(2)
     )
   );
 
   return Number(pricing?.deliveryFeeZl || 0);
-}, [deliveryType, deliveryMethod, deliveryCountry, cartItems, productsByKey]);
+}, [deliveryType, deliveryMethod, deliveryCountry, pricedCartItems, productsByKey]);
 
 const editableTotalWithInpostDeliveryZl = Number(
   (cartItemsSubtotalZl + editableInpostDeliveryFeeZl).toFixed(2)
@@ -3006,10 +2988,9 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
     };
   }, [isAddressEditing]);
 
-  // сумма всей корзины (с учетом qty)
-  const cartTotal = cartItems.reduce((sum, item) => {
-    const r = resolveProduct(item);
-    const line = lineChargeZl({ ...item, unitPrice: r.unitPrice });
+  // сумма всей корзины (с учетом qty + Smart Cena)
+  const cartTotal = pricedCartItems.reduce((sum, item) => {
+    const line = lineChargeZl(item);
     return sum + (Number.isFinite(line) ? line : 0);
   }, 0);
 
@@ -3818,7 +3799,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
     return out;
   }, [isOrderDetailsMode, orderFromState]);
 
-  const renderItems = isOrderDetailsMode ? orderDetailsCartItems : cartItems;
+  const renderItems = isOrderDetailsMode ? orderDetailsCartItems : pricedCartItems;
 
     const showTgAlert = (text) => {
     try {
@@ -4961,7 +4942,7 @@ if (pointBlob.includes("srodmiescie")) {
                                     .join(" ")}
                                 >
                                   {step.label}
-                                  <small>{t(" шт.", " szt.")}</small>
+                                  <small>{t("шт.", "szt.")}</small>
                                 </span>
                               ))}
                             </div>

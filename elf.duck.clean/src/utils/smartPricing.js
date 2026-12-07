@@ -109,3 +109,175 @@ export function isDisposableSmartPriceProduct(product) {
     !DISPOSABLES_NO_SMART_PRICE_PRODUCT_KEYS.has(productKey)
   );
 }
+
+export function isCartridgeSmartPriceProduct(product) {
+  const categoryKey = String(product?.categoryKey || "").trim().toLowerCase();
+  return categoryKey === "cartridges";
+}
+
+/** Дзеркало backend DEFAULT_SMART_PRICING (скидки / фікс. ціни за шт.). */
+export const DEFAULT_SMART_PRICING = {
+  liquidDiscounts: { qty1: 0, qty2: 5, qty3: 10, qty5: 15 },
+  disposableDiscounts: { qty1: 0, qty2: 5, qty3: 10, qty5: 15 },
+  cartridgePrices: { qty1: 30, qty2: 25, qty3: 23, qty5: 20 },
+};
+
+function discountFromTiers(unitsQty, tiers) {
+  const qty = Math.max(0, Number(unitsQty || 0));
+  if (qty >= 5) return Number(tiers?.qty5 || 0);
+  if (qty >= 3) return Number(tiers?.qty3 || 0);
+  if (qty >= 2) return Number(tiers?.qty2 || 0);
+  return Number(tiers?.qty1 || 0);
+}
+
+function unitPriceFromTiers(unitsQty, tiers) {
+  const qty = Math.max(0, Number(unitsQty || 0));
+  if (qty >= 5) return Number(tiers?.qty5 || 0);
+  if (qty >= 3) return Number(tiers?.qty3 || 0);
+  if (qty >= 2) return Number(tiers?.qty2 || 0);
+  return Number(tiers?.qty1 || 0);
+}
+
+export function getSmartDiscountPerItem(
+  unitsQty,
+  settings = DEFAULT_SMART_PRICING
+) {
+  return discountFromTiers(
+    unitsQty,
+    settings?.liquidDiscounts || DEFAULT_SMART_PRICING.liquidDiscounts
+  );
+}
+
+export function getDisposableSmartDiscountPerItem(
+  unitsQty,
+  settings = DEFAULT_SMART_PRICING
+) {
+  return discountFromTiers(
+    unitsQty,
+    settings?.disposableDiscounts || DEFAULT_SMART_PRICING.disposableDiscounts
+  );
+}
+
+export function getCartridgeSmartUnitPrice(
+  unitsQty,
+  settings = DEFAULT_SMART_PRICING
+) {
+  return unitPriceFromTiers(
+    unitsQty,
+    settings?.cartridgePrices || DEFAULT_SMART_PRICING.cartridgePrices
+  );
+}
+
+/**
+ * Локальний перерахунок unitPrice як на бекенді —
+ * щоб Smart Cena в UI оновлювалась одразу при зміні qty (і для guest).
+ */
+export function repriceCartItemsWithSmartPricing(
+  items,
+  products,
+  smartPricingSettings = DEFAULT_SMART_PRICING
+) {
+  const settings = smartPricingSettings || DEFAULT_SMART_PRICING;
+  const prodByKey = new Map(
+    (products || []).map((p) => [String(p?.productKey || "").trim(), p])
+  );
+
+  const liquidUnitsQty = (items || []).reduce((sum, it) => {
+    const product = prodByKey.get(String(it?.productKey || "").trim());
+    if (!isLiquidSmartPriceProduct(product)) return sum;
+    if (isSalePromoProduct(product)) return sum;
+    return sum + Math.max(1, Number(it?.qty || 1));
+  }, 0);
+
+  const disposableUnitsQty = (items || []).reduce((sum, it) => {
+    const product = prodByKey.get(String(it?.productKey || "").trim());
+    if (!isDisposableSmartPriceProduct(product)) return sum;
+    if (isSalePromoProduct(product)) return sum;
+    return sum + Math.max(1, Number(it?.qty || 1));
+  }, 0);
+
+  const cartridgeUnitsQty = (items || []).reduce((sum, it) => {
+    const product = prodByKey.get(String(it?.productKey || "").trim());
+    if (!isCartridgeSmartPriceProduct(product)) return sum;
+    if (isSalePromoProduct(product)) return sum;
+    return sum + Math.max(1, Number(it?.qty || 1));
+  }, 0);
+
+  const liquidDiscountPerItem = getSmartDiscountPerItem(liquidUnitsQty, settings);
+  const disposableDiscountPerItem = getDisposableSmartDiscountPerItem(
+    disposableUnitsQty,
+    settings
+  );
+  const cartridgeUnitPrice = getCartridgeSmartUnitPrice(
+    cartridgeUnitsQty,
+    settings
+  );
+
+  const repricedItems = (items || []).map((it) => {
+    const pk = String(it?.productKey || "").trim();
+    const product = prodByKey.get(pk) || {
+      productKey: pk,
+      categoryKey: String(it?.categoryKey || "").trim().toLowerCase(),
+      price: Number(it?.baseUnitPrice || it?.unitPrice || 0),
+      newBadge: String(it?.newBadge || ""),
+    };
+    const fallbackBasePrice = Number(
+      product?.price || it?.baseUnitPrice || it?.unitPrice || 0
+    );
+
+    if (isSalePromoProduct(product)) {
+      const salePrice = Number(fallbackBasePrice.toFixed(2));
+      return {
+        ...it,
+        baseUnitPrice: salePrice,
+        unitPrice: salePrice,
+      };
+    }
+
+    if (isLiquidSmartPriceProduct(product)) {
+      return {
+        ...it,
+        baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
+        unitPrice: Number(
+          Math.max(0, fallbackBasePrice - liquidDiscountPerItem).toFixed(2)
+        ),
+      };
+    }
+
+    if (isDisposableSmartPriceProduct(product)) {
+      return {
+        ...it,
+        baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
+        unitPrice: Number(
+          Math.max(0, fallbackBasePrice - disposableDiscountPerItem).toFixed(2)
+        ),
+      };
+    }
+
+    if (isCartridgeSmartPriceProduct(product)) {
+      return {
+        ...it,
+        baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
+        unitPrice: Number(cartridgeUnitPrice.toFixed(2)),
+      };
+    }
+
+    return {
+      ...it,
+      baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
+      unitPrice: Number(fallbackBasePrice.toFixed(2)),
+    };
+  });
+
+  return {
+    repricedItems,
+    smartPricingMeta: {
+      liquidUnitsQty,
+      liquidDiscountPerItem,
+      disposableUnitsQty,
+      disposableDiscountPerItem,
+      cartridgeUnitsQty,
+      cartridgeUnitPrice,
+    },
+  };
+}
