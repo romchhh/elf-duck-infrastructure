@@ -88,10 +88,6 @@ import selectPaymentMethod from "../assets/selectPaymentMethod.webp";
 import promoTicketIcon from "../assets/promoTicketIcon.svg";
 import cashbackCoinsIcon from "../assets/cashbackCoinsIcon.svg";
 
-import paymentBlikIMG from "../assets/paymentBlikIMG.webp";
-import paymentCryptoIMG from "../assets/paymentCryptoIMG.webp";
-import paymentUaCardIMG from "../assets/paymentUaCardIMG.webp";
-import paymentCashIMG from "../assets/paymentCashIMG.webp";
 import paymentBlikPreferCashPl from "../assets/paymentBlikPreferCash-pl.webp";
 import paymentBlikPreferCashRu from "../assets/paymentBlikPreferCash-ru.webp";
 
@@ -1347,37 +1343,57 @@ useEffect(() => {
         ? {
             accent: "221, 43, 67",
             title: t("ОПЛАТА\nBLIK", "PŁATNOŚĆ\nBLIK"),
+            subtitle: t(
+                "Оплатите заказ через BLIK по реквизитам ниже",
+                "Opłać zamówienie przez BLIK według danych poniżej"
+            ),
             heroClass: "theme-blik",
-            heroImage: paymentBlikIMG,
+            heroImage: duckPaymentHero,
             detailsValue: selectedPaymentMethodConfig?.detailsValue || "",
             badge: selectedPaymentMethodConfig?.badge || "BLIK",
+            composed: true,
         }
         : paymentMethod === "crypto"
         ? {
             accent: "117, 201, 133",
             title: t("ОПЛАТА\nКРИПТОЙ", "PŁATNOŚĆ\nKRYPTO"),
+            subtitle: t(
+                "Переведите USDT TRC20 по указанному адресу",
+                "Prześlij USDT TRC20 na podany adres"
+            ),
             heroClass: "theme-crypto",
-            heroImage: paymentCryptoIMG,
+            heroImage: duckPaymentHero,
             detailsValue: selectedPaymentMethodConfig?.detailsValue || "",
             badge: selectedPaymentMethodConfig?.badge || "USDT TRC20",
+            composed: true,
         }
         : paymentMethod === "ua_card"
         ? {
             accent: "198, 174, 75",
             title: t("ОПЛАТА\nУКР. КАРТА", "PŁATNOŚĆ\nKARTA UA"),
+            subtitle: t(
+                "Оплатите перевод на украинскую карту",
+                "Opłać przelewem na ukraińską kartę"
+            ),
             heroClass: "theme-ua-card",
-            heroImage: paymentUaCardIMG,
+            heroImage: duckPaymentHero,
             detailsValue: selectedPaymentMethodConfig?.detailsValue || "",
             badge: selectedPaymentMethodConfig?.badge || t("Укр. карта", "Ukraińska karta"),
+            composed: true,
         }
         : paymentMethod === "cash"
         ? {
             accent: "160, 160, 160",
             title: t("ОПЛАТА\nНАЛИЧНЫЕ", "PŁATNOŚĆ\nGOTÓWKĄ"),
+            subtitle: t(
+                "Оплатите заказ наличными при получении",
+                "Zapłać gotówką przy odbiorze"
+            ),
             heroClass: "theme-cash",
-            heroImage: paymentCashIMG,
+            heroImage: duckPaymentHero,
             detailsValue: selectedPaymentMethodConfig?.detailsValue || t("Оплата на месте", "Płatność na miejscu"),
             badge: selectedPaymentMethodConfig?.badge || t("Наличные", "Gotówka"),
+            composed: true,
         }
         : {
             accent: "137, 117, 201",
@@ -3076,6 +3092,7 @@ useEffect(() => {
                             onClick={() => {
                                 haptic.light();
                                 closeOrderThanks();
+                                navigate(appPath("/"));
                             }}
                         >
                             {t("Вернуться", "Wróć")}
@@ -3385,52 +3402,37 @@ useEffect(() => {
                     <span className="checkoutSectionLine" />
                 </div>
 
-                <div className="checkoutContent">
+                <div className="checkoutContent paymentCheckoutContent">
                 <div className="checkoutCard paymentCheckoutCard">
                     <div
-                        className={`checkoutHero paymentCheckoutHero ${
-                            paymentTheme.composed ? "paymentCheckoutHero--composed" : ""
-                        } ${paymentTheme.heroClass || ""}`}
+                        className={`paymentCheckoutHero paymentCheckoutHero--composed ${
+                            paymentTheme.heroClass || ""
+                        }`}
                     >
-                        {paymentTheme.composed ? (
-                            <>
-                                <div className="paymentHeroGlow" aria-hidden />
-                                <div className="paymentHeroOverlay">
-                                    <div className="paymentHeroCopy">
-                                        <div className="paymentHeroText">
-                                            {String(paymentTheme.title || "")
-                                                .split("\n")
-                                                .map((line) => (
-                                                    <span key={line}>
-                                                        {line}
-                                                        <br />
-                                                    </span>
-                                                ))}
-                                        </div>
-                                        {paymentTheme.subtitle ? (
-                                            <div className="paymentHeroSub">
-                                                {paymentTheme.subtitle}
-                                            </div>
-                                        ) : null}
-                                    </div>
-                                    <img
-                                        src={paymentTheme.heroImage || duckPaymentHero}
-                                        className={`paymentHeroDuck ${paymentTheme.heroClass || ""}`}
-                                        alt=""
-                                    />
+                        <div className="paymentHeroGlow" aria-hidden />
+                        <div className="paymentHeroCopy">
+                            <div className="paymentHeroText">
+                                {String(paymentTheme.title || "")
+                                    .split("\n")
+                                    .map((line) => (
+                                        <span key={line}>
+                                            {line}
+                                            <br />
+                                        </span>
+                                    ))}
+                            </div>
+                            {paymentTheme.subtitle ? (
+                                <div className="paymentHeroSub">
+                                    {paymentTheme.subtitle}
                                 </div>
-                            </>
-                        ) : (
-                            <img
-                                src={
-                                    paymentTheme.heroImage ||
-                                    activePaymentOrder?.bgUrl ||
-                                    orderBG
-                                }
-                                className="checkoutHeroImg"
-                                alt=""
-                            />
-                        )}
+                            ) : null}
+                        </div>
+                        <img
+                            src={paymentTheme.heroImage || duckPaymentHero}
+                            className="paymentHeroDuck"
+                            alt=""
+                            draggable="false"
+                        />
                     </div>
 
                     <div className="checkoutCardBody">

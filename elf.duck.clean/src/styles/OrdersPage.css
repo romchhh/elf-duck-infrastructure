@@ -1138,6 +1138,11 @@ body {
 .paymentSheet .checkoutScrollArea {
   display: flex;
   flex-direction: column;
+  align-items: stretch;
+  width: 100%;
+  box-sizing: border-box;
+  padding: 0 12px;
+  overflow-x: hidden;
 }
 
 .paymentSheet .checkoutFooter,
@@ -1655,68 +1660,114 @@ body {
   margin-top: 8px;
 }
 
+.paymentCheckoutContent {
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  overflow: visible;
+  flex: 0 0 auto;
+}
+
 .paymentCheckoutCard {
+  width: min(100%, 520px);
+  margin: 0 auto;
   background: rgba(0, 0, 0, 0.62);
-}
-
-.paymentCheckoutHero {
-  position: relative;
-}
-
-.paymentCheckoutHero--composed {
-  min-height: 168px;
-  border: 1px solid rgba(188, 160, 255, 0.55);
-  background:
-    radial-gradient(120% 140% at 78% 40%, rgba(168, 120, 255, 0.38) 0%, rgba(40, 18, 70, 0.2) 42%, rgba(8, 4, 18, 0.92) 100%),
-    linear-gradient(135deg, rgba(92, 58, 160, 0.55), rgba(20, 10, 40, 0.95));
-  box-shadow:
-    0 0 0 1px rgba(180, 140, 255, 0.18),
-    0 0 28px rgba(137, 117, 201, 0.42),
-    inset 0 0 40px rgba(160, 120, 255, 0.12);
   overflow: hidden;
+  gap: 0;
+}
+
+.paymentCheckoutCard .checkoutCardBody {
+  width: 100%;
+  box-sizing: border-box;
+}
+
+.paymentCheckoutHero,
+.paymentCheckoutHero--composed {
+  position: relative;
+  width: 100%;
+  min-height: 176px;
+  margin: 0;
+  border: 0;
+  border-radius: 0;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+  display: flex;
+  align-items: stretch;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 16px 4px 0 16px;
+  box-sizing: border-box;
+  overflow: hidden;
+  background:
+    radial-gradient(
+      120% 140% at 82% 38%,
+      rgba(var(--accent-color, 137, 117, 201), 0.42) 0%,
+      rgba(20, 10, 40, 0.2) 46%,
+      rgba(8, 4, 18, 0.94) 100%
+    ),
+    linear-gradient(
+      135deg,
+      rgba(var(--accent-color, 137, 117, 201), 0.5),
+      rgba(16, 8, 32, 0.96)
+    );
+  box-shadow: none;
+}
+
+.paymentCheckoutHero.theme-blik {
+  --accent-color: 221, 43, 67;
+}
+
+.paymentCheckoutHero.theme-crypto {
+  --accent-color: 117, 201, 133;
+}
+
+.paymentCheckoutHero.theme-ua-card {
+  --accent-color: 198, 174, 75;
+}
+
+.paymentCheckoutHero.theme-cash {
+  --accent-color: 160, 160, 160;
 }
 
 .paymentHeroGlow {
   position: absolute;
-  inset: -20% -10% auto auto;
-  width: 70%;
-  height: 120%;
-  background: radial-gradient(circle, rgba(190, 150, 255, 0.35) 0%, transparent 68%);
+  top: -24%;
+  right: -8%;
+  width: 62%;
+  height: 130%;
+  background: radial-gradient(
+    circle,
+    rgba(var(--accent-color, 137, 117, 201), 0.34) 0%,
+    transparent 68%
+  );
   pointer-events: none;
-}
-
-.paymentHeroOverlay {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 8px;
-  padding: 16px 8px 8px 18px;
-  box-sizing: border-box;
-  pointer-events: none;
+  z-index: 0;
 }
 
 .paymentHeroCopy {
+  position: relative;
+  z-index: 2;
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 52%;
-  z-index: 2;
+  max-width: 48%;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  gap: 8px;
+  padding: 4px 0 14px;
 }
 
 .paymentHeroText {
-  font-family: Unbounded-Medium;
-  font-size: 18px;
-  line-height: 1.12;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: clamp(15px, 4.6vw, 18px);
+  line-height: 1.15;
   color: #f3eaff;
   text-align: left;
   text-transform: uppercase;
-  text-shadow: 0 2px 12px rgba(40, 10, 80, 0.55);
+  text-shadow: 0 2px 12px rgba(0, 0, 0, 0.45);
 }
 
 .paymentHeroSub {
-  margin-top: 8px;
+  margin: 0;
   font-family: Unbounded-Light, sans-serif;
   font-size: 11px;
   line-height: 1.35;
@@ -1725,13 +1776,18 @@ body {
 }
 
 .paymentHeroDuck {
-  height: 96%;
-  max-height: 168px;
+  position: relative;
+  z-index: 2;
+  flex: 0 0 auto;
   width: auto;
-  max-width: 58%;
+  max-width: min(52%, 210px);
+  height: 168px;
   align-self: flex-end;
   object-fit: contain;
   object-position: right bottom;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
   filter: drop-shadow(0 8px 18px rgba(0, 0, 0, 0.45));
 }
 
@@ -2164,26 +2220,6 @@ body {
     inset 0 0 0 1px rgba(255,255,255,0.06),
     0 18px 40px rgba(0,0,0,0.35),
     0 0 28px rgba(var(--accent-color, 137, 117, 201), 0.22);
-}
-
-.paymentHeroDuck.theme-default {
-  filter: saturate(0.92) hue-rotate(-20deg);
-}
-
-.paymentHeroDuck.theme-blik {
-  filter: saturate(1.08) hue-rotate(-32deg);
-}
-
-.paymentHeroDuck.theme-crypto {
-  filter: saturate(1.05) hue-rotate(36deg);
-}
-
-.paymentHeroDuck.theme-ua-card {
-  filter: saturate(1.02) hue-rotate(-6deg);
-}
-
-.paymentHeroDuck.theme-cash {
-  filter: saturate(0.85) hue-rotate(-58deg);
 }
 
 .paymentPrimaryBtn,
@@ -3209,17 +3245,18 @@ width:100%;
   display: flex;
   align-items: stretch;
   min-height: 176px;
-  padding: 16px 6px 8px 16px;
+  padding: 16px 4px 0 16px;
 }
 
 .nyCheckoutHeroCopy {
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 54%;
+  max-width: 48%;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 8px;
+  padding: 4px 0 14px;
   z-index: 2;
 }
 
@@ -3242,14 +3279,16 @@ width:100%;
 }
 
 .nyCheckoutHeroDuck {
+  flex: 0 0 auto;
   width: auto;
-  max-width: 48%;
-  height: 100%;
-  max-height: 168px;
+  max-width: min(52%, 210px);
+  height: 168px;
   object-fit: contain;
   object-position: right bottom;
   align-self: flex-end;
   pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
   filter: drop-shadow(0 8px 16px rgba(0, 0, 0, 0.4));
 }
 
@@ -3645,8 +3684,19 @@ width:100%;
     font-size: 13px;
   }
 
+  .paymentCheckoutHero,
+  .paymentCheckoutHero--composed {
+    min-height: 156px;
+    padding: 14px 2px 0 14px;
+  }
+
   .paymentHeroText {
-    font-size: 16px;
+    font-size: 15px;
+  }
+
+  .paymentHeroDuck {
+    height: 148px;
+    max-width: min(54%, 180px);
   }
 
   .orderThanksTitle {
