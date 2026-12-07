@@ -5241,17 +5241,28 @@ if (pointBlob.includes("srodmiescie")) {
                           className={`pickupCheckoutCard ${getCheckoutCardClass(
                             { deliveryType, deliveryMethod },
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}`}
+                          )}${isDeliveryTimeWindowOpen ? " is-dropdown-open" : ""}`}
                         onClick={(e) => {
-                          if (!isAddressEditing) return;
-
                           const t = e.target;
+
+                          if (
+                            t.closest(".pickupTimeControl") ||
+                            t.closest(".pickupTimeDropdown") ||
+                            t.closest(".pickupTimeBtn")
+                          ) {
+                            return;
+                          }
+
+                          if (isDeliveryTimeWindowOpen) {
+                            setIsDeliveryTimeWindowOpen(false);
+                          }
+
+                          if (!isAddressEditing) return;
 
                           // не закрываем редактор, если тапнули по интерактивным зонам
                           if (
                             t.closest(".pickupCheckoutSelect") ||
-                            t.closest(".deliveryAddressEditor") ||
-                            t.closest(".pickupTimeBtn")
+                            t.closest(".deliveryAddressEditor")
                           ) {
                             return;
                           }
@@ -5444,11 +5455,21 @@ if (pointBlob.includes("srodmiescie")) {
                                 <button
                                   type="button"
                                   className="pickupTimeBtn pickupTimeBtnSelect"
-                                  onClick={() => {
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
                                     haptic.light();
                                     setIsInpostCountryOpen(false);
                                     setIsPickupOpen(false);
-                                    setIsDeliveryTimeWindowOpen((prev) => !prev);
+                                    const next = !isDeliveryTimeWindowOpen;
+                                    setIsDeliveryTimeWindowOpen(next);
+                                    if (next) {
+                                      // Keep control visible above keyboard/sheet in Telegram WebView
+                                      e.currentTarget.scrollIntoView({
+                                        block: "center",
+                                        behavior: "smooth",
+                                      });
+                                    }
                                   }}
                                 >
                                   <span className="pickupTimeBtnSelectText">
@@ -5459,26 +5480,40 @@ if (pointBlob.includes("srodmiescie")) {
                                 </button>
 
                                 {isDeliveryTimeWindowOpen && (
-                                  <div className="pickupTimeDropdown pickupTimeDropdownWindow">
+                                  <div
+                                    className="pickupTimeDropdown pickupTimeDropdownWindow pickupTimeDropdown--up"
+                                    role="listbox"
+                                    onClick={(e) => e.stopPropagation()}
+                                    onPointerDown={(e) => e.stopPropagation()}
+                                  >
                                     {courierTimeWindowOptions.length > 0 ? (
                                       courierTimeWindowOptions.map((opt, index) => (
-                                        <div className="pickupTimeDropdownOptionRow" key={opt.value}>
+                                        <button
+                                          type="button"
+                                          key={opt.value}
+                                          role="option"
+                                          aria-selected={deliveryTimeWindow === opt.value}
+                                          className={`pickupTimeDropdownOptionRow pickupTimeDropdownOptionBtn ${
+                                            deliveryTimeWindow === opt.value ? "is-active" : ""
+                                          }`}
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            haptic.light();
+                                            setDeliveryTimeWindow(opt.value);
+                                            setIsDeliveryTimeWindowOpen(false);
+                                          }}
+                                        >
                                           <span className="pickupTimeDropdownOptionIndex">{index + 1}.</span>
                                           <span className="pickupTimeDropdownOptionValue">{opt.label}</span>
-                                          <button
-                                            type="button"
-                                            className={`pickupTimeDropdownChooseBtn ${deliveryTimeWindow === opt.value ? "active" : ""}`}
-                                            onClick={(e) => {
-                                              e.preventDefault();
-                                              e.stopPropagation();
-                                              haptic.light();
-                                              setDeliveryTimeWindow(opt.value);
-                                              setIsDeliveryTimeWindowOpen(false);
-                                            }}
+                                          <span
+                                            className={`pickupTimeDropdownChooseBtn ${
+                                              deliveryTimeWindow === opt.value ? "active" : ""
+                                            }`}
                                           >
                                             {t("выбрать", "wybierz")}
-                                          </button>
-                                        </div>
+                                          </span>
+                                        </button>
                                       ))
                                     ) : (
                                       <div className="pickupTimeDropdownOptionRow">
@@ -5515,7 +5550,7 @@ if (pointBlob.includes("srodmiescie")) {
                           className={`pickupCheckoutCard ${getCheckoutCardClass(
                             { deliveryType, deliveryMethod: "inpost" },
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}`}
+                          )}${isInpostCountryOpen ? " is-dropdown-open" : ""}`}
                         onClick={(e) => {
                           const target = e.target;
                           const keepOpen =
@@ -5936,7 +5971,7 @@ if (pointBlob.includes("srodmiescie")) {
                         className={`pickupCheckoutCard ${getCheckoutCardClass(
                           { deliveryType, deliveryMethod },
                           pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                        )}`}
+                        )}${isPickupOpen ? " is-dropdown-open" : ""}`}
                         onClick={(e) => {
                           if (!isPickupOpen) return;
 

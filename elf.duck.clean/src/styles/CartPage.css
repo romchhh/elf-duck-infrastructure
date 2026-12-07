@@ -2310,13 +2310,14 @@ body {
   border: 1px solid rgba(206,206,206,1);
 }
 
-/* Open lists overlay the card — do not stretch it */
+/* Open lists overlay the card — do not stretch it.
+   Prefer .is-dropdown-open (JS) — Telegram WebView may lack :has() support. */
+.pickupCheckoutCard.is-dropdown-open,
 .pickupCheckoutCard:has(.pickupCheckoutArrivalWindow.open),
 .pickupCheckoutCard:has(.inpostCountryBlock.open),
-.pickupCheckoutCard:has(.pickupCheckoutSelectWrap.open),
-.pickupCheckoutCard.is-dropdown-open {
-  overflow: visible;
-  z-index: 40;
+.pickupCheckoutCard:has(.pickupCheckoutSelectWrap.open) {
+  overflow: visible !important;
+  z-index: 80;
 }
 
 .pickupCheckoutReadonly{
@@ -2877,7 +2878,16 @@ body {
 
 .pickupCheckoutArrivalWindow.open {
   position: relative;
-  z-index: 25;
+  z-index: 90;
+}
+
+.pickupCheckoutCard.is-dropdown-open .pickupCheckoutLeft {
+  z-index: 90;
+}
+
+.pickupCheckoutCard.is-dropdown-open .pickupCheckoutDuck {
+  opacity: 0.2;
+  z-index: 0;
 }
 
 .pickupCheckoutArrivalMain {
@@ -3019,8 +3029,9 @@ body {
   position: absolute;
   left: 0;
   right: 0;
-  top: calc(100% + 6px);
-  z-index: 60;
+  top: auto;
+  bottom: calc(100% + 6px);
+  z-index: 120;
 
   width: 100%;
   box-sizing: border-box;
@@ -3038,6 +3049,8 @@ body {
   max-height: 200px;
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  pointer-events: auto;
+  touch-action: manipulation;
 
   margin: 0;
   box-shadow: 0 12px 28px rgba(0, 0, 0, 0.45);
@@ -3729,6 +3742,7 @@ body {
   left: 0;
   right: 0;
   width: 100%;
+  min-width: 180px;
   margin-top: 0;
   box-sizing: border-box;
 
@@ -3745,21 +3759,26 @@ body {
     inset 0 1px 0 rgba(255,255,255,0.12),
     0 12px 28px rgba(0, 0, 0, 0.45);
 
-  z-index: 60;
+  z-index: 120;
   max-height: min(220px, 38dvh);
   overflow-y: auto;
   -webkit-overflow-scrolling: touch;
+  pointer-events: auto;
+  touch-action: manipulation;
 }
 
+/* Open above the trigger so scroll parents don’t clip the list */
+.pickupTimeDropdown--up,
 .pickupTimeDropdownWindow {
-  top: calc(100% + 6px);
+  top: auto;
+  bottom: calc(100% + 6px);
   left: 0;
-  right: 0;
-  width: 100%;
-  max-width: none;
+  right: auto;
+  width: max(100%, 220px);
+  max-width: min(280px, 78vw);
   margin-top: 0;
   box-sizing: border-box;
-  z-index: 60;
+  z-index: 120;
 }
 
 .pickupTimeDropdownOptionRow {
@@ -3767,7 +3786,24 @@ body {
   grid-template-columns: 16px 1fr auto;
   align-items: center;
   column-gap: 8px;
-  min-height: 28px;
+  min-height: 34px;
+}
+
+.pickupTimeDropdownOptionBtn {
+  width: 100%;
+  border: 0;
+  background: transparent;
+  padding: 4px 2px;
+  border-radius: 10px;
+  cursor: pointer;
+  color: inherit;
+  text-align: left;
+  -webkit-tap-highlight-color: transparent;
+}
+
+.pickupTimeDropdownOptionBtn:active,
+.pickupTimeDropdownOptionBtn.is-active {
+  background: rgba(255, 255, 255, 0.1);
 }
 
 .pickupTimeDropdownOptionIndex,
