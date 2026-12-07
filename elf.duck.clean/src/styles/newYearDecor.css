@@ -12,15 +12,15 @@
 .nyFooterDecor {
   position: relative;
   z-index: 1;
-  display: flex;
-  flex-direction: column;
-  align-items: stretch;
+  display: block;
   width: 100%;
+  max-width: 100%;
   margin-top: 2px;
   margin-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
   flex-shrink: 0;
   pointer-events: none;
-  overflow: visible;
+  overflow: hidden;
+  align-self: stretch;
 }
 
 .nyGarland {
@@ -50,14 +50,21 @@
   position: relative;
   z-index: 1;
   width: 100%;
+  max-width: none;
   height: auto;
-  max-height: 72px;
-  object-fit: contain;
+  object-fit: cover;
   object-position: center bottom;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
   touch-action: none;
+}
+
+/* Cart: keep snow strip edge-to-edge under checkout footer */
+html.ny-season .CartApp .nyFooterDecor,
+html.ny-season .CartApp .nyFooterBorder {
+  width: 100%;
+  max-width: 100%;
 }
 
 html.ny-season .footerBar,
