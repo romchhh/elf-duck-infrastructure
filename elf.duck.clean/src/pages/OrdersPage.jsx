@@ -3402,8 +3402,7 @@ useEffect(() => {
                     <span className="checkoutSectionLine" />
                 </div>
 
-                <div className="checkoutContent paymentCheckoutContent">
-                <div className="checkoutCard paymentCheckoutCard">
+                <div className="checkoutContent checkoutContentStack paymentCheckoutContent">
                     <div
                         className={`paymentCheckoutHero paymentCheckoutHero--composed ${
                             paymentTheme.heroClass || ""
@@ -3435,7 +3434,6 @@ useEffect(() => {
                         />
                     </div>
 
-                    <div className="checkoutCardBody">
                     <div className="checkoutMetaRow">
                         <div className="checkoutName paymentOrderName">
                         {t("ЗАКАЗ", "ZAMÓWIENIE")} #{activePaymentOrder?.orderNo || "—"}
@@ -3987,9 +3985,6 @@ useEffect(() => {
                         ? t("ОПЛАЧУ НА МЕСТЕ", "ZAPŁACĘ NA MIEJSCU")
                         : t("ПОДТВЕРДИТЬ ОПЛАТУ", "POTWIERDŹ PŁATNOŚĆ")}
                     </button>
-                    
-                    </div>
-                </div>
                 </div>
 
             <div className="checkoutFooter">

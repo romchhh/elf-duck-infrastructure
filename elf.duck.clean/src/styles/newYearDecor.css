@@ -68,6 +68,7 @@ html.ny-season .paymentSheet .checkoutFooter {
 }
 
 html.ny-season .paymentSheet .nyFooterDecor {
+  width: 100%;
   margin-top: 0;
   margin-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
   flex-shrink: 0;
