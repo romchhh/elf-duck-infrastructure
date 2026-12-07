@@ -3,11 +3,11 @@
  * - maxActivations: total uses across all clients (0 = unlimited)
  * - maxActivationsPerUser: uses per client (0 = unlimited, default 1)
  * Expiry (expiresAt) is independent of these limits.
- * - min order total to apply a promo on an order: PROMO_MIN_ORDER_TOTAL_ZL (default 100)
+ * - min order total to apply a promo on an order: PROMO_MIN_ORDER_TOTAL_ZL
  */
 
 /** Мінімальна сума замовлення (zł), щоб застосувати промокод. 0 = будь-яка сума. */
-export const PROMO_MIN_ORDER_TOTAL_ZL = 0;
+export const PROMO_MIN_ORDER_TOTAL_ZL = 50;
 
 export function getPromoMinOrderTotalZl() {
   return PROMO_MIN_ORDER_TOTAL_ZL;

@@ -135,6 +135,15 @@ import {
   orderNeedsArrivalConfirm,
   getOrderPaymentStepLabel,
 } from "../utils/orderArrivalConfirm.js";
+import {
+  checkoutPaymentPath,
+  checkoutArrivalPath,
+} from "./checkout/checkoutPaths.js";
+import { productPath } from "./productPaths.js";
+import {
+  saveCatalogPageState,
+  consumeCatalogPageState,
+} from "../utils/catalogPageState.js";
 
 const MainPageProductCard = React.memo(function MainPageProductCard({
   product,
@@ -255,6 +264,7 @@ const MainPage = () => {
     displayName,
     displayUsername,
   } = useUser();
+  const navigate = useNavigate();
 
   const preloadProductVisuals = useCallback((product) => {
     if (!product) return;
@@ -347,18 +357,12 @@ const MainPage = () => {
   const [flavorCoolingFilter, setFlavorCoolingFilter] = useState(""); // ice | no_ice | ""
   const [cartridgeHintOpen, setCartridgeHintOpen] = useState(false);
 
-  const openProductCheckout = useCallback(
-    (product) => {
-      haptic.heavy();
-      setActiveProduct(product);
-      setFlavorTasteFilters({ sweet: false, sour: false });
-      setFlavorCoolingFilter("");
-      setCartridgeHintOpen(false);
-      setIsCheckoutClosing(false);
-      setIsCheckoutOpen(true);
-    },
-    []
-  );
+  const scrollContentRef = useRef(null);
+  const catalogRestoreRef = useRef(null);
+  if (catalogRestoreRef.current === null) {
+    catalogRestoreRef.current = consumeCatalogPageState();
+  }
+  const catalogRestore = catalogRestoreRef.current;
 
   const checkoutSheetRef = useRef(null);
   const [checkoutDragOffset, setCheckoutDragOffset] = useState(0);
@@ -1777,18 +1781,67 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
       }
     : null;
 
-  const initialCatalogView = location.state?.openCatalogView === "all" ? "all" : "categories";
+  const initialCatalogView =
+    catalogRestore?.catalogView ||
+    (location.state?.openCatalogView === "all" ? "all" : "categories");
   const [catalogView, setCatalogView] = useState(initialCatalogView);
-  const [catalogSearchQuery, setCatalogSearchQuery] = useState("");
+  const [catalogSearchQuery, setCatalogSearchQuery] = useState(
+    () => String(catalogRestore?.catalogSearchQuery || "")
+  );
   const catalogSearchPlaceholder = t(
     "Поиск модели и вкуса",
     "Szukaj modelu i smaku"
   );
   const catalogSearchSizerRef = useRef(null);
   const [catalogSearchTextWidth, setCatalogSearchTextWidth] = useState(null);
-  const [activeCategoryFilter, setActiveCategoryFilter] = useState(
-    initialCategoryFilter?.key ? initialCategoryFilter : null
+  const [activeCategoryFilter, setActiveCategoryFilter] = useState(() => {
+    if (catalogRestore?.activeCategoryFilter?.key) {
+      return catalogRestore.activeCategoryFilter;
+    }
+    return initialCategoryFilter?.key ? initialCategoryFilter : null;
+  });
+
+  const openProductCheckout = useCallback(
+    (product) => {
+      const key = String(product?.productKey || "").trim();
+      if (!key) return;
+      haptic.heavy();
+      saveCatalogPageState({
+        catalogView,
+        catalogSearchQuery,
+        activeCategoryFilter,
+        scrollTop: scrollContentRef.current?.scrollTop ?? 0,
+      });
+      navigate(productPath(key), {
+        state: { seedProduct: product },
+      });
+    },
+    [navigate, catalogView, catalogSearchQuery, activeCategoryFilter]
   );
+
+  // Restore catalog scroll after products/layout are ready (Back from /product).
+  useLayoutEffect(() => {
+    const y = Number(catalogRestore?.scrollTop || 0);
+    if (!y) return undefined;
+    if (!catalogReady && productsLoading) return undefined;
+
+    let tries = 0;
+    const apply = () => {
+      const el = scrollContentRef.current;
+      if (!el) return false;
+      el.scrollTop = y;
+      return Math.abs(el.scrollTop - y) < 8 || el.scrollHeight > y;
+    };
+
+    if (apply()) return undefined;
+
+    const id = window.setInterval(() => {
+      tries += 1;
+      if (apply() || tries > 20) window.clearInterval(id);
+    }, 50);
+
+    return () => window.clearInterval(id);
+  }, [catalogReady, productsLoading, catalogView, catalogRestore]);
 
   useLayoutEffect(() => {
     const el = catalogSearchSizerRef.current;
@@ -1829,7 +1882,9 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     return fromUrl;
   }, [location.search]);
 
-  const [initialEnterPlayed, setInitialEnterPlayed] = useState(false);
+  const [initialEnterPlayed, setInitialEnterPlayed] = useState(
+    () => Boolean(catalogRestore)
+  );
   useEffect(() => {
     if (!catalogReady || initialEnterPlayed) return;
     const t = setTimeout(() => setInitialEnterPlayed(true), 900);
@@ -1886,8 +1941,6 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
 
   /* ================= NAVIGATION ================= */
 
-  const navigate = useNavigate();
-
   useEffect(() => {
     if (location.state?.openCatalogView === "all") {
       setCatalogView("all");
@@ -1928,53 +1981,34 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     const openFromState = Boolean(location.state?.autoOpenProductModal);
     if (!openFromUrl && !openFromState) return;
     if (!pendingOpenProductKey) return;
-    if (!Array.isArray(products) || !products.length) return;
-    if (catalogView !== "all") return;
     if (autoOpenHandledProductKey === pendingOpenProductKey) return;
-
-    const targetProduct = products.find(
-      (p) => String(p?.productKey || "").trim() === pendingOpenProductKey
-    );
-
-    if (!targetProduct) return;
-
-    setActiveProduct(targetProduct);
-    setFlavorTasteFilters({ sweet: false, sour: false });
-    setFlavorCoolingFilter("");
-    setCartridgeHintOpen(false);
-    setIsCheckoutClosing(false);
-    setIsCheckoutOpen(true);
-
-    if (pendingOpenFlavorKey) {
-      const flavorMatch = (targetProduct.flavors || []).find(
-        (row) =>
-          String(row?.flavorKey || "").trim() === pendingOpenFlavorKey
-      );
-      if (flavorMatch) {
-        setSelectedFlavor(flavorMatch);
-      }
-    }
 
     setAutoOpenHandledProductKey(pendingOpenProductKey);
 
-    const cleanParams = new URLSearchParams(location.search);
-    cleanParams.delete("openProductKey");
-    cleanParams.delete("flavorKey");
-    const nextQs = cleanParams.toString();
-    window.history.replaceState(
-      {},
-      document.title,
-      `${location.pathname}${nextQs ? `?${nextQs}` : ""}`
+    const seed =
+      Array.isArray(products) && products.length
+        ? products.find(
+            (p) => String(p?.productKey || "").trim() === pendingOpenProductKey
+          )
+        : null;
+
+    navigate(
+      productPath(pendingOpenProductKey, {
+        flavorKey: pendingOpenFlavorKey,
+      }),
+      {
+        replace: true,
+        state: seed ? { seedProduct: seed } : undefined,
+      }
     );
   }, [
     location.state,
     location.search,
-    location.pathname,
     pendingOpenProductKey,
     pendingOpenFlavorKey,
     products,
-    catalogView,
     autoOpenHandledProductKey,
+    navigate,
   ]);
 
   /* ================= CREATE ORDER ================= */
@@ -3982,7 +4016,7 @@ navigate("/cart");
 
           <NewYearGarland className="nyGarland--banners" />
 
-          <div className="scrollContent">
+          <div className="scrollContent" ref={scrollContentRef}>
 
           {/* <div className={`sectionTitle reveal delay-2 ${mounted ? "visible" : ""}`}>
             <span className="sectionLine" />
@@ -4072,19 +4106,19 @@ navigate("/cart");
                         ? "paid"
                         : "primary"
                     }`}
-                    onPointerDown={() => {
-                      import("./OrdersPage");
-                    }}
                     onClick={() => {
                       haptic.light();
-                      import("./OrdersPage").finally(() => {
-                        navigate("/orders", {
-                          state: {
-                            openPaymentOrderId: String(
-                              activeOrder?._id || ""
-                            ),
-                          },
+                      const id = String(activeOrder?._id || "").trim();
+                      if (!id) return;
+                      const seed = { seedOrder: activeOrder };
+                      if (activeOrderNeedsArrival) {
+                        import("./checkout/ArrivalCheckoutPage.jsx").finally(() => {
+                          navigate(checkoutArrivalPath(id), { state: seed });
                         });
+                        return;
+                      }
+                      import("./checkout/PaymentCheckoutPage.jsx").finally(() => {
+                        navigate(checkoutPaymentPath(id), { state: seed });
                       });
                     }}
                     disabled={activeOrderPaymentActionLocked}
@@ -4534,755 +4568,8 @@ navigate("/cart");
           
           </div>
 
-          {(isCheckoutOpen || isCheckoutClosing) && activeProduct && (
-            <>
-              {/* Backdrop */}
-              <div
-                className={`checkoutBackdrop ${isCheckoutClosing ? "closing" : ""}`}
-                onClick={() => setIsCheckoutOpen(false)}
-              />
+          {/* product page moved to /product/:productKey */}
 
-              {/* Bottom Sheet */}
-              <div 
-
-                ref={checkoutSheetRef}
-                className={`checkoutSheet ${isCheckoutOpen ? "open" : ""} ${
-                  isCheckoutClosing ? "closing" : ""
-                }`}
-
-                style={{
-                  "--accent-color": checkoutAccentRgb,
-                  transform: `translateY(${checkoutDragOffset}px)`,
-                  transition: isCheckoutDragging
-                    ? "none"
-                    : isCheckoutClosing
-                    ? "transform 300ms cubic-bezier(0.22, 1, 0.36, 1)"
-                    : "transform 380ms cubic-bezier(0.22, 1, 0.36, 1)",
-                  willChange: isCheckoutDragging ? "transform" : undefined,
-                }}
-
-                >
-                  
-                <div
-                  className="checkoutSheetDragZone"
-                  onPointerDown={handleCheckoutSheetPointerDown}
-                  onPointerMove={handleCheckoutSheetPointerMove}
-                  onPointerUp={handleCheckoutSheetPointerEnd}
-                  onPointerCancel={handleCheckoutSheetPointerEnd}
-                  style={{ touchAction: "none" }}
-                >
-                  <div className="sheetHandle" />
-                </div>
-
-                <div className="checkoutScrollArea" ref={checkoutScrollRef}>
-
-                  <button
-                    className="sheetBackButton"
-                    onClick={() => {
-                      haptic.light();
-                      closeCheckout();
-                    }}
-                  >
-                    <img src={backIcon} />
-                    <span>{t("Вернуться назад", "Wróć")}</span>
-                  </button>
-
-                  <div className="checkoutSectionTitle">
-                    <span className="checkoutSectionLine" />
-                    <span className="checkoutSectionText">
-                      {t("В корзину", "Do koszyka")}
-                    </span>
-                    <span className="checkoutSectionLine" />
-                  </div>
-
-                  {/* {selectedFlavor && ( */}
-
-                    <div className="checkoutDeliveryButtons">
-
-                      {showPickupTab && (
-                        <button
-                          type="button"
-                          className={`deliveryButton ${
-                            deliveryType === "pickup" ? "primary" : ""
-                          } ${!hasAvailablePickup ? "scheduleDimmed" : ""}`}
-                          onClick={() => {
-                            haptic.light();
-                            setDeliveryType("pickup");
-                          }}
-                        >
-                          <img src={pickupIcon} />
-                          <span>{t("Самовывоз", "Odbiór osobisty")}</span>
-                        </button>
-                      )}
-
-                      {showDeliveryTab && (
-                        <button
-                          type="button"
-                          className={`deliveryButton ${
-                            deliveryType === "delivery" ? "primary" : ""
-                          } ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
-                          onClick={() => {
-                            haptic.light();
-                            setDeliveryType("delivery");
-                          }}
-                        >
-                          <img src={deliveryIcon} />
-                          <span>{t("Доставка", "Dostawa")}</span>
-                        </button>
-                      )}
-
-                    </div>
-
-                  {/* )} */}
-
-
-                  {deliveryType === "delivery" && (
-                    <>
-                      {/* Заголовок подраздела */}
-                      {/* <div className="checkoutSubsectionTitle">
-                        <span className="checkoutSectionLine" />
-                        <span className="checkoutSectionText">Выберите способ доставки</span>
-                        <span className="checkoutSectionLine" />
-                      </div> */}
-
-                      {/* Кнопки выбора способа */}
-                      <div className="deliveryMethodButtons">
-                        {pickupPoints.some(
-                          (p) =>
-                            normKey(p?.key) === "delivery" && p?.isActive !== false
-                        ) && (
-                          <button
-                            type="button"
-                            className={`deliveryMethodBtn-2 ${deliveryMethod === "courier" ? "active" : ""} ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
-                            disabled={!hasAvailableCourier}
-                            onClick={() => {
-                              if (!hasAvailableCourier) return;
-                              haptic.light();
-                              setDeliveryMethod("courier");
-                              setInpostStep(1);
-                            }}
-                          >
-                            <img className="deliveryMethodIcon" src={curierIcon} alt="" />
-                            <span className="deliveryMethodText">
-                              {hasAvailableCourier
-                                ? t("Курьер", "Kurier")
-                                : labelWithScheduleClosed(t("Курьер", "Kurier"))}
-                            </span>
-                          </button>
-                        )}
-
-                        {pickupPoints.some(
-                          (p) =>
-                            normKey(p?.key) === "delivery-2" &&
-                            p?.isActive !== false
-                        ) && (
-                          <button
-                            type="button"
-                            className={`deliveryMethodBtn-2 ${deliveryMethod === "inpost" ? "active" : ""} ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
-                            disabled={!hasAvailableInpost}
-                            onClick={() => {
-                              if (!hasAvailableInpost) return;
-                              haptic.light();
-                              setDeliveryMethod("inpost");
-                              setInpostStep(1);
-                            }}
-                          >
-                            <img className="deliveryMethodIcon" src={curierInPostIcon} alt="" />
-                            <span className="deliveryMethodText">
-                              {hasAvailableInpost
-                                ? t("InPost", "InPost")
-                                : labelWithScheduleClosed("InPost")}
-                            </span>
-                          </button>
-                        )}
-                      </div>
-                    </>
-                  )}
-
-                  <div className="checkoutContent">
-                    <div className="checkoutCard">
-
-                      <div className="checkoutHero">
-                        <img
-                          src={getProductHeroUrl(activeProduct)}
-                          className="checkoutHeroImg"
-                          decoding="async"
-                          loading="lazy"
-                          fetchpriority="low"
-                          alt=""
-                        />
-
-                        {showPostAddOverlay && orderFlavors.length > 0 && (
-                          <div className="heroPostAddOverlay">
-                          {showPostAddFx && (
-                            <div key={fxRunId} className="heroDiscountFX">
-                              <Lottie
-                                lottieRef={cashbackLottieRef}
-                                animationData={moneyAnimation}
-                                loop={false}
-                                autoplay={true}
-                                style={{ width: "100%", height: "100%" }}
-                                rendererSettings={{
-                                  preserveAspectRatio: "xMidYMid slice",
-                                  progressiveLoad: true,
-                                }}
-                              />
-                            </div>
-                          )}
-
-                           <div className="heroPostAddInner">
-                              <div className="heroPostAddTop">
-                                <span className="heroPostAddLine" />
-                                <span className="heroPostAddTopText">
-                                  {t("ПОСЛЕ ОПЛАТЫ ЗАКАЗА", "PO OPŁACENIU ZAMÓWIENIA")} <br /> {t("ВЫ ПОЛУЧИТЕ -", "OTRZYMASZ -")}
-                                </span>
-                                <span className="heroPostAddLine" />
-                              </div>
-
-                              <div className="heroPostAddBody">
-                                <div className="heroPostAddHighlight">
-
-                                  <div className="heroPostAddRow">
-                                    <div className="heroPostAddBadge">
-                                      <span className="heroPostAddValue">
-                                        {getCashbackPercentByTotal(getProjectedCashbackTotal())}
-                                      </span>
-                                      <img className="heroPostAddCoin" src={percentIcon} alt="" />
-                                    </div>
-
-                                    <div className="heroPostAddBigText">{t("КЭШБЕКА", "CASHBACKU")}</div>
-
-                                  </div>
-                                  <div className="heroPostAddTitle">{t("НА ВАШ БАЛАНС!", "NA TWOJE SALDO!")}</div>
-                                </div>
-
-                                <button
-                                  type="button"
-                                  className="heroPostAddClose"
-                                  aria-label={t("Закрыть", "Zamknij")}
-                                  onClick={() => {
-                                    haptic.light();
-                                    stopPostAddFx();
-                                    setShowPostAddOverlay(false);
-                                    requestAnimationFrame(() => setShowDiscountOverlay(true));
-                                    // startDiscountFxOnce();
-                                  }}
-                                >
-                                  ×
-                                </button>
-                              </div>
-
-                              {/* утка именно из карточки товара */}
-                              <img
-                                src={activeProduct.cardDuckUrl}
-                                className="heroPostAddDuck"
-                                data-side={overlayDuckSide}
-                                alt=""
-                              />
-                            </div>
-                          </div>
-                        )}
-
-                      </div>
-
-                      <div className="checkoutCardBody">
-                        <div className="checkoutMetaRow">
-
-                        <div className="checkoutName">
-                          {String(
-                            [activeProduct.title1, activeProduct.title2]
-                              .filter(Boolean)
-                              .join(" ") ||
-                              activeProduct.titleModal ||
-                              ""
-                          ).trim()}
-                        </div>
-
-                          <div className="checkoutPriceBadge" aria-label="Price">
-                            <span className="checkoutPriceValue">{getCheckoutUnitPrice()}</span>
-                            <img className="checkoutPriceCoin" src={coinIcon} alt="" />
-                          </div>
-                        </div>
-
-                        {deliveryType === "pickup" && (
-                          <>
-                            <button
-                              type="button"
-                              className={`checkoutSelect pickup ${isPickupOpen ? "open" : ""}`}
-                              onClick={() => {
-                                haptic.light();
-                                setIsPickupOpen(v => !v);
-                              }}
-                            >
-                              <div className="checkoutSelectLeft">
-                                <img
-                                  className="checkoutSelectIcon"
-                                  src={pickupIcon}
-                                  alt=""
-                                />
-                                <span className="checkoutSelectText">
-                                  {pickupPoint
-                                    ? (pickupPoint.address || t("Без адреса", "Bez adresu"))
-                                    : t("Выбрать точку самовывоза", "Wybierz punkt odbioru")}
-                                </span>
-                              </div>
-
-                              <span className={`checkoutSelectCaret ${isPickupOpen ? "up" : ""}`} />
-                            </button>
-
-                        {isPickupOpen && (
-                          <div className="pickupDropdown">
-                            {visiblePickupPoints.map((point) => {
-                              const ui = getPointScheduleUiState(point, scheduleNow);
-                              const available = ui.selectable;
-                              const label = point.address || t("Без адреса", "Bez adresu");
-                              const isSelected =
-                                pickupPoint &&
-                                String(pickupPoint._id) === String(point._id);
-                              const closedHint =
-                                !available && (ui.closedLabelRu || ui.closedLabelPl)
-                                  ? t(ui.closedLabelRu || "", ui.closedLabelPl || "")
-                                  : "";
-
-                              return (
-                                <div
-                                  key={point._id}
-                                  className={`pickupItem ${!available ? "disabled scheduleClosed" : ""} ${isSelected ? "selected" : ""}`}
-                                  onClick={() => {
-                                    if (!available) return;
-                                    haptic.light();
-                                    setPickupPoint(point);
-                                    setIsPickupOpen(false);
-                                  }}
-                                >
-                                  <div className="pickupLabelWrap">
-                                    <span className="pickupLabel">{label}</span>
-                                    {!available && closedHint ? (
-                                      <span className="pickupScheduleHint">{closedHint}</span>
-                                    ) : null}
-                                  </div>
-
-                                  <button
-                                    type="button"
-                                    className={`pickupAction ${!available ? "disabled" : ""} ${isSelected ? "selected" : ""}`}
-                                    disabled={!available}
-                                  >
-                                    {!available
-                                      ? SCHEDULE_CLOSED_MARK
-                                      : isSelected
-                                        ? t("выбран", "wybrano")
-                                        : t("выбрать", "wybierz")}
-                                  </button>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-                        </>
-                        )}
-
-                        <button
-                          type="button"
-                          className={`checkoutSelect ${isFlavorOpen ? "open" : ""}`}
-                          onClick={() => {
-                            haptic.light();
-                            setIsFlavorOpen(v => !v);
-                          }}
-                        >
-                          <div className="checkoutSelectLeft">
-                            {selectedFlavor ? (
-                              <span
-                                className="checkoutSelectFlavorBar"
-                                style={{
-                                  background: `linear-gradient(
-                                    180deg,
-                                    ${selectedFlavor.gradient[0]} 0%,
-                                    ${selectedFlavor.gradient[1]} 100%
-                                  )`,
-                                }}
-                              />
-                            ) : (
-                              <img
-                                className="checkoutSelectIcon"
-                                src={categoriesIcon}
-                                alt=""
-                              />
-                            )}
-
-                            <span className="checkoutSelectText">
-                              {selectedFlavor
-                                ? getFlavorDisplayLabel(selectedFlavor)
-                                : (isCartridgeProduct(activeProduct)
-                                ? t("Выберите картридж", "Wybierz kartridż")
-                                : isPodProduct(activeProduct)
-                                ? t("Выберите цвет", "Wybierz kolor")
-                                : t("Выберите вкус", "Wybierz smak"))}
-                            </span>
-                          </div>
-
-                          <span className={`checkoutSelectCaret ${isFlavorOpen ? "up" : ""}`} />
-                        </button>
-
-                        {isFlavorOpen && (
-                          <div className="flavorDropdown">
-                            {isCartridgeProduct(activeProduct) ? (
-                              <div className="cartridgeHintBlock">
-                                <button
-                                  type="button"
-                                  className={`cartridgeHintToggle ${cartridgeHintOpen ? "open" : ""}`}
-                                  aria-expanded={cartridgeHintOpen}
-                                  onClick={() => {
-                                    haptic.light();
-                                    setCartridgeHintOpen((v) => !v);
-                                  }}
-                                >
-                                  <span className="cartridgeHintQuestionMark" aria-hidden="true">
-                                    ?
-                                  </span>
-                                  <span className="cartridgeHintQuestion">
-                                    {t(
-                                      "Какой картридж мне подойдёт?",
-                                      "Jaki kartridż będzie dla mnie odpowiedni?"
-                                    )}
-                                  </span>
-                                  <span
-                                    className={`cartridgeHintCaret ${cartridgeHintOpen ? "up" : ""}`}
-                                    aria-hidden="true"
-                                  />
-                                </button>
-                                {cartridgeHintOpen ? (
-                                  <div className="cartridgeHintBody">
-                                    <p>
-                                      <b>0,8 Ω</b>
-                                      {" — "}
-                                      {t(
-                                        "тугая тяга. Пара меньше, затяжка мягче. Жидкости и заряда хватает дольше.",
-                                        "ciasny ciąg. Mniej pary, łagodniejszy zaciąg. Płynu i baterii starcza dłużej."
-                                      )}
-                                    </p>
-                                    <p>
-                                      <b>0,6 Ω</b>
-                                      {" — "}
-                                      {t(
-                                        "средний вариант. Тяга свободнее, пара больше, вкус ярче. Расход жидкости умеренный.",
-                                        "wariant pośredni. Luźniejszy ciąg, więcej pary, wyraźniejszy smak. Zużycie płynu umiarkowane."
-                                      )}
-                                    </p>
-                                    <p>
-                                      <b>0,4 Ω</b>
-                                      {" — "}
-                                      {t(
-                                        "свободная тяга. Много тёплого пара, насыщенный вкус. Никотин может ощущаться сильнее. Жидкость и заряд расходуются быстрее.",
-                                        "swobodny ciąg. Dużo ciepłej pary, intensywny smak. Nikotyna może być mocniej odczuwalna. Płyn i bateria zużywają się szybciej."
-                                      )}
-                                    </p>
-                                  </div>
-                                ) : null}
-                              </div>
-                            ) : null}
-                            {!stockContextId ? (
-                              <div className="flavorItem disabled">
-                                <div className="flavorLeft">
-                                  <span className="flavorLabel">
-                                    {deliveryType === "pickup"
-                                      ? t(
-                                          "Сначала выберите точку самовывоза!",
-                                          "Najpierw wybierz punkt odbioru!"
-                                        )
-                                      : t(
-                                          "Сначала выберите способ доставки!",
-                                          "Najpierw wybierz sposób dostawy!"
-                                        )}
-                                  </span>
-                                </div>
-                              </div>
-                            ) : (
-                              <>
-                                {showFlavorAttributeFilters ? (
-                                  <div className="flavorFilterBlock">
-                                    <div className="flavorFilterHead">
-                                      <span className="flavorFilterTitle">
-                                        <svg
-                                          className="flavorFilterIcon"
-                                          viewBox="0 0 24 24"
-                                          aria-hidden="true"
-                                        >
-                                          <path
-                                            fill="currentColor"
-                                            d="M4 6h16v2H4V6zm3 5h10v2H7v-2zm3 5h4v2h-4v-2z"
-                                          />
-                                        </svg>
-                                        {t("Фильтр", "Filtr")}
-                                      </span>
-                                      {hasFlavorTasteFilter || flavorCoolingFilter ? (
-                                        <button
-                                          type="button"
-                                          className="flavorFilterReset"
-                                          onClick={() => {
-                                            haptic.light();
-                                            resetFlavorFilters();
-                                          }}
-                                        >
-                                          {t("Сбросить", "Wyczyść")}
-                                        </button>
-                                      ) : null}
-                                    </div>
-                                    <div className="flavorFilterChips">
-                                      {[
-                                        {
-                                          key: "sour",
-                                          label: t("кислое", "kwaśne"),
-                                          active: flavorTasteFilters.sour,
-                                          onClick: () =>
-                                            toggleFlavorTasteFilter("sour"),
-                                        },
-                                        {
-                                          key: "sweet",
-                                          label: t("сладкое", "słodkie"),
-                                          active: flavorTasteFilters.sweet,
-                                          onClick: () =>
-                                            toggleFlavorTasteFilter("sweet"),
-                                        },
-                                        {
-                                          key: "ice",
-                                          label: t("с холодком", "z chłodkiem"),
-                                          active: flavorCoolingFilter === "ice",
-                                          onClick: () =>
-                                            toggleFlavorCoolingFilter("ice"),
-                                        },
-                                        {
-                                          key: "no_ice",
-                                          label: t(
-                                            "без холодка",
-                                            "bez chłodku"
-                                          ),
-                                          active:
-                                            flavorCoolingFilter === "no_ice",
-                                          onClick: () =>
-                                            toggleFlavorCoolingFilter("no_ice"),
-                                        },
-                                      ].map((chip) => (
-                                        <button
-                                          key={chip.key}
-                                          type="button"
-                                          className={`flavorFilterChip ${chip.active ? "active" : ""}`}
-                                          onClick={() => {
-                                            haptic.light();
-                                            chip.onClick();
-                                          }}
-                                        >
-                                          {chip.label}
-                                        </button>
-                                      ))}
-                                    </div>
-                                  </div>
-                                ) : null}
-
-                                {getActiveProductFlavors().length ? (
-                                  getActiveProductFlavors().map((flavor) => {
-                                    const fid = getFlavorId(flavor);
-                                    const isOutOfStock =
-                                      isFlavorOutOfStockForCurrentContext(
-                                        flavor
-                                      );
-                                    const flavorLabelText =
-                                      getFlavorDisplayLabel(flavor);
-
-                                    return (
-                                      <div
-                                        key={fid}
-                                        className={`flavorItem ${isOutOfStock ? "flavorOptionDisabled" : ""}`}
-                                        onClick={() => {
-                                          if (isOutOfStock) {
-                                            openFlavorRestockNotify(flavor);
-                                            return;
-                                          }
-                                          haptic.light();
-                                          startTransition(() => {
-                                            setSelectedFlavor(flavor);
-                                            setIsFlavorOpen(false);
-                                          });
-                                        }}
-                                      >
-                                        <div className="flavorLeft">
-                                          <span
-                                            className="flavorBar"
-                                            style={{
-                                              background: `linear-gradient(
-                                            180deg,
-                                            ${flavor.gradient?.[0] || "#000"} 0%,
-                                            ${flavor.gradient?.[1] || "#000"} 100%
-                                          )`,
-                                            }}
-                                          />
-
-                                          <span className="flavorLabel">
-                                            {flavorLabelText}
-                                          </span>
-                                        </div>
-
-                                        <button
-                                          type="button"
-                                          className={`flavorAction ${
-                                            getFlavorId(selectedFlavor) === fid
-                                              ? "selected"
-                                              : ""
-                                          } ${isOutOfStock ? "flavorActionNotify" : ""}`}
-                                          disabled={false}
-                                          onClick={(event) => {
-                                            event.stopPropagation();
-                                            if (isOutOfStock) {
-                                              openFlavorRestockNotify(flavor);
-                                              return;
-                                            }
-                                            haptic.light();
-                                            startTransition(() => {
-                                              setSelectedFlavor(flavor);
-                                              setIsFlavorOpen(false);
-                                            });
-                                          }}
-                                        >
-                                          {isOutOfStock
-                                            ? t("сообщить", "powiadom")
-                                            : getFlavorId(selectedFlavor) ===
-                                                fid
-                                              ? t("выбран", "wybrano")
-                                              : t("выбрать", "wybierz")}
-                                        </button>
-                                      </div>
-                                    );
-                                  })
-                                ) : (
-                                  <div className="flavorItem disabled">
-                                    <div className="flavorLeft">
-                                      <span className="flavorLabel">
-                                        {t(
-                                          "Нет вкусов по выбранному фильтру",
-                                          "Brak smaków dla wybranego filtra"
-                                        )}
-                                      </span>
-                                    </div>
-                                  </div>
-                                )}
-                              </>
-                            )}
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          className={`checkoutActionBtn ${selectedFlavor ? "active" : ""}`}
-                          disabled={!selectedFlavor}
-                          onClick={addSelectedFlavorToOrder}
-                        >
-                          {isCartridgeProduct(activeProduct)
-                            ? t("ДОБАВИТЬ КАРТРИДЖ", "DODAJ KARTRIDŻ")
-                            : isPodProduct(activeProduct)
-                              ? t("ДОБАВИТЬ ЦВЕТ", "DODAJ KOLOR")
-                              : t("ДОБАВИТЬ ВКУС", "DODAJ SMAK")}
-                        </button>
-
-                        {orderFlavors.length > 0 && (
-                          <div className="addedFlavorsList">
-                            {orderFlavors.map(({ flavor, qty }) => {
-                              const fid = getFlavorId(flavor);
-                                return (
-                                  <div key={fid} className="addedFlavorRow">
-                                  <div className="flavorLeft">
-                                    <span
-                                      className="flavorBar"
-                                      style={{
-                                        background: `linear-gradient(180deg, ${flavor.gradient[0]} 0%, ${flavor.gradient[1]} 100%)`,
-                                      }}
-                                    />
-                                    <span className="flavorLabel">{getFlavorDisplayLabel(flavor)}</span>
-                                  </div>
-
-                                  <div className="addedFlavorControls">
-                                    <button className="qtyBtn" onClick={() => decFlavorQty(fid)}>−</button>
-                                    <span className="qtyValue">{qty}</span>
-                                    <button className="qtyBtn" onClick={() => incFlavorQty(fid)}>+</button>
-
-                                    <button className="trashBtn" onClick={() => removeFlavor(fid)}>
-                                      <img src={trashIcon} alt="" />
-                                    </button>
-                                  </div>
-                                </div>
-                              );
-                            })}
-                          </div>
-                        )}
-
-                        <button
-                          type="button"
-                          className={`checkoutActionBtn ${orderFlavors.length > 0 ? "active" : ""} ${addToCartSubmitting ? "submitting" : ""} pressableScale`}
-                          disabled={orderFlavors.length === 0 || addToCartSubmitting}
-                          onClick={() => {
-                            haptic.light();
-                            addCurrentOrderToCart();
-                          }}
-                        >
-                          {addToCartSubmitting
-                            ? t("ДОБАВЛЕНИЕ...", "DODAWANIE...")
-                            : isCartridgeProduct(activeProduct)
-                              ? t("ДОБАВИТЬ КАРТРИДЖ В КОРЗИНУ", "DODAJ KARTRIDŻ DO KOSZYKA")
-                              : isPodProduct(activeProduct)
-                                ? t("ДОБАВИТЬ ЦВЕТ В КОРЗИНУ", "DODAJ KOLOR DO KOSZYKA")
-                                : t("ДОБАВИТЬ ЗАКАЗ В КОРЗИНУ", "DODAJ ZAMÓWIENIE DO KOSZYKA")}
-                          </button>
-                          </div>
-
-                          </div>
-                          </div>
-
-                          <div className="checkoutFooter">
-                            <div
-                              className="footerLeft"
-                              onClick={() => {
-                                haptic.light();
-
-                                const channelUrl = "https://t.me/elfduck_channel";
-                                const tg = window.Telegram?.WebApp;
-
-                                try {
-                                  if (tg?.openLink) {
-                                    tg.openLink(channelUrl);
-                                    return;
-                                  }
-
-                                  if (tg?.openTelegramLink) {
-                                    tg.openTelegramLink(channelUrl);
-                                    return;
-                                  }
-                                } catch (e) {
-                                  console.error("Failed to open Telegram channel:", e);
-                                }
-
-                                window.open(channelUrl, "_blank", "noopener,noreferrer");
-                              }}
-                            >
-                              <span>{t("ELF DUCK", "ELF DUCK")}</span>
-                              <img src={telegramIcon} alt="" />
-                            </div>
-
-                            <div
-                              className="footerRight"
-                              onClick={() => {
-                                haptic.light();
-                                navigate("/managers");
-                              }}
-                            >
-                              <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
-                              <img src={supportIcon} alt="" />
-                            </div>
-
-                  </div>
-
-                </div>
-
-              </div>
-            </>
-          )}
 
         </div> 
 

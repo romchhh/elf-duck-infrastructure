@@ -43,6 +43,12 @@ import {
   resolveDpdDeliveryFeeZl,
 } from "../utils/dpdDelivery";
 import { appPath } from "../utils/appMode";
+import { orderNeedsArrivalConfirm } from "../utils/orderArrivalConfirm.js";
+import {
+  checkoutPaymentPath,
+  checkoutArrivalPath,
+  checkoutThanksPath,
+} from "./checkout/checkoutPaths.js";
 
 import menuIcon from "../assets/menuIcon.webp";
 import BrandLogo from "../components/BrandLogo.jsx";
@@ -4902,7 +4908,7 @@ if (pointBlob.includes("srodmiescie")) {
                           smartInfo.currentSavings > 0 ? (
                             <span className="cartSmartSavePill">
                               <img
-                                src={cashbackCoinsIcon}
+                                src={zlotyIcon}
                                 className="cartSmartSavePillIcon"
                                 alt=""
                                 aria-hidden="true"
@@ -6714,23 +6720,27 @@ if (pointBlob.includes("srodmiescie")) {
                           await saveCart(null, [], null, null, null, true);
                         }
 
-                        await import("./OrdersPage").catch(() => null);
-                        navigate("/orders", {
-                          replace: true,
-                          state: createdOrder
-                            ? {
-                                // Не відкриваємо оплату знову, якщо цей заказ уже пішов менеджеру
-                                ...(paymentAlreadySubmitted
-                                  ? {}
-                                  : {
-                                      openPaymentOrderId: String(
-                                        createdOrder?._id || ""
-                                      ),
-                                    }),
-                                seedOrder: createdOrder,
-                              }
-                            : undefined,
-                        });
+                        const createdId = String(createdOrder?._id || "").trim();
+                        if (!createdId) {
+                          navigate(appPath("/orders"), { replace: true });
+                        } else if (paymentAlreadySubmitted) {
+                          if (orderNeedsArrivalConfirm(createdOrder)) {
+                            navigate(checkoutArrivalPath(createdId), {
+                              replace: true,
+                              state: { seedOrder: createdOrder },
+                            });
+                          } else {
+                            navigate(checkoutThanksPath(createdId), {
+                              replace: true,
+                              state: { seedOrder: createdOrder },
+                            });
+                          }
+                        } else {
+                          navigate(checkoutPaymentPath(createdId), {
+                            replace: true,
+                            state: { seedOrder: createdOrder },
+                          });
+                        }
 
                         setTimeout(() => {
                           refreshProducts().catch((e) => {
@@ -6759,10 +6769,8 @@ if (pointBlob.includes("srodmiescie")) {
 
                         </div>
                         )}
-          </div>
 
                         <div className={`footerBar reveal delay-6 ${mounted ? "visible" : ""}`}>
-
                           <div
                             className="footerLeft"
                             onClick={() => {
@@ -6802,9 +6810,9 @@ if (pointBlob.includes("srodmiescie")) {
                             <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
                             <img src={supportIcon} alt="" />
                           </div>
-
                         </div>
                         <NewYearFooterDecor />
+          </div>
                       </div>
                     </div>
                   </div>

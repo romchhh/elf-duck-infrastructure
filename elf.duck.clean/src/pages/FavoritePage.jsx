@@ -5,6 +5,7 @@ import "../styles/MainPage.css";
 import "../styles/OrdersPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation } from "react-router-dom";
+import { productPath } from "./productPaths.js";
 import { haptic } from "../utils/haptics";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import { preloadImage } from "../utils/preloadImage";
@@ -821,12 +822,8 @@ const FavoritePage = () => {
                       haptic.heavy();
                       const hero = getProductHeroUrl(product);
                       if (hero) preloadImage(hero);
-                      navigate("/", {
-                        state: {
-                          openCatalogView: "all",
-                          openProductKey: String(product?.productKey || "").trim(),
-                          autoOpenProductModal: true,
-                        },
+                      navigate(productPath(product?.productKey), {
+                        state: { seedProduct: product },
                       });
                     }}
                   >
@@ -892,12 +889,8 @@ const FavoritePage = () => {
                         e.preventDefault();
                         e.stopPropagation();
                         haptic.heavy();
-                        navigate("/", {
-                          state: {
-                            openCatalogView: "all",
-                            openProductKey: String(product?.productKey || "").trim(),
-                            autoOpenProductModal: true,
-                          },
+                        navigate(productPath(product?.productKey), {
+                          state: { seedProduct: product },
                         });
                       }}
                       >

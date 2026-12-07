@@ -1,0 +1,60 @@
+/* Fullscreen product page — single scroll via AppPageChrome */
+
+.productPageApp {
+  min-height: 100dvh;
+}
+
+.productPageApp.appPageChrome,
+.productPageApp .appPageChromeInner {
+  height: 100dvh;
+  max-height: 100dvh;
+}
+
+.productPageLoading {
+  min-height: 40vh;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.productPageSheet {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  display: block;
+  box-sizing: border-box;
+  background: transparent;
+  position: relative;
+  inset: auto !important;
+  transform: none !important;
+  border-radius: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  box-shadow: none !important;
+  overflow: visible !important;
+}
+
+/* Kill nested sheet scroll — parent .appPageChromeScroll is the only scroller */
+.productPageApp .productPageScroll.checkoutScrollArea,
+.productPageApp .checkoutScrollArea {
+  position: static !important;
+  display: block !important;
+  flex: none !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  padding-bottom: 8px;
+}
+
+.productPageApp .checkoutContent,
+.productPageApp .checkoutCard {
+  flex: none !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+}

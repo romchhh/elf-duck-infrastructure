@@ -1,0 +1,106 @@
+/* Fullscreen checkout pages (payment / arrival / thanks) */
+
+.checkoutApp {
+  min-height: 100dvh;
+}
+
+.checkoutPageTop {
+  flex-shrink: 0;
+  padding: 8px 16px 0;
+  box-sizing: border-box;
+}
+
+.checkoutPageScrollInner {
+  width: 100%;
+}
+
+.checkoutPageBack,
+.checkoutPageBackSpacer {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 36px;
+  margin-bottom: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  color: rgba(255, 255, 255, 0.88);
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.checkoutPageBack img {
+  width: 18px;
+  height: 18px;
+  object-fit: contain;
+}
+
+.checkoutPageBack:active {
+  opacity: 0.8;
+}
+
+.checkoutPageTitle {
+  margin: 0 0 8px;
+}
+
+.checkoutPageLoading,
+.checkoutPageError {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 12px;
+  min-height: 40vh;
+  text-align: center;
+  color: rgba(255, 255, 255, 0.75);
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 12px;
+}
+
+.checkoutPageErrorBtn {
+  min-height: 40px;
+  padding: 0 16px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.1);
+  color: #fff;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+/* Reuse sheet content styles as in-page stack */
+.appPageChromeScroll .checkoutContent,
+.appPageChromeScroll .checkoutContentStack,
+.checkoutPageScrollInner .checkoutContent,
+.checkoutPageScrollInner .checkoutContentStack {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+}
+
+.paymentCheckoutPageInner {
+  width: 100%;
+  max-width: 520px;
+  margin: 0 auto;
+  position: relative;
+}
+
+.checkoutPageScroll .paymentSheet,
+.checkoutPageScroll .checkoutSheet {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  max-height: none !important;
+  height: auto !important;
+  border-radius: 0 !important;
+  box-shadow: none !important;
+  background: transparent !important;
+  padding: 0 !important;
+}
+
+/* Overlays on fullscreen checkout still cover viewport */
+.checkoutApp .paymentInputOverlay {
+  z-index: 80;
+}

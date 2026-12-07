@@ -15,6 +15,16 @@ const ManagersPage = React.lazy(() => import("./pages/ManagersPage"));
 const PromoPage = React.lazy(() => import("./pages/PromoPage"));
 const ServiceReviewPage = React.lazy(() => import("./pages/ServiceReviewPage"));
 const GiveawayReviewPage = React.lazy(() => import("./pages/GiveawayReviewPage"));
+const PaymentCheckoutPage = React.lazy(() =>
+  import("./pages/checkout/PaymentCheckoutPage.jsx")
+);
+const ArrivalCheckoutPage = React.lazy(() =>
+  import("./pages/checkout/ArrivalCheckoutPage.jsx")
+);
+const OrderThanksPage = React.lazy(() =>
+  import("./pages/checkout/OrderThanksPage.jsx")
+);
+const ProductPage = React.lazy(() => import("./pages/ProductPage.jsx"));
 
 const routeFallbackStyle = {
   flex: 1,
@@ -83,9 +93,13 @@ const App = () => {
       <Suspense fallback={<RouteFallback />}>
         <Routes>
           <Route path="/" element={<MainPage />} />
+          <Route path="/product/:productKey" element={<ProductPage />} />
           <Route path="/referral" element={<ReferralPage />} />
           <Route path="/cart" element={<CartPage />} />
           <Route path="/orders" element={<OrdersPage />} />
+          <Route path="/checkout/payment/:orderId" element={<PaymentCheckoutPage />} />
+          <Route path="/checkout/arrival/:orderId" element={<ArrivalCheckoutPage />} />
+          <Route path="/checkout/thanks/:orderId" element={<OrderThanksPage />} />
           <Route path="/favorites" element={<FavoritePage />} />
           <Route path="/managers" element={<ManagersPage />} />
           <Route path="/promo" element={<PromoPage />} />

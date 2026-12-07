@@ -152,10 +152,14 @@ body {
 }
 
 .mainCartPageContainer > .CartHeaderContainer,
-.mainCartPageContainer > .nyGarland--banners,
-.mainCartPageContainer > .footerBar,
-.mainCartPageContainer > .nyFooterDecor {
+.mainCartPageContainer > .nyGarland--banners {
   flex-shrink: 0;
+}
+
+.scrollCartContent > .footerBar,
+.scrollCartContent > .nyFooterDecor {
+  flex-shrink: 0;
+  position: static;
 }
 
 .reveal {
