@@ -61,17 +61,9 @@ html.ny-season .managersFooter {
   margin-bottom: 0;
 }
 
-/* Cart / checkout: snowy border sits right under in-flow footer */
-html.ny-season .CartApp .footerBar,
-html.ny-season .paymentSheet .checkoutFooter {
+/* Cart: snowy border sits right under in-flow footer */
+html.ny-season .CartApp .footerBar {
   margin-bottom: 0;
-}
-
-html.ny-season .paymentSheet .nyFooterDecor {
-  width: 100%;
-  margin-top: 0;
-  margin-bottom: calc(4px + env(safe-area-inset-bottom, 0px));
-  flex-shrink: 0;
 }
 
 
