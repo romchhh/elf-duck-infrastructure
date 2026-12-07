@@ -8,15 +8,13 @@ export default function OrderClosedModal({ open, kind, orderNo, onClose }) {
   const copy = orderClosedModalCopy(kind, t);
   const orderLabel = String(orderNo || "").trim();
 
+  const close = () => {
+    haptic.light();
+    onClose?.();
+  };
+
   return (
-    <div
-      className="paymentInputOverlay"
-      role="presentation"
-      onClick={() => {
-        haptic.light();
-        onClose?.();
-      }}
-    >
+    <div className="paymentInputOverlay" role="presentation" onClick={close}>
       <div
         className="paymentInputModal orderClosedModal"
         role="dialog"
@@ -24,6 +22,15 @@ export default function OrderClosedModal({ open, kind, orderNo, onClose }) {
         aria-labelledby="orderClosedModalTitle"
         onClick={(e) => e.stopPropagation()}
       >
+        <button
+          type="button"
+          className="modalCloseX"
+          aria-label={t("Закрыть", "Zamknij")}
+          onClick={close}
+        >
+          ×
+        </button>
+
         <div className="paymentInputTitle" id="orderClosedModalTitle">
           {copy.title}
         </div>
@@ -33,19 +40,6 @@ export default function OrderClosedModal({ open, kind, orderNo, onClose }) {
         ) : null}
 
         <div className="orderClosedModalBody">{copy.body}</div>
-
-        <div className="paymentInputActions">
-          <button
-            type="button"
-            className="paymentInputBtn primary"
-            onClick={() => {
-              haptic.medium();
-              onClose?.();
-            }}
-          >
-            {copy.button}
-          </button>
-        </div>
       </div>
     </div>
   );

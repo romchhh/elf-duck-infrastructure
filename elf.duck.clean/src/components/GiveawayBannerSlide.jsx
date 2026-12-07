@@ -139,15 +139,16 @@ function GiveawayModalShell({ open, onClose, title, children }) {
         aria-labelledby="giveawayModalTitle"
         onClick={(e) => e.stopPropagation()}
       >
-        <h3 id="giveawayModalTitle">{title}</h3>
-        {children}
         <button
           type="button"
-          className="giveawayPrimaryBtn giveawayModalCloseBtn"
+          className="giveawayModalCloseX"
+          aria-label={t("Закрыть", "Zamknij")}
           onClick={onClose}
         >
-          OK
+          ×
         </button>
+        <h3 id="giveawayModalTitle">{title}</h3>
+        {children}
       </div>
     </div>,
     document.body

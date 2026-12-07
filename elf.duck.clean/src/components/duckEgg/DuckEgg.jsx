@@ -230,13 +230,26 @@ export default function DuckEgg() {
       )}
 
       {phase === "reward" && amount != null && (
-        <div className="duckEggFinale" role="dialog" aria-modal="true">
-          <div className="duckEggFinaleCard">
+        <div
+          className="duckEggFinale"
+          role="dialog"
+          aria-modal="true"
+          onClick={closeReward}
+        >
+          <div
+            className="duckEggFinaleCard"
+            onClick={(event) => event.stopPropagation()}
+          >
+            <button
+              type="button"
+              className="duckEggFinaleCloseX"
+              aria-label="Close"
+              onClick={closeReward}
+            >
+              ×
+            </button>
             <p className="duckEggFinaleAmount">+{amount} zł</p>
             <p className="duckEggFinaleNote">{rewardNote}</p>
-            <button type="button" className="duckEggFinaleOk" onClick={closeReward}>
-              OK
-            </button>
           </div>
         </div>
       )}

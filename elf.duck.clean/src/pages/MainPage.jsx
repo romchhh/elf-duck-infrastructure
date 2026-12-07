@@ -4759,6 +4759,7 @@ navigate("/cart");
                                 <button
                                   type="button"
                                   className="heroPostAddClose"
+                                  aria-label={t("Закрыть", "Zamknij")}
                                   onClick={() => {
                                     haptic.light();
                                     stopPostAddFx();
@@ -4767,8 +4768,7 @@ navigate("/cart");
                                     // startDiscountFxOnce();
                                   }}
                                 >
-                                  <span className="heroPostAddCloseIcon">×</span>
-                                  <span>{t("Закрыть", "Zamknij")}</span>
+                                  ×
                                 </button>
                               </div>
 
@@ -5298,6 +5298,9 @@ navigate("/cart");
         }
         productKey={String(activeProduct?.productKey || "").trim()}
         productTitle={String(activeProduct?.title || "").trim()}
+        productImageUrl={
+          activeProduct ? getProductHeroUrl(activeProduct) : ""
+        }
         pickupPointId={String(stockContextId || "")}
         onClose={() => setRestockNotifyFlavor(null)}
       />

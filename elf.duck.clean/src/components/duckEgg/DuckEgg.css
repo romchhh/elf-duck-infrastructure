@@ -183,8 +183,35 @@
 }
 
 .duckEggFinaleCard {
+  position: relative;
   width: min(100%, 360px);
   text-align: center;
+  padding-top: 8px;
+}
+
+.duckEggFinaleCloseX {
+  position: absolute;
+  top: -8px;
+  right: 0;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.duckEggFinaleCloseX:active {
+  transform: scale(0.96);
 }
 
 .duckEggFinaleAmount {
@@ -209,20 +236,6 @@
   line-height: 1.4;
 }
 
-.duckEggFinaleOk {
-  margin-top: 28px;
-  min-width: 148px;
-  height: 48px;
-  padding: 0 28px;
-  border: 0;
-  border-radius: 999px;
-  background: #ffe38a;
-  color: #2a2118;
-  font-family: Unbounded-Medium, sans-serif;
-  font-size: 16px;
-  cursor: pointer;
-  box-shadow: 0 0 24px rgba(255, 214, 90, 0.45);
-}
 
 @keyframes duckEggInRight {
   from { transform: translateX(120%); }

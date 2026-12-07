@@ -10,6 +10,7 @@ export default function FlavorRestockNotifyModal({
   flavorLabel = "",
   productKey = "",
   productTitle = "",
+  productImageUrl = "",
   pickupPointId = "",
   onClose,
 }) {
@@ -19,6 +20,8 @@ export default function FlavorRestockNotifyModal({
   if (!open || !flavor) return null;
 
   const label = String(flavorLabel || flavor?.label || "").trim();
+  const title = String(productTitle || "").trim();
+  const imageUrl = String(productImageUrl || "").trim();
   const grad0 = flavor?.gradient?.[0] || "#8b6bff";
   const grad1 = flavor?.gradient?.[1] || grad0;
 
@@ -37,7 +40,7 @@ export default function FlavorRestockNotifyModal({
         productKey,
         flavorKey: String(flavor?.flavorKey || "").trim(),
         pickupPointId,
-        productTitle,
+        productTitle: title,
         flavorLabel: label,
       });
       haptic.success();
@@ -64,6 +67,29 @@ export default function FlavorRestockNotifyModal({
         onClick={(event) => event.stopPropagation()}
       >
         <div className="flavorRestockModalAccent" aria-hidden="true" />
+
+        <button
+          type="button"
+          className="flavorRestockClose"
+          aria-label={t("Закрыть", "Zamknij")}
+          disabled={loading}
+          onClick={close}
+        >
+          ×
+        </button>
+
+        {imageUrl ? (
+          <div className="flavorRestockHero">
+            <img
+              className="flavorRestockHeroImg"
+              src={imageUrl}
+              alt={title || label || ""}
+              decoding="async"
+              draggable="false"
+            />
+          </div>
+        ) : null}
+
         <p id="flavorRestockTitle" className="flavorRestockTitle">
           {done
             ? t("Готово!", "Gotowe!")
@@ -78,7 +104,12 @@ export default function FlavorRestockNotifyModal({
             }}
             aria-hidden="true"
           />
-          <span className="flavorRestockFlavorName">{label}</span>
+          <div className="flavorRestockFlavorMeta">
+            {title ? (
+              <span className="flavorRestockProductName">{title}</span>
+            ) : null}
+            <span className="flavorRestockFlavorName">{label}</span>
+          </div>
         </div>
 
         <p className="flavorRestockBody">
@@ -93,38 +124,20 @@ export default function FlavorRestockNotifyModal({
               )}
         </p>
 
-        <div className="flavorRestockActions">
-          {!done ? (
-            <>
-              <button
-                type="button"
-                className="flavorRestockBtn flavorRestockBtn--primary"
-                disabled={loading}
-                onClick={subscribe}
-              >
-                {loading
-                  ? t("Секунду…", "Chwila…")
-                  : t("Уведомить меня", "Powiadom mnie")}
-              </button>
-              <button
-                type="button"
-                className="flavorRestockBtn flavorRestockBtn--ghost"
-                disabled={loading}
-                onClick={close}
-              >
-                {t("Закрыть", "Zamknij")}
-              </button>
-            </>
-          ) : (
+        {!done ? (
+          <div className="flavorRestockActions">
             <button
               type="button"
               className="flavorRestockBtn flavorRestockBtn--primary"
-              onClick={close}
+              disabled={loading}
+              onClick={subscribe}
             >
-              {t("Отлично", "Super")}
+              {loading
+                ? t("Секунду…", "Chwila…")
+                : t("Уведомить меня", "Powiadom mnie")}
             </button>
-          )}
-        </div>
+          </div>
+        ) : null}
       </div>
     </div>
   );

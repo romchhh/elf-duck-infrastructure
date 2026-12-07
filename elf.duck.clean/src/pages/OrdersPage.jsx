@@ -3151,6 +3151,14 @@ useEffect(() => {
                         className="paymentInputModal paymentBlikCashInfoModal"
                         onClick={(e) => e.stopPropagation()}
                     >
+                        <button
+                            type="button"
+                            className="modalCloseX"
+                            aria-label={t("Закрыть", "Zamknij")}
+                            onClick={() => setBlikCashInfoOpen(false)}
+                        >
+                            ×
+                        </button>
                         <div className="paymentInputTitle">
                             {t(
                                 "BLIK сейчас недоступен",
@@ -3170,15 +3178,6 @@ useEffect(() => {
                                 getOrderPickupPoint(activePaymentOrder)?.address
                             )}
                         />
-                        <div className="paymentInputActions">
-                            <button
-                                type="button"
-                                className="paymentInputBtn primary"
-                                onClick={() => setBlikCashInfoOpen(false)}
-                            >
-                                {t("Понятно", "Rozumiem")}
-                            </button>
-                        </div>
                     </div>
                 </div>
             )}

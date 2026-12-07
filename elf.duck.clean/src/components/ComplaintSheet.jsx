@@ -130,6 +130,16 @@ export default function ComplaintSheet({
       >
         <div className="complaintSheetHandle" aria-hidden />
 
+        <button
+          type="button"
+          className="complaintCloseX"
+          aria-label={t("Закрыть", "Zamknij")}
+          disabled={submitting}
+          onClick={() => onClose?.()}
+        >
+          ×
+        </button>
+
         <h2 id="complaintSheetTitle" className="complaintSheetTitle">
           {t("Оставить жалобу", "Zgłoś skargę")}
         </h2>
@@ -213,14 +223,6 @@ export default function ComplaintSheet({
         ) : null}
 
         <div className="complaintActions">
-          <button
-            type="button"
-            className="complaintBtn complaintBtn--ghost"
-            disabled={submitting}
-            onClick={() => onClose?.()}
-          >
-            {t("Отмена", "Anuluj")}
-          </button>
           <button
             type="button"
             className="complaintBtn complaintBtn--primary"

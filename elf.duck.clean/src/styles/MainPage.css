@@ -1808,42 +1808,29 @@ body {
 }
 
 .heroPostAddClose {
-  height: 38px;
-  width: 43%;
-
-  border-radius: 14px;
-  border: none;
-
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 8;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  margin: 0;
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.4);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  gap: 8px;
-
-  background: rgba(var(--accent-color), 0.7);
-  color: #fff;
-
-  font-family: Unbounded-Light;
-  font-size: 16px;
-
-  margin-top: 10px;
-  margin-right: 80px;
-
-  align-self: flex-end;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
-.heroPostAddCloseIcon {
-  width: 22px;
-  height: 22px;
-  border-radius: 999px;
-
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-
-  background: rgba(255, 255, 255, 0.95);
-  color: #1f2a1f;
-  font-size: 18px;
-  line-height: 1;
+.heroPostAddClose:active {
+  transform: scale(0.96);
 }
 
 .heroPostAddDuck {
@@ -4341,20 +4328,6 @@ body {
     font-size: 14px;
   }
 
-  .heroPostAddClose {
-    height: 36px;
-    gap: 8px;
-    font-size: 14px;
-    margin-top: 4px;
-    margin-right: 72px;
-  }
-  
-  .heroPostAddCloseIcon { 
-    width: 20px;
-    height: 20px;
-    font-size: 16px;
-  }
-
   .heroDiscountTop {
     margin-top: 1px;
   }
@@ -4637,21 +4610,6 @@ body {
 
   .heroPostAddBigText {
     font-size: 12px;
-  }
-
-  .heroPostAddClose {
-    height: 28px;
-    border-radius: 10px;
-    gap: 6px;
-    font-size: 11px;
-    margin-top: 6px;
-    margin-right: 63px;
-  }
-  
-  .heroPostAddCloseIcon { 
-    width: 17px;
-    height: 17px;
-    font-size: 14px;
   }
 
   .heroPostAddHighlight {

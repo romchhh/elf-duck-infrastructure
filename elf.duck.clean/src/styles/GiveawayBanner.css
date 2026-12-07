@@ -337,6 +337,7 @@
 }
 
 .giveawayModal {
+  position: relative;
   width: min(420px, 100%);
   max-height: min(80vh, 640px);
   overflow: auto;
@@ -348,8 +349,33 @@
   box-shadow: 0 18px 40px rgba(0, 0, 0, 0.5);
 }
 
+.giveawayModalCloseX {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.giveawayModalCloseX:active {
+  transform: scale(0.96);
+}
+
 .giveawayModal h3 {
-  margin: 0 0 10px;
+  margin: 0 36px 10px 0;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 16px;
 }
@@ -474,10 +500,6 @@
   -webkit-tap-highlight-color: transparent;
 }
 
-.giveawayModalCloseBtn {
-  width: 100%;
-  margin-top: 4px;
-}
 
 .giveawayWinnersList {
   list-style: none;

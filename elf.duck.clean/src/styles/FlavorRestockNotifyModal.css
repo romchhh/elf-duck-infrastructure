@@ -15,7 +15,7 @@
 .flavorRestockModal {
   position: relative;
   width: min(100%, 340px);
-  padding: 18px 16px 16px;
+  padding: 16px 16px 16px;
   border-radius: 22px;
   border: 1px solid rgba(182, 158, 255, 0.35);
   background:
@@ -37,13 +37,64 @@
   box-shadow: 0 0 14px rgba(140, 90, 255, 0.45);
 }
 
+.flavorRestockClose {
+  position: absolute;
+  top: 10px;
+  right: 10px;
+  z-index: 3;
+  width: 34px;
+  height: 34px;
+  padding: 0;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  font-size: 22px;
+  line-height: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.flavorRestockClose:disabled {
+  opacity: 0.5;
+  cursor: default;
+}
+
+.flavorRestockClose:active:not(:disabled) {
+  transform: scale(0.96);
+}
+
+.flavorRestockHero {
+  width: 100%;
+  height: 148px;
+  margin: 8px 0 10px;
+  border-radius: 16px;
+  overflow: hidden;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.flavorRestockHeroImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+}
+
 .flavorRestockTitle {
-  margin: 6px 0 14px;
+  margin: 0 36px 12px 0;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 13px;
   line-height: 1.35;
   color: #fff;
-  text-align: center;
+  text-align: left;
 }
 
 .flavorRestockFlavorRow {
@@ -64,12 +115,29 @@
   border-radius: 999px;
 }
 
+.flavorRestockFlavorMeta {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  text-align: left;
+}
+
+.flavorRestockProductName {
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 9px;
+  line-height: 1.3;
+  color: rgba(255, 255, 255, 0.55);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .flavorRestockFlavorName {
   font-family: Unbounded-Regular, Muller, sans-serif;
   font-size: 11px;
   line-height: 1.35;
   color: rgba(255, 255, 255, 0.95);
-  text-align: left;
 }
 
 .flavorRestockBody {
@@ -117,10 +185,4 @@
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.18),
     0 8px 20px rgba(0, 0, 0, 0.28);
-}
-
-.flavorRestockBtn--ghost {
-  color: rgba(255, 255, 255, 0.88);
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.14);
 }
