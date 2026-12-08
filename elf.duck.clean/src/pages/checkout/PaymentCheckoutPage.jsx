@@ -1773,13 +1773,7 @@ export default function PaymentCheckoutPage() {
 
                 <div className="paymentCashRow">
                 <div className="paymentCashLabel">
-                    {lang === "pl" ? (
-                    <>
-                        CZY POTRZEBNA <br /> JEST RESZTA?
-                    </>
-                    ) : (
-                    t("НУЖНА СДАЧА?", "CZY POTRZEBNA JEST RESZTA?")
-                    )}
+                    {t("Нужна сдача?", "Potrzebna reszta?")}
                 </div>
                 <div className="paymentCashActions">
                     <button
@@ -1791,10 +1785,15 @@ export default function PaymentCheckoutPage() {
                         openCashAmountEditor();
                     }}
                     >
-                    {cashChangeType === "need_change" && cashAmountDraft ? `${cashAmountDraft} zł` : t("указать", "podaj")}
+                    <span className="paymentCashBtnTitle">
+                      {cashChangeType === "need_change" && cashAmountDraft
+                        ? t("Сдача", "Reszta")
+                        : t("Указать сдачу", "Podaj resztę")}
+                    </span>
+                    {cashChangeType === "need_change" && cashAmountDraft ? (
+                      <span className="paymentCashBtnValue">{cashAmountDraft} zł</span>
+                    ) : null}
                     </button>
-
-                    <span className="paymentCashOr">{t("или", "lub")}</span>
 
                     <button
                     type="button"
@@ -1805,7 +1804,9 @@ export default function PaymentCheckoutPage() {
                         setCashAmountDraft("");
                     }}
                     >
-                    {t("без сдачи", "bez reszty")}
+                    <span className="paymentCashBtnTitle">
+                      {t("Без сдачи", "Bez reszty")}
+                    </span>
                     </button>
                 </div>
                 </div>
