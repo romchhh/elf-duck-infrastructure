@@ -44,9 +44,10 @@
 .nyFixedGreens__bottomLeft {
   left: 0;
   bottom: 0;
-  width: min(40vw, 200px);
+  /* wide spruce composition — a bit wider than the right twin */
+  width: min(52vw, 260px);
   height: auto;
-  max-height: 20vh;
+  max-height: 22vh;
   object-fit: contain;
   object-position: left bottom;
 }
@@ -268,31 +269,22 @@ html.ny-season .sideMenuScroll::before {
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
 
-/* Bottom PNG — просто в самому низу меню */
+/* No bottom PNG in side menu */
 html.ny-season .sideMenuInner::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 96px;
-  margin: 0;
-  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 100% auto no-repeat;
-  pointer-events: none;
-  z-index: 0;
+  content: none !important;
+  display: none !important;
 }
 
-/* Support sits lower, just above bottom art */
+/* Support lower — flush to menu bottom */
 html.ny-season .sideMenuBottom {
   position: relative;
   z-index: 1;
-  padding-bottom: 88px;
   margin-top: auto;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
 }
 
-/* Pages without .sideMenuBottom (chrome) — pad the scroll end */
 html.ny-season .sideMenuInner > .sideMenuScroll:last-child {
-  padding-bottom: 88px;
+  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
@@ -307,7 +299,7 @@ html.ny-season .desktopSidebar {
   position: relative;
   overflow: hidden;
   padding-top: 64px;
-  padding-bottom: 88px;
+  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
@@ -324,15 +316,8 @@ html.ny-season .desktopSidebar::before {
 }
 
 html.ny-season .desktopSidebar::after {
-  content: "";
-  position: absolute;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  height: 96px;
-  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 100% auto no-repeat;
-  pointer-events: none;
-  z-index: 2;
+  content: none !important;
+  display: none !important;
 }
 
 html.ny-season .desktopSidebarBrand,
