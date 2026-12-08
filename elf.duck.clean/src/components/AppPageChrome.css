@@ -48,17 +48,6 @@
   box-sizing: border-box;
 }
 
-.appPageChromeScrollEnd {
-  width: 100%;
-  height: calc(
-    96px + env(safe-area-inset-bottom, 0px) +
-      var(--tg-safe-area-inset-bottom, 0px) +
-      var(--tg-content-safe-area-inset-bottom, 0px)
-  );
-  flex-shrink: 0;
-  pointer-events: none;
-}
-
 .appPageChromeScrollBody {
   padding: 0 16px 12px;
   box-sizing: border-box;
@@ -76,10 +65,18 @@
   box-sizing: border-box;
 }
 
-.App.appPageChrome .scrollContent > .nyFooterDecor,
+/* Scroll ends on the footer photo — no extra gap below it */
+.App.appPageChrome .scrollContent > .nyFooterDecor {
+  width: 100%;
+  max-width: none;
+  margin-bottom: 0;
+}
+
 .App.appPageChrome .scrollContent > .nyFooterDecor .nyFooterBorder {
   width: 100%;
   max-width: none;
+  display: block;
+  vertical-align: bottom;
 }
 
 /* Nested sheet leftovers must not trap or clip scroll */

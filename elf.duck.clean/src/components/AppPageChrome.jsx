@@ -484,8 +484,6 @@ export default function AppPageChrome({
               <NewYearFooterDecor />
             </>
           ) : null}
-          {/* Ensures last CTA/footer can clear Telegram bottom chrome */}
-          <div className="appPageChromeScrollEnd" aria-hidden="true" />
         </div>
       </div>
     </div>
