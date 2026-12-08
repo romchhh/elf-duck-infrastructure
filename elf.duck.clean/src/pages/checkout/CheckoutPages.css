@@ -1,8 +1,5 @@
 /* Fullscreen checkout pages (payment / arrival / thanks) */
-
-.checkoutApp {
-  min-height: 100dvh;
-}
+/* Height/scroll owned by .App.appPageChrome */
 
 .checkoutPageTop {
   flex-shrink: 0;

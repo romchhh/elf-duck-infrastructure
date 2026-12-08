@@ -1,12 +1,20 @@
-.appPageChrome {
-  min-height: 100dvh;
+/* Fullscreen pages: body is overflow:hidden — this chrome owns the only vertical scroll. */
+
+.App.appPageChrome {
+  height: 100dvh;
+  max-height: 100dvh;
+  min-height: 0;
   background: #000;
   color: #fff;
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
 }
 
 .appPageChromeInner {
   width: 100%;
-  min-height: 100dvh;
+  flex: 1 1 auto;
+  min-height: 0;
   max-width: 1800px;
   margin: 0 auto;
   display: flex;
@@ -15,14 +23,15 @@
   overflow: hidden;
 }
 
-.appPageChromeInner .headerContainer {
+.appPageChromeInner .headerContainer,
+.appPageChromeInner .nyGarland--banners,
+.appPageChromeInner .checkoutPageTop {
   flex-shrink: 0;
 }
 
 .appPageChromeScroll {
   flex: 1 1 auto;
   min-height: 0;
-  height: auto;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
@@ -35,6 +44,9 @@
 .appPageChromeScrollBody {
   padding: 0 16px 12px;
   box-sizing: border-box;
+  height: auto;
+  min-height: min-content;
+  overflow: visible;
 }
 
 .appPageChromeFooter {
@@ -44,6 +56,7 @@
   position: static;
   width: 100%;
   box-sizing: border-box;
+  flex-shrink: 0;
 }
 
 /* NY footer photo must be edge-to-edge (not clipped by content padding) */
@@ -51,4 +64,25 @@
 .appPageChromeScroll > .nyFooterDecor .nyFooterBorder {
   width: 100%;
   max-width: none;
+}
+
+/*
+ * Sheet leftovers from Orders/Main CSS (checkoutScrollArea / checkoutContent)
+ * must NOT become nested scroll traps inside chrome pages.
+ */
+.App.appPageChrome .checkoutScrollArea,
+.App.appPageChrome .checkoutContent,
+.App.appPageChrome .checkoutCard,
+.App.appPageChrome .paymentSheet,
+.App.appPageChrome .checkoutSheet {
+  position: static !important;
+  inset: auto !important;
+  transform: none !important;
+  flex: none !important;
+  min-height: 0 !important;
+  max-height: none !important;
+  height: auto !important;
+  overflow: visible !important;
+  border-radius: 0;
+  box-shadow: none;
 }

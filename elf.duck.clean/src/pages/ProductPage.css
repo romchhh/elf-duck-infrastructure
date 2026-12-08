@@ -1,14 +1,5 @@
 /* Fullscreen product page — single scroll via AppPageChrome */
-
-.productPageApp {
-  min-height: 100dvh;
-}
-
-.productPageApp.appPageChrome,
-.productPageApp .appPageChromeInner {
-  height: 100dvh;
-  max-height: 100dvh;
-}
+/* Height/scroll owned by .App.appPageChrome */
 
 .productPageLoading {
   min-height: 40vh;
