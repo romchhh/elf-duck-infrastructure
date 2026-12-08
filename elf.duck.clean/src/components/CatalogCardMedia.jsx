@@ -1,10 +1,14 @@
 import React, { useState } from "react";
-import { getBakedCardImageUrl, hasBakedCardImage } from "../lib/cardMedia.js";
+import {
+  getBakedCardImageUrl,
+  getProductHeroUrl,
+  hasBakedCardImage,
+} from "../lib/cardMedia.js";
 import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
 
 /**
  * Картка каталогу: одне запечене фото, або фон+утка.
- * Якщо baked URL віддав 404 — автоматично показуємо шари.
+ * Якщо baked URL віддав 404 — автоматично показуємо шари / hero.
  */
 export default function CatalogCardMedia({
   item,
@@ -13,11 +17,11 @@ export default function CatalogCardMedia({
   showOverlay = false,
 }) {
   const bakedUrl = getBakedCardImageUrl(item);
+  const heroUrl = getProductHeroUrl(item);
   const [bakedFailed, setBakedFailed] = useState(false);
   const promoOnlyCard = isPromoOnlyCatalogCard(item);
   const useBaked =
     hasBakedCardImage(item) && !bakedFailed && !promoOnlyCard;
-  // Eager first cards; rest lazy. Cache API warm happens in catalogImageCache.
   const loading = eager ? "eager" : "lazy";
   const fetchpriority = eager ? "high" : "auto";
 
@@ -35,11 +39,28 @@ export default function CatalogCardMedia({
     );
   }
 
+  const bgUrl = String(item?.cardBgUrl || "").trim();
+  const duckUrl = String(item?.cardDuckUrl || "").trim();
+  const hasLayers = Boolean(bgUrl || duckUrl);
+
+  if (!hasLayers && heroUrl && heroUrl !== bakedUrl) {
+    return (
+      <img
+        src={heroUrl}
+        className="cardImageFull cardImageFull--baked"
+        alt=""
+        loading={loading}
+        decoding="async"
+        fetchpriority={fetchpriority}
+      />
+    );
+  }
+
   return (
     <>
-      {item?.cardBgUrl ? (
+      {bgUrl ? (
         <img
-          src={item.cardBgUrl}
+          src={bgUrl}
           className={
             promoOnlyCard
               ? "cardImageFull cardImageFull--baked"
@@ -52,9 +73,9 @@ export default function CatalogCardMedia({
         />
       ) : null}
 
-      {item?.cardDuckUrl ? (
+      {duckUrl ? (
         <img
-          src={item.cardDuckUrl}
+          src={duckUrl}
           className={item.classCardDuck || duckClassFallback}
           alt=""
           loading={loading}

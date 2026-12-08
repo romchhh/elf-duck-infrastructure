@@ -166,7 +166,7 @@ html.ny-season .complaintSheet {
   overflow: hidden;
 }
 
-/* Top gift MUST live inside .sideMenuScroll — otherwise it stays pinned while cards scroll */
+/* Top gift scrolls with menu content */
 html.ny-season .sideMenu {
   overflow-x: hidden;
 }
@@ -181,28 +181,38 @@ html.ny-season .sideMenuScroll::before {
   display: block;
   flex-shrink: 0;
   width: 100%;
-  max-width: 100%;
   height: 72px;
   margin: -8px 0 8px;
   background: url("../assets/newyear/side-menu-top-gift.png") center top / 100% auto no-repeat;
   pointer-events: none;
-  opacity: 1;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
-  box-sizing: border-box;
 }
 
+/* Bottom PNG — просто в самому низу меню */
 html.ny-season .sideMenuInner::after {
   content: "";
-  display: block;
-  flex-shrink: 0;
-  width: 100%;
-  max-width: 100%;
-  height: 108px;
-  /* raised a bit so snow/trees stay visible above the bottom edge */
-  margin: 4px 0 12px;
-  background: url("../assets/newyear/side-menu-bottom-drift.png") center 30% / 100% auto no-repeat;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 96px;
+  margin: 0;
+  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 100% auto no-repeat;
   pointer-events: none;
-  opacity: 1;
+  z-index: 0;
+}
+
+/* Support sits lower, just above bottom art */
+html.ny-season .sideMenuBottom {
+  position: relative;
+  z-index: 1;
+  padding-bottom: 88px;
+  margin-top: auto;
+}
+
+/* Pages without .sideMenuBottom (chrome) — pad the scroll end */
+html.ny-season .sideMenuInner > .sideMenuScroll:last-child {
+  padding-bottom: 88px;
   box-sizing: border-box;
 }
 
@@ -212,12 +222,12 @@ html.ny-season .paymentSheet::after {
   content: none;
 }
 
-/* Desktop sidebar — in-flow via padding + absolute only for edges of non-scrolling rail */
+/* Desktop sidebar */
 html.ny-season .desktopSidebar {
   position: relative;
   overflow: hidden;
   padding-top: 64px;
-  padding-bottom: 72px;
+  padding-bottom: 88px;
   box-sizing: border-box;
 }
 
@@ -228,9 +238,7 @@ html.ny-season .desktopSidebar::before {
   right: 0;
   top: 0;
   height: 72px;
-  background: url("../assets/newyear/side-menu-top-gift.png") center top / 108% no-repeat;
-  opacity: 1;
-  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  background: url("../assets/newyear/side-menu-top-gift.png") center top / 100% auto no-repeat;
   pointer-events: none;
   z-index: 2;
 }
@@ -241,9 +249,8 @@ html.ny-season .desktopSidebar::after {
   left: 0;
   right: 0;
   bottom: 0;
-  height: 88px;
-  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 108% no-repeat;
-  opacity: 1;
+  height: 96px;
+  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 100% auto no-repeat;
   pointer-events: none;
   z-index: 2;
 }

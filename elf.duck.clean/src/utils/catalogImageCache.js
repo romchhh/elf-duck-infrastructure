@@ -1,13 +1,20 @@
 import { getBakedCardImageUrl, getProductHeroUrl } from "../lib/cardMedia.js";
 import { preloadImage, preloadImages } from "./preloadImage.js";
 
-const CACHE_NAME = "elfduck-catalog-images-v1";
+/** Old Cache API name — CORS force-cache could poison HTTP cache for CDN imgs. */
+const LEGACY_CACHE_NAME = "elfduck-catalog-images-v1";
 
 /** @type {Set<string>} */
 const warmed = new Set();
 
-/** @type {Promise<void> | null} */
-let warmPromise = null;
+let clearedLegacy = false;
+
+function clearLegacyCacheApi() {
+  if (clearedLegacy) return;
+  clearedLegacy = true;
+  if (typeof caches === "undefined") return;
+  caches.delete(LEGACY_CACHE_NAME).catch(() => {});
+}
 
 function collectProductImageUrls(products, { limit = 48 } = {}) {
   const urls = [];
@@ -28,77 +35,34 @@ function collectProductImageUrls(products, { limit = 48 } = {}) {
   return [...new Set(urls.filter(Boolean))];
 }
 
-async function putInCache(cache, src, response) {
-  try {
-    await cache.put(src, response);
-  } catch {
-    // opaque / quota
-  }
-}
-
 /**
- * Prime Cache API + in-memory Image() for catalog photos so Back
- * from /product does not re-hit the network for visible cards.
+ * Warm catalog photos via Image() only — do NOT fetch()+Cache API with
+ * mode:cors (breaks cross-origin CDN images → empty placeholders).
  */
 export function warmCatalogImageCache(products, options = {}) {
+  clearLegacyCacheApi();
+
   const list = collectProductImageUrls(products, options);
   if (!list.length) return Promise.resolve();
 
-  // Always poke the Image() memory cache (sync-ish).
-  preloadImages(list.slice(0, Number(options.preloadFirst || 24)));
+  const first = Number(options.preloadFirst || 24);
+  preloadImages(list.slice(0, first));
 
-  const toWarm = list.filter((src) => !warmed.has(src));
-  if (!toWarm.length) return warmPromise || Promise.resolve();
+  const rest = list.slice(first).filter((src) => !warmed.has(src));
+  rest.forEach((src) => warmed.add(src));
+  list.slice(0, first).forEach((src) => warmed.add(src));
 
-  toWarm.forEach((src) => warmed.add(src));
-
-  const run = async () => {
-    if (typeof caches === "undefined") {
-      preloadImages(toWarm);
-      return;
-    }
-    try {
-      const cache = await caches.open(CACHE_NAME);
-      // Limit concurrency to avoid janking the main thread / saturating radio.
-      const CHUNK = 6;
-      for (let i = 0; i < toWarm.length; i += CHUNK) {
-        const slice = toWarm.slice(i, i + CHUNK);
-        await Promise.all(
-          slice.map(async (src) => {
-            try {
-              const hit = await cache.match(src);
-              if (hit) {
-                preloadImage(src);
-                return;
-              }
-              const response = await fetch(src, {
-                cache: "force-cache",
-                credentials: "omit",
-                mode: "cors",
-              });
-              if (response?.ok) {
-                await putInCache(cache, src, response.clone());
-              }
-              preloadImage(src);
-            } catch {
-              preloadImage(src);
-            }
-          })
-        );
-      }
-    } catch {
-      preloadImages(toWarm);
-    }
-  };
-
-  if (!warmPromise) {
-    warmPromise = run().finally(() => {
-      warmPromise = null;
+  // Defer the rest so first paint isn’t starved.
+  if (rest.length) {
+    const idle = typeof requestIdleCallback === "function"
+      ? requestIdleCallback
+      : (cb) => setTimeout(cb, 200);
+    idle(() => {
+      preloadImages(rest);
     });
-    return warmPromise;
   }
 
-  return warmPromise.then(run, run);
+  return Promise.resolve();
 }
 
 /** Prefetch one product's hero before navigating to /product/:key. */
@@ -106,18 +70,4 @@ export function warmProductHero(product) {
   const hero = getProductHeroUrl(product);
   if (!hero) return;
   preloadImage(hero);
-  if (typeof caches === "undefined") return;
-  caches
-    .open(CACHE_NAME)
-    .then(async (cache) => {
-      const hit = await cache.match(hero);
-      if (hit) return;
-      const response = await fetch(hero, {
-        cache: "force-cache",
-        credentials: "omit",
-        mode: "cors",
-      });
-      if (response?.ok) await putInCache(cache, hero, response.clone());
-    })
-    .catch(() => {});
 }
