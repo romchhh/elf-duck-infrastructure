@@ -110,9 +110,25 @@ export default function AppPageChrome({
     await switchAppLanguage(nextLanguage);
   };
 
+  // Mobile/Telegram: document scroll (body is normally overflow:hidden).
+  // Desktop shell keeps its own stage scroller via CSS.
   useEffect(() => {
-    document.body.style.overflow = menuVisible ? "hidden" : "";
+    document.documentElement.classList.add("app-chrome-doc-scroll");
     return () => {
+      document.documentElement.classList.remove("app-chrome-doc-scroll");
+    };
+  }, []);
+
+  useEffect(() => {
+    if (menuVisible) {
+      document.documentElement.classList.add("app-chrome-menu-open");
+      document.body.style.overflow = "hidden";
+    } else {
+      document.documentElement.classList.remove("app-chrome-menu-open");
+      document.body.style.overflow = "";
+    }
+    return () => {
+      document.documentElement.classList.remove("app-chrome-menu-open");
       document.body.style.overflow = "";
     };
   }, [menuVisible]);
@@ -346,7 +362,8 @@ export default function AppPageChrome({
         </>
       ) : null}
 
-      <div className="appPageChromeInner">
+      {/* Same scroll shell as Main/Orders: Main_Window + scrollContent */}
+      <div className="Main_Window appPageChromeWindow">
         <div className="headerContainer">
           <div className="headerLeft">
             <img
@@ -407,9 +424,8 @@ export default function AppPageChrome({
 
         <NewYearGarland className="nyGarland--banners" />
 
-        {topExtra}
-
-        <div className="appPageChromeScroll">
+        <div className="scrollContent appPageChromeScroll">
+          {topExtra}
           <div className="appPageChromeScrollBody">{children}</div>
           {footer ? (
             <>

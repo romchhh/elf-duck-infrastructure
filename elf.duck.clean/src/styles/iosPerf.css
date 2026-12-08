@@ -24,7 +24,8 @@ html.platform-ios .scrollContent,
 html.platform-ios .checkoutScrollArea,
 html.platform-ios .sideMenuScroll,
 html.platform-ios .cartScrollArea,
-html.platform-ios .scrollCartContent {
+html.platform-ios .scrollCartContent,
+html.platform-ios .appPageChromeScroll {
   -webkit-overflow-scrolling: touch;
 }
 

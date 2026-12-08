@@ -1,51 +1,50 @@
-/* Fullscreen pages: body is overflow:hidden — this chrome owns the only vertical scroll. */
+/* Fullscreen pages (checkout / product).
+ * Mobile: document scroll via html.app-chrome-doc-scroll (body is otherwise overflow:hidden).
+ * Desktop: internal .scrollContent scroller inside the stage. */
 
 .App.appPageChrome {
-  height: 100dvh;
-  max-height: 100dvh;
-  min-height: 0;
+  width: 100%;
+  min-height: 100dvh;
   background: #000;
   color: #fff;
-  overflow: hidden;
   display: flex;
   flex-direction: column;
+  position: relative;
 }
 
-.appPageChromeInner {
+.App.appPageChrome .appPageChromeWindow.Main_Window {
   width: 100%;
   flex: 1 1 auto;
   min-height: 0;
-  max-width: 1800px;
-  margin: 0 auto;
   display: flex;
   flex-direction: column;
-  box-sizing: border-box;
   overflow: hidden;
+  z-index: 1;
 }
 
-.appPageChromeInner .headerContainer,
-.appPageChromeInner .nyGarland--banners,
-.appPageChromeInner .checkoutPageTop {
+.App.appPageChrome .headerContainer,
+.App.appPageChrome .nyGarland--banners {
   flex-shrink: 0;
 }
 
-.appPageChromeScroll {
+.App.appPageChrome .scrollContent.appPageChromeScroll {
   flex: 1 1 auto;
   min-height: 0;
+  height: auto;
+  max-height: none;
   overflow-y: auto;
   overflow-x: hidden;
   overscroll-behavior: contain;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  padding: 0;
-  box-sizing: border-box;
+  display: block;
 }
 
 .appPageChromeScrollBody {
   padding: 0 16px 12px;
   box-sizing: border-box;
+  width: 100%;
   height: auto;
-  min-height: min-content;
   overflow: visible;
 }
 
@@ -56,25 +55,21 @@
   position: static;
   width: 100%;
   box-sizing: border-box;
-  flex-shrink: 0;
 }
 
-/* NY footer photo must be edge-to-edge (not clipped by content padding) */
-.appPageChromeScroll > .nyFooterDecor,
-.appPageChromeScroll > .nyFooterDecor .nyFooterBorder {
+.App.appPageChrome .scrollContent > .nyFooterDecor,
+.App.appPageChrome .scrollContent > .nyFooterDecor .nyFooterBorder {
   width: 100%;
   max-width: none;
 }
 
-/*
- * Sheet leftovers from Orders/Main CSS (checkoutScrollArea / checkoutContent)
- * must NOT become nested scroll traps inside chrome pages.
- */
+/* Kill nested sheet scroll traps */
 .App.appPageChrome .checkoutScrollArea,
 .App.appPageChrome .checkoutContent,
 .App.appPageChrome .checkoutCard,
 .App.appPageChrome .paymentSheet,
-.App.appPageChrome .checkoutSheet {
+.App.appPageChrome .checkoutSheet,
+.App.appPageChrome .productPageSheet {
   position: static !important;
   inset: auto !important;
   transform: none !important;
@@ -85,4 +80,71 @@
   overflow: visible !important;
   border-radius: 0;
   box-shadow: none;
+}
+
+/* ——— Mobile document scroll ——— */
+html.app-chrome-doc-scroll:not(.layout-desktop),
+html.app-chrome-doc-scroll:not(.layout-desktop) body {
+  height: auto !important;
+  min-height: 100%;
+  overflow-x: hidden !important;
+  overflow-y: auto !important;
+  overscroll-behavior-y: none;
+  -webkit-overflow-scrolling: touch;
+}
+
+html.app-chrome-doc-scroll:not(.layout-desktop) #root {
+  height: auto !important;
+  min-height: 100dvh;
+  overflow: visible !important;
+}
+
+html.app-chrome-doc-scroll:not(.layout-desktop) .App.appPageChrome,
+html.app-chrome-doc-scroll:not(.layout-desktop) .App.appPageChrome .appPageChromeWindow.Main_Window,
+html.app-chrome-doc-scroll:not(.layout-desktop) .App.appPageChrome .scrollContent.appPageChromeScroll {
+  height: auto !important;
+  max-height: none !important;
+  min-height: 0 !important;
+  overflow: visible !important;
+  flex: none !important;
+}
+
+html.app-chrome-doc-scroll:not(.layout-desktop) .App.appPageChrome {
+  min-height: 100dvh !important;
+  display: block !important;
+}
+
+html.app-chrome-doc-scroll:not(.layout-desktop) .App.appPageChrome .appPageChromeWindow.Main_Window {
+  display: block !important;
+  height: auto !important;
+}
+
+html.app-chrome-doc-scroll:not(.layout-desktop).app-chrome-menu-open,
+html.app-chrome-doc-scroll:not(.layout-desktop).app-chrome-menu-open body {
+  overflow: hidden !important;
+}
+
+/* ——— Desktop: keep stage-internal scroll ——— */
+html.layout-desktop .App.appPageChrome {
+  height: 100% !important;
+  max-height: 100%;
+  min-height: 0 !important;
+  overflow: hidden;
+}
+
+html.layout-desktop .App.appPageChrome .appPageChromeWindow.Main_Window {
+  height: 100% !important;
+  max-height: 100%;
+  min-height: 0 !important;
+  overflow: hidden;
+  display: flex !important;
+  flex-direction: column !important;
+}
+
+html.layout-desktop .App.appPageChrome .scrollContent.appPageChromeScroll {
+  flex: 1 1 auto !important;
+  min-height: 0 !important;
+  overflow-y: auto !important;
+  overflow-x: hidden !important;
+  display: block !important;
 }

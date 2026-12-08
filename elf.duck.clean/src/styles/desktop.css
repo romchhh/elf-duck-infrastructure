@@ -257,7 +257,8 @@
   .desktopMainStage .scrollContent,
   .desktopMainStage .scrollCartContent,
   .desktopMainStage .scrollReferralContent,
-  .desktopMainStage .ReferralScrollContent {
+  .desktopMainStage .ReferralScrollContent,
+  .desktopMainStage .appPageChromeScroll {
     flex: 1 1 auto;
     min-height: 0 !important;
     height: auto !important;
@@ -266,6 +267,16 @@
     overflow-x: hidden;
     overscroll-behavior: contain;
     -webkit-overflow-scrolling: touch;
+  }
+
+  .desktopMainStage .appPageChromeWindow.Main_Window {
+    height: 100% !important;
+    min-height: 0 !important;
+    max-height: 100%;
+    flex: 1 1 auto;
+    overflow: hidden;
+    display: flex;
+    flex-direction: column;
   }
 
   .desktopMainStage .headerContainer,
