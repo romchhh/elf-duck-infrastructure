@@ -8,19 +8,75 @@
   overflow: hidden;
 }
 
-/* Under footer, above snowy banner — scrolls with the page */
-.nyFooterDecor {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  max-width: 100%;
-  margin-top: 2px;
-  margin-bottom: calc(8px + env(safe-area-inset-bottom, 0px));
-  flex-shrink: 0;
+/* Fixed spruce overlays — stay on screen while content scrolls */
+.nyFixedGreens {
+  position: absolute;
+  inset: 0;
   pointer-events: none;
+  z-index: 1;
   overflow: hidden;
-  align-self: stretch;
+}
+
+.nyFixedGreens img {
+  position: absolute;
+  display: block;
+  pointer-events: none;
+  user-select: none;
+  -webkit-user-drag: none;
+  filter: drop-shadow(0 4px 12px rgba(0, 0, 0, 0.35));
+}
+
+.nyFixedGreens__left {
+  /* asset has ~18px transparent gutter on the left (of 1024) — pull flush to screen edge */
+  --ny-left-w: min(32vw, 160px);
+  left: 0;
+  top: 18%;
+  width: var(--ny-left-w);
+  height: auto;
+  max-height: 48vh;
+  object-fit: contain;
+  object-position: left center;
+  margin: 0;
+  padding: 0;
+  transform: translateX(calc(var(--ny-left-w) * -18 / 1024));
+}
+
+.nyFixedGreens__bottomLeft {
+  left: 0;
+  bottom: 0;
+  width: min(40vw, 200px);
+  height: auto;
+  max-height: 20vh;
+  object-fit: contain;
+  object-position: left bottom;
+}
+
+.nyFixedGreens__bottomRight {
+  right: 0;
+  bottom: 0;
+  width: min(40vw, 200px);
+  height: auto;
+  max-height: 20vh;
+  object-fit: contain;
+  object-position: right bottom;
+}
+
+@media (min-width: 1024px) {
+  .nyFixedGreens__left {
+    --ny-left-w: min(14vw, 180px);
+    width: var(--ny-left-w);
+  }
+
+  .nyFixedGreens__bottomLeft,
+  .nyFixedGreens__bottomRight {
+    width: min(16vw, 220px);
+    max-height: 18vh;
+  }
+}
+
+/* Footer snow strip — hidden (fixed corner greens replace it) */
+.nyFooterDecor {
+  display: none !important;
 }
 
 .nyGarland {
@@ -36,13 +92,37 @@
   mix-blend-mode: screen;
 }
 
-/* Overlaps the sticky header, sits above the top banners */
-.nyGarland--banners {
+/*
+ * Garland lives INSIDE the sticky header (see JSX) so it always paints
+ * above header chrome and stays with it on scroll.
+ */
+html.ny-season .headerContainer,
+html.ny-season .CartHeaderContainer,
+html.ny-season .ReferralHeaderContainer {
+  overflow: visible !important;
+  margin-bottom: 18px; /* room for hanging garland */
+}
+
+html.ny-season .headerContainer > .headerLeft,
+html.ny-season .headerContainer > .headerRight,
+html.ny-season .CartHeaderContainer > .CartHeaderLeft,
+html.ny-season .CartHeaderContainer > .CartHeaderRight,
+html.ny-season .ReferralHeaderContainer > .ReferralHeaderLeft,
+html.ny-season .ReferralHeaderContainer > .ReferralHeaderRight {
   position: relative;
-  z-index: 1201;
+  z-index: 1;
+}
+
+.nyGarland--banners {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -14px;
+  width: 100%;
+  margin: 0;
+  z-index: 20;
   flex-shrink: 0;
-  margin-top: -16px;
-  margin-bottom: -10px;
+  pointer-events: none;
 }
 
 .nyFooterBorder {

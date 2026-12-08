@@ -640,9 +640,8 @@ export default function PromoPage() {
               ) : null}
             </div>
           </div>
+          <NewYearGarland className="nyGarland--banners" />
         </header>
-
-        <NewYearGarland className="nyGarland--banners" />
 
         <div className="ReferralScrollContent">
           <main className="mainRefferalPageContainer">

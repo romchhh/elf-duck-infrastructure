@@ -4328,9 +4328,8 @@ if (pointBlob.includes("srodmiescie")) {
                   )}
                 </div>
             </div>
+            <NewYearGarland className="nyGarland--banners" />
           </div>
-
-          <NewYearGarland className="nyGarland--banners" />
 
           <div className="scrollCartContent" ref={checkoutScrollRef}>
 

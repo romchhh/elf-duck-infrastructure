@@ -1138,9 +1138,8 @@ const claimReferralReward = async (targetGroup = null) => {
                               )}
                             </div>
                         </div>
+                        <NewYearGarland className="nyGarland--banners" />
                     </div>
-
-                    <NewYearGarland className="nyGarland--banners" />
 
                     <div className="scrollReferralContent">
 

@@ -831,9 +831,8 @@ const ManagersPage = () => {
                   )}
                 </div>
             </div>
+            <NewYearGarland className="nyGarland--banners" />
         </div>
-
-        <NewYearGarland className="nyGarland--banners" />
 
         <div className="mainHomePageContainer">
           <div className="bannerSection">

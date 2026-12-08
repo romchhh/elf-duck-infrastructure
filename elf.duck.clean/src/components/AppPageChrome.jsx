@@ -436,9 +436,8 @@ export default function AppPageChrome({
               ) : null}
             </div>
           </div>
+          <NewYearGarland className="nyGarland--banners" />
         </div>
-
-        <NewYearGarland className="nyGarland--banners" />
 
         <div className="scrollContent appPageChromeScroll">
           {topExtra}
