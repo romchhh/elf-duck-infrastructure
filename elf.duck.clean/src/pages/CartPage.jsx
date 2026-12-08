@@ -2783,7 +2783,19 @@ const saveAddress = async () => {
     return;
   }
 
-const inpostFieldNames = new Set(["fullName", "phone", "email", "city", "lockerAddress"]);
+const inpostFieldNames = new Set([
+  "fullName",
+  "firstName",
+  "lastName",
+  "phone",
+  "email",
+  "city",
+  "postalCode",
+  "street",
+  "houseNumber",
+  "apartment",
+  "lockerAddress",
+]);
 const rawEditingFieldKey = String(editingFieldKey || "").trim();
 const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
   ? rawEditingFieldKey.replace(/^inpost\./, "").trim()
@@ -2811,16 +2823,44 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
           .trim();
       }
 
+      if (
+        normalizedInpostFieldName === "postalCode" ||
+        normalizedInpostFieldName === "houseNumber" ||
+        normalizedInpostFieldName === "apartment"
+      ) {
+        return rawValue
+          .replace(/[^A-Za-zÀ-ÖØ-öø-ÿĀ-ž0-9'’.,/\-\s]/g, "")
+          .trim();
+      }
+
       return rawValue
         .replace(/[^A-Za-zÀ-ÖØ-öø-ÿĀ-ž'’\-\s]/g, "")
         .trim();
     })();
 
     flushSync(() => {
-      setInpostForm((prev) => ({
-        ...prev,
-        [normalizedInpostFieldName]: nextValue,
-      }));
+      setInpostForm((prev) => {
+        const next = {
+          ...prev,
+          [normalizedInpostFieldName]: nextValue,
+        };
+        if (
+          normalizedInpostFieldName === "firstName" ||
+          normalizedInpostFieldName === "lastName" ||
+          normalizedInpostFieldName === "fullName"
+        ) {
+          const composed = [next.firstName, next.lastName]
+            .map((part) => String(part || "").trim())
+            .filter(Boolean)
+            .join(" ");
+          if (normalizedInpostFieldName === "fullName") {
+            next.fullName = nextValue;
+          } else if (composed) {
+            next.fullName = composed;
+          }
+        }
+        return next;
+      });
 
       setIsAddressEditing(false);
       setEditingFieldKey(null);
@@ -5756,7 +5796,8 @@ if (pointBlob.includes("srodmiescie")) {
                                 onInput={() => keepAddressInputInView()}
                                 onBlur={() => {
                                   if (isSavingAddressRef.current) return;
-                                  closeAddressEditor();
+                                  // Save on blur — otherwise firstName/lastName were discarded
+                                  saveAddress();
                                 }}
                               />
 

@@ -67,10 +67,12 @@ html.ny-season .CartApp .nyFooterBorder {
   max-width: 100%;
 }
 
+/* Hide ELF DUCK / Support footer chips — they clash with NY bottom art */
 html.ny-season .footerBar,
 html.ny-season .PromoFooterBar,
-html.ny-season .managersFooter {
-  margin-bottom: 0;
+html.ny-season .managersFooter,
+html.ny-season .appPageChromeFooter {
+  display: none !important;
 }
 
 /* Cart: snowy border sits right under in-flow footer */
@@ -164,17 +166,36 @@ html.ny-season .complaintSheet {
   overflow: hidden;
 }
 
-/* Side menu snowdrift (all pages that reuse .sideMenu) */
+/* Top gift MUST live inside .sideMenuScroll — otherwise it stays pinned while cards scroll */
 html.ny-season .sideMenuInner::before {
+  content: none !important;
+  display: none !important;
+}
+
+html.ny-season .sideMenuScroll::before {
   content: "";
   display: block;
   flex-shrink: 0;
   width: calc(100% + 28px);
-  height: 68px;
+  height: 72px;
   margin: -8px -14px 8px;
-  background: url("../assets/newyear/ny-snowdrift.webp") center top / 108% no-repeat;
+  background: url("../assets/newyear/side-menu-top-gift.png") center top / 108% no-repeat;
   pointer-events: none;
+  opacity: 1;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+}
+
+html.ny-season .sideMenuInner::after {
+  content: "";
+  display: block;
+  flex-shrink: 0;
+  width: calc(100% + 28px);
+  height: 88px;
+  /* cancel sideMenuInner padding so art sits flush on the bottom edge */
+  margin: 8px -14px -20px;
+  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 108% no-repeat;
+  pointer-events: none;
+  opacity: 1;
 }
 
 html.ny-season .sideMenuBottom::after,
@@ -183,28 +204,46 @@ html.ny-season .paymentSheet::after {
   content: none;
 }
 
-/* Desktop sidebar */
+/* Desktop sidebar — in-flow via padding + absolute only for edges of non-scrolling rail */
 html.ny-season .desktopSidebar {
   position: relative;
   overflow: hidden;
+  padding-top: 64px;
+  padding-bottom: 72px;
+  box-sizing: border-box;
 }
 
 html.ny-season .desktopSidebar::before {
   content: "";
   position: absolute;
-  left: -6%;
-  right: -6%;
-  top: -4px;
-  height: 70px;
-  background: url("../assets/newyear/ny-snowdrift.webp") center top / 115% no-repeat;
+  left: 0;
+  right: 0;
+  top: 0;
+  height: 72px;
+  background: url("../assets/newyear/side-menu-top-gift.png") center top / 108% no-repeat;
+  opacity: 1;
+  filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
   pointer-events: none;
-  opacity: 0.9;
-  z-index: 0;
+  z-index: 2;
+}
+
+html.ny-season .desktopSidebar::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 88px;
+  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 108% no-repeat;
+  opacity: 1;
+  pointer-events: none;
+  z-index: 2;
 }
 
 html.ny-season .desktopSidebarBrand,
 html.ny-season .desktopSidebarProfile,
-html.ny-season .desktopSidebarNav {
+html.ny-season .desktopSidebarNav,
+html.ny-season .desktopSidebarHint {
   position: relative;
   z-index: 1;
 }
