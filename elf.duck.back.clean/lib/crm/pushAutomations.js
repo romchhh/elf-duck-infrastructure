@@ -45,14 +45,24 @@ export const SLEEPING_DEFAULT_COURIER_MESSAGE = {
   promo: "WELCOME_15",
 };
 
-/** Публічний URL банера доставки для «спящий клиент»; копіює файл у push-uploads за потреби. */
+/** Публічний URL банера доставки для «спящий клиент»; синхронізує файл у push-uploads. */
 export async function ensureSleepingCourierBannerUrl() {
   const dir = getPushUploadDir();
   const dest = path.join(dir, SLEEPING_COURIER_BANNER_NAME);
+  await fs.mkdir(dir, { recursive: true });
+  let needsCopy = true;
   try {
-    await fs.access(dest);
+    const [srcStat, destStat] = await Promise.all([
+      fs.stat(SLEEPING_COURIER_BANNER_ASSET),
+      fs.stat(dest),
+    ]);
+    needsCopy =
+      destStat.size !== srcStat.size ||
+      destStat.mtimeMs < srcStat.mtimeMs;
   } catch {
-    await fs.mkdir(dir, { recursive: true });
+    needsCopy = true;
+  }
+  if (needsCopy) {
     await fs.copyFile(SLEEPING_COURIER_BANNER_ASSET, dest);
   }
   return `${getPushMediaPublicBaseUrl()}/push-media/${SLEEPING_COURIER_BANNER_NAME}`;
@@ -447,6 +457,25 @@ async function sendAutomationNow({
       automation,
       sleepingCreativeChannel
     );
+    if (sleepingCreativeChannel === "courier") {
+      const bannerUrl = await ensureSleepingCourierBannerUrl();
+      const hasPhoto = Boolean(
+        resolvedOverride?.photoUrl ||
+          resolvedOverride?.photoUrlRu ||
+          resolvedOverride?.photoUrlPl ||
+          resolvedOverride?.photoFileId ||
+          resolvedOverride?.photoFileIdRu ||
+          resolvedOverride?.photoFileIdPl
+      );
+      if (!hasPhoto) {
+        resolvedOverride = {
+          ...resolvedOverride,
+          photoUrl: bannerUrl,
+          photoUrlRu: bannerUrl,
+          photoUrlPl: bannerUrl,
+        };
+      }
+    }
   }
 
   const message = normalizeMessage(

@@ -20,7 +20,7 @@ export function isMerryOnePlusOneBannerActive(date = new Date()) {
 /**
  * Карусель головної після слайду розіграшу:
  * 1+1=3 Merry Mi → рефералка.
- * Баннер «новинки Merry Mi» прибрано — уже неактуальний.
+ * WELCOME_15 / доставка — лише в пушах «спящий клиент».
  */
 export function getHomeBanners(language = getCurrentLanguage()) {
   const isPl = language === "pl";

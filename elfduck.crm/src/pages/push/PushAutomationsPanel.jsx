@@ -1022,7 +1022,9 @@ export default function PushAutomationsPanel({ templates = [] }) {
               placeholder={
                 isDualCreative && sleepingChannel === "courier"
                   ? "Давно не виделись.\n\nДоставка по Варшаве за наш счёт от 200 zł.\n+15 zł по промокоду WELCOME_15"
-                  : activeEvent.placeholder
+                  : isDualCreative && sleepingChannel === "pickup"
+                    ? "Давно не виделись.\n\nЖдём вас на самовывозе — загляните за новыми вкусами."
+                    : activeEvent.placeholder
               }
               hint="Этот текст уйдёт выбранным языком. Второй язык задайте переключателем сверху."
               showLangSwitch={false}
