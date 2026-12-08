@@ -269,23 +269,10 @@ html.ny-season .sideMenuScroll::before {
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
 
-/* No bottom PNG in side menu */
+/* No bottom PNG in side menu — keep default Support / card spacing */
 html.ny-season .sideMenuInner::after {
   content: none !important;
   display: none !important;
-}
-
-/* Support lower — flush to menu bottom */
-html.ny-season .sideMenuBottom {
-  position: relative;
-  z-index: 1;
-  margin-top: auto;
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-}
-
-html.ny-season .sideMenuInner > .sideMenuScroll:last-child {
-  padding-bottom: calc(12px + env(safe-area-inset-bottom, 0px));
-  box-sizing: border-box;
 }
 
 html.ny-season .sideMenuBottom::after,
@@ -299,7 +286,6 @@ html.ny-season .desktopSidebar {
   position: relative;
   overflow: hidden;
   padding-top: 64px;
-  padding-bottom: calc(16px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
 }
 
