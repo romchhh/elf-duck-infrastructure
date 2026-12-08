@@ -110,25 +110,41 @@ export default function AppPageChrome({
     await switchAppLanguage(nextLanguage);
   };
 
-  // Mobile/Telegram: document scroll (body is normally overflow:hidden).
-  // Desktop shell keeps its own stage scroller via CSS.
+  // Keep shell height = visible viewport (100dvh often taller than Telegram UI → can't reach end).
   useEffect(() => {
-    document.documentElement.classList.add("app-chrome-doc-scroll");
+    const root = document.documentElement;
+    const syncViewportHeight = () => {
+      const tg = window.Telegram?.WebApp;
+      const tgH = Number(tg?.viewportStableHeight || tg?.viewportHeight || 0);
+      const vvH = Number(window.visualViewport?.height || 0);
+      const h = Math.round(tgH || vvH || window.innerHeight || 0);
+      if (h > 0) root.style.setProperty("--app-chrome-vh", `${h}px`);
+    };
+
+    syncViewportHeight();
+
+    const tg = window.Telegram?.WebApp;
+    try {
+      tg?.onEvent?.("viewportChanged", syncViewportHeight);
+    } catch (_) {}
+    window.visualViewport?.addEventListener?.("resize", syncViewportHeight);
+    window.visualViewport?.addEventListener?.("scroll", syncViewportHeight);
+    window.addEventListener("resize", syncViewportHeight);
+
     return () => {
-      document.documentElement.classList.remove("app-chrome-doc-scroll");
+      try {
+        tg?.offEvent?.("viewportChanged", syncViewportHeight);
+      } catch (_) {}
+      window.visualViewport?.removeEventListener?.("resize", syncViewportHeight);
+      window.visualViewport?.removeEventListener?.("scroll", syncViewportHeight);
+      window.removeEventListener("resize", syncViewportHeight);
+      root.style.removeProperty("--app-chrome-vh");
     };
   }, []);
 
   useEffect(() => {
-    if (menuVisible) {
-      document.documentElement.classList.add("app-chrome-menu-open");
-      document.body.style.overflow = "hidden";
-    } else {
-      document.documentElement.classList.remove("app-chrome-menu-open");
-      document.body.style.overflow = "";
-    }
+    document.body.style.overflow = menuVisible ? "hidden" : "";
     return () => {
-      document.documentElement.classList.remove("app-chrome-menu-open");
       document.body.style.overflow = "";
     };
   }, [menuVisible]);
@@ -468,6 +484,8 @@ export default function AppPageChrome({
               <NewYearFooterDecor />
             </>
           ) : null}
+          {/* Ensures last CTA/footer can clear Telegram bottom chrome */}
+          <div className="appPageChromeScrollEnd" aria-hidden="true" />
         </div>
       </div>
     </div>
