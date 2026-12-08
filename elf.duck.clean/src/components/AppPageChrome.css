@@ -8,11 +8,14 @@
   max-height: var(--app-chrome-vh, 100svh);
   min-height: 0;
   overflow: hidden;
+  overscroll-behavior: none;
   display: flex;
   flex-direction: column;
   position: relative;
   background: #000;
   color: #fff;
+  /* same as main: lock shell so pull-to-refresh / rubber-band can’t drag the page */
+  touch-action: manipulation;
 }
 
 .App.appPageChrome .appPageChromeWindow.Main_Window {
@@ -24,9 +27,11 @@
   display: flex !important;
   flex-direction: column !important;
   overflow: hidden !important;
+  overscroll-behavior: none;
   z-index: 1;
   /* cancel MainPage .Main_Window { height: 100dvh } */
   bottom: auto;
+  touch-action: manipulation;
 }
 
 .App.appPageChrome .headerContainer,
@@ -41,7 +46,9 @@
   max-height: none !important;
   overflow-x: hidden !important;
   overflow-y: auto !important;
-  overscroll-behavior: contain;
+  /* match .scrollContent on main: no rubber-band / page drag */
+  overscroll-behavior: none;
+  overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
   display: block !important;
@@ -94,7 +101,18 @@
   max-height: none !important;
   height: auto !important;
   overflow: visible !important;
+}
+
+/* Page wrappers stay flat; product/checkout cards keep rounded corners */
+.App.appPageChrome .paymentSheet,
+.App.appPageChrome .checkoutSheet,
+.App.appPageChrome .productPageSheet {
   border-radius: 0;
+  box-shadow: none;
+}
+
+.App.appPageChrome .checkoutCard {
+  border-radius: 24px;
   box-shadow: none;
 }
 

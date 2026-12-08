@@ -8,14 +8,17 @@ body,
 .App,
 .Main_Window,
 .Cart_Window,
-.Orders_Window {
+.Orders_Window,
+.App.appPageChrome,
+.appPageChromeWindow {
   overscroll-behavior: none;
 }
 
 .scrollContent,
 .scrollCartContent,
 .scrollReferralContent,
-.ReferralScrollContent {
+.ReferralScrollContent,
+.appPageChromeScroll {
   overscroll-behavior: none;
   -webkit-overflow-scrolling: touch;
 }

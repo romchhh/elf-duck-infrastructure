@@ -2788,6 +2788,8 @@ body {
 
   z-index: 5001;
   overflow: hidden;
+  overflow-x: hidden;
+  touch-action: pan-y;
 
   transform: translateX(-100%);
   transition: transform 280ms cubic-bezier(.4, 0, .2, 1);
@@ -2832,6 +2834,10 @@ body {
   z-index: 1;
 
   height: 100%;
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: hidden;
 
   display: flex;
   flex-direction: column;
@@ -2914,7 +2920,10 @@ body {
 .sideMenuScroll {
   flex: 1;
   min-height: 0;
+  overflow-x: hidden;
   overflow-y: auto;
+  overscroll-behavior-x: none;
+  touch-action: pan-y;
 
   display: flex;
   flex-direction: column;

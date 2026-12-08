@@ -49,3 +49,7 @@
   height: auto !important;
   overflow: visible !important;
 }
+
+.productPageApp .checkoutCard {
+  border-radius: 24px;
+}

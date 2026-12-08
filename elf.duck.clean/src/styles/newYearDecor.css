@@ -167,6 +167,10 @@ html.ny-season .complaintSheet {
 }
 
 /* Top gift MUST live inside .sideMenuScroll — otherwise it stays pinned while cards scroll */
+html.ny-season .sideMenu {
+  overflow-x: hidden;
+}
+
 html.ny-season .sideMenuInner::before {
   content: none !important;
   display: none !important;
@@ -176,26 +180,30 @@ html.ny-season .sideMenuScroll::before {
   content: "";
   display: block;
   flex-shrink: 0;
-  width: calc(100% + 28px);
+  width: 100%;
+  max-width: 100%;
   height: 72px;
-  margin: -8px -14px 8px;
-  background: url("../assets/newyear/side-menu-top-gift.png") center top / 108% no-repeat;
+  margin: -8px 0 8px;
+  background: url("../assets/newyear/side-menu-top-gift.png") center top / 100% auto no-repeat;
   pointer-events: none;
   opacity: 1;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
+  box-sizing: border-box;
 }
 
 html.ny-season .sideMenuInner::after {
   content: "";
   display: block;
   flex-shrink: 0;
-  width: calc(100% + 28px);
-  height: 88px;
-  /* cancel sideMenuInner padding so art sits flush on the bottom edge */
-  margin: 8px -14px -20px;
-  background: url("../assets/newyear/side-menu-bottom-drift.png") center bottom / 108% no-repeat;
+  width: 100%;
+  max-width: 100%;
+  height: 108px;
+  /* raised a bit so snow/trees stay visible above the bottom edge */
+  margin: 4px 0 12px;
+  background: url("../assets/newyear/side-menu-bottom-drift.png") center 30% / 100% auto no-repeat;
   pointer-events: none;
   opacity: 1;
+  box-sizing: border-box;
 }
 
 html.ny-season .sideMenuBottom::after,
