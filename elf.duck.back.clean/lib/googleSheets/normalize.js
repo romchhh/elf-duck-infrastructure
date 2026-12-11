@@ -563,6 +563,14 @@ export const ASSORTMENT_FLAVOR_ALIASES_BY_PRODUCT = {
       "Blackbery pomegranat cherry",
     ],
   },
+  "merry-mi": {
+    "strawberry-raspberry-cherry-ice": [
+      "Strawberry Raspberry Cherry Ice",
+      "Strawberry raspberry cherry ice",
+      "Strawberry raspberry ice",
+      "Strawberry Raspberry Ice",
+    ],
+  },
 };
 
 export function getAssortmentFlavorAliasLabels(productKey = "", flavorKey = "") {

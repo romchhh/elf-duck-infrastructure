@@ -16,10 +16,16 @@ const OPEN_ORDER_STATUSES_EXCLUDED = [
   "annulled",
 ];
 
-/** Зібране замовлення старше цього віку вже не тримає склад. */
-const STALE_HOLD_MS = 7 * 24 * 60 * 60 * 1000;
+/**
+ * Скільки довго відкрите замовлення тримає reservedQty.
+ * Раніше було єдине 7 діб — «кинуті» created і Wola (ручний лист) занижували
+ * доступний залишок у боті, хоча в таблиці вже правили руками.
+ */
+const CREATED_HOLD_MS = 12 * 60 * 60 * 1000; // created / каса без видачі
+const ACTIVE_HOLD_MS = 48 * 60 * 60 * 1000; // processing / assembled
+const STALE_HOLD_MS = 7 * 24 * 60 * 60 * 1000; // стеля для інших статусів
 
-/** Ці точки не мінусують таблицю з замовлення — лист правлять руками, резерв після відправки лишній. */
+/** Ці точки не мінусують таблицю з замовлення — лист правлять руками; довгий резерв = подвійний мінус vs stock pull. */
 const SHEET_MANUAL_POINT_KEYS = new Set(["wola", "delivery-2"]);
 
 function pointKeyOf(pointById, pointId) {
@@ -29,7 +35,7 @@ function pointKeyOf(pointById, pointId) {
     .replace(/,+$/, "");
 }
 
-function orderStillHoldsReserve(order, now, pointKey) {
+export function orderStillHoldsReserve(order, now, pointKey) {
   const status = String(order?.status || "").trim().toLowerCase();
   if (OPEN_ORDER_STATUSES_EXCLUDED.includes(status)) return false;
 
@@ -40,8 +46,23 @@ function orderStillHoldsReserve(order, now, pointKey) {
   }
 
   const createdAt = new Date(order?.createdAt || 0).getTime();
-  if (!createdAt || now - createdAt > STALE_HOLD_MS) return false;
-  return true;
+  if (!createdAt) return false;
+  const age = now - createdAt;
+
+  // Wola / InPost delivery-2: джерело правди — АССОРТИМЕНТ. Тримати резерв лише коротко.
+  if (SHEET_MANUAL_POINT_KEYS.has(String(pointKey || "").trim().toLowerCase())) {
+    return age <= CREATED_HOLD_MS;
+  }
+
+  if (status === "created") {
+    return age <= CREATED_HOLD_MS;
+  }
+
+  if (status === "processing" || status === "assembled") {
+    return age <= ACTIVE_HOLD_MS;
+  }
+
+  return age <= STALE_HOLD_MS;
 }
 
 /**
