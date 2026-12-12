@@ -8,7 +8,7 @@ import {
 } from "./productCardLayout.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "21";
+export const PRODUCT_CARD_ASSET_VERSION = "22";
 
 /** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
 const CARD_BG_REF = {
@@ -166,8 +166,8 @@ export const productVisualByKey = {
     orderImgUrl: cardAsset("lost-mary-order.png"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["lost-mary"]),
     classCardBg: "",
-    classCardDuck: "productCardImageLeft",
-    classActions: "productActionsRight",
+    classCardDuck: "productCardImageLeft productCardImageLeft--far",
+    classActions: "productActionsLeft",
     title1: "LIQUID LOST MARY",
     title2: "30 ML / 50 MG",
     titleModal: "LIQUID LOST MARY 30 ML / 50 MG",

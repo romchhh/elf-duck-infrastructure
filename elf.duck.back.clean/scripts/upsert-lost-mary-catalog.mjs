@@ -34,7 +34,7 @@ function dbNameFromUri(uri) {
   }
 }
 
-const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "21");
+const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "22");
 const APP_URL = String(
   process.env.APP_URL ||
     process.env.WEBAPP_URL ||
@@ -90,6 +90,73 @@ const LOST_MARY_FLAVORS = [
   "Watermelon",
 ];
 
+function normalizeFlavorText(label) {
+  return String(label || "")
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/['’`]/g, "'")
+    .replace(/\s+/g, " ")
+    .trim();
+}
+
+function detectIceTag(s) {
+  const withoutIceCream = s
+    .replace(/\bice[\s-]?cream\b/g, " ")
+    .replace(/\bice[\s-]?latte\b/g, " ");
+  if (/\b(ice|icy|iced|frozen|frost|menthol|mint|spearmint|mojito)\b/.test(withoutIceCream)) {
+    return true;
+  }
+  if (/\bcool\s+(mint|menthol)\b/.test(withoutIceCream)) return true;
+  return false;
+}
+
+function detectSourTag(s) {
+  if (/\bsour\b/.test(s)) return true;
+  if (/\b(lemonade|lemon|lime|grapefruit|citrus|sherbet|rhubarb|pomelo)\b/.test(s)) {
+    return true;
+  }
+  if (/\bgreen apple\b|\bsour apple\b/.test(s)) return true;
+  if (/\bblue\s*razz?\b|\bblue raspberry\b/.test(s)) return true;
+  if (/\b(cranberry|blackcurrant|currant)\b/.test(s)) return true;
+  if (/\benergy\b|\belf bull\b|\belfbull\b|\bjager\b/.test(s)) return true;
+  if (/\bcitrus\b|\bfizz\b/.test(s) && !/\bcandy\b|\bgummy\b|\bbubble/.test(s)) {
+    return true;
+  }
+  return false;
+}
+
+function detectSweetOverrideTag(s) {
+  if (/\b(candy|gummy|bubblegum|bubble gum|cream|milk|cola|tobacco|coffee)\b/.test(s)) {
+    if (/\bsour\b/.test(s)) return false;
+    if (/\blemonade\b|\blemon\b|\blime\b|\bsour\b/.test(s)) return false;
+    return true;
+  }
+  return false;
+}
+
+/** sweet | sour + ice | no_ice (як tag-flavors-ai). */
+function classifyLostMaryFlavor(label) {
+  const s = normalizeFlavorText(label);
+  const ice = detectIceTag(s);
+  let sour = detectSourTag(s);
+  if (detectSweetOverrideTag(s)) sour = false;
+
+  const mintOnly =
+    /^(cool\s+)?(menthol|mint|spearmint|alpine mint|miami mint|mountain mint|ocean mint|sky mint|ice mint|mint ice|very menthol)$/.test(
+      s
+    ) || /^double mint$/.test(s);
+
+  if (mintOnly) {
+    return { tasteTag: "", coolingTag: "ice" };
+  }
+
+  return {
+    tasteTag: sour ? "sour" : "sweet",
+    coolingTag: ice ? "ice" : "no_ice",
+  };
+}
+
 function buildFlavors(labels, existingFlavors = []) {
   const byKey = new Map(
     (Array.isArray(existingFlavors) ? existingFlavors : []).map((f) => [
@@ -110,6 +177,7 @@ function buildFlavors(labels, existingFlavors = []) {
     const text = String(label).trim();
     const fk = slugFlavor(text);
     const prev = byKey.get(fk) || byLabel.get(text.toLowerCase()) || null;
+    const tags = classifyLostMaryFlavor(text);
     return {
       flavorKey: fk,
       label: text,
@@ -118,8 +186,8 @@ function buildFlavors(labels, existingFlavors = []) {
         Array.isArray(prev?.gradient) && prev.gradient.length === 2
           ? prev.gradient
           : gradientForFlavorLabel(text),
-      tasteTag: prev?.tasteTag || "",
-      coolingTag: prev?.coolingTag || (/ice/i.test(text) ? "ice" : ""),
+      tasteTag: tags.tasteTag,
+      coolingTag: tags.coolingTag,
       stockByPickupPoint: Array.isArray(prev?.stockByPickupPoint)
         ? prev.stockByPickupPoint
         : [],
@@ -204,8 +272,8 @@ async function main() {
       orderImgUrl: orderUrl,
       orderImageUrl: orderUrl,
       cardImageUrl: "",
-      classCardDuck: "productCardImageLeft",
-      classActions: "productActionsRight",
+      classCardDuck: "productCardImageLeft productCardImageLeft--far",
+      classActions: "productActionsLeft",
       newBadge: "NEW",
       classNewBadge: "actionBadge sale",
       accentColor: accent,
