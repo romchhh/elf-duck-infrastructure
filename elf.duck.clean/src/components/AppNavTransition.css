@@ -27,68 +27,52 @@ html.layout-desktop .appNavRoot {
   transform: none;
   filter: none;
   will-change: opacity, transform, filter;
+  transition:
+    opacity 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.2s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 0.2s cubic-bezier(0.4, 0, 0.2, 1);
 }
 
-/* New page sits under the ghost, invisible until enter */
-.appRoutePane--hold {
+/* Outgoing page — still the real Main/Product tree, not a stale clone */
+.appRoutePane--exit {
   opacity: 0;
-  transform: translateY(16px) scale(0.985);
-  filter: blur(6px);
+  transform: translateY(6px) scale(0.992);
+  filter: blur(3px);
+  pointer-events: none;
+}
+
+/* Incoming page held invisible for one paint, then soft bloom */
+.appRoutePane--enter {
+  opacity: 0;
+  transform: translateY(14px) scale(0.985);
+  filter: blur(5px);
   transition: none;
   pointer-events: none;
 }
 
-/* Soft bloom in */
-.appRoutePane--enter {
+.appRoutePane--enter.appRoutePane--enterActive {
   opacity: 1;
   transform: none;
   filter: none;
   pointer-events: auto;
   transition:
-    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
-    transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
-    filter 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+    opacity 0.38s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.36s cubic-bezier(0.22, 1, 0.36, 1);
 }
 
-/* Outgoing page snapshot — fades up & out while new content blooms in */
-.appRouteGhost {
-  position: absolute;
-  inset: 0;
-  z-index: 6;
-  display: flex;
-  flex-direction: column;
-  overflow: hidden;
-  pointer-events: none;
-  opacity: 1;
-  transform: none;
-  filter: none;
-  background: #000;
-  will-change: opacity, transform, filter;
-  transition:
-    opacity 0.36s cubic-bezier(0.4, 0, 0.2, 1),
-    transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
-    filter 0.36s cubic-bezier(0.4, 0, 0.2, 1);
-}
-
-.appRouteGhost--out {
-  opacity: 0;
-  transform: translateY(-10px) scale(1.015);
-  filter: blur(8px);
-}
-
-/* Freeze scroll + kill page-local .reveal so we don't double-animate */
 html.app-nav-busy,
 html.app-nav-busy body {
   overflow: hidden !important;
 }
 
+/* Kill page-local reveal so banner/hero don't second-animate on enter */
 html.app-nav-busy .reveal {
   opacity: 1 !important;
   transform: none !important;
   transition: none !important;
 }
 
-/* Suspense: empty plane under ghost / during hold */
 .appNavSuspenseFill {
   flex: 1;
   width: 100%;
@@ -97,21 +81,21 @@ html.app-nav-busy .reveal {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .appRoutePane--hold {
-    opacity: 0;
-    transform: none;
-    filter: none;
-  }
-
+  .appRoutePane,
+  .appRoutePane--exit,
   .appRoutePane--enter,
-  .appRouteGhost,
-  .appRouteGhost--out {
-    transition: none;
-    filter: none;
-    transform: none;
+  .appRoutePane--enter.appRoutePane--enterActive {
+    transition: none !important;
+    filter: none !important;
+    transform: none !important;
   }
 
-  .appRouteGhost--out {
+  .appRoutePane--exit,
+  .appRoutePane--enter {
     opacity: 0;
+  }
+
+  .appRoutePane--enter.appRoutePane--enterActive {
+    opacity: 1;
   }
 }

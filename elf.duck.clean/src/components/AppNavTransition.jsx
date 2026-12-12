@@ -1,5 +1,5 @@
-import React, { useLayoutEffect, useEffect, useRef, useState } from "react";
-import { useLocation } from "react-router-dom";
+import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { useLocation, UNSAFE_LocationContext } from "react-router-dom";
 import "./AppNavTransition.css";
 
 const SCROLL_SELECTORS = [
@@ -13,8 +13,12 @@ const SCROLL_SELECTORS = [
   "[data-app-scroll]",
 ].join(", ");
 
-const CROSSFADE_MS = 380;
-const ENTER_EASE_MS = 420;
+const EXIT_MS = 200;
+const ENTER_MS = 380;
+
+function locKey(loc) {
+  return `${loc?.pathname || ""}${loc?.search || ""}`;
+}
 
 function resetScrollContainers() {
   try {
@@ -35,58 +39,27 @@ function setBusy(on) {
   } catch (_) {}
 }
 
-function copyScrollPositions(fromRoot, toRoot) {
-  try {
-    const from = fromRoot.querySelectorAll(SCROLL_SELECTORS);
-    const to = toRoot.querySelectorAll(SCROLL_SELECTORS);
-    from.forEach((el, i) => {
-      if (to[i]) to[i].scrollTop = el.scrollTop;
-    });
-  } catch (_) {}
-}
-
-function urlKeyFromHref(href) {
-  try {
-    const u = new URL(String(href), window.location.href);
-    return `${u.pathname}${u.search}`;
-  } catch (_) {
-    return null;
-  }
-}
-
-function currentUrlKey() {
-  return `${window.location.pathname}${window.location.search}`;
-}
-
-function afterFrames(count, cb) {
-  let left = count;
-  const tick = () => {
-    left -= 1;
-    if (left <= 0) cb();
-    else requestAnimationFrame(tick);
-  };
-  requestAnimationFrame(tick);
-}
-
 /**
- * Soft content crossfade between routes.
- * Snapshots the outgoing page (via history hooks) so the swap is a
- * fade/blur morph instead of a hard black cut.
+ * Defers the visible route until the outgoing page has faded out.
+ * Fixes the main-page banner/hero flash caused by swapping DOM too early.
+ *
+ * children: (displayLocation) => ReactNode
  */
 export default function AppNavTransition({ children }) {
   const location = useLocation();
-  const pathKey = `${location.pathname}${location.search}`;
-  const prevKeyRef = useRef(pathKey);
-  const firstRef = useRef(true);
-  const genRef = useRef(0);
+  const [displayLocation, setDisplayLocation] = useState(location);
+  /** idle | exit | enter */
+  const [phase, setPhase] = useState("idle");
+  const [enterActive, setEnterActive] = useState(true);
+
+  const pendingRef = useRef(location);
+  const displayRef = useRef(displayLocation);
+  const phaseRef = useRef(phase);
   const timersRef = useRef([]);
 
-  const rootRef = useRef(null);
-  const paneRef = useRef(null);
-  const ghostRef = useRef(null);
-
-  /** idle | hold | enter */
-  const [phase, setPhase] = useState("idle");
+  pendingRef.current = location;
+  displayRef.current = displayLocation;
+  phaseRef.current = phase;
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -99,140 +72,95 @@ export default function AppNavTransition({ children }) {
     return id;
   };
 
-  const removeGhost = () => {
-    const g = ghostRef.current;
-    ghostRef.current = null;
-    if (g?.parentNode) {
-      try {
-        g.parentNode.removeChild(g);
-      } catch (_) {}
-    }
-  };
-
-  const captureGhost = () => {
-    const pane = paneRef.current;
-    const root = rootRef.current;
-    if (!pane || !root) return;
-
-    // Mid-flight re-nav: drop stale ghost and snapshot the current pane.
-    if (ghostRef.current) removeGhost();
-
-    try {
-      const ghost = pane.cloneNode(true);
-      // Only keep layout role of the pane wrapper — force visible snapshot.
-      ghost.className = "appRouteGhost";
-      ghost.setAttribute("aria-hidden", "true");
-      copyScrollPositions(pane, ghost);
-      root.appendChild(ghost);
-      ghostRef.current = ghost;
-    } catch (_) {}
-  };
-
-  // Snapshot outgoing DOM before React commits the next route.
-  useEffect(() => {
-    const wrap = (method) => {
-      const original = history[method];
-      history[method] = function patched(state, title, url) {
-        try {
-          if (url != null) {
-            const nextKey = urlKeyFromHref(url);
-            if (nextKey && nextKey !== currentUrlKey()) {
-              captureGhost();
-            }
-          }
-        } catch (_) {}
-        return original.apply(this, arguments);
-      };
-      return original;
-    };
-
-    const origPush = wrap("pushState");
-    const origReplace = wrap("replaceState");
-
-    const onPopCapture = () => {
-      // popstate fires before React re-renders — snapshot while old tree is still in DOM.
-      captureGhost();
-    };
-    window.addEventListener("popstate", onPopCapture, true);
-
-    return () => {
-      history.pushState = origPush;
-      history.replaceState = origReplace;
-      window.removeEventListener("popstate", onPopCapture, true);
-    };
-    // captureGhost closes over refs — stable enough for mount-only patch.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
-
+  // Real URL changed → fade out whatever is still on screen first.
   useLayoutEffect(() => {
-    if (firstRef.current) {
-      firstRef.current = false;
-      prevKeyRef.current = pathKey;
-      return undefined;
+    if (locKey(location) === locKey(displayLocation)) return;
+    const p = phaseRef.current;
+    if (p === "idle" || p === "enter") {
+      // idle: start exit. enter: interrupt bloom and exit current screen.
+      setBusy(true);
+      setPhase("exit");
+      setEnterActive(false);
     }
-    if (prevKeyRef.current === pathKey) return undefined;
-    prevKeyRef.current = pathKey;
+    // phase === "exit": keep fading; pendingRef already tracks the latest URL.
+  }, [location, displayLocation]);
 
-    const gen = ++genRef.current;
-    clearTimers();
-    setBusy(true);
-    resetScrollContainers();
+  // Exit done → swap to the latest pending route, then fade in.
+  useEffect(() => {
+    if (phase !== "exit") return undefined;
 
-    // Hold new page invisible under the ghost (or alone if no snapshot).
-    setPhase("hold");
-
-    const startEnter = () => {
-      if (genRef.current !== gen) return;
+    const t = schedule(() => {
+      const next = pendingRef.current;
+      setDisplayLocation(next);
       resetScrollContainers();
       setPhase("enter");
+      setEnterActive(false);
 
-      const ghost = ghostRef.current;
-      if (ghost) {
-        // Force layout, then fade ghost out.
-        void ghost.offsetWidth;
-        ghost.classList.add("appRouteGhost--out");
+      // Next frames: apply enter transition from the held state.
+      requestAnimationFrame(() => {
+        requestAnimationFrame(() => {
+          if (phaseRef.current !== "enter") return;
+          setEnterActive(true);
+        });
+      });
+    }, EXIT_MS);
+
+    return () => window.clearTimeout(t);
+  }, [phase]);
+
+  // Enter done → idle (or chain another exit if user navigated again).
+  useEffect(() => {
+    if (phase !== "enter") return undefined;
+
+    const t = schedule(() => {
+      const pending = pendingRef.current;
+      const shown = displayRef.current;
+      if (locKey(pending) !== locKey(shown)) {
+        setPhase("exit");
+        setEnterActive(false);
+        return;
       }
+      setPhase("idle");
+      setBusy(false);
+    }, ENTER_MS + 40);
 
-      schedule(() => {
-        if (genRef.current !== gen) return;
-        removeGhost();
-        setPhase("idle");
-        setBusy(false);
-      }, Math.max(CROSSFADE_MS, ENTER_EASE_MS) + 40);
-    };
+    return () => window.clearTimeout(t);
+  }, [phase]);
 
-    // Let Suspense resolve / first paint land under the ghost, then morph.
-    afterFrames(2, () => {
-      if (genRef.current !== gen) return;
-      schedule(startEnter, 32);
-    });
-
-    return () => {
-      clearTimers();
-    };
-  }, [pathKey]);
-
-  // Safety: never leave a stuck ghost if something aborts mid-flight.
   useEffect(() => {
     return () => {
       clearTimers();
-      removeGhost();
       setBusy(false);
     };
   }, []);
 
+  const locationContext = useMemo(
+    () => ({
+      location: displayLocation,
+      // Keep pages thinking this is a normal navigation.
+      navigationType: "PUSH",
+    }),
+    [displayLocation]
+  );
+
   const paneClass = [
     "appRoutePane",
-    phase === "hold" ? "appRoutePane--hold" : "",
+    phase === "exit" ? "appRoutePane--exit" : "",
     phase === "enter" ? "appRoutePane--enter" : "",
+    phase === "enter" && enterActive ? "appRoutePane--enterActive" : "",
   ]
     .filter(Boolean)
     .join(" ");
 
+  const content =
+    typeof children === "function" ? children(displayLocation) : children;
+
   return (
-    <div className="appNavRoot" ref={rootRef}>
-      <div className={paneClass} ref={paneRef}>
-        {children}
+    <div className="appNavRoot">
+      <div className={paneClass}>
+        <UNSAFE_LocationContext.Provider value={locationContext}>
+          {content}
+        </UNSAFE_LocationContext.Provider>
       </div>
     </div>
   );

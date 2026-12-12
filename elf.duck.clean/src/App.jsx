@@ -116,32 +116,34 @@ const App = () => {
       <GiveawayJoinModal />
       <DuckEgg />
       <AppNavTransition>
-        <Suspense fallback={<RouteFallback />}>
-          <Routes>
-            <Route path="/" element={<MainPage />} />
-            <Route path="/product/:productKey" element={<ProductPage />} />
-            <Route path="/referral" element={<ReferralPage />} />
-            <Route path="/cart" element={<CartPage />} />
-            <Route path="/orders" element={<OrdersPage />} />
-            <Route
-              path="/checkout/payment/:orderId"
-              element={<PaymentCheckoutPage />}
-            />
-            <Route
-              path="/checkout/arrival/:orderId"
-              element={<ArrivalCheckoutPage />}
-            />
-            <Route
-              path="/checkout/thanks/:orderId"
-              element={<OrderThanksPage />}
-            />
-            <Route path="/favorites" element={<FavoritePage />} />
-            <Route path="/managers" element={<ManagersPage />} />
-            <Route path="/promo" element={<PromoPage />} />
-            <Route path="/service-review" element={<ServiceReviewPage />} />
-            <Route path="/giveaway-review" element={<GiveawayReviewPage />} />
-          </Routes>
-        </Suspense>
+        {(displayLocation) => (
+          <Suspense fallback={<RouteFallback />}>
+            <Routes location={displayLocation}>
+              <Route path="/" element={<MainPage />} />
+              <Route path="/product/:productKey" element={<ProductPage />} />
+              <Route path="/referral" element={<ReferralPage />} />
+              <Route path="/cart" element={<CartPage />} />
+              <Route path="/orders" element={<OrdersPage />} />
+              <Route
+                path="/checkout/payment/:orderId"
+                element={<PaymentCheckoutPage />}
+              />
+              <Route
+                path="/checkout/arrival/:orderId"
+                element={<ArrivalCheckoutPage />}
+              />
+              <Route
+                path="/checkout/thanks/:orderId"
+                element={<OrderThanksPage />}
+              />
+              <Route path="/favorites" element={<FavoritePage />} />
+              <Route path="/managers" element={<ManagersPage />} />
+              <Route path="/promo" element={<PromoPage />} />
+              <Route path="/service-review" element={<ServiceReviewPage />} />
+              <Route path="/giveaway-review" element={<GiveawayReviewPage />} />
+            </Routes>
+          </Suspense>
+        )}
       </AppNavTransition>
     </DesktopShell>
   );
