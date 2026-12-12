@@ -1,0 +1,129 @@
+.appNavRoot {
+  flex: 1;
+  width: 100%;
+  min-height: 100dvh;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  background: #000;
+  isolation: isolate;
+}
+
+html.layout-desktop .appNavRoot {
+  min-height: 0;
+}
+
+.appRoutePane {
+  flex: 1;
+  min-height: 0;
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  z-index: 0;
+}
+
+/* Lock scroll while covering — prevents mid-transition jumps */
+html.app-nav-busy,
+html.app-nav-busy body {
+  overflow: hidden !important;
+}
+
+/*
+ * Pages use .reveal (opacity 0 + translateY) with delay-5 (~250ms).
+ * If the veil lifts first, the user sees empty black then a slide-in jump.
+ * While navigating, paint the destination fully under the veil.
+ */
+html.app-nav-busy .reveal {
+  opacity: 1 !important;
+  transform: none !important;
+  transition: none !important;
+}
+
+.appNavVeil {
+  position: absolute;
+  inset: 0;
+  z-index: 80;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  /* Soft depth so it matches the black shell, not a flat flash */
+  background:
+    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(28, 24, 18, 0.55), transparent 70%),
+    #000;
+  opacity: 1;
+  pointer-events: auto;
+  will-change: opacity;
+}
+
+/* Instant on — no enter transition (avoids one-frame content flash) */
+.appNavVeil--covering {
+  opacity: 1;
+  transition: none;
+}
+
+/* Soft exit */
+.appNavVeil--fading {
+  opacity: 0;
+  pointer-events: none;
+  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.appNavVeilMark {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 56px;
+  height: 56px;
+  opacity: 0;
+  transform: scale(0.92);
+  transition:
+    opacity 0.18s ease,
+    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.appNavVeil--spinner .appNavVeilMark {
+  opacity: 1;
+  transform: scale(1);
+}
+
+.appNavVeilSpinner {
+  width: 34px;
+  height: 34px;
+  border-radius: 50%;
+  border: 2.5px solid rgba(255, 255, 255, 0.08);
+  border-top-color: rgba(232, 201, 120, 0.85);
+  border-right-color: rgba(232, 201, 120, 0.25);
+  animation: appNavSpin 0.7s linear infinite;
+  box-sizing: border-box;
+}
+
+@keyframes appNavSpin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+/* Suspense fallback: same black plane, no second spinner (veil owns it) */
+.appNavSuspenseFill {
+  flex: 1;
+  width: 100%;
+  min-height: 100%;
+  background: #000;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .appNavVeil--fading {
+    transition: none;
+  }
+
+  .appNavVeilMark {
+    transition: none;
+  }
+
+  .appNavVeilSpinner {
+    animation: none;
+    border-top-color: rgba(232, 201, 120, 0.55);
+  }
+}
