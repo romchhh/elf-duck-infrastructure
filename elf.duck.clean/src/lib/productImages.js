@@ -8,7 +8,7 @@ import {
 } from "./productCardLayout.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "24";
+export const PRODUCT_CARD_ASSET_VERSION = "27";
 
 /** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
 const CARD_BG_REF = {
@@ -166,7 +166,7 @@ export const productVisualByKey = {
     orderImgUrl: cardAsset("lost-mary-order.png"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["lost-mary"]),
     classCardBg: "",
-    // Як yami/puffy: у PNG вже качур зліва + пляшка справа.
+    // Як yami/puffy: прозорий PNG (пляшка зліва + качур) поверх cardBg.
     classCardDuck: "productCardImageLeft",
     classActions: "productActionsLeft",
     title1: "LIQUID LOST MARY",
@@ -277,9 +277,11 @@ export function enrichProductVisuals(product) {
     } else {
       next = {
         ...next,
-        cardBgUrl: next.cardBgUrl || presetLocal.cardBgUrl || "",
+        cardBgUrl: presetLocal.cardBgUrl || next.cardBgUrl || "",
         cardDuckUrl: cardAsset(`${productKey}-card.png`),
         orderImgUrl: cardAsset(`${productKey}-order.png`),
+        classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
+        classActions: presetLocal.classActions || next.classActions,
         cardImageUrl: "",
       };
     }
