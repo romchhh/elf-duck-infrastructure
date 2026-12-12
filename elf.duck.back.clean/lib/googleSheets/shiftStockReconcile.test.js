@@ -353,16 +353,18 @@ const yamiFamily = buildShiftStockReconcile({
     ["22.10"],
     ["MODEL", "СТАЛО"],
     ["YAMI 5%", "1"],
-    ["YAMI 7%", "2"],
+    ["LOST MARY", "2"],
     ["КАССА"],
   ],
   assortmentRows: [
     ["YAMI 30ML", "КОЛ-ВО"],
-    ["Apple", "3"],
+    ["Apple", "1"],
+    ["LIQ LOST MARY", "КОЛ-ВО"],
+    ["Grape", "2"],
   ],
   dayKey: "2026-10-22",
 });
-assert.equal(yamiFamily.errors.length, 0, "YAMI 5%/7% ↔ YAMI 30ML");
+assert.equal(yamiFamily.errors.length, 0, "YAMI 5% ↔ YAMI 30ML; LOST MARY ↔ LIQ LOST MARY");
 assert.equal(yamiFamily.mismatches.length, 0);
 
 const liqToReport = buildShiftStockReconcile({
@@ -390,7 +392,7 @@ const splitYamiAndMerry = buildShiftStockReconcile({
     ["MODEL", "СТАЛО"],
     ["MERRY MI 30K", "1"],
     ["YAMI 5%", "60"],
-    ["YAMI 7%", "0"],
+    ["LOST MARY", "0"],
     ["MERRY MI", "0"],
     ["OXVA POD", "10"],
     ["КАССА"],
@@ -401,13 +403,13 @@ const splitYamiAndMerry = buildShiftStockReconcile({
     ["MERRY MI", "КОЛ-ВО"],
     ["MERRY MI 30K", "КОЛ-ВО"],
     ["Mint", "1"],
-    ["LIQ YAMI 7%", "КОЛ-ВО"],
+    ["LIQ LOST MARY", "КОЛ-ВО"],
     ["OXVA POD", "КОЛ-ВО"],
     ["Pod", "10"],
   ],
   dayKey: "2026-11-04",
 });
-assert.equal(splitYamiAndMerry.errors.length, 0, "окремі блоки YAMI 5%/7% і MERRY MI/30K");
+assert.equal(splitYamiAndMerry.errors.length, 0, "окремі блоки YAMI 5%/LOST MARY і MERRY MI/30K");
 assert.equal(splitYamiAndMerry.mismatches.length, 0);
 
 const emptyVersusStock = buildShiftStockReconcile({

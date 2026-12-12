@@ -12,7 +12,7 @@ const rows = [
   ["04.11"],
   ["MODEL", "", "", "", "1шт.", "2шт.", "3-4", "5+"],
   ["YAMI 5%", "0", "0", "0", "0", "0", "0", "0"],
-  ["YAMI 7%", "0", "0", "0", "0", "0", "0", "0"],
+  ["LOST MARY", "0", "0", "0", "0", "0", "0", "0"],
   ["MERRY MI 3%", "0", "0", "0", "0", "0", "0", "0"],
   ["MERRY MI 30K", "0", "0", "0", "0", "0", "0", "0"],
   ["ETHEREUM", "0", "0", "0", "0", "0", "0", "0"],
@@ -28,22 +28,34 @@ assert.ok(block, "day block");
 const yamiRow = findReportModelRowInDayBlock(rows, block, "YAMI 5%");
 assert.equal(yamiRow, 2);
 
-const yami7 = findReportModelRowInDayBlock(rows, block, "YAMI 7%");
-assert.equal(yami7, 3);
+const lostMary = findReportModelRowInDayBlock(rows, block, "LOST MARY");
+assert.equal(lostMary, 3);
+
+const lostMaryFromOldYami7 = findReportModelRowInDayBlock(rows, block, "YAMI 7%");
+assert.equal(lostMaryFromOldYami7, 3, "YAMI 7% alias → LOST MARY row");
 
 const yamiBare = findReportModelRowInDayBlock(rows, block, "YAMI");
 assert.equal(yamiBare, 2, "bare YAMI finds first 5% row for writes");
 
-assert.equal(reportModelMatches("YAMI 5%", "YAMI 7%"), false);
+assert.equal(reportModelMatches("YAMI 5%", "LOST MARY"), false);
 assert.equal(reportModelMatches("YAMI", "YAMI 5%"), true);
+assert.equal(reportModelMatches("LOST MARY", "YAMI 7%"), true);
 assert.equal(reportModelMatches("MERRY MI 3%", "MERRY MI 30K"), false);
 assert.equal(reportModelMatches("MERRY MI 3%", "MERRY MI"), true);
 
 assert.equal(sameSheetModel("YAMI 5%", "YAMI 30ML"), true);
-assert.equal(sameSheetModel("YAMI 7%", "LIQ YAMI"), true);
-assert.equal(sameSheetModel("YAMI 5%", "YAMI 7%"), false);
+assert.equal(sameSheetModel("YAMI 7%", "LIQ YAMI"), false);
+assert.equal(sameSheetModel("YAMI 5%", "LOST MARY"), false);
 assert.equal(sameSheetModel("YAMI 5%", "LIQ YAMI 7%"), false);
 assert.equal(sameSheetModel("YAMI 7%", "LIQ YAMI 7%"), true);
+assert.equal(sameSheetModel("LOST MARY", "LIQ LOST MARY"), true);
+assert.equal(sameSheetModel("LIQUID LOST MARY", "LOST MARY"), true);
+assert.equal(
+  getStatsSheetReportModelKey({ productKey: "lost-mary" }),
+  "LOST MARY"
+);
+assert.equal(normalizeSheetModelName("YAMI 7%"), "LOST MARY");
+assert.equal(normalizeSheetModelName("LIQ LOST MARY"), "LOST MARY");
 assert.equal(sameSheetModel("MERRY MI 30K", "MERRY MI"), true);
 assert.equal(sameSheetModel("LIQ ETHEREUM", "ETHEREUM"), true);
 assert.equal(sameSheetModel("LIQ SPECIAL", "SPECIAL"), true);

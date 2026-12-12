@@ -53,9 +53,12 @@ export function normalizeSheetModelName(value) {
     .replace(/\bMERRY\s+MI\s+3\s*%/g, "MERRY MI 3%")
     .replace(/\bMERRY\s+MI\s*\/\s*30\s*MG\b/g, "MERRY MI 3%")
     // MERRY MI 30K / BLADE — окремо від жижі «MERRY MI 3%» (звіт + ассортимент).
-    // YAMI 30ML already loses 30ML via generic rule; keep 5%/7% as distinct labels.
+    // YAMI 5% лишається; колишній YAMI 7% у таблицях = LOST MARY.
     .replace(/\bYAMI\s+5\s*%/g, "YAMI 5%")
-    .replace(/\bYAMI\s+7\s*%/g, "YAMI 7%")
+    .replace(/\bLIQUID\s+LOST\s+MARY\b/g, "LOST MARY")
+    .replace(/\bLIQ\s+LOST\s+MARY\b/g, "LOST MARY")
+    .replace(/\bLOST\s+MARY\b/g, "LOST MARY")
+    .replace(/\bYAMI\s+7\s*%/g, "LOST MARY")
     .replace(/\bPUFFY\s+7%\s*MG\b/g, "PUFFY 7%")
     .replace(/\bPUFFY\s+5%\s*MG\b/g, "PUFFY 5%")
     .replace(/\bELF\s+DUCK\s+D3\s+25K\b/g, "ELF BAR D3")
@@ -163,7 +166,10 @@ export function toReportModelLabel(normalizedModel) {
     "LIQ MERRY MI 3%": "MERRY MI 3%",
     "LIQ MERRY MI": "MERRY MI 3%",
     "YAMI 5%": "YAMI 5%",
-    "YAMI 7%": "YAMI 7%",
+    "LOST MARY": "LOST MARY",
+    "LIQ LOST MARY": "LOST MARY",
+    "LIQUID LOST MARY": "LOST MARY",
+    "YAMI 7%": "LOST MARY",
   };
 
   if (map[m]) return map[m];
@@ -179,7 +185,8 @@ export function toReportModelLabel(normalizedModel) {
   if (/^MERRY\s+MI\b/.test(m) && !/\b(30\s*K|30000|BLADE)\b/.test(m)) {
     return "MERRY MI 3%";
   }
-  if (/^YAMI(\s+[57]%)?$/.test(m)) return m === "YAMI" ? "YAMI" : m;
+  if (m === "YAMI" || m === "YAMI 5%") return m === "YAMI" ? "YAMI" : "YAMI 5%";
+  if (m === "LOST MARY" || m === "YAMI 7%") return "LOST MARY";
 
   return m;
 }
@@ -222,7 +229,14 @@ export function toAssortmentHeaderCandidates(normalizedModel, productKey = "") {
     "elfliq-30-ml": ["LIQ ELFLIQ", "ELFLIQ"],
     "hqd-30-ml": ["LIQ HQD", "HQD"],
     "vozol-prime-30-ml": ["LIQ VOZOL PRIME", "VOZOL PRIME"],
-    "yami-30ml": ["YAMI", "YAMI 30ML", "LIQ YAMI", "YAMI 5%", "YAMI 7%"],
+    "yami-30ml": ["YAMI", "YAMI 30ML", "LIQ YAMI", "YAMI 5%"],
+    "lost-mary": [
+      "LOST MARY",
+      "LIQ LOST MARY",
+      "LIQUID LOST MARY",
+      "YAMI 7%",
+      "LIQ YAMI 7%",
+    ],
     // Жижа = «MERRY MI 3%» (30 ml / 30 mg). Дудка = «MERRY MI 30K» / BLADE.
     "merry-mi": [
       "LIQ MERRY MI 3%",

@@ -23,7 +23,88 @@ import Cart from "../../../models/Cart.js";
 import Order from "../../../models/Order.js";
 import BroadcastCampaign from "../../../models/BroadcastCampaign.js";
 import crmRouter from "../../../routes/crm.js";
-import { formatOrderFlavorCharacteristicLabel } from "../../orderFlavorLabel.js";
+import {
+  formatOrderFlavorCharacteristicLabel,
+  formatCartridgeManagerItemTitle,
+  isOrderItemCartridge,
+} from "../../orderFlavorLabel.js";
+
+function formatManagerCashChangeLines(order, escapeHtmlFn) {
+  if (String(order?.payment?.method || "").trim().toLowerCase() !== "cash") {
+    return [];
+  }
+  if (order.payment?.cashChangeType === "need_change" && order.payment?.cashAmount) {
+    const amount = escapeHtmlFn(order.payment.cashAmount);
+    return [
+      "────────",
+      `💵 <b>СДАЧА С ${amount} zł</b>`,
+      "────────",
+      "",
+    ];
+  }
+  if (order.payment?.cashChangeType === "no_change") {
+    return [
+      "────────",
+      `💵 <b>СДАЧА: без сдачи</b>`,
+      "────────",
+      "",
+    ];
+  }
+  return [];
+}
+
+function formatManagerOrderItemsHtml(orderItems, escapeHtmlFn) {
+  return (orderItems || [])
+    .map((it) => {
+      const flavors = Array.isArray(it.flavors) ? it.flavors : [];
+      const isCartridge = isOrderItemCartridge(it);
+
+      if (isCartridge) {
+        return flavors
+          .map((f) => {
+            const title = formatCartridgeManagerItemTitle(it, f);
+            const giftQty = Math.min(
+              Math.max(0, Number(f.qty || 0)),
+              Math.max(0, Number(f.giftQty || 0))
+            );
+            const priceText =
+              Number(f.unitPrice || 0) > 0
+                ? ` • ${Number(f.unitPrice || 0)} zł/шт.`
+                : "";
+            const giftText =
+              giftQty > 0 ? ` • подарок ×${giftQty} (0 zł)` : "";
+            return `📦 <b>${escapeHtmlFn(title)}</b> — ${Number(f.qty || 0)} шт.${priceText}${giftText}`;
+          })
+          .join("\n");
+      }
+
+      const productTitle =
+        [it.productTitle1, it.productTitle2].filter(Boolean).join(" ").trim() ||
+        it.productKey ||
+        "Товар";
+
+      const flavorsText = flavors
+        .map((f) => {
+          const flavor = formatOrderFlavorCharacteristicLabel(it, f);
+          const giftQty = Math.min(
+            Math.max(0, Number(f.qty || 0)),
+            Math.max(0, Number(f.giftQty || 0))
+          );
+          const priceText =
+            Number(f.unitPrice || 0) > 0
+              ? ` • ${Number(f.unitPrice || 0)} zł/шт.`
+              : "";
+          const giftText =
+            giftQty > 0 ? ` • подарок ×${giftQty} (0 zł)` : "";
+          return `• ${escapeHtmlFn(flavor)} — ${Number(f.qty || 0)} шт.${priceText}${giftText}`;
+        })
+        .join("\n");
+
+      return `📦 <b>${escapeHtmlFn(productTitle)}</b>\n${flavorsText}`;
+    })
+    .filter(Boolean)
+    .join("\n\n");
+}
 import {
   buildAlmostReadyClientMessage,
   buildArrivalConfirmWebAppKeyboard,
@@ -535,33 +616,7 @@ export async function sendOrderCreatedNotification(order, options = {}) {
     const managerAmountText = escapeHtml(formatManagerOrderTotalZlText(order));
     const managerForeignPaymentSubline = formatManagerForeignPaymentSubline(order);
 
-    const itemsText = (order.items || [])
-      .map((it) => {
-        const productTitle =
-          [it.productTitle1, it.productTitle2].filter(Boolean).join(" ").trim() ||
-          it.productKey ||
-          "Товар";
-
-        const flavorsText = (it.flavors || [])
-          .map((f) => {
-            const flavor = formatOrderFlavorCharacteristicLabel(it, f);
-            const giftQty = Math.min(
-              Math.max(0, Number(f.qty || 0)),
-              Math.max(0, Number(f.giftQty || 0))
-            );
-            const priceText = Number(f.unitPrice || 0) > 0
-              ? ` • ${Number(f.unitPrice || 0)} zł/шт.`
-              : "";
-            const giftText = giftQty > 0
-              ? ` • подарок ×${giftQty} (0 zł)`
-              : "";
-            return `• ${escapeHtml(flavor)} — ${Number(f.qty || 0)} шт.${priceText}${giftText}`;
-          })
-          .join("\n");
-
-        return `📦 <b>${escapeHtml(productTitle)}</b>\n${flavorsText}`;
-      })
-      .join("\n\n");
+    const itemsText = formatManagerOrderItemsHtml(order.items, escapeHtml);
 
     const paymentMethodLabel =
       order?.payment?.method === "blik"
@@ -658,15 +713,7 @@ export async function sendOrderCreatedNotification(order, options = {}) {
       lines.push("");
     }
 
-    if (order.payment?.method === "cash") {
-      if (order.payment?.cashChangeType === "need_change" && order.payment?.cashAmount) {
-        lines.push(`💵 <b>Сдача:</b> ${escapeHtml(order.payment.cashAmount)} zł`);
-        lines.push("");
-      } else if (order.payment?.cashChangeType === "no_change") {
-        lines.push(`💵 <b>Сдача:</b> без сдачи`);
-        lines.push("");
-      }
-    }
+    lines.push(...formatManagerCashChangeLines(order, escapeHtml));
 
     const text = lines.filter((line) => line !== null && line !== undefined).join("\n");
 
@@ -1123,33 +1170,7 @@ export async function refreshManagerOrderMessage(order, options = {}) {
     const user = clientContact.user;
     const isFirstOrder = await isCustomerFirstBotOrder(order);
 
-    const itemsText = (order.items || [])
-      .map((it) => {
-        const productTitle =
-          [it.productTitle1, it.productTitle2].filter(Boolean).join(" ").trim() ||
-          it.productKey ||
-          "Товар";
-
-        const flavorsText = (it.flavors || [])
-          .map((f) => {
-            const flavor = formatOrderFlavorCharacteristicLabel(it, f);
-            const giftQty = Math.min(
-              Math.max(0, Number(f.qty || 0)),
-              Math.max(0, Number(f.giftQty || 0))
-            );
-            const priceText = Number(f.unitPrice || 0) > 0
-              ? ` • ${Number(f.unitPrice || 0)} zł/шт.`
-              : "";
-            const giftText = giftQty > 0
-              ? ` • подарок ×${giftQty} (0 zł)`
-              : "";
-            return `• ${escapeHtml(flavor)} — ${Number(f.qty || 0)} шт.${priceText}${giftText}`;
-          })
-          .join("\n");
-
-        return `📦 <b>${escapeHtml(productTitle)}</b>\n${flavorsText}`;
-      })
-      .join("\n\n");
+    const itemsText = formatManagerOrderItemsHtml(order.items, escapeHtml);
 
     const paymentMethodLabel =
       order?.payment?.method === "blik"
@@ -1323,15 +1344,7 @@ export async function refreshManagerOrderMessage(order, options = {}) {
       lines.push("");
     }
 
-    if (order.payment?.method === "cash") {
-      if (order.payment?.cashChangeType === "need_change" && order.payment?.cashAmount) {
-        lines.push(`💵 <b>Сдача:</b> ${escapeHtml(order.payment.cashAmount)} zł`);
-        lines.push("");
-      } else if (order.payment?.cashChangeType === "no_change") {
-        lines.push(`💵 <b>Сдача:</b> без сдачи`);
-        lines.push("");
-      }
-    }
+    lines.push(...formatManagerCashChangeLines(order, escapeHtml));
 
     const text = lines.filter((line) => line !== null && line !== undefined).join("\n");
 

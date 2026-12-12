@@ -1771,9 +1771,19 @@ export default function PaymentCheckoutPage() {
                 <div className="paymentRightBadge">{t("Наличные", "Gotówka")}</div>
                 </div>
 
-                <div className="paymentCashRow">
+                <div
+                  className={`paymentCashRow ${
+                    cashChangeType ? "paymentCashRow--set" : "paymentCashRow--attention"
+                  }`}
+                >
                 <div className="paymentCashLabel">
-                    {t("Нужна сдача?", "Potrzebna reszta?")}
+                    <img
+                      src={cashIcon}
+                      alt=""
+                      className="paymentCashLabelIcon"
+                      aria-hidden="true"
+                    />
+                    <span>{t("Нужна сдача?", "Potrzebna reszta?")}</span>
                 </div>
                 <div className="paymentCashActions">
                     <button
@@ -1785,6 +1795,12 @@ export default function PaymentCheckoutPage() {
                         openCashAmountEditor();
                     }}
                     >
+                    <img
+                      src={cashIcon}
+                      alt=""
+                      className="paymentCashBtnIcon"
+                      aria-hidden="true"
+                    />
                     <span className="paymentCashBtnTitle">
                       {cashChangeType === "need_change" && cashAmountDraft
                         ? t("Сдача", "Reszta")
@@ -1804,6 +1820,9 @@ export default function PaymentCheckoutPage() {
                         setCashAmountDraft("");
                     }}
                     >
+                    <span className="paymentCashBtnIcon paymentCashBtnIcon--none" aria-hidden="true">
+                      —
+                    </span>
                     <span className="paymentCashBtnTitle">
                       {t("Без сдачи", "Bez reszty")}
                     </span>

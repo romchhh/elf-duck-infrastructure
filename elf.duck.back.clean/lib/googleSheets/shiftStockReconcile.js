@@ -37,13 +37,17 @@ function yamiGeneric(key) {
 }
 
 function yamiTier(key) {
-  return key === "YAMI 5%" || key === "YAMI 7%";
+  return key === "YAMI 5%";
+}
+
+function lostMaryKey(key) {
+  return key === "LOST MARY" || key === "YAMI 7%";
 }
 
 /**
- * 2 — той самий підпис (LIQ ETHEREUM = ETHEREUM, LIQ YAMI 7% = YAMI 7%, LIQ OXVA = OXVA).
- * 1 — запасний збіг, лише якщо точного блоку немає: YAMI 30ML ↔ YAMI 5%/7%, MERRY MI ↔ MERRY MI 30K.
- * YAMI 5% і YAMI 7% між собою не збігаються.
+ * 2 — той самий підпис (LIQ ETHEREUM = ETHEREUM, LIQ LOST MARY = LOST MARY, LIQ OXVA = OXVA).
+ * 1 — запасний збіг, лише якщо точного блоку немає: YAMI 30ML ↔ YAMI 5%, MERRY MI ↔ MERRY MI 30K.
+ * YAMI 5% і LOST MARY (колишній YAMI 7%) між собою не збігаються.
  */
 function exactKeys(value) {
   const key = reconcileModelKey(value);
@@ -66,6 +70,7 @@ export function sheetModelMatchRank(left, right) {
     if (leftKeys.has(key)) return 2;
   }
   if ((yamiGeneric(a) && yamiTier(b)) || (yamiTier(a) && yamiGeneric(b))) return 1;
+  if (lostMaryKey(a) && lostMaryKey(b)) return 2;
   if (
     (a === "MERRY MI 3%" && b === "MERRY MI 30K") ||
     (a === "MERRY MI 30K" && b === "MERRY MI 3%") ||

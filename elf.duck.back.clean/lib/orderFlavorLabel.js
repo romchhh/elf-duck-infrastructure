@@ -45,18 +45,55 @@ export function isOrderItemPod(row = {}) {
   return /\bpod\b/.test(title);
 }
 
-export function formatCartridgeCharacteristicLabel(flavor = {}) {
+/** Короткий бренд картриджа для Telegram: XROS / OXVA (без слова CARTRIDGE). */
+export function formatCartridgeBrandLabel(productRow = {}) {
+  const pk = String(productRow?.productKey || "").trim().toLowerCase();
+  if (pk.includes("xros")) return "XROS";
+  if (pk.includes("oxva") || pk === "cartridge-oxva") return "OXVA";
+
+  const title = productDisplayTitle(productRow).toUpperCase();
+  if (/\bXROS\b/.test(title)) return "XROS";
+  if (/\bOXVA\b/.test(title)) return "OXVA";
+
+  return title
+    .replace(/\b(CARTRIDGE|CATRIDGE)\b/g, "")
+    .replace(/\s+/g, " ")
+    .trim() || "CART";
+}
+
+/** Опір без «Ω» / «CARTRIDGE…»: 0.4 / 0.6 / 0.8 */
+export function formatCartridgeOhmLabel(flavor = {}) {
   const key = String(flavor?.flavorKey || "").trim().toLowerCase();
   const label = String(flavor?.flavorLabel || flavor?.label || "").trim();
 
   const fromKey = key.match(/0-(\d)-1-szt$/) || key.match(/0-(\d)(?:-|$)/);
-  if (fromKey) return `0.${fromKey[1]} Ω`;
+  if (fromKey) return `0.${fromKey[1]}`;
 
-  const fromLabel = label.match(/\b0\.(\d)\b/);
-  if (fromLabel) return `0.${fromLabel[1]} Ω`;
+  const fromLabel = label.match(/\b0[.,](\d)\b/);
+  if (fromLabel) return `0.${fromLabel[1]}`;
 
-  if (label) return label.replace(/\s+/g, " ").trim();
-  return "Вариант";
+  if (label) {
+    return label
+      .replace(/\b(CARTRIDGE|CATRIDGE|3ML|1\s*SZT\.?)\b/gi, "")
+      .replace(/[Ωohm]+/gi, "")
+      .replace(/\s+/g, " ")
+      .trim();
+  }
+  return "—";
+}
+
+export function formatCartridgeCharacteristicLabel(flavor = {}) {
+  const ohm = formatCartridgeOhmLabel(flavor);
+  if (!ohm || ohm === "—") return "Вариант";
+  return `${ohm} Ω`;
+}
+
+/** Заголовок позиції картриджа в TG-групі: «XROS 0.8» */
+export function formatCartridgeManagerItemTitle(productRow = {}, flavor = {}) {
+  const brand = formatCartridgeBrandLabel(productRow);
+  const ohm = formatCartridgeOhmLabel(flavor);
+  if (!ohm || ohm === "—") return brand;
+  return `${brand} ${ohm}`;
 }
 
 export function formatPodCharacteristicLabel(flavor = {}, productRow = {}) {

@@ -234,9 +234,13 @@ export function reportModelMatches(cell, reportModelLabel) {
   if (norm === wanted || norm === alt) return true;
   if (toReportModelLabel(norm) === toReportModelLabel(wanted)) return true;
 
-  // Bare «YAMI» ↔ «YAMI 5%» / «YAMI 7%» (не змішуємо 5% з 7% між собою).
-  if (wanted === "YAMI" && /^YAMI(\s+[57]%)?$/.test(norm)) return true;
-  if (/^YAMI\s+[57]%$/.test(wanted) && norm === "YAMI") return true;
+  // Bare «YAMI» ↔ «YAMI 5%» (7% у таблицях = LOST MARY).
+  if (wanted === "YAMI" && (norm === "YAMI" || norm === "YAMI 5%")) return true;
+  if (wanted === "YAMI 5%" && norm === "YAMI") return true;
+  if (wanted === "LOST MARY" && (norm === "LOST MARY" || norm === "YAMI 7%")) {
+    return true;
+  }
+  if (wanted === "YAMI 7%" && norm === "LOST MARY") return true;
 
   // Жижа Merry Mi: «MERRY MI» ↔ «MERRY MI 3%» (не плутати з 30K).
   if (wanted === "MERRY MI 3%" && norm === "MERRY MI 3%") return true;
