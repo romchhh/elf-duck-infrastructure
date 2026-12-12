@@ -41,7 +41,7 @@ const LAZY_ROUTE_IMPORTERS = [
 ];
 
 function RouteFallback() {
-  // Black fill only — AppNavTransition owns the spinner (no double loader).
+  // Quiet fill under crossfade while a lazy chunk loads.
   return <div className="appNavSuspenseFill" aria-busy="true" />;
 }
 

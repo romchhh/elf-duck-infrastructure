@@ -8,6 +8,7 @@
   position: relative;
   background: #000;
   isolation: isolate;
+  overflow: hidden;
 }
 
 html.layout-desktop .appNavRoot {
@@ -22,90 +23,72 @@ html.layout-desktop .appNavRoot {
   flex-direction: column;
   position: relative;
   z-index: 0;
+  opacity: 1;
+  transform: none;
+  filter: none;
+  will-change: opacity, transform, filter;
 }
 
-/* Lock scroll while covering — prevents mid-transition jumps */
+/* New page sits under the ghost, invisible until enter */
+.appRoutePane--hold {
+  opacity: 0;
+  transform: translateY(16px) scale(0.985);
+  filter: blur(6px);
+  transition: none;
+  pointer-events: none;
+}
+
+/* Soft bloom in */
+.appRoutePane--enter {
+  opacity: 1;
+  transform: none;
+  filter: none;
+  pointer-events: auto;
+  transition:
+    opacity 0.42s cubic-bezier(0.22, 1, 0.36, 1),
+    transform 0.46s cubic-bezier(0.22, 1, 0.36, 1),
+    filter 0.4s cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* Outgoing page snapshot — fades up & out while new content blooms in */
+.appRouteGhost {
+  position: absolute;
+  inset: 0;
+  z-index: 6;
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  pointer-events: none;
+  opacity: 1;
+  transform: none;
+  filter: none;
+  background: #000;
+  will-change: opacity, transform, filter;
+  transition:
+    opacity 0.36s cubic-bezier(0.4, 0, 0.2, 1),
+    transform 0.4s cubic-bezier(0.4, 0, 0.2, 1),
+    filter 0.36s cubic-bezier(0.4, 0, 0.2, 1);
+}
+
+.appRouteGhost--out {
+  opacity: 0;
+  transform: translateY(-10px) scale(1.015);
+  filter: blur(8px);
+}
+
+/* Freeze scroll + kill page-local .reveal so we don't double-animate */
 html.app-nav-busy,
 html.app-nav-busy body {
   overflow: hidden !important;
 }
 
-/*
- * Pages use .reveal (opacity 0 + translateY) with delay-5 (~250ms).
- * If the veil lifts first, the user sees empty black then a slide-in jump.
- * While navigating, paint the destination fully under the veil.
- */
 html.app-nav-busy .reveal {
   opacity: 1 !important;
   transform: none !important;
   transition: none !important;
 }
 
-.appNavVeil {
-  position: absolute;
-  inset: 0;
-  z-index: 80;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  /* Soft depth so it matches the black shell, not a flat flash */
-  background:
-    radial-gradient(ellipse 70% 55% at 50% 42%, rgba(28, 24, 18, 0.55), transparent 70%),
-    #000;
-  opacity: 1;
-  pointer-events: auto;
-  will-change: opacity;
-}
-
-/* Instant on — no enter transition (avoids one-frame content flash) */
-.appNavVeil--covering {
-  opacity: 1;
-  transition: none;
-}
-
-/* Soft exit */
-.appNavVeil--fading {
-  opacity: 0;
-  pointer-events: none;
-  transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.appNavVeilMark {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 56px;
-  height: 56px;
-  opacity: 0;
-  transform: scale(0.92);
-  transition:
-    opacity 0.18s ease,
-    transform 0.22s cubic-bezier(0.22, 1, 0.36, 1);
-}
-
-.appNavVeil--spinner .appNavVeilMark {
-  opacity: 1;
-  transform: scale(1);
-}
-
-.appNavVeilSpinner {
-  width: 34px;
-  height: 34px;
-  border-radius: 50%;
-  border: 2.5px solid rgba(255, 255, 255, 0.08);
-  border-top-color: rgba(232, 201, 120, 0.85);
-  border-right-color: rgba(232, 201, 120, 0.25);
-  animation: appNavSpin 0.7s linear infinite;
-  box-sizing: border-box;
-}
-
-@keyframes appNavSpin {
-  to {
-    transform: rotate(360deg);
-  }
-}
-
-/* Suspense fallback: same black plane, no second spinner (veil owns it) */
+/* Suspense: empty plane under ghost / during hold */
 .appNavSuspenseFill {
   flex: 1;
   width: 100%;
@@ -114,16 +97,21 @@ html.app-nav-busy .reveal {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .appNavVeil--fading {
-    transition: none;
+  .appRoutePane--hold {
+    opacity: 0;
+    transform: none;
+    filter: none;
   }
 
-  .appNavVeilMark {
+  .appRoutePane--enter,
+  .appRouteGhost,
+  .appRouteGhost--out {
     transition: none;
+    filter: none;
+    transform: none;
   }
 
-  .appNavVeilSpinner {
-    animation: none;
-    border-top-color: rgba(232, 201, 120, 0.55);
+  .appRouteGhost--out {
+    opacity: 0;
   }
 }

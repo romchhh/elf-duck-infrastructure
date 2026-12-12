@@ -1,4 +1,4 @@
-import React, { useLayoutEffect, useRef, useState } from "react";
+import React, { useLayoutEffect, useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import "./AppNavTransition.css";
 
@@ -13,13 +13,8 @@ const SCROLL_SELECTORS = [
   "[data-app-scroll]",
 ].join(", ");
 
-/** Instant cover → settle → soft fade. Spinner only if nav is slow. */
-const SPINNER_DELAY_MS = 120;
-const MIN_COVER_MS = 160;
-const MIN_COVER_PRODUCT_MS = 220;
-const MAX_COVER_MS = 800;
-const FADE_OUT_MS = 260;
-const SETTLE_FRAMES = 2;
+const CROSSFADE_MS = 380;
+const ENTER_EASE_MS = 420;
 
 function resetScrollContainers() {
   try {
@@ -40,6 +35,29 @@ function setBusy(on) {
   } catch (_) {}
 }
 
+function copyScrollPositions(fromRoot, toRoot) {
+  try {
+    const from = fromRoot.querySelectorAll(SCROLL_SELECTORS);
+    const to = toRoot.querySelectorAll(SCROLL_SELECTORS);
+    from.forEach((el, i) => {
+      if (to[i]) to[i].scrollTop = el.scrollTop;
+    });
+  } catch (_) {}
+}
+
+function urlKeyFromHref(href) {
+  try {
+    const u = new URL(String(href), window.location.href);
+    return `${u.pathname}${u.search}`;
+  } catch (_) {
+    return null;
+  }
+}
+
+function currentUrlKey() {
+  return `${window.location.pathname}${window.location.search}`;
+}
+
 function afterFrames(count, cb) {
   let left = count;
   const tick = () => {
@@ -51,9 +69,9 @@ function afterFrames(count, cb) {
 }
 
 /**
- * Covers route swaps so catalog ↔ product (etc.) never flash empty chrome.
- * Enter: instant opaque veil (no fade-in flash). Exit: soft fade.
- * Spinner appears only if the hop takes longer than ~120ms.
+ * Soft content crossfade between routes.
+ * Snapshots the outgoing page (via history hooks) so the swap is a
+ * fade/blur morph instead of a hard black cut.
  */
 export default function AppNavTransition({ children }) {
   const location = useLocation();
@@ -63,9 +81,12 @@ export default function AppNavTransition({ children }) {
   const genRef = useRef(0);
   const timersRef = useRef([]);
 
-  const [covering, setCovering] = useState(false);
-  const [fading, setFading] = useState(false);
-  const [showSpinner, setShowSpinner] = useState(false);
+  const rootRef = useRef(null);
+  const paneRef = useRef(null);
+  const ghostRef = useRef(null);
+
+  /** idle | hold | enter */
+  const [phase, setPhase] = useState("idle");
 
   const clearTimers = () => {
     timersRef.current.forEach((id) => window.clearTimeout(id));
@@ -78,6 +99,71 @@ export default function AppNavTransition({ children }) {
     return id;
   };
 
+  const removeGhost = () => {
+    const g = ghostRef.current;
+    ghostRef.current = null;
+    if (g?.parentNode) {
+      try {
+        g.parentNode.removeChild(g);
+      } catch (_) {}
+    }
+  };
+
+  const captureGhost = () => {
+    const pane = paneRef.current;
+    const root = rootRef.current;
+    if (!pane || !root) return;
+
+    // Mid-flight re-nav: drop stale ghost and snapshot the current pane.
+    if (ghostRef.current) removeGhost();
+
+    try {
+      const ghost = pane.cloneNode(true);
+      // Only keep layout role of the pane wrapper — force visible snapshot.
+      ghost.className = "appRouteGhost";
+      ghost.setAttribute("aria-hidden", "true");
+      copyScrollPositions(pane, ghost);
+      root.appendChild(ghost);
+      ghostRef.current = ghost;
+    } catch (_) {}
+  };
+
+  // Snapshot outgoing DOM before React commits the next route.
+  useEffect(() => {
+    const wrap = (method) => {
+      const original = history[method];
+      history[method] = function patched(state, title, url) {
+        try {
+          if (url != null) {
+            const nextKey = urlKeyFromHref(url);
+            if (nextKey && nextKey !== currentUrlKey()) {
+              captureGhost();
+            }
+          }
+        } catch (_) {}
+        return original.apply(this, arguments);
+      };
+      return original;
+    };
+
+    const origPush = wrap("pushState");
+    const origReplace = wrap("replaceState");
+
+    const onPopCapture = () => {
+      // popstate fires before React re-renders — snapshot while old tree is still in DOM.
+      captureGhost();
+    };
+    window.addEventListener("popstate", onPopCapture, true);
+
+    return () => {
+      history.pushState = origPush;
+      history.replaceState = origReplace;
+      window.removeEventListener("popstate", onPopCapture, true);
+    };
+    // captureGhost closes over refs — stable enough for mount-only patch.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
+
   useLayoutEffect(() => {
     if (firstRef.current) {
       firstRef.current = false;
@@ -88,88 +174,66 @@ export default function AppNavTransition({ children }) {
     prevKeyRef.current = pathKey;
 
     const gen = ++genRef.current;
-    let done = false;
     clearTimers();
     setBusy(true);
-    setFading(false);
-    setShowSpinner(false);
-    // Instant cover in the same layout pass — no opacity 0→1 frame flash.
-    setCovering(true);
     resetScrollContainers();
 
-    const started = performance.now();
-    const minCover = location.pathname.startsWith("/product")
-      ? MIN_COVER_PRODUCT_MS
-      : MIN_COVER_MS;
+    // Hold new page invisible under the ghost (or alone if no snapshot).
+    setPhase("hold");
 
-    schedule(() => {
-      if (genRef.current !== gen || done) return;
-      setShowSpinner(true);
-    }, SPINNER_DELAY_MS);
+    const startEnter = () => {
+      if (genRef.current !== gen) return;
+      resetScrollContainers();
+      setPhase("enter");
 
-    const finish = () => {
-      if (genRef.current !== gen || done) return;
-      done = true;
-      clearTimers();
-
-      const elapsed = performance.now() - started;
-      const wait = Math.max(0, minCover - elapsed);
+      const ghost = ghostRef.current;
+      if (ghost) {
+        // Force layout, then fade ghost out.
+        void ghost.offsetWidth;
+        ghost.classList.add("appRouteGhost--out");
+      }
 
       schedule(() => {
         if (genRef.current !== gen) return;
-        resetScrollContainers();
-        setShowSpinner(false);
-        setFading(true);
-        setCovering(false);
-
-        schedule(() => {
-          if (genRef.current !== gen) return;
-          setFading(false);
-          setBusy(false);
-        }, FADE_OUT_MS);
-      }, wait);
+        removeGhost();
+        setPhase("idle");
+        setBusy(false);
+      }, Math.max(CROSSFADE_MS, ENTER_EASE_MS) + 40);
     };
 
-    // Cap so a stuck Suspense never pins the veil forever.
-    schedule(finish, MAX_COVER_MS);
-
-    // Wait for commit + paint, then a macrotask (Suspense resolve often lands there).
-    afterFrames(SETTLE_FRAMES, () => {
-      if (genRef.current !== gen || done) return;
-      schedule(() => {
-        if (genRef.current !== gen || done) return;
-        afterFrames(2, finish);
-      }, 16);
+    // Let Suspense resolve / first paint land under the ghost, then morph.
+    afterFrames(2, () => {
+      if (genRef.current !== gen) return;
+      schedule(startEnter, 32);
     });
 
     return () => {
       clearTimers();
     };
-  }, [pathKey, location.pathname]);
+  }, [pathKey]);
 
-  const veilActive = covering || fading;
+  // Safety: never leave a stuck ghost if something aborts mid-flight.
+  useEffect(() => {
+    return () => {
+      clearTimers();
+      removeGhost();
+      setBusy(false);
+    };
+  }, []);
+
+  const paneClass = [
+    "appRoutePane",
+    phase === "hold" ? "appRoutePane--hold" : "",
+    phase === "enter" ? "appRoutePane--enter" : "",
+  ]
+    .filter(Boolean)
+    .join(" ");
 
   return (
-    <div className="appNavRoot">
-      <div className="appRoutePane">{children}</div>
-      {veilActive ? (
-        <div
-          className={[
-            "appNavVeil",
-            covering ? "appNavVeil--covering" : "",
-            fading ? "appNavVeil--fading" : "",
-            showSpinner ? "appNavVeil--spinner" : "",
-          ]
-            .filter(Boolean)
-            .join(" ")}
-          aria-busy={covering}
-          aria-hidden={!covering}
-        >
-          <div className="appNavVeilMark" aria-hidden="true">
-            <div className="appNavVeilSpinner" />
-          </div>
-        </div>
-      ) : null}
+    <div className="appNavRoot" ref={rootRef}>
+      <div className={paneClass} ref={paneRef}>
+        {children}
+      </div>
     </div>
   );
 }
