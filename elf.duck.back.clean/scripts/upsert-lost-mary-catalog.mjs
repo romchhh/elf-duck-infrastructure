@@ -34,7 +34,7 @@ function dbNameFromUri(uri) {
   }
 }
 
-const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "22");
+const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "23");
 const APP_URL = String(
   process.env.APP_URL ||
     process.env.WEBAPP_URL ||
@@ -272,7 +272,7 @@ async function main() {
       orderImgUrl: orderUrl,
       orderImageUrl: orderUrl,
       cardImageUrl: "",
-      classCardDuck: "productCardImageLeft productCardImageLeft--far",
+      classCardDuck: "productCardImageLeft",
       classActions: "productActionsLeft",
       newBadge: "NEW",
       classNewBadge: "actionBadge sale",
