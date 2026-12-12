@@ -4,7 +4,8 @@ import { enrichProductList } from "../lib/productImages.js";
 const CACHE_MS = 30 * 60_000;
 /** Hard TTL for sessionStorage — discard after this. */
 const SESSION_HARD_MS = 6 * 60 * 60_000;
-const SESSION_KEY_PREFIX = "elfduck_products_cache_v2::";
+/** v3: bust clients that cached stale listedOnAssortment after Lost Mary / sheet pulls. */
+const SESSION_KEY_PREFIX = "elfduck_products_cache_v3::";
 
 /** @type {Map<string, { at: number, data: unknown[] | null, promise: Promise<unknown[]> | null }>} */
 const store = new Map();
@@ -84,6 +85,8 @@ export function peekProductsCached(apiUrl, options = {}) {
 export async function fetchProductsCached(apiUrl, options = {}) {
   const active = String(options.active ?? "1");
   const force = Boolean(options.force);
+  /** Await network instead of returning soft-stale (product page / stock-sensitive UI). */
+  const preferFresh = Boolean(options.preferFresh) || force;
   const key = cacheKey(apiUrl, active);
   const now = Date.now();
 
@@ -101,7 +104,7 @@ export async function fetchProductsCached(apiUrl, options = {}) {
     }
 
     const fromSession = readSessionCache(key);
-    if (fromSession?.data) {
+    if (fromSession?.data && !preferFresh) {
       store.set(key, {
         at: fromSession.at,
         data: fromSession.data,
@@ -112,10 +115,12 @@ export async function fetchProductsCached(apiUrl, options = {}) {
 
     // Soft-stale: return immediately, refresh in background once.
     const soft = readSessionCache(key, { allowStale: true });
-    if (soft?.data?.length) {
+    if (soft?.data?.length && !preferFresh) {
       store.set(key, { at: soft.at, data: soft.data, promise: null });
       if (!inflight.has(key)) {
-        void refreshProducts(apiUrl, active, key).catch(() => {});
+        void refreshProducts(apiUrl, active, key, { fresh: false }).catch(
+          () => {}
+        );
       }
       return soft.data;
     }
@@ -126,11 +131,13 @@ export async function fetchProductsCached(apiUrl, options = {}) {
     return pending;
   }
 
-  return refreshProducts(apiUrl, active, key);
+  return refreshProducts(apiUrl, active, key, { fresh: preferFresh });
 }
 
-async function refreshProducts(apiUrl, active, key) {
-  const url = `${String(apiUrl || "").replace(/\/+$/, "")}/products?active=${encodeURIComponent(active)}`;
+async function refreshProducts(apiUrl, active, key, { fresh = false } = {}) {
+  const qs = new URLSearchParams({ active: String(active) });
+  if (fresh) qs.set("fresh", "1");
+  const url = `${String(apiUrl || "").replace(/\/+$/, "")}/products?${qs}`;
 
   const promise = fetch(url)
     .then(async (r) => {
@@ -165,7 +172,8 @@ export function invalidateProductsCache() {
       if (
         k &&
         (k.startsWith(SESSION_KEY_PREFIX) ||
-          k.startsWith("elfduck_products_cache_v1::"))
+          k.startsWith("elfduck_products_cache_v1::") ||
+          k.startsWith("elfduck_products_cache_v2::"))
       ) {
         toRemove.push(k);
       }

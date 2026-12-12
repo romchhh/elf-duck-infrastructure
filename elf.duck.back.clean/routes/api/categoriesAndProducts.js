@@ -145,9 +145,14 @@ app.get("/products", async (req, res) => {
   try {
     const onlyActive = String(req.query.active || "1") === "1";
     const categoryKey = req.query.categoryKey ? String(req.query.categoryKey) : "";
+    const skipCache =
+      String(req.query.fresh || "") === "1" ||
+      String(req.query.nocache || "") === "1";
     const cacheKey = `products:${onlyActive ? "1" : "0"}:${categoryKey}`;
-    const cached = cacheGet(cacheKey);
-    if (cached) return res.json(cached);
+    if (!skipCache) {
+      const cached = cacheGet(cacheKey);
+      if (cached) return res.json(cached);
+    }
 
     const filter = onlyActive ? { isActive: true } : {};
     if (categoryKey) filter.categoryKey = categoryKey;

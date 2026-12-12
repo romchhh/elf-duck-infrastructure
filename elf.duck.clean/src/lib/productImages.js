@@ -8,7 +8,7 @@ import {
 } from "./productCardLayout.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "20";
+export const PRODUCT_CARD_ASSET_VERSION = "21";
 
 /** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
 const CARD_BG_REF = {
@@ -24,6 +24,8 @@ const CARD_BG_REF = {
     "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
   "puffy-special":
     "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+  "lost-mary":
+    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
 };
 
 /** Відтінок checkout-сторінки (sheet), як на order hero — не змінюється від смаку. */
@@ -34,6 +36,7 @@ const PAGE_ACCENT_HEX = {
   "merry-mi": "#C45A1A",
   "merry-mi-blade-30k": "#7A1F2B",
   "puffy-special": "#2F6B4F",
+  "lost-mary": "#2F6B9A",
 };
 
 const FLAVOR_GRADIENT_PRODUCT_KEYS = new Set([
@@ -47,6 +50,7 @@ const FORCE_LOCAL_SHOP_MEDIA_KEYS = new Set([
   "merry-mi",
   "merry-mi-blade-30k",
   "puffy-special",
+  "lost-mary",
 ]);
 
 function cardAsset(file) {
@@ -69,6 +73,7 @@ const LOCAL_PRODUCT_CARD_KEYS = new Set([
   "merry-mi",
   "merry-mi-blade-30k",
   "puffy-special",
+  "lost-mary",
 ]);
 
 function resolveLocalProductCardDuckUrl(productKey) {
@@ -154,6 +159,18 @@ export const productVisualByKey = {
     title1: "PUFFY",
     title2: "SPECIAL",
     titleModal: "PUFFY SPECIAL 30 ML / 50 MG",
+  },
+  "lost-mary": {
+    cardBgUrl: CARD_BG_REF["lost-mary"],
+    cardDuckUrl: cardAsset("lost-mary-card.png"),
+    orderImgUrl: cardAsset("lost-mary-order.png"),
+    pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["lost-mary"]),
+    classCardBg: "",
+    classCardDuck: "productCardImageLeft",
+    classActions: "productActionsRight",
+    title1: "LIQUID LOST MARY",
+    title2: "30 ML / 50 MG",
+    titleModal: "LIQUID LOST MARY 30 ML / 50 MG",
   },
 };
 
