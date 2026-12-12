@@ -34,7 +34,7 @@ function dbNameFromUri(uri) {
   }
 }
 
-const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "27");
+const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "28");
 const APP_URL = String(
   process.env.APP_URL ||
     process.env.WEBAPP_URL ||
