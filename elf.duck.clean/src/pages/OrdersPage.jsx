@@ -82,7 +82,6 @@ import tetherIcon from "../assets/tetherIcon.webp";
 
 import sideMenuBackIcon from "../assets/sideMenuBackIcon.webp";  
 import hideSideMenuIcon from "../assets/hideSideMenuIcon.webp"
-import backIcon from "../assets/backIcon.webp";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 
 import historyDuckIMG from "../assets/historyDuckIMG.webp";

@@ -4,7 +4,6 @@ import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import AppPageChrome from "../../components/AppPageChrome.jsx";
 import "../../components/AppPageChrome.css";
-import backIcon from "../../assets/backIcon.webp";
 import "./CheckoutPages.css";
 
 export default function CheckoutPageShell({
@@ -34,7 +33,7 @@ export default function CheckoutPageShell({
           className="checkoutPageBack"
           onClick={handleBack}
         >
-          <img src={backIcon} alt="" />
+          <span className="sheetBackIcon" aria-hidden="true" />
           <span>{t("Вернуться назад", "Wróć")}</span>
         </button>
       ) : null}

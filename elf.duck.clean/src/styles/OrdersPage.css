@@ -2060,13 +2060,42 @@ body {
   touch-action: manipulation;
 }
 
-.sheetBackButton img {
+.sheetBackIcon {
   width: 22px;
   height: 22px;
   border-radius: 50%;
-  object-fit: contain;
-  background: #fff;
   flex-shrink: 0;
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  box-sizing: border-box;
+  background:
+    linear-gradient(
+      155deg,
+      rgba(255, 255, 255, 0.36) 0%,
+      rgba(255, 255, 255, 0.08) 40%,
+      rgba(0, 0, 0, 0.42) 100%
+    ),
+    rgba(14, 14, 18, 0.88);
+  backdrop-filter: blur(12px) saturate(1.55);
+  -webkit-backdrop-filter: blur(12px) saturate(1.55);
+  border: 1px solid rgba(255, 255, 255, 0.34);
+  box-shadow:
+    inset 0 1px 1px rgba(255, 255, 255, 0.45),
+    inset 0 -2px 3px rgba(0, 0, 0, 0.5),
+    0 1px 2px rgba(0, 0, 0, 0.28);
+}
+
+.sheetBackIcon::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  margin-left: 2px;
+  border-left: 2px solid #fff;
+  border-bottom: 2px solid #fff;
+  transform: rotate(45deg);
+  border-radius: 0.5px;
 }
 
 .sheetBackButton:active {

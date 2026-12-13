@@ -86,7 +86,6 @@ import allItemsIcon from "../assets/allItemsIcon.webp";
   
 import telegramIcon from "../assets/telegramIcon.webp";
 import supportIcon from "../assets/supportIcon.webp";
-import backIcon from "../assets/backIcon.webp";
 import likedIcon from "../assets/likedIcon.webp";
 import buyIcon from "../assets/buyIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
@@ -1763,6 +1762,11 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     : "right";
 
   const checkoutAccentRgbImmediate = useMemo(() => {
+    // #8 XROS Cartridge — dark purple for readable white button text
+    if (String(activeProduct?.productKey || "") === "xros-cartridge") {
+      return "72, 48, 110";
+    }
+
     const pageTint = String(activeProduct?.pageAccentRgb || "").trim();
     if (pageTint) return pageTint;
 
@@ -1772,7 +1776,12 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     const fromProduct = String(activeProduct?.accentColor || "").trim();
     if (fromProduct) return fromProduct;
     return "137, 117, 201";
-  }, [selectedFlavor, activeProduct?.pageAccentRgb, activeProduct?.accentColor]);
+  }, [
+    selectedFlavor,
+    activeProduct?.productKey,
+    activeProduct?.pageAccentRgb,
+    activeProduct?.accentColor,
+  ]);
 
   const checkoutAccentRgbDeferred = useDeferredValue(checkoutAccentRgbImmediate);
   const checkoutAccentRgb =
@@ -3668,7 +3677,7 @@ navigate("/cart", { replace: true });
                 navigate("/");
               }}
             >
-              <img src={backIcon} alt="" />
+              <span className="sheetBackIcon" aria-hidden="true" />
               <span>{t("Вернуться назад", "Wróć")}</span>
             </button>
           ) : null}
@@ -3702,7 +3711,7 @@ navigate("/cart", { replace: true });
                       closeCheckout();
                     }}
                   >
-                    <img src={backIcon} />
+                    <span className="sheetBackIcon" aria-hidden="true" />
                     <span>{t("Вернуться назад", "Wróć")}</span>
                   </button>
 

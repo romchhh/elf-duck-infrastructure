@@ -89,7 +89,6 @@ import allItemsIcon from "../assets/allItemsIcon.webp";
   
 import telegramIcon from "../assets/telegramIcon.webp";
 import supportIcon from "../assets/supportIcon.webp";
-import backIcon from "../assets/backIcon.webp";
 import likedIcon from "../assets/likedIcon.webp";
 import buyIcon from "../assets/buyIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
