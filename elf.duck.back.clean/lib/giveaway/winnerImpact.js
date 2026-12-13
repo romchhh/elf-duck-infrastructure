@@ -53,25 +53,69 @@ function summarizeOrders(orders) {
   };
 }
 
-export function prizeFromLedger(user, monthKey, fallbackAmount) {
+/**
+ * Find the prize ledger row for a giveaway month.
+ * Legacy credits (Nov 2026 and earlier) often have empty/missing
+ * `giveawayMonthKey` even though source is `giveaway_prize` — match those too.
+ */
+export function findGiveawayPrizeLedgerRow(user, monthKey, fallbackAmount) {
   const ledger = Array.isArray(user?.cashbackLedger) ? user.cashbackLedger : [];
-  const row = ledger.find(
-    (entry) =>
-      String(entry?.source || "") === "giveaway_prize" &&
-      String(entry?.giveawayMonthKey || "") === String(monthKey || "")
+  const key = String(monthKey || "").trim();
+  const prizes = ledger.filter(
+    (entry) => String(entry?.source || "") === "giveaway_prize"
   );
+  if (!prizes.length) return null;
+
+  const exact = prizes.find(
+    (entry) => String(entry?.giveawayMonthKey || "").trim() === key
+  );
+  if (exact) return exact;
+
+  // Legacy rows: key missing or "" — never written / stripped by old schema.
+  const legacy = prizes.filter(
+    (entry) => !String(entry?.giveawayMonthKey || "").trim()
+  );
+  if (!legacy.length) return null;
+
+  const wantAmt = Number(fallbackAmount);
+  if (Number.isFinite(wantAmt) && wantAmt > 0) {
+    const byAmount = legacy.filter(
+      (entry) => Math.abs(Number(entry?.amountZl || 0) - wantAmt) < 0.02
+    );
+    if (byAmount.length === 1) return byAmount[0];
+    if (byAmount.length > 1) {
+      return [...byAmount].sort(
+        (a, b) =>
+          new Date(b?.earnedAt || 0).getTime() -
+          new Date(a?.earnedAt || 0).getTime()
+      )[0];
+    }
+  }
+
+  if (legacy.length === 1) return legacy[0];
+  return [...legacy].sort(
+    (a, b) =>
+      new Date(b?.earnedAt || 0).getTime() - new Date(a?.earnedAt || 0).getTime()
+  )[0];
+}
+
+export function prizeFromLedger(user, monthKey, fallbackAmount) {
+  const row = findGiveawayPrizeLedgerRow(user, monthKey, fallbackAmount);
   const creditedZl = round2(Number(row?.amountZl ?? fallbackAmount ?? 0));
 
   if (!row) {
+    // No ledger row at all — do not pretend the prize is still sitting unused.
+    // Credited amount may still come from the winners collection fallback.
     return {
       creditedZl,
       spentZl: 0,
       spentPct: 0,
-      remainingZl: creditedZl,
-      remainingPct: creditedZl > 0 ? 100 : 0,
+      remainingZl: 0,
+      remainingPct: 0,
       burnedZl: 0,
       creditedAt: null,
       expiresAt: null,
+      missingLedger: true,
     };
   }
 

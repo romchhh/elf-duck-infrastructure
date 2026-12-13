@@ -1081,6 +1081,8 @@ const CartPage = () => {
   const [pickupPoints, setPickupPoints] = useState([]);
   const [pickupPointsLoading, setPickupPointsLoading] = useState(true);
   const [cartItems, setCartItems] = useState([]);
+  /** productKeys with open «Выбранные вкусы» list (closed by default) */
+  const [expandedCartProductKeys, setExpandedCartProductKeys] = useState(() => new Set());
   const [referralFirstOrderDiscount, setReferralFirstOrderDiscount] = useState(null);
   const [checkoutPickupPointId, setCheckoutPickupPointId] = useState(null);
   const [isPickupOpen, setIsPickupOpen] = useState(false);
@@ -1161,7 +1163,7 @@ const CartPage = () => {
   // IMPORTANT: these must be declared BEFORE any useEffect that references them in dependency arrays
   // const [deliveryType, setDeliveryType] = useState("pickup"); // "pickup" | "delivery"
   // const [deliveryMethod, setDeliveryMethod] = useState("courier"); // "courier" | "inpost"
-  const [isCheckoutStage, setIsCheckoutStage] = useState(false);
+  // «Оформление заказа» step removed (#7) — cart confirms straight to payment.
   const [orderSubmitting, setOrderSubmitting] = useState(false);
 
 const selectedPickupPoint = checkoutPickupPointId
@@ -2183,6 +2185,18 @@ const incQty = (key) => {
     });
   };
 
+  const toggleCartFlavorsExpanded = (productKey) => {
+    const pk = String(productKey || "").trim();
+    if (!pk) return;
+    haptic.light();
+    setExpandedCartProductKeys((prev) => {
+      const next = new Set(prev);
+      if (next.has(pk)) next.delete(pk);
+      else next.add(pk);
+      return next;
+    });
+  };
+
   const removeItem = async (key) => {
     haptic.heavy();
 
@@ -2315,6 +2329,92 @@ const incQty = (key) => {
       }
       } catch (syncErr) {
         console.error("removeItem resync failed", syncErr);
+      }
+    } finally {
+      isSavingCartRef.current = false;
+    }
+  };
+
+  /** Remove every flavor line of one product model from the cart. */
+  const removeProductGroup = async (productKey) => {
+    haptic.heavy();
+    const pk = String(productKey || "").trim();
+    if (!pk) return;
+
+    const telegramId = String(user?.telegramId || "").trim();
+    const filterGroup = (arr) =>
+      applyMerryOnePlusOne(
+        (arr || []).filter((it) => String(it?.productKey || "").trim() !== pk)
+      );
+
+    setExpandedCartProductKeys((prev) => {
+      const next = new Set(prev);
+      next.delete(pk);
+      return next;
+    });
+
+    if (!telegramId) {
+      setCartItems((prev) => filterGroup(prev));
+      return;
+    }
+
+    const nextItems = filterGroup(cartItems);
+    setCartItems(nextItems);
+
+    try {
+      const canLockCheckout =
+        deliveryType === "delivery" || (deliveryType === "pickup" && !!checkoutPickupPointId);
+      const checkoutTypeToSend = canLockCheckout ? deliveryType : null;
+      const checkoutMethodToSend =
+        canLockCheckout && checkoutTypeToSend === "delivery" ? deliveryMethod : null;
+
+      isSavingCartRef.current = true;
+
+      const saved = await saveCart(
+        telegramId,
+        nextItems,
+        checkoutPickupPointId,
+        checkoutTypeToSend,
+        checkoutMethodToSend,
+        canLockCheckout,
+        {
+          courierAddress,
+          courierDistrict: editableDeliveryPricing?.districtLabel || null,
+          deliveryFeeZl: editableDeliveryFeeZl,
+          inpostData: inpostForm,
+          arrivalTime,
+          deliveryTimeWindow,
+          comment: normalizedOrderComment,
+          courierContactPhone: normalizedCourierContactPhone || null,
+        }
+      );
+
+      const {
+        cart: savedCart,
+        referralFirstOrderDiscount: savedReferralFirstOrderDiscount,
+      } = extractSavedCartPayload(saved);
+
+      const savedItems = Array.isArray(savedCart?.items) ? savedCart.items : nextItems;
+      if (savedReferralFirstOrderDiscount) {
+        setReferralFirstOrderDiscount(savedReferralFirstOrderDiscount);
+      }
+      syncedCartQtyRef.current = sumCartQty(savedItems);
+      setCartItems(savedItems);
+      setSavedCartData(savedCart || null);
+      await refreshProducts();
+    } catch (e) {
+      console.error("removeProductGroup save failed", e);
+      try {
+        const cartResponse = await getCart();
+        const cart =
+          cartResponse?.cart && typeof cartResponse.cart === "object"
+            ? cartResponse.cart
+            : cartResponse;
+        const syncedItems = Array.isArray(cart?.items) ? cart.items : [];
+        syncedCartQtyRef.current = sumCartQty(syncedItems);
+        setCartItems(syncedItems);
+      } catch (syncErr) {
+        console.error("removeProductGroup resync failed", syncErr);
       }
     } finally {
       isSavingCartRef.current = false;
@@ -3847,6 +3947,43 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
 
   const renderItems = isOrderDetailsMode ? orderDetailsCartItems : pricedCartItems;
 
+  /** One card per product model; flavors nested when > 1. */
+  const cartProductGroups = useMemo(() => {
+    const order = [];
+    const map = new Map();
+    for (const item of renderItems || []) {
+      const pk = String(item?.productKey || "").trim() || "_";
+      if (!map.has(pk)) {
+        map.set(pk, []);
+        order.push(pk);
+      }
+      map.get(pk).push(item);
+    }
+    return order.map((productKey) => {
+      const lines = map.get(productKey) || [];
+      const totalQty = lines.reduce(
+        (sum, it) => sum + Math.max(0, Number(it?.qty || 0)),
+        0
+      );
+      const totalGiftQty = lines.reduce(
+        (sum, it) => sum + merryGiftQtyOf(it),
+        0
+      );
+      const totalChargeZl = lines.reduce((sum, it) => {
+        const r = resolveProduct(it);
+        return sum + lineChargeZl({ ...it, unitPrice: r.unitPrice });
+      }, 0);
+      return {
+        productKey,
+        lines,
+        totalQty,
+        totalGiftQty,
+        totalChargeZl: Number(Number(totalChargeZl || 0).toFixed(2)),
+        primary: lines[0],
+      };
+    });
+  }, [renderItems, productsByKey]);
+
     const showTgAlert = (text) => {
     try {
       const tg = window?.Telegram?.WebApp;
@@ -4410,18 +4547,30 @@ if (pointBlob.includes("srodmiescie")) {
                 </div>
               ) : (
               <div className={`cartGrid reveal delay-4 ${mounted ? "visible" : ""}`}>
-                {renderItems.map((item, cartVisualIndex) => {
+                {cartProductGroups.map((group, cartVisualIndex) => {
+                  const item = group.primary;
+                  const multi = group.lines.length > 1;
+                  const expanded = expandedCartProductKeys.has(group.productKey);
                   const r = resolveProduct(item);
                   const isRight =
                     !r.useOrderHero &&
                     String(r.classCardDuck || "").includes("Right");
                   const priorityVisuals = cartVisualIndex < 4;
+                  const displayQty = multi ? group.totalQty : item.qty;
+                  const displayCharge = multi
+                    ? group.totalChargeZl
+                    : lineChargeZl({ ...item, unitPrice: r.unitPrice });
+                  const displayGift = multi
+                    ? group.totalGiftQty
+                    : merryGiftQtyOf(item);
 
                   return (
                     <div
-                      key={cartItemKey(item)}
+                      key={group.productKey}
                       className={`cartCard ${isRight ? "is-right" : ""} ${
                         r.useOrderHero ? "cartCard--orderHero" : ""
+                      }${multi ? " cartCard--grouped" : ""}${
+                        multi && expanded ? " cartCard--flavorsOpen" : ""
                       }`}
                       data-side={isRight ? "right" : "left"}
                     >
@@ -4440,7 +4589,6 @@ if (pointBlob.includes("srodmiescie")) {
                           />
                         ) : (
                           <>
-                            {/* Корзина: окремо фон + PNG (не cardImageUrl — інші пропорції/layout) */}
                             {r.cardBgUrl ? (
                               <img
                                 className="cartCardBg"
@@ -4468,7 +4616,13 @@ if (pointBlob.includes("srodmiescie")) {
                         <div className="cartCardContent">
                           <div className="cartCardTopRow">
                             <div className="cartCardTopLeft">
-                              {r.isSale && <img src={CartSaleIcon} className="cartSaleIcon" alt="" />}
+                              {r.isSale && (
+                                <img
+                                  src={CartSaleIcon}
+                                  className="cartSaleIcon"
+                                  alt=""
+                                />
+                              )}
 
                               <div className="cartCardTitle">
                                 {r.title1}
@@ -4481,13 +4635,16 @@ if (pointBlob.includes("srodmiescie")) {
                               </div>
                             </div>
 
-                            {/* ✅ в деталях заказа — скрыть удаление */}
                             {!isOrderDetailsMode && (
                               <button
                                 type="button"
                                 className="cartTrashBtn"
-                                onClick={() => removeItem(cartItemKey(item))}
-                                aria-label="Удалить"
+                                onClick={() =>
+                                  multi
+                                    ? removeProductGroup(group.productKey)
+                                    : removeItem(cartItemKey(item))
+                                }
+                                aria-label={t("Удалить", "Usuń")}
                               >
                                 <img src={trashIcon} alt="" />
                               </button>
@@ -4497,23 +4654,25 @@ if (pointBlob.includes("srodmiescie")) {
                           <div className="cartCardMidRow">
                             <div className="cartPriceBlock">
                               <div className="cartPricePill">
-                                <span className="cartPriceValue">
-                                  {lineChargeZl({ ...item, unitPrice: r.unitPrice })}
-                                </span>
-                                <img className="cartPriceCoin" src={zlotyIcon} alt="" />
+                                <span className="cartPriceValue">{displayCharge}</span>
+                                <img
+                                  className="cartPriceCoin"
+                                  src={zlotyIcon}
+                                  alt=""
+                                />
                               </div>
-                              {merryGiftQtyOf(item) > 0 ? (
+                              {displayGift > 0 ? (
                                 <span className="cartGiftNote">
                                   {t(
-                                    `подарок ×${merryGiftQtyOf(item)}`,
-                                    `gratis ×${merryGiftQtyOf(item)}`
+                                    `подарок ×${displayGift}`,
+                                    `gratis ×${displayGift}`
                                   )}
                                 </span>
                               ) : null}
                             </div>
 
                             <div className="cartQty">
-                              {!isOrderDetailsMode ? (
+                              {!isOrderDetailsMode && !multi ? (
                                 <>
                                   <button
                                     type="button"
@@ -4524,7 +4683,7 @@ if (pointBlob.includes("srodmiescie")) {
                                     −
                                   </button>
 
-                                  <div className="cartQtyValue">{item.qty}</div>
+                                  <div className="cartQtyValue">{displayQty}</div>
 
                                   <button
                                     type="button"
@@ -4540,39 +4699,140 @@ if (pointBlob.includes("srodmiescie")) {
                                 </>
                               ) : (
                                 <>
-                                  {/* ✅ read-only количество */}
-                                  {/* <div className="cartQtyBtn cartQtyBtnYellow" aria-hidden="true">
-                                    −
-                                  </div> */}
-
-                                  <div className="cartQtyLabel">{t("Кол-во:", "Ilość:")}</div>
-
+                                  <div className="cartQtyLabel">
+                                    {t("Кол-во:", "Ilość:")}
+                                  </div>
                                   <div className="cartQtyBtn cartQtyBtnYellow cartQtyBtnValue">
-                                    {item.qty}
+                                    {displayQty}
                                   </div>
                                 </>
                               )}
                             </div>
                           </div>
 
-                          <div className="cartFlavorPill">
-                            {Array.isArray(item.gradient) &&
-                            item.gradient.length >= 2 &&
-                            item.gradient[0] &&
-                            item.gradient[1] ? (
-                              <span
-                                className="cartFlavorBar"
-                                aria-hidden="true"
-                                style={{
-                                  background: `linear-gradient(180deg, ${item.gradient[0]} 0%, ${item.gradient[1]} 100%)`,
-                                }}
-                              />
-                            ) : null}
+                          {!multi ? (
+                            <div className="cartFlavorPill">
+                              {Array.isArray(item.gradient) &&
+                              item.gradient.length >= 2 &&
+                              item.gradient[0] &&
+                              item.gradient[1] ? (
+                                <span
+                                  className="cartFlavorBar"
+                                  aria-hidden="true"
+                                  style={{
+                                    background: `linear-gradient(180deg, ${item.gradient[0]} 0%, ${item.gradient[1]} 100%)`,
+                                  }}
+                                />
+                              ) : null}
 
-                            <span className="cartFlavorText">
-                              {item.flavorLabel || item.flavor || ""}
-                            </span>
-                          </div>
+                              <span className="cartFlavorText">
+                                {item.flavorLabel || item.flavor || ""}
+                              </span>
+                            </div>
+                          ) : (
+                            <div className="cartFlavorsBlock">
+                              <button
+                                type="button"
+                                className={`cartFlavorsToggle${
+                                  expanded ? " is-open" : ""
+                                }`}
+                                aria-expanded={expanded}
+                                onClick={() =>
+                                  toggleCartFlavorsExpanded(group.productKey)
+                                }
+                              >
+                                <span className="cartFlavorsToggleLabel">
+                                  {t("Выбранные вкусы", "Wybrane smaki")}
+                                  <span className="cartFlavorsToggleCount">
+                                    {group.lines.length}
+                                  </span>
+                                </span>
+                                <img
+                                  className="cartFlavorsToggleIcon"
+                                  src={arrowIcon}
+                                  alt=""
+                                  aria-hidden="true"
+                                />
+                              </button>
+
+                              {expanded ? (
+                                <ul className="cartFlavorsList">
+                                  {group.lines.map((line) => {
+                                    const lineKey = cartItemKey(line);
+                                    return (
+                                      <li key={lineKey} className="cartFlavorRow">
+                                        <div className="cartFlavorRowMain">
+                                          <div className="cartFlavorPill cartFlavorPill--row">
+                                            {Array.isArray(line.gradient) &&
+                                            line.gradient.length >= 2 &&
+                                            line.gradient[0] &&
+                                            line.gradient[1] ? (
+                                              <span
+                                                className="cartFlavorBar"
+                                                aria-hidden="true"
+                                                style={{
+                                                  background: `linear-gradient(180deg, ${line.gradient[0]} 0%, ${line.gradient[1]} 100%)`,
+                                                }}
+                                              />
+                                            ) : null}
+                                            <span className="cartFlavorText">
+                                              {line.flavorLabel ||
+                                                line.flavor ||
+                                                ""}
+                                            </span>
+                                          </div>
+
+                                          {!isOrderDetailsMode ? (
+                                            <div className="cartQty cartQty--compact">
+                                              <button
+                                                type="button"
+                                                className="cartQtyBtn"
+                                                onClick={() => decQty(lineKey)}
+                                                aria-label="Минус"
+                                              >
+                                                −
+                                              </button>
+                                              <div className="cartQtyValue">
+                                                {line.qty}
+                                              </div>
+                                              <button
+                                                type="button"
+                                                className="cartQtyBtn"
+                                                onClick={(e) => {
+                                                  e.preventDefault();
+                                                  e.stopPropagation();
+                                                  incQty(lineKey);
+                                                }}
+                                              >
+                                                +
+                                              </button>
+                                            </div>
+                                          ) : (
+                                            <div className="cartQty cartQty--compact">
+                                              <div className="cartQtyBtn cartQtyBtnYellow cartQtyBtnValue">
+                                                {line.qty}
+                                              </div>
+                                            </div>
+                                          )}
+                                        </div>
+
+                                        {!isOrderDetailsMode ? (
+                                          <button
+                                            type="button"
+                                            className="cartFlavorRowRemove"
+                                            onClick={() => removeItem(lineKey)}
+                                            aria-label={t("Удалить вкус", "Usuń smak")}
+                                          >
+                                            <img src={trashIcon} alt="" />
+                                          </button>
+                                        ) : null}
+                                      </li>
+                                    );
+                                  })}
+                                </ul>
+                              ) : null}
+                            </div>
+                          )}
                         </div>
                       </div>
                     </div>
@@ -4603,16 +4863,10 @@ if (pointBlob.includes("srodmiescie")) {
                     className="cartContinueLink"
                     onClick={() => {
                       haptic.light();
-                      if (isCheckoutStage) {
-                        setIsCheckoutStage(false);
-                        return;
-                      }
                       navigate("/");
                     }}
                   >
-                  {isCheckoutStage
-                    ? t("РЕДАКТИРОВАТЬ ЗАКАЗ", "EDYTUJ ZAMÓWIENIE")
-                    : t("ПРОДОЛЖИТЬ ПОКУПКИ", "KONTYNUUJ ZAKUPY")}
+                    {t("ПРОДОЛЖИТЬ ПОКУПКИ", "KONTYNUUJ ZAKUPY")}
                   </button>
                   )}
 
@@ -4916,8 +5170,8 @@ if (pointBlob.includes("srodmiescie")) {
                       />
                     </div>
                   )
-                  ) : !isCheckoutStage ? (
-
+                  ) : (
+                  /* #7: no «Оформление заказа» step — Smart Cena stays; cart → payment */
                   <div className="cartInfoBlock">
                     <div className="cartInfoSection">
                       <div className="cartInfoSectionTitle">
@@ -5050,1158 +5304,19 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     </div>
                   </div>
-                ) : (
-                  <div className="checkoutBlock">
-
-                    <div className="checkoutTitle">
-                      <span className="sectionCartLine" />
-                      {t("Оформление заказа", "Finalizacja zamówienia")}
-                      <span className="sectionCartLine" />
-                    </div>
-
-                    {isGuestBrowser &&
-                      !(
-                        deliveryType === "delivery" && deliveryMethod === "inpost"
-                      ) && (
-                        <div className="cartInfoBlock guestContactBlock">
-                          <div className="cartInfoSectionTitle">
-                            <div className="cartInfoSectionLine" />
-                            <span className="cartInfoSectionText">
-                              {t("Контактные данные", "Dane kontaktowe")}
-                            </span>
-                            <div className="cartInfoSectionLine" />
-                          </div>
-                          <label className="guestContactField">
-                            <span>{t("Имя и Фамилия", "Imię i nazwisko")}</span>
-                            <input
-                              type="text"
-                              value={guestProfileForm.fullName}
-                              onChange={(e) =>
-                                setGuestProfileForm((p) => ({
-                                  ...p,
-                                  fullName: e.target.value,
-                                }))
-                              }
-                              placeholder={t("Введите имя и фамилию", "Wpisz imię i nazwisko")}
-                            />
-                          </label>
-                          <label className="guestContactField">
-                            <span>{t("Номер телефона", "Numer telefonu")}</span>
-                            <input
-                              type="tel"
-                              inputMode="tel"
-                              value={guestProfileForm.phone}
-                              onChange={(e) =>
-                                setGuestProfileForm((p) => ({
-                                  ...p,
-                                  phone: sanitizePhone(e.target.value),
-                                }))
-                              }
-                              placeholder="+48 ..."
-                            />
-                          </label>
-                          <label className="guestContactField">
-                            <span>{t("Электронная почта", "Adres e-mail")}</span>
-                            <input
-                              type="email"
-                              inputMode="email"
-                              value={guestProfileForm.email}
-                              onChange={(e) =>
-                                setGuestProfileForm((p) => ({
-                                  ...p,
-                                  email: sanitizeEmail(e.target.value),
-                                }))
-                              }
-                              placeholder="email@example.com"
-                            />
-                          </label>
-                        </div>
-                      )}
-
-                    <div className="checkoutTabs">
-
-                      {showPickupTab && (
-                        <button
-                          type="button"
-                          className={`checkoutTab ${deliveryType === "pickup" ? "active" : ""} ${!hasAvailablePickup ? "scheduleDimmed" : ""}`}
-                          onPointerDown={(e) => {
-                            if (isAddressEditing || isSavingAddressRef.current) {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              return;
-                            }
-                            e.preventDefault();
-                            e.stopPropagation();
-                            haptic.light();
-
-                            const ok = trySwitchCheckout({
-                              nextType: "pickup",
-                              nextMethod: null,
-                              nextPickupPointId: null,
-                              targetLabel: t("самовывоз", "odbiór osobisty"),
-                            });
-
-                            if (ok) {
-                              setIsPickupOpen(false);
-                            }
-                          }}
-                        >
-                          {t("Самовывоз", "Odbiór osobisty")}
-                        </button>
-                      )}
-
-                      {showDeliveryTab && (
-                        <button
-                          type="button"
-                          className={`checkoutTab ${deliveryType === "delivery" ? "active" : ""} ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
-                          onPointerDown={(e) => {
-                            if (isAddressEditing || isSavingAddressRef.current) {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              return;
-                            }
-                            e.preventDefault();
-                            e.stopPropagation();
-                            haptic.light();
-
-                            const label = deliveryMethod === "inpost"
-                              ? t("доставка • InPost", "dostawa • InPost")
-                              : t("доставка • курьер", "dostawa • kurier");
-
-                            const ok = trySwitchCheckout({
-                              nextType: "delivery",
-                              nextMethod: deliveryMethod === "inpost" ? "inpost" : "courier",
-                              nextPickupPointId: null,
-                              targetLabel: deliveryMethod === "inpost"
-                                ? t("Доставка — InPost", "Dostawa — InPost")
-                                : t("Доставка — Курьер", "Dostawa — Kurier"),
-                            });
-
-                            if (ok) {
-                              setIsPickupOpen(false);
-                            }
-                          }}
-                        >
-                          {t("Доставка", "Dostawa")}
-                        </button>
-                      )}
-
-                    </div>
-
-                    {deliveryType === "delivery" && (
-                      <>
-                        {/* Заголовок подраздела */}
-                        {/* <div className="checkoutSubsectionTitle">
-                          <span className="checkoutSectionLine" />
-                          <span className="checkoutSectionText">Выберите способ доставки</span>
-                          <span className="checkoutSectionLine" />
-                        </div> */}
-
-                        {/* Кнопки выбора способа */}
-                        <div className="deliveryMethodButtons">
-                          {showCourierDeliveryBtn && (
-                            <button
-                              type="button"
-                              className={`deliveryMethodBtn-2 ${deliveryMethod === "courier" ? "active" : ""} ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
-                              disabled={!hasAvailableCourier}
-                              onPointerDown={(e) => {
-                                if (!hasAvailableCourier) return;
-                                if (isAddressEditing || isSavingAddressRef.current) {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  return;
-                                }
-                                e.preventDefault();
-                                e.stopPropagation();
-                                haptic.light();
-
-                                const ok = trySwitchCheckout({
-                                  nextType: "delivery",
-                                  nextMethod: "courier",     // явный склад
-                                  nextPickupPointId: null,
-                                  targetLabel: "Доставка — Курьер",
-                                });
-
-                                if (ok) setInpostStep(1);
-                              }}
-                            >
-                              <span className="deliveryMethodText">
-                                {hasAvailableCourier
-                                  ? t("Курьер", "Kurier")
-                                  : labelWithScheduleClosed(t("Курьер", "Kurier"))}
-                              </span>
-                            </button>
-                          )}
-
-                          {showInpostDeliveryBtn && (
-                            <button
-                              type="button"
-                              className={`deliveryMethodBtn-2 ${deliveryMethod === "inpost" ? "active" : ""} ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
-                              disabled={!hasAvailableInpost}
-                              onPointerDown={(e) => {
-                                if (!hasAvailableInpost) return;
-                                if (isAddressEditing || isSavingAddressRef.current) {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  return;
-                                }
-                                e.preventDefault();
-                                e.stopPropagation();
-                                haptic.light();
-
-                                const ok = trySwitchCheckout({
-                                  nextType: "delivery",
-                                  nextMethod: "inpost",      // явный склад
-                                  nextPickupPointId: null,
-                                  targetLabel: "Доставка — InPost",
-                                });
-
-                                if (ok) {
-                                  setInpostStep(1);
-                                  if (
-                                    normalizedSavedInpost &&
-                                    !inpostDataHasUsableFields(inpostForm)
-                                  ) {
-                                    applySavedInpostData();
-                                  }
-                                }
-                              }}
-                            >
-                              <span className="deliveryMethodText">
-                                {hasAvailableInpost
-                                  ? "InPost"
-                                  : labelWithScheduleClosed("InPost")}
-                              </span>
-                            </button>
-                          )}
-                        </div>
-                      </>
-                    )}
-
-                    {deliveryType === "delivery" && deliveryMethod === "courier" && (
-                      <div
-                          className={`pickupCheckoutCard ${getCheckoutCardClass(
-                            { deliveryType, deliveryMethod },
-                            pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}`}
-                        onClick={(e) => {
-                          const t = e.target;
-
-                          if (t.closest(".deliveryTimeBlock")) {
-                            return;
-                          }
-
-                          if (!isAddressEditing) return;
-
-                          // не закрываем редактор, если тапнули по интерактивным зонам
-                          if (
-                            t.closest(".pickupCheckoutSelect") ||
-                            t.closest(".deliveryAddressEditor")
-                          ) {
-                            return;
-                          }
-
-                          closeAddressEditor();
-                        }}
-                      >
-                        <div className="pickupCheckoutLeft">
-                          <div className="pickupCheckoutHeader">{t("ДОСТАВКА", "DOSTAWA")}</div>
-
-                          <div className="pickupCheckoutRow">
-                            <span className="pickupCheckoutLabel">
-                              {t("Всего к оплате:", "Razem do zapłaty:")}
-                            </span>
-
-                            <span className="pickupCheckoutTotal">
-                              {(deliveryType === "delivery" && deliveryMethod === "courier" && !isCourierAddressUnsupported)
-                              ? editableTotalWithDeliveryZl
-                              : deliveryType === "delivery" && deliveryMethod === "inpost"
-                              ? editableTotalWithInpostDeliveryZl
-                              : cartTotal}
-                              <img className="pickupCheckoutCoin" src={zlotyIcon} alt="" />
-                            </span>
-                          </div>
-
-                          {/* кнопка-«инпут» */}
-                          <button
-                            type="button"
-                            className="pickupCheckoutSelect"
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              openAddressEditor("courierAddress", courierAddress);
-                            }}
-                          >
-                            {courierLabel}
-                            <span className="pickupCheckoutCaret" />
-                          </button>
-
-                          <div className="pickupCheckoutAddressExample">
-                            {t("Пример: Złota 44, Śródmieście", "Przykład: Złota 44, Śródmieście")}
-                          </div>
-
-                          {/* inline editor */}
-                          {isAddressEditing && (
-                            <div
-                              className="deliveryAddressEditor"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <input
-                                ref={addressInputRef}
-                                type="text"
-                                className="deliveryAddressInput"
-                                value={addressDraft}
-                                onChange={(e) => {
-                                  const nextDraft = e.target.value;
-                                  const trimmedDraft = String(nextDraft || "").trim();
-
-                                  setAddressDraft(nextDraft);
-                                  setSavedCourierDistrict("");
-                                  setSavedDeliveryFeeZl(0);
-
-                                  if (editingFieldKey === "courierAddress") {
-                                    const trimmedDraft = String(nextDraft || "").trim();
-                                    setIsCalculatingDelivery(false);
-                                    setCourierPricingStatus(trimmedDraft ? "editing" : "idle");
-                                    setCourierAddress(trimmedDraft);
-                                  }
-                                }}
-                                
-                                placeholder={getPlaceholderForField(editingFieldKey)}
-                                inputMode={getInputModeForField(editingFieldKey)}
-                                autoComplete="off"
-                                
-                                onFocus={() => keepAddressInputInView()}
-                                onInput={() => keepAddressInputInView()}
-                                onBlur={() => {
-                                  // чтобы save не ломался из-за blur
-                                  if (isSavingAddressRef.current) return;
-                                  closeAddressEditor();
-                                }}
-                              />
-
-                              <button
-                                type="button"
-                                className="deliveryAddressDone"
-                                onPointerDown={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  haptic.light();
-                                  saveAddress();
-                                }}
-                              >
-                                <img src={saveIcon} className="deliveryAddressDoneIcon" alt="" />
-                              </button>
-                            </div>
-                          )}
-
-                          {deliveryType === "delivery" && deliveryMethod === "courier" && courierAddress && (() => {
-                            const itemsSubtotalZl = (Array.isArray(cartItems) ? cartItems : []).reduce(
-                              (sum, item) => sum + lineChargeZl(item),
-                              0
-                            );
-
-                            const isFreeDelivery = itemsSubtotalZl >= 200;
-                            const visibleDeliveryFeeZl = isFreeDelivery
-                              ? 0
-                              : (editableDeliveryFeeZl > 0 ? editableDeliveryFeeZl : savedDeliveryFeeZl);
-
-                            const hasResolvedDistrict = Boolean(String(savedCourierDistrict || "").trim());
-                            const hasVisibleDeliveryFee = isFreeDelivery || hasResolvedDistrict;
-                            const showUnsupported =
-                              !hasResolvedDistrict &&
-                              courierPricingStatus !== "calculating" &&
-                              isCourierAddressUnsupported;
-
-                            if (courierPricingStatus === "editing") return null;
-
-                            if (showUnsupported) {
-                              return (
-                                <div className="pickupCheckoutDeliveryUnsupported">
-                                  {t("Мы не доставляем на этот адрес", "Nie dostarczamy pod ten adres")}
-                                </div>
-                              );
-                            }
-
-                            if (!hasVisibleDeliveryFee && courierPricingStatus !== "calculating") {
-                              return (
-                                <div className="pickupCheckoutDeliveryFeeRow">
-                                  <span className="pickupCheckoutDeliveryFeeLabel">
-                                    {t("Для этого адреса", "Dla tego adresu")}
-                                    <br />
-                                    {t("стоимость доставки:", "koszt dostawy:")}
-                                  </span>
-
-                                  <div className="pickupCheckoutDeliveryFeePill">
-                                    <span className="pickupCheckoutDeliveryFeeValue">
-                                      {t("Поиск...", "Wyszukiwanie...")}
-                                    </span>
-                                  </div>
-                                </div>
-                              );
-                            }
-
-                            return (
-                              <div className="pickupCheckoutDeliveryFeeRow">
-                                <span className="pickupCheckoutDeliveryFeeLabel">
-                                  {t("Для этого адреса", "Dla tego adresu")}
-                                  <br />
-                                  {t("стоимость доставки:", "koszt dostawy:")}
-                                </span>
-
-                                <div className="pickupCheckoutDeliveryFeePill">
-                                  <span className="pickupCheckoutDeliveryFeeValue">
-                                    {hasVisibleDeliveryFee
-                                      ? String(Number(visibleDeliveryFeeZl || 0))
-                                      : t("Поиск...", "Wyszukiwanie...")}
-                                  </span>
-
-                                  {hasVisibleDeliveryFee ? (
-                                    <img
-                                      className="pickupCheckoutDeliveryFeeCoin"
-                                      src={zlotyIcon}
-                                      alt=""
-                                    />
-                                  ) : null}
-                                </div>
-
-                                {/* {isCalculatingDelivery ? (
-                                  <span className="pickupCheckoutDeliveryFeeUpdating">
-                                    {t("Обновляем…", "Aktualizacja…")}
-                                  </span>
-                                ) : null} */}
-                              </div>
-                            );
-                          })()}
-
-                          <DeliveryTimeWindowPicker
-                            options={courierTimeWindowOptions}
-                            value={deliveryTimeWindow}
-                            onChange={setDeliveryTimeWindow}
-                            scheduleTo={
-                              todayCourierSchedule?.isOpen && todayCourierSchedule?.to
-                                ? todayCourierSchedule.to
-                                : ""
-                            }
-                          />
-                        </div>
-
-                        <img
-                          className="pickupCheckoutDuck"
-                          src={
-                            getCheckoutDuck(
-                              { deliveryType, deliveryMethod },
-                              pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                            ) || deliverDuckMain
-                          }
-                          alt=""
-                          loading="eager"
-                          fetchpriority="high"
-                        />
-                      </div>
-                    )}
-
-                    {deliveryType === "delivery" &&
-                      (deliveryMethod === "inpost" || deliveryMethod === "dpd") && (
-                      <div
-                          className={`pickupCheckoutCard ${getCheckoutCardClass(
-                            { deliveryType, deliveryMethod: "inpost" },
-                            pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}${isInpostCountryOpen ? " is-dropdown-open" : ""}`}
-                        onClick={(e) => {
-                          const target = e.target;
-                          const keepOpen =
-                            target.closest(".pickupCheckoutSelect") ||
-                            target.closest(".deliveryAddressEditor") ||
-                            target.closest(".pickupTimeBtn") ||
-                            target.closest(".inpostCountryDropdown") ||
-                            target.closest(".inpostServiceSwitch") ||
-                            target.closest(".inpostStepsRow") ||
-                            target.closest(".inpostReuseOffer");
-
-                          if (isInpostCountryOpen && !target.closest(".inpostCountryBlock")) {
-                            setIsInpostCountryOpen(false);
-                          }
-
-                          if (!isAddressEditing) return;
-                          if (keepOpen) return;
-                          closeAddressEditor();
-                        }}
-                      >
-                        <div className="pickupCheckoutLeft">
-                          <div className="pickupCheckoutHeader">{t("ДОСТАВКА", "DOSTAWA")}</div>
-
-                          <div className="pickupCheckoutRow">
-                            <span className="pickupCheckoutLabel">
-                              {t("Всего к оплате:", "Razem do zapłaty:")}
-                            </span>
-
-                            <span className="pickupCheckoutTotal">
-                              {editableTotalWithInpostDeliveryZl}
-                              <img className="pickupCheckoutCoin" src={zlotyIcon} alt="" />
-                            </span>
-                          </div>
-
-                          <div
-                            className={`inpostCountryBlock ${isInpostCountryOpen ? "open" : ""}`}
-                          >
-                            <span className="inpostCountryLabel">
-                              {t("Страна доставки", "Kraj dostawy")}
-                            </span>
-                            <div className="inpostCountryMain">
-                              <button
-                                type="button"
-                                className="pickupCheckoutSelect inpostCountrySelect"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  haptic.light();
-                                  setIsPickupOpen(false);
-                                  setIsInpostCountryOpen((prev) => !prev);
-                                }}
-                              >
-                                <span className="inpostFieldValue">
-                                  {deliveryCountry === "PL"
-                                    ? t("Польша", "Polska")
-                                    : getDpdCountryLabel(
-                                        deliveryCountry,
-                                        getCurrentLanguage()
-                                      )}
-                                </span>
-                                <span
-                                  className={`pickupCheckoutCaret ${isInpostCountryOpen ? "open" : ""}`}
-                                />
-                              </button>
-
-                              {isInpostCountryOpen && (
-                                <div
-                                  className="pickupTimeDropdown inpostCountryDropdown"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {[
-                                    {
-                                      code: "PL",
-                                      label: t("Польша", "Polska"),
-                                    },
-                                    ...DPD_COUNTRIES.map((row) => ({
-                                      code: row.code,
-                                      label: getDpdCountryLabel(
-                                        row.code,
-                                        getCurrentLanguage()
-                                      ),
-                                    })),
-                                  ].map((opt, index) => (
-                                    <div
-                                      className="pickupTimeDropdownOptionRow"
-                                      key={opt.code}
-                                    >
-                                      <span className="pickupTimeDropdownOptionIndex">
-                                        {index + 1}.
-                                      </span>
-                                      <span className="pickupTimeDropdownOptionValue">
-                                        {opt.label}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className={`pickupTimeDropdownChooseBtn ${
-                                          deliveryCountry === opt.code
-                                            ? "active"
-                                            : ""
-                                        }`}
-                                        onClick={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          haptic.light();
-                                          const code = String(
-                                            opt.code || "PL"
-                                          ).toUpperCase();
-                                          setDeliveryCountry(code);
-                                          setInpostForm((prev) => ({
-                                            ...prev,
-                                            country: code,
-                                          }));
-                                          if (code === "PL") {
-                                            setDeliveryMethod("inpost");
-                                            setInpostService("locker");
-                                          } else {
-                                            setDeliveryMethod("dpd");
-                                            setInpostService("courier");
-                                          }
-                                          setInpostStep(1);
-                                          setIsInpostCountryOpen(false);
-                                        }}
-                                      >
-                                        {t("выбрать", "wybierz")}
-                                      </button>
-                                    </div>
-                                  ))}
-                                </div>
-                              )}
-                            </div>
-                          </div>
-
-                          {deliveryCountry === "PL" ? (
-                            <div className="inpostServiceSwitch">
-                              <button
-                                type="button"
-                                className={`inpostServiceBtn ${
-                                  inpostService === "locker" ? "active" : ""
-                                }`}
-                                onClick={() => {
-                                  haptic.light();
-                                  setInpostService("locker");
-                                  setDeliveryMethod("inpost");
-                                  setInpostStep(1);
-                                  setIsInpostCountryOpen(false);
-                                }}
-                              >
-                                {t("Пачкомат", "Paczkomat")}
-                              </button>
-                              <button
-                                type="button"
-                                className={`inpostServiceBtn ${
-                                  inpostService === "courier" ? "active" : ""
-                                }`}
-                                onClick={() => {
-                                  haptic.light();
-                                  setInpostService("courier");
-                                  setDeliveryMethod("inpost");
-                                  setInpostStep(1);
-                                  setIsInpostCountryOpen(false);
-                                }}
-                              >
-                                {t("Курьер InPost", "Kurier InPost")}
-                              </button>
-                            </div>
-                          ) : (
-                            <p className="inpostDpdHint">
-                              {t(
-                                `DPD · ${countCartPieces(cartItems)} шт.`,
-                                `DPD · ${countCartPieces(cartItems)} szt.`
-                              )}
-                            </p>
-                          )}
-
-                          {showSavedInpostOffer &&
-                            deliveryCountry === "PL" &&
-                            inpostService === "locker" && (
-                              <button
-                                type="button"
-                                className="inpostReuseOffer"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  applySavedInpostData();
-                                }}
-                              >
-                                <span className="inpostReuseOfferTitle">
-                                  {t(
-                                    "Использовать прошлые данные",
-                                    "Użyj poprzednich danych"
-                                  )}
-                                </span>
-                                <span className="inpostReuseOfferMeta">
-                                  {[
-                                    normalizedSavedInpost.fullName,
-                                    normalizedSavedInpost.phone,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              </button>
-                            )}
-
-                          <button
-                            type="button"
-                            className="pickupCheckoutSelect inpostFieldBtn"
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              setIsInpostCountryOpen(false);
-                              openAddressEditor(inpostFieldKey, inpostValue);
-                            }}
-                          >
-                            <span className="inpostFieldBtnText">
-                              <span className="inpostFieldCaption">
-                                {currentParcelStep?.label ||
-                                  t("Данные", "Dane")}
-                              </span>
-                              <span className="inpostFieldValue">
-                                {inpostValue ||
-                                  t("указать", "podaj")}
-                              </span>
-                            </span>
-                            <span className="pickupCheckoutCaret" />
-                          </button>
-
-                          {isAddressEditing && (
-                            <div
-                              className="deliveryAddressEditor"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <input
-                                ref={addressInputRef}
-                                type="text"
-                                className="deliveryAddressInput"
-                                value={addressDraft}
-                                onChange={(e) => {
-                                  const rawValue = e.target.value;
-
-                                  const rawFieldKey = String(
-                                    editingFieldKey || ""
-                                  ).trim();
-
-                                  const fieldName = rawFieldKey.startsWith(
-                                    "inpost."
-                                  )
-                                    ? rawFieldKey
-                                        .replace(/^inpost\./, "")
-                                        .trim()
-                                    : rawFieldKey;
-
-                                  let nextDraft = rawValue;
-
-                                  if (fieldName === "phone") {
-                                    nextDraft = sanitizePhone(rawValue);
-                                  } else if (fieldName === "email") {
-                                    nextDraft = sanitizeEmail(rawValue);
-                                  } else if (fieldName === "lockerAddress") {
-                                    nextDraft = sanitizeLatinAddress(rawValue);
-                                  } else if (
-                                    fieldName === "fullName" ||
-                                    fieldName === "firstName" ||
-                                    fieldName === "lastName" ||
-                                    fieldName === "city" ||
-                                    fieldName === "street" ||
-                                    fieldName === "postalCode" ||
-                                    fieldName === "houseNumber" ||
-                                    fieldName === "apartment"
-                                  ) {
-                                    nextDraft = sanitizeLatinText(rawValue);
-                                  }
-
-                                  setAddressDraft(nextDraft);
-                                }}
-                                placeholder={getPlaceholderForField(
-                                  editingFieldKey
-                                )}
-                                inputMode={getInputModeForField(
-                                  editingFieldKey
-                                )}
-                                autoComplete="off"
-                                onFocus={() => keepAddressInputInView()}
-                                onInput={() => keepAddressInputInView()}
-                                onBlur={() => {
-                                  if (isSavingAddressRef.current) return;
-                                  // Save on blur — otherwise firstName/lastName were discarded
-                                  saveAddress();
-                                }}
-                              />
-
-                              <button
-                                type="button"
-                                className="deliveryAddressDone"
-                                onPointerDown={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  haptic.light();
-                                  saveAddress();
-                                }}
-                              >
-                                <img
-                                  src={saveIcon}
-                                  className="deliveryAddressDoneIcon"
-                                  alt=""
-                                />
-                              </button>
-                            </div>
-                          )}
-
-                          {(deliveryMethod === "inpost" ||
-                            deliveryMethod === "dpd") && (
-                            <div className="pickupCheckoutDeliveryFeeRow">
-                              <span className="pickupCheckoutDeliveryFeeLabel">
-                                {t("Стоимость доставки", "Koszt dostawy")}
-                                <br />
-                                {deliveryMethod === "dpd"
-                                  ? t("DPD:", "DPD:")
-                                  : t("InPost:", "InPost:")}
-                              </span>
-
-                              <div className="pickupCheckoutDeliveryFeePill">
-                                <span className="pickupCheckoutDeliveryFeeValue">
-                                  {editableInpostDeliveryFeeZl}
-                                </span>
-                                <img
-                                  className="pickupCheckoutDeliveryFeeCoin"
-                                  src={zlotyIcon}
-                                  alt=""
-                                />
-                              </div>
-                            </div>
-                          )}
-
-                          <div className="inpostStepsRow">
-                            <div className="inpostStepsLeft">
-                              <span className="inpostStepsText">
-                                {t("ШАГ", "KROK")}
-                              </span>
-                              <span className="inpostStepsPill">
-                                {inpostStep}/{parcelStepsCount}
-                              </span>
-                            </div>
-
-                            <div className="inpostStepsActions">
-                              {(() => {
-                                const isLastStep =
-                                  inpostStep >= parcelStepsCount;
-
-                                return (
-                                  <>
-                                    <button
-                                      type="button"
-                                      className={`inpostStepBtn ${
-                                        isLastStep ? "back" : "next"
-                                      }`}
-                                      onClick={() => {
-                                        haptic.light();
-                                        setIsInpostCountryOpen(false);
-                                        if (isLastStep) {
-                                          setInpostStep((s) =>
-                                            Math.max(1, s - 1)
-                                          );
-                                          return;
-                                        }
-                                        setInpostStep((s) =>
-                                          Math.min(parcelStepsCount, s + 1)
-                                        );
-                                      }}
-                                    >
-                                      {isLastStep
-                                        ? t("вернуться", "wróć")
-                                        : t("следующий", "następny")}
-                                    </button>
-
-                                    {!isLastStep && inpostStep > 1 && (
-                                      <button
-                                        type="button"
-                                        className="inpostStepBtn backArrow"
-                                        onClick={() => {
-                                          haptic.light();
-                                          setIsInpostCountryOpen(false);
-                                          setInpostStep((s) =>
-                                            Math.max(1, s - 1)
-                                          );
-                                        }}
-                                        aria-label={t("Вернуться", "Wróć")}
-                                      >
-                                        <img
-                                          className="inpostBackArrowIcon"
-                                          src={arrowBack}
-                                          alt=""
-                                        />
-                                      </button>
-                                    )}
-                                  </>
-                                );
-                              })()}
-                            </div>
-                          </div>
-                        </div>
-
-                    <img
-                      className="pickupCheckoutDuck"
-                      src={
-                        getCheckoutDuck(
-                          { deliveryType, deliveryMethod },
-                          pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                        ) || inpostManagerDuck
-                      }
-                      alt=""
-                    />
-                    </div>
-                    )}
-
-                    {deliveryType === "pickup" && (
-                      <div
-                        className={`pickupCheckoutCard ${getCheckoutCardClass(
-                          { deliveryType, deliveryMethod },
-                          pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                        )}${isPickupOpen ? " is-dropdown-open" : ""}`}
-                        onClick={(e) => {
-                          if (!isPickupOpen) return;
-
-                          const tTarget = e.target;
-
-                          if (
-                            tTarget.closest(".pickupCheckoutSelect") ||
-                            tTarget.closest(".pickupCheckoutSelectWrap") ||
-                            tTarget.closest(".pickupCheckoutDropdown") ||
-                            tTarget.closest(".pickupTimeBtn")
-                          ) {
-                            return;
-                          }
-
-                          setIsPickupOpen(false);
-                        }}
-                      >
-                        <div className="pickupCheckoutLeft">
-                          <div className="pickupCheckoutHeader">
-                            {t("САМОВЫВОЗ", "ODBIÓR OSOBISTY")}
-                          </div>
-
-                          <div className="pickupCheckoutRow">
-                            <span className="pickupCheckoutLabel">
-                              {t("Всего к оплате:", "Razem do zapłaty:")}
-                            </span>
-
-                            <span className="pickupCheckoutTotal">
-                              {cartTotal}
-                              <img className="pickupCheckoutCoin" src={zlotyIcon} alt="" />
-                            </span>
-                          </div>
-
-                          <div className={`pickupCheckoutSelectWrap ${isPickupOpen ? "open" : ""}`}>
-                            <button
-                              type="button"
-                              className="pickupCheckoutSelect"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                haptic.light();
-                                setIsInpostCountryOpen(false);
-                                setIsPickupOpen((v) => !v);
-                              }}
-                            >
-                              {pickupLabel}
-                              <span className="pickupCheckoutCaret" />
-                            </button>
-
-                            {isPickupOpen && (
-                              <div className="pickupCheckoutDropdown" onClick={(e) => e.stopPropagation()}>
-                                {pickupPointsLoading ? (
-                                  <div className="pickupCheckoutOption disabled">
-                                    {t("Загрузка…", "Ładowanie…")}
-                                  </div>
-                                ) : pickupPoints.length === 0 ? (
-                                  <div className="pickupCheckoutOption disabled">
-                                    {t("Нет доступных точек", "Brak dostępnych punktów")}
-                                  </div>
-                                ) : (
-                                  visiblePickupPoints.map((p) => {
-                                    const ui = getPointScheduleUiState(p, scheduleNow);
-                                    const available = ui.selectable;
-                                    const closedHint =
-                                      !available && (ui.closedLabelRu || ui.closedLabelPl)
-                                        ? t(ui.closedLabelRu || "", ui.closedLabelPl || "")
-                                        : "";
-
-                                    return (
-                                    <button
-                                      key={p._id}
-                                      type="button"
-                                      className={`pickupCheckoutOption ${!available ? "disabled scheduleClosed" : ""}`}
-                                      disabled={!available}
-                                      onClick={(e) => {
-                                        e.stopPropagation();
-                                        if (!available) return;
-                                        haptic.light();
-
-                                        const ok = trySwitchCheckout({
-                                          nextType: "pickup",
-                                          nextMethod: null,
-                                          nextPickupPointId: p._id,
-                                          targetLabel: `${t("Самовывоз", "Odbiór osobisty")} — ${p.address || p.title || t("точка", "punkt")}`,
-                                        });
-
-                                        if (ok) setIsPickupOpen(false);
-                                      }}
-                                    >
-                                      <span className="pickupCheckoutOptionMain">
-                                        {p.address || p.title || t("Без адреса", "Bez adresu")}
-                                      </span>
-                                      {!available && closedHint ? (
-                                        <span className="pickupScheduleHint">{closedHint}</span>
-                                      ) : null}
-                                    </button>
-                                    );
-                                  })
-                                )}
-                              </div>
-                            )}
-                          </div>
-
-                          <div className="pickupCheckoutArrivalHint text-[11px] opacity-80">
-                            {t(
-                              "Время прибытия выберете после оплаты — так менеджер получит актуальный заказ на сборку.",
-                              "Godzinę przybycia wybierzesz po płatności — menedżer dostanie aktualne zamówienie na kompletację."
-                            )}
-                          </div>
-
-                        </div>
-                        
-                        {/* <div className="pickupCheckoutRight"> */}
-                          <img
-                            className="pickupCheckoutDuck"
-                            src={
-                              getCheckoutDuck(
-                                { deliveryType, deliveryMethod },
-                                pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                              ) || duckUrlOrImport
-                            }
-                            alt=""
-                            loading="eager"
-                            fetchpriority="high"
-                          />
-                        {/* </div> */}
-
-                      </div>
-                    )}
-
-                    {/* ===== Комментарий к заказу ===== */}
-                    {/* {(isOrderDetailsMode ? orderFromState?.comment : true) && (
-                      <div className="orderCommentSection">
-                        <div className="checkoutSubsectionTitle">
-                          <span className="checkoutSectionLine" />
-                          <span className="checkoutSectionText">
-                            {t("Комментарий", "Komentarz")}
-                          </span>
-                          <span className="checkoutSectionLine" />
-                        </div>
-                        {isOrderDetailsMode ? (
-                          <div className="orderCommentReadonly">
-                            {orderFromState?.comment}
-                          </div>
-                        ) : (
-                          <>
-                            <textarea
-                              className="orderCommentInput"
-                              placeholder={t(
-                                "Пожелания к заказу...",
-                                "Uwagi do zamówienia..."
-                              )}
-                              maxLength={500}
-                              value={orderComment}
-                              onChange={(e) => setOrderComment(e.target.value)}
-                            />
-                            {orderComment.length > 0 && (
-                              <div className="orderCommentCounter">
-                                {orderComment.length}/500
-                              </div>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    )} */}
-
-                    {shouldShowOrderCommentBlock && (
-                      <div className="orderCommentSection reveal delay-4 visible">
-                        <div className="sectionCartTitle orderCommentTitle">
-                          <div className="sectionCartLine" />
-                          <div className="sectionCartText">
-                            {t("Примечание", "Uwagi")}
-                          </div>
-                          <div className="sectionCartLine" />
-                        </div>
-
-                        <label className="courierPhoneLabel" htmlFor="courier-contact-phone">
-                          {t("Контактный телефон", "Telefon kontaktowy")}
-                          <span className="courierPhoneRequired">*</span>
-                        </label>
-                        <input
-                          id="courier-contact-phone"
-                          type="tel"
-                          inputMode="tel"
-                          autoComplete="tel"
-                          className="courierPhoneInput"
-                          value={normalizedCourierContactPhone}
-                          maxLength={40}
-                          placeholder={t(
-                            "Обязательно: номер для связи с курьером",
-                            "Wymagane: numer do kontaktu z kurierem"
-                          )}
-                          onChange={(e) => {
-                            const nextPhone = sanitizePhone(e.target.value).slice(
-                              0,
-                              40
-                            );
-                            setCourierContactPhone(nextPhone);
-                            if (isGuestBrowser) {
-                              setGuestProfileForm((prev) => ({
-                                ...prev,
-                                phone: nextPhone,
-                              }));
-                            }
-                          }}
-                        />
-
-                        <textarea
-                          className="orderCommentInput"
-                          value={normalizedOrderComment}
-                          maxLength={500}
-                          rows={4}
-                          placeholder={t(
-                            "Комментарий к заказу (необязательно, до 500 символов)",
-                            "Komentarz do zamówienia (opcjonalnie, do 500 znaków)"
-                          )}
-                          onChange={(e) => setOrderComment(String(e.target.value || "").slice(0, 500))}
-                        />
-
-                        <div className="orderCommentCounter">
-                          {normalizedOrderComment.length}/500
-                        </div>
-                      </div>
-                    )}
-
-                    {shouldShowOrderDetailsCommentBlock && (
-                      <div className="orderCommentSection reveal delay-4 visible">
-                        <div className="sectionCartTitle orderCommentTitle">
-                          <div className="sectionCartLine" />
-                          <div className="sectionCartText">
-                            {t("Примечание", "Uwagi")}
-                          </div>
-                          <div className="sectionCartLine" />
-                        </div>
-
-                        {orderDetailsCourierPhone ? (
-                          <div className="orderCommentReadonly">
-                            {t("Телефон", "Telefon")}: {orderDetailsCourierPhone}
-                          </div>
-                        ) : null}
-
-                        {orderDetailsComment ? (
-                          <div className="orderCommentReadonly">
-                            {orderDetailsComment}
-                          </div>
-                        ) : null}
-                      </div>
-                    )}
-
-                  </div>
                 )}
-
                 {!isOrderDetailsMode && (
                   <button
                     type="button"
-                    className={`cartCheckoutBtn ${isCheckoutStage ? "confirm" : ""}`}
+                    className="cartCheckoutBtn confirm"
                     disabled={orderSubmitting}
                     onPointerDown={() => {
-                      // preload OrdersPage bundle при касании кнопки,
-                      // чтобы переход после API-запроса был мгновенным
-                      if (isCheckoutStage) import("./OrdersPage");
+                      import("./OrdersPage");
                     }}
                     onClick={async () => {
                       haptic.heavy();
 
                       if (orderSubmitting) return;
-
-                      if (!isCheckoutStage) {
-                        setIsCheckoutStage(true);
-                        // также preload при переходе к шагу оформления
-                        import("./OrdersPage");
-                        return;
-                      }
 
                       if (
                         deliveryType === "delivery" &&
@@ -6240,10 +5355,6 @@ if (pointBlob.includes("srodmiescie")) {
 
                       if (orderSubmitting) return;
 
-                      if (!isCheckoutStage) {
-                        setIsCheckoutStage(true);
-                        return;
-                      }
                       setOrderSubmitting(true);
 
                       try {
@@ -6801,9 +5912,7 @@ if (pointBlob.includes("srodmiescie")) {
                         >
                           {orderSubmitting
                             ? t("ПОДТВЕРЖДЕНИЕ ЗАКАЗА...", "POTWIERDZANIE ZAMÓWIENIA...")
-                            : isCheckoutStage
-                              ? t("ПОДТВЕРДИТЬ ЗАКАЗ", "POTWIERDŹ ZAMÓWIENIE")
-                              : t("ПЕРЕЙТИ К ОФОРМЛЕНИЮ", "PRZEJDŹ DO FINALIZACJI")}
+                            : t("ПОДТВЕРДИТЬ ЗАКАЗ →", "POTWIERDŹ ZAMÓWIENIE →")}
                         </button>
                         )}
 

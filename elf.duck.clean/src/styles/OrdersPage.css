@@ -402,8 +402,8 @@ body {
   align-items: center;
   justify-content: center;
 
-  gap: 12px; 
-  margin: 15px 0;
+  gap: 12px;
+  margin: 20px 0;
   align-self: center;
 }
 
@@ -418,7 +418,7 @@ body {
   font-family: Unbounded-Regular;
   font-size: 14px;
   line-height: 1;
-  color: #7B7B7B;
+  color: rgba(255, 255, 255, 0.82);
 
   white-space: nowrap;
 }
@@ -2030,31 +2030,48 @@ body {
 }
 
 .sheetBackButton {
-  background: rgba(var(--accent-color), 0.7);
-  color: white;
-  border-radius: 10px;
-  padding: 7px 18px;
-  margin: 0 auto 12px; 
+  background:
+    linear-gradient(
+      180deg,
+      rgba(var(--accent-color, 40, 40, 44), 0.22),
+      rgba(var(--accent-color, 40, 40, 44), 0.08)
+    ),
+    rgba(16, 16, 18, 0.78);
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 16px 8px 10px;
+  margin: 0 auto 16px;
+  min-height: 40px;
+  box-sizing: border-box;
 
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  align-self: center;
 
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
 
-  font-family: Unbounded-Light;
+  font-family: Unbounded-Regular, Muller, sans-serif;
   font-size: 12px;
-
-  gap: 6px;
+  line-height: 1;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .sheetBackButton img {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #fff;
+  flex-shrink: 0;
 }
 
 .sheetBackButton:active {
   transform: scale(0.96);
+  opacity: 0.92;
 }
 
 .checkoutSectionTitle-pay {

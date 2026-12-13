@@ -338,11 +338,15 @@ const ProductPage = () => {
   };
 
   const [showPostAddOverlay, setShowPostAddOverlay] = useState(false); // КЭШБЕК
+  const [postAddLeaving, setPostAddLeaving] = useState(false);
+  const [postAddProgress, setPostAddProgress] = useState(0);
 
-  // FX (coins) should play once, then disappear; overlay stays until user closes it
+  // FX (coins) + short cashback banner, then auto-return to model hero
   const [showPostAddFx, setShowPostAddFx] = useState(false);
   const cashbackAudioRef = useRef(null);
   const fxTimerRef = useRef(null);
+  const postAddRafRef = useRef(0);
+  const postAddLeaveTimerRef = useRef(null);
   const [fxRunId, setFxRunId] = useState(0);
   const cashbackLottieRef = useRef(null);
   const [lastShownCashbackPercent, setLastShownCashbackPercent] = useState(0);
@@ -1374,8 +1378,10 @@ const ProductPage = () => {
     showTgAlert(text);
   };
 
-  // Duration of ONE loop of the GIF in ms (tune if needed)
+  // Coins/sfx + cashback banner dwell (3–4s), then back to model hero
   const FX_ONCE_MS = 3800;
+  const POST_ADD_BANNER_MS = 3500;
+  const POST_ADD_FADE_MS = 280;
 
   const getCashbackPercentByTotal = (totalZl) => {
 
@@ -1519,6 +1525,22 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     setShowPostAddFx(false);
   };
 
+  const dismissPostAddOverlay = () => {
+    if (postAddLeaveTimerRef.current) return;
+    stopPostAddFx();
+    if (postAddRafRef.current) {
+      cancelAnimationFrame(postAddRafRef.current);
+      postAddRafRef.current = 0;
+    }
+    setPostAddLeaving(true);
+    postAddLeaveTimerRef.current = window.setTimeout(() => {
+      postAddLeaveTimerRef.current = null;
+      setShowPostAddOverlay(false);
+      setPostAddLeaving(false);
+      setPostAddProgress(0);
+    }, POST_ADD_FADE_MS);
+  };
+
   const startPostAddFxOnce = () => {
     // restart GIF (key) and show it
     setShowPostAddFx(true);
@@ -1546,9 +1568,40 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     }, FX_ONCE_MS);
   };
 
+  // Top progress bar → auto-return to model banner (no close button).
   useEffect(() => {
-    // cleanup on unmount
-    return () => stopPostAddFx();
+    if (!showPostAddOverlay || postAddLeaving) return undefined;
+
+    setPostAddProgress(0);
+    const started = performance.now();
+    const tick = (now) => {
+      const progress = Math.min(1, (now - started) / POST_ADD_BANNER_MS);
+      setPostAddProgress(progress);
+      if (progress >= 1) {
+        dismissPostAddOverlay();
+        return;
+      }
+      postAddRafRef.current = requestAnimationFrame(tick);
+    };
+    postAddRafRef.current = requestAnimationFrame(tick);
+
+    return () => {
+      if (postAddRafRef.current) {
+        cancelAnimationFrame(postAddRafRef.current);
+        postAddRafRef.current = 0;
+      }
+    };
+  }, [showPostAddOverlay, postAddLeaving]);
+
+  useEffect(() => {
+    return () => {
+      stopPostAddFx();
+      if (postAddRafRef.current) cancelAnimationFrame(postAddRafRef.current);
+      if (postAddLeaveTimerRef.current) {
+        clearTimeout(postAddLeaveTimerRef.current);
+        postAddLeaveTimerRef.current = null;
+      }
+    };
   }, []);
 
   useEffect(() => {
@@ -1575,6 +1628,12 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     const prevQty = modalCartQtyRef.current;
 
     if (totalQty > prevQty) {
+      if (postAddLeaveTimerRef.current) {
+        clearTimeout(postAddLeaveTimerRef.current);
+        postAddLeaveTimerRef.current = null;
+      }
+      setPostAddLeaving(false);
+      setPostAddProgress(0);
       setShowPostAddOverlay(true);
       startPostAddFxOnce();
       setLastShownCashbackPercent(
@@ -3626,8 +3685,13 @@ navigate("/cart", { replace: true });
       <audio ref={cashbackAudioRef} src={discountSfx} preload="auto" />
 
               <div
-                className="productPageSheet"
+                className={`productPageSheet${
+                  String(activeProduct?.productKey || "") === "xros-cartridge"
+                    ? " productPageSheet--xrosCartridge"
+                    : ""
+                }`}
                 style={{ "--accent-color": checkoutAccentRgb }}
+                data-product-key={String(activeProduct?.productKey || "")}
               >
                 <div className="checkoutScrollArea productPageScroll" ref={checkoutScrollRef}>
 
@@ -3768,66 +3832,76 @@ navigate("/cart", { replace: true });
                         />
 
                         {showPostAddOverlay && orderFlavors.length > 0 && (
-                          <div className="heroPostAddOverlay">
-                          {showPostAddFx && (
-                            <div key={fxRunId} className="heroDiscountFX">
-                              <Lottie
-                                lottieRef={cashbackLottieRef}
-                                animationData={moneyAnimation}
-                                loop={false}
-                                autoplay={true}
-                                style={{ width: "100%", height: "100%" }}
-                                rendererSettings={{
-                                  preserveAspectRatio: "xMidYMid slice",
-                                  progressiveLoad: true,
+                          <div
+                            className={`heroPostAddOverlay${
+                              postAddLeaving ? " heroPostAddOverlay--leaving" : ""
+                            }`}
+                          >
+                            <div className="heroPostAddProgress" aria-hidden>
+                              <span
+                                className="heroPostAddProgressBar"
+                                style={{
+                                  transform: `scaleX(${Math.max(
+                                    0,
+                                    Math.min(1, postAddProgress)
+                                  )})`,
                                 }}
                               />
                             </div>
-                          )}
 
-                           <div className="heroPostAddInner">
+                            {showPostAddFx && (
+                              <div key={fxRunId} className="heroDiscountFX">
+                                <Lottie
+                                  lottieRef={cashbackLottieRef}
+                                  animationData={moneyAnimation}
+                                  loop={false}
+                                  autoplay={true}
+                                  style={{ width: "100%", height: "100%" }}
+                                  rendererSettings={{
+                                    preserveAspectRatio: "xMidYMid slice",
+                                    progressiveLoad: true,
+                                  }}
+                                />
+                              </div>
+                            )}
+
+                            <div className="heroPostAddInner">
                               <div className="heroPostAddTop">
                                 <span className="heroPostAddLine" />
                                 <span className="heroPostAddTopText">
-                                  {t("ПОСЛЕ ОПЛАТЫ ЗАКАЗА", "PO OPŁACENIU ZAMÓWIENIA")} <br /> {t("ВЫ ПОЛУЧИТЕ -", "OTRZYMASZ -")}
+                                  {t("ПОСЛЕ ОПЛАТЫ ЗАКАЗА", "PO OPŁACENIU ZAMÓWIENIA")}{" "}
+                                  <br /> {t("ВЫ ПОЛУЧИТЕ -", "OTRZYMASZ -")}
                                 </span>
                                 <span className="heroPostAddLine" />
                               </div>
 
                               <div className="heroPostAddBody">
                                 <div className="heroPostAddHighlight">
-
+                                  {/* Percent is dynamic — not baked into banner art */}
                                   <div className="heroPostAddRow">
                                     <div className="heroPostAddBadge">
                                       <span className="heroPostAddValue">
-                                        {getCashbackPercentByTotal(getProjectedCashbackTotal())}
+                                        {getCashbackPercentByTotal(
+                                          getProjectedCashbackTotal()
+                                        )}
                                       </span>
-                                      <img className="heroPostAddCoin" src={percentIcon} alt="" />
+                                      <img
+                                        className="heroPostAddCoin"
+                                        src={percentIcon}
+                                        alt=""
+                                      />
                                     </div>
 
-                                    <div className="heroPostAddBigText">{t("КЭШБЕКА", "CASHBACKU")}</div>
-
+                                    <div className="heroPostAddBigText">
+                                      {t("КЭШБЕКА", "CASHBACKU")}
+                                    </div>
                                   </div>
-                                  <div className="heroPostAddTitle">{t("НА ВАШ БАЛАНС!", "NA TWOJE SALDO!")}</div>
+                                  <div className="heroPostAddTitle">
+                                    {t("НА ВАШ БАЛАНС!", "NA TWOJE SALDO!")}
+                                  </div>
                                 </div>
-
-                                <button
-                                  type="button"
-                                  className="heroPostAddClose"
-                                  aria-label={t("Закрыть", "Zamknij")}
-                                  onClick={() => {
-                                    haptic.light();
-                                    stopPostAddFx();
-                                    setShowPostAddOverlay(false);
-                                    requestAnimationFrame(() => setShowDiscountOverlay(true));
-                                    // startDiscountFxOnce();
-                                  }}
-                                >
-                                  ×
-                                </button>
                               </div>
 
-                              {/* утка именно из карточки товара */}
                               <img
                                 src={activeProduct.cardDuckUrl}
                                 className="heroPostAddDuck"

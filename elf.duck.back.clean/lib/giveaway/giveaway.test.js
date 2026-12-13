@@ -88,9 +88,9 @@ assert.equal(done.afterTo.getTime() - done.afterFrom.getTime(), 60 * 24 * 60 * 6
 
 const missingLedger = prizeFromLedger(null, "2026-11", 150);
 assert.equal(missingLedger.creditedZl, 150);
-assert.equal(missingLedger.remainingZl, 150);
+assert.equal(missingLedger.remainingZl, 0);
 assert.equal(missingLedger.spentZl, 0);
-assert.equal(missingLedger.spentPct, 0);
+assert.equal(missingLedger.missingLedger, true);
 
 const partial = prizeFromLedger(
   {
@@ -108,5 +108,39 @@ const partial = prizeFromLedger(
 );
 assert.equal(partial.spentZl, 60);
 assert.equal(partial.remainingZl, 90);
+
+// Legacy credits without giveawayMonthKey must still resolve.
+const legacyEmptyKey = prizeFromLedger(
+  {
+    cashbackLedger: [
+      {
+        source: "giveaway_prize",
+        giveawayMonthKey: "",
+        amountZl: 100,
+        remainingZl: 40,
+      },
+    ],
+  },
+  "2026-11",
+  100
+);
+assert.equal(legacyEmptyKey.spentZl, 60);
+assert.equal(legacyEmptyKey.remainingZl, 40);
+
+const legacyMissingKey = prizeFromLedger(
+  {
+    cashbackLedger: [
+      {
+        source: "giveaway_prize",
+        amountZl: 50,
+        remainingZl: 0.35,
+      },
+    ],
+  },
+  "2026-11",
+  50
+);
+assert.equal(legacyMissingKey.spentZl, 49.65);
+assert.equal(legacyMissingKey.remainingZl, 0.35);
 
 console.log("giveaway tests ok");

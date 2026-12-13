@@ -1585,6 +1585,8 @@ app.post("/orders/:id/apply-cashback", async (req, res) => {
       });
     }
 
+    // Nested remainingZl mutations on subdocs — force dirty so prize/FIFO spends persist.
+    user.markModified("cashbackLedger");
     recalcUserCashbackBalanceFromLedger(user);
 
     await user.save();

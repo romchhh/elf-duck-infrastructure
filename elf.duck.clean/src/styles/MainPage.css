@@ -444,8 +444,8 @@ body {
   align-items: center;
   justify-content: center;
 
-  gap: 12px; 
-  margin: 15px 0;
+  gap: 12px;
+  margin: 20px 0;
   align-self: center;
 }
 
@@ -460,7 +460,7 @@ body {
   font-family: Unbounded-Regular;
   font-size: 14px;
   line-height: 1;
-  color: #7B7B7B;
+  color: rgba(255, 255, 255, 0.82);
 
   white-space: nowrap;
 }
@@ -1503,31 +1503,49 @@ body {
 }
 
 .sheetBackButton {
-  background: rgba(var(--accent-color), 0.7);
-  color: white;
-  border-radius: 10px;
-  padding: 7px 18px;
-  margin: 0 auto 12px; 
+  /* Dark translucent plaque — no bright gradients/glow; light accent tint from model */
+  background:
+    linear-gradient(
+      180deg,
+      rgba(var(--accent-color, 40, 40, 44), 0.22),
+      rgba(var(--accent-color, 40, 40, 44), 0.08)
+    ),
+    rgba(16, 16, 18, 0.78);
+  color: #fff;
+  border-radius: 14px;
+  padding: 8px 16px 8px 10px;
+  margin: 0 auto 16px;
+  min-height: 40px;
+  box-sizing: border-box;
 
-  display: flex;
+  display: inline-flex;
   align-items: center;
   justify-content: center;
+  align-self: center;
 
-  border: none;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  box-shadow: none;
 
-  font-family: Unbounded-Light;
+  font-family: Unbounded-Regular, Muller, sans-serif;
   font-size: 12px;
-
-  gap: 6px;
+  line-height: 1;
+  gap: 8px;
+  cursor: pointer;
+  touch-action: manipulation;
 }
 
 .sheetBackButton img {
-  width: 16px;
-  height: 16px;
+  width: 22px;
+  height: 22px;
+  border-radius: 50%;
+  object-fit: contain;
+  background: #fff;
+  flex-shrink: 0;
 }
 
 .sheetBackButton:active {
   transform: scale(0.96);
+  opacity: 0.92;
 }
 
 .checkoutSheetDragZone {
@@ -1551,26 +1569,24 @@ body {
   display: flex;
   align-items: center;
   justify-content: center;
-  gap: 10px;
+  gap: 12px;
 
   width: 100%;
-  margin: 16px 0 20px;
-
-  /* opacity: 0.9; */
+  margin: 20px 0;
 }
 
 .checkoutSectionLine {
   flex: 1;
-  height: 2px;
+  height: 1px;
   background: rgba(123, 123, 123, 0.5);
   border-radius: 999px;
 }
 
 .checkoutSectionText {
-  font-family: Unbounded-Light;
+  font-family: Unbounded-Regular;
   font-size: 14px;
   line-height: 1;
-  color: rgba(255, 255, 255, 0.42);
+  color: rgba(255, 255, 255, 0.82);
   white-space: nowrap;
 }
 
@@ -1654,6 +1670,66 @@ body {
 
   border-radius: 22px;
   overflow: hidden;
+  opacity: 1;
+  animation: heroPostAddIn 0.34s cubic-bezier(0.22, 1, 0.36, 1) both;
+  pointer-events: none; /* no close control — auto-dismiss only */
+}
+
+.heroPostAddOverlay--leaving {
+  animation: heroPostAddOut 0.28s ease both;
+}
+
+@keyframes heroPostAddIn {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes heroPostAddOut {
+  from {
+    opacity: 1;
+  }
+  to {
+    opacity: 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .heroPostAddOverlay,
+  .heroPostAddOverlay--leaving {
+    animation: none;
+    opacity: 1;
+  }
+
+  .heroPostAddOverlay--leaving {
+    opacity: 0;
+  }
+}
+
+/* Progress strip — same idea as giveaway join banner (no timer digits) */
+.heroPostAddProgress {
+  position: absolute;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 6;
+  height: 4px;
+  background: rgba(255, 255, 255, 0.16);
+  pointer-events: none;
+}
+
+.heroPostAddProgressBar {
+  display: block;
+  width: 100%;
+  height: 100%;
+  transform: scaleX(0);
+  transform-origin: left center;
+  background: linear-gradient(90deg, #ffe14a 0%, #ff9a00 100%);
+  box-shadow: 0 0 10px rgba(255, 196, 0, 0.65);
+  will-change: transform;
 }
 
 .heroPostAddOverlay::before{
@@ -1815,32 +1891,6 @@ body {
   font-family: Unbounded-Medium;
   font-size: 16px;
   color: #fff;
-}
-
-.heroPostAddClose {
-  position: absolute;
-  top: 10px;
-  right: 10px;
-  z-index: 8;
-  width: 34px;
-  height: 34px;
-  padding: 0;
-  margin: 0;
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.4);
-  color: #fff;
-  font-size: 22px;
-  line-height: 1;
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  cursor: pointer;
-  touch-action: manipulation;
-}
-
-.heroPostAddClose:active {
-  transform: scale(0.96);
 }
 
 .heroPostAddDuck {
@@ -2246,6 +2296,36 @@ body {
   box-shadow:
     0 0 0 1px rgba(var(--accent-color), 0.4),
     0 8px 20px rgba(var(--accent-color), 0.35);
+}
+
+/* #8 XROS Cartridge — mute bright lavender buttons for readable white text */
+.productPageSheet--xrosCartridge {
+  --accent-color: 98, 78, 132;
+}
+
+.productPageSheet--xrosCartridge .checkoutActionBtn.active,
+.productPageSheet--xrosCartridge .sheetBackButton,
+.productPageSheet--xrosCartridge .flavorAction,
+.productPageSheet--xrosCartridge .qtyBtn,
+.productPageSheet--xrosCartridge .checkoutSelect {
+  box-shadow: none !important;
+  filter: none;
+}
+
+.productPageSheet--xrosCartridge .checkoutActionBtn.active {
+  background: rgba(var(--accent-color), 0.92);
+  color: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+}
+
+.productPageSheet--xrosCartridge .flavorAction,
+.productPageSheet--xrosCartridge .qtyBtn {
+  background: rgba(var(--accent-color), 0.88) !important;
+  color: #fff !important;
+}
+
+.productPageSheet--xrosCartridge .checkoutSelect {
+  background: rgba(var(--accent-color), 0.55) !important;
 }
 
 @media (max-width: 360px) {
@@ -3948,21 +4028,21 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin: 10px 0 18px;
-  /* opacity: 0.9; */
+  margin: 20px 0;
 }
 
 .checkoutSubsectionTitle .checkoutSectionLine{
   flex: 1;
-  height: 2px;
-  background: rgba(123,123,123,0.5);
+  height: 1px;
+  background: rgba(123, 123, 123, 0.5);
 }
 
 .checkoutSubsectionTitle .checkoutSectionText{
-  font-family: Unbounded-Light;
+  font-family: Unbounded-Regular;
   font-size: 14px;
-  letter-spacing: 0.6px;
-  color: rgba(255,255,255,0.42);
+  line-height: 1;
+  letter-spacing: normal;
+  color: rgba(255, 255, 255, 0.82);
   white-space: nowrap;
 }
 

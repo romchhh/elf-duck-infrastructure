@@ -69,19 +69,25 @@
 
 .flavorRestockHero {
   width: 100%;
-  height: 148px;
   margin: 8px 0 10px;
   border-radius: 16px;
   overflow: hidden;
   border: 1px solid rgba(255, 255, 255, 0.1);
   background: rgba(255, 255, 255, 0.04);
+  /* Full banner visible, no crop — keep native aspect for every model */
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  max-height: min(42vw, 220px);
 }
 
 .flavorRestockHeroImg {
   display: block;
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
+  max-width: 100%;
+  width: auto;
+  height: auto;
+  max-height: min(42vw, 220px);
+  object-fit: contain;
   object-position: center;
   pointer-events: none;
   user-select: none;

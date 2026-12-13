@@ -203,8 +203,8 @@ body {
   align-items: center;
   justify-content: center;
 
-  gap: 12px; 
-  margin: 17px 0;
+  gap: 12px;
+  margin: 20px 0;
   align-self: center;
 }
 
@@ -219,7 +219,7 @@ body {
   font-family: Unbounded-Regular;
   font-size: 14px;
   line-height: 1;
-  color: #7B7B7B;
+  color: rgba(255, 255, 255, 0.82);
 
   white-space: nowrap;
 }
@@ -1745,6 +1745,152 @@ body {
   white-space: nowrap;
 }
 
+/* ===== Grouped product card: expandable flavors ===== */
+
+.cartFlavorsBlock {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+}
+
+.cartFlavorsToggle {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  width: 100%;
+  padding: 8px 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  border-radius: 16px;
+  background: rgba(217, 217, 217, 0.28);
+  color: #fff;
+  cursor: pointer;
+  touch-action: manipulation;
+  box-sizing: border-box;
+}
+
+.cartFlavorsToggle:active {
+  transform: scale(0.99);
+}
+
+.cartFlavorsToggleLabel {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 11px;
+  line-height: 1.2;
+  text-align: left;
+}
+
+.cartFlavorsToggleCount {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 20px;
+  padding: 0 6px;
+  border-radius: 999px;
+  background: rgba(0, 0, 0, 0.35);
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 10px;
+}
+
+.cartFlavorsToggleIcon {
+  width: 14px;
+  height: 14px;
+  object-fit: contain;
+  opacity: 0.85;
+  transform: rotate(90deg);
+  transition: transform 0.2s ease;
+  flex-shrink: 0;
+}
+
+.cartFlavorsToggle.is-open .cartFlavorsToggleIcon {
+  transform: rotate(-90deg);
+}
+
+.cartFlavorsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.cartFlavorRow {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  width: 100%;
+}
+
+.cartFlavorRowMain {
+  flex: 1;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 6px 8px 6px 4px;
+  border-radius: 16px;
+  background: rgba(217, 217, 217, 0.32);
+}
+
+.cartFlavorPill--row {
+  flex: 1;
+  min-width: 0;
+  justify-content: flex-start;
+  background: transparent;
+  padding: 0 4px;
+}
+
+.cartFlavorPill--row .cartFlavorText {
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.cartQty--compact {
+  margin-left: 0;
+  gap: 8px;
+  flex-shrink: 0;
+}
+
+.cartQty--compact .cartQtyBtn {
+  width: 26px;
+  height: 26px;
+  font-size: 11px;
+}
+
+.cartQty--compact .cartQtyValue {
+  font-size: 14px;
+  min-width: 12px;
+}
+
+.cartFlavorRowRemove {
+  flex-shrink: 0;
+  width: 28px;
+  height: 28px;
+  padding: 0;
+  border: none;
+  background: transparent;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.cartFlavorRowRemove img {
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  opacity: 0.9;
+}
+
+.cartFlavorRowRemove:active {
+  transform: scale(0.9);
+}
+
 /* ================= Cart after section ================= */
 .cartAfter {
   width: 100%;
@@ -1799,7 +1945,8 @@ body {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 18px;
+  gap: 16px;
+  margin: 8px 0 4px;
 }
 
 .cartInfoSectionTitle {
@@ -1808,6 +1955,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
+  margin: 12px 0 0;
   align-self: center;
 }
 
@@ -2315,9 +2463,11 @@ body {
 .checkoutTitle {
   font-family: Unbounded-Regular;
   font-size: 14px;
-  color: rgba(255,255,255,0.55);
+  line-height: 1;
+  color: rgba(255, 255, 255, 0.82);
   text-align: center;
-  margin: 10px 0 20px;
+  margin: 20px 0;
+  white-space: nowrap;
 
   display: flex;
   width: 100%;

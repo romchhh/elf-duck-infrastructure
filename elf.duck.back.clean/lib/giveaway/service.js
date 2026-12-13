@@ -891,12 +891,13 @@ export async function creditGiveawayWinners(monthKey) {
       earnedAt: now,
       expiresAt: addDays(now, 40),
       orderId: null,
-      giveawayMonthKey: monthKey,
-      giveawayPlace: row.place,
+      giveawayMonthKey: String(monthKey || "").trim(),
+      giveawayPlace: Number(row.place || 0) || null,
       warnedAt: null,
       expiredAt: null,
     });
 
+    user.markModified("cashbackLedger");
     recalcUserCashbackBalanceFromLedger(user);
     await user.save();
 
@@ -1136,25 +1137,39 @@ export async function listGiveawayMonthsSummary(limit = 24) {
  */
 async function reverseGiveawayPrizeLedgerForMonth(key) {
   const winners = await winnersCol().find({ monthKey: key }).toArray();
+  const creditedWinners = winners.filter((row) => row.creditedAt);
   const creditedTelegramIds = [
     ...new Set(
-      winners
-        .filter((row) => row.creditedAt)
+      creditedWinners
         .map((row) => String(row.telegramId || "").trim())
         .filter(Boolean)
     ),
   ];
+  const amountByTg = new Map(
+    creditedWinners.map((row) => [
+      String(row.telegramId || "").trim(),
+      Number(row.amountZl || 0),
+    ])
+  );
 
   let ledgerRemoved = 0;
   for (const tg of creditedTelegramIds) {
     const user = await User.findOne({ telegramId: tg });
     if (!user) continue;
     const before = Array.isArray(user.cashbackLedger) ? user.cashbackLedger.length : 0;
+    const wantAmt = amountByTg.get(tg);
     user.cashbackLedger = (user.cashbackLedger || []).filter((entry) => {
       if (String(entry?.source || "") !== "giveaway_prize") return true;
-      return String(entry?.giveawayMonthKey || "") !== key;
+      const entryKey = String(entry?.giveawayMonthKey || "").trim();
+      if (entryKey === key) return false; // drop exact month match
+      // Legacy rows without monthKey: drop if amount matches this winner's prize.
+      if (!entryKey && Math.abs(Number(entry?.amountZl || 0) - Number(wantAmt || 0)) < 0.02) {
+        return false;
+      }
+      return true;
     });
     ledgerRemoved += Math.max(0, before - user.cashbackLedger.length);
+    user.markModified?.("cashbackLedger");
     recalcUserCashbackBalanceFromLedger(user);
     await user.save();
   }
