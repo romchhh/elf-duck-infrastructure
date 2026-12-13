@@ -4754,87 +4754,86 @@ if (pointBlob.includes("srodmiescie")) {
                                   aria-hidden="true"
                                 />
                               </button>
-
-                              {expanded ? (
-                                <ul className="cartFlavorsList">
-                                  {group.lines.map((line) => {
-                                    const lineKey = cartItemKey(line);
-                                    return (
-                                      <li key={lineKey} className="cartFlavorRow">
-                                        <div className="cartFlavorRowMain">
-                                          <div className="cartFlavorPill cartFlavorPill--row">
-                                            {Array.isArray(line.gradient) &&
-                                            line.gradient.length >= 2 &&
-                                            line.gradient[0] &&
-                                            line.gradient[1] ? (
-                                              <span
-                                                className="cartFlavorBar"
-                                                aria-hidden="true"
-                                                style={{
-                                                  background: `linear-gradient(180deg, ${line.gradient[0]} 0%, ${line.gradient[1]} 100%)`,
-                                                }}
-                                              />
-                                            ) : null}
-                                            <span className="cartFlavorText">
-                                              {line.flavorLabel ||
-                                                line.flavor ||
-                                                ""}
-                                            </span>
-                                          </div>
-
-                                          {!isOrderDetailsMode ? (
-                                            <div className="cartQty cartQty--compact">
-                                              <button
-                                                type="button"
-                                                className="cartQtyBtn"
-                                                onClick={() => decQty(lineKey)}
-                                                aria-label="Минус"
-                                              >
-                                                −
-                                              </button>
-                                              <div className="cartQtyValue">
-                                                {line.qty}
-                                              </div>
-                                              <button
-                                                type="button"
-                                                className="cartQtyBtn"
-                                                onClick={(e) => {
-                                                  e.preventDefault();
-                                                  e.stopPropagation();
-                                                  incQty(lineKey);
-                                                }}
-                                              >
-                                                +
-                                              </button>
-                                            </div>
-                                          ) : (
-                                            <div className="cartQty cartQty--compact">
-                                              <div className="cartQtyBtn cartQtyBtnYellow cartQtyBtnValue">
-                                                {line.qty}
-                                              </div>
-                                            </div>
-                                          )}
-                                        </div>
-
-                                        {!isOrderDetailsMode ? (
-                                          <button
-                                            type="button"
-                                            className="cartFlavorRowRemove"
-                                            onClick={() => removeItem(lineKey)}
-                                            aria-label={t("Удалить вкус", "Usuń smak")}
-                                          >
-                                            <img src={trashIcon} alt="" />
-                                          </button>
-                                        ) : null}
-                                      </li>
-                                    );
-                                  })}
-                                </ul>
-                              ) : null}
                             </div>
                           )}
                         </div>
                       </div>
+
+                      {/* Outside media zone — expanding must not stretch card photo/duck */}
+                      {multi && expanded ? (
+                        <div className="cartFlavorsPanel">
+                          <ul className="cartFlavorsList">
+                            {group.lines.map((line) => {
+                              const lineKey = cartItemKey(line);
+                              return (
+                                <li key={lineKey} className="cartFlavorRow">
+                                  <div className="cartFlavorRowMain">
+                                    <div className="cartFlavorPill cartFlavorPill--row">
+                                      {Array.isArray(line.gradient) &&
+                                      line.gradient.length >= 2 &&
+                                      line.gradient[0] &&
+                                      line.gradient[1] ? (
+                                        <span
+                                          className="cartFlavorBar"
+                                          aria-hidden="true"
+                                          style={{
+                                            background: `linear-gradient(180deg, ${line.gradient[0]} 0%, ${line.gradient[1]} 100%)`,
+                                          }}
+                                        />
+                                      ) : null}
+                                      <span className="cartFlavorText">
+                                        {line.flavorLabel || line.flavor || ""}
+                                      </span>
+                                    </div>
+
+                                    {!isOrderDetailsMode ? (
+                                      <div className="cartQty cartQty--compact">
+                                        <button
+                                          type="button"
+                                          className="cartQtyBtn"
+                                          onClick={() => decQty(lineKey)}
+                                          aria-label="Минус"
+                                        >
+                                          −
+                                        </button>
+                                        <div className="cartQtyValue">{line.qty}</div>
+                                        <button
+                                          type="button"
+                                          className="cartQtyBtn"
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            incQty(lineKey);
+                                          }}
+                                        >
+                                          +
+                                        </button>
+                                      </div>
+                                    ) : (
+                                      <div className="cartQty cartQty--compact">
+                                        <div className="cartQtyBtn cartQtyBtnYellow cartQtyBtnValue">
+                                          {line.qty}
+                                        </div>
+                                      </div>
+                                    )}
+
+                                    {!isOrderDetailsMode ? (
+                                      <button
+                                        type="button"
+                                        className="cartFlavorRowRemove"
+                                        onClick={() => removeItem(lineKey)}
+                                        aria-label={t("Удалить вкус", "Usuń smak")}
+                                      >
+                                        <img src={trashIcon} alt="" />
+                                      </button>
+                                    ) : null}
+                                  </div>
+                                </li>
+                              );
+                            })}
+                          </ul>
+                        </div>
+                      ) : null}
                     </div>
                   );
                 })}
