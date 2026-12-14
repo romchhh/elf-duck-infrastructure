@@ -76,12 +76,45 @@ const LOCAL_PRODUCT_CARD_KEYS = new Set([
   "lost-mary",
 ]);
 
-function resolveLocalProductCardDuckUrl(productKey) {
+export function resolveLocalProductCardDuckUrl(productKey) {
   if (!LOCAL_PRODUCT_CARD_KEYS.has(productKey)) {
     return null;
   }
 
   return cardAsset(`${productKey}-card.png`);
+}
+
+/** Cart/orders: duck-left card art (not promo/order banners with baked titles). */
+export function resolveCartCardVisuals(product) {
+  const base = enrichProductVisuals(product);
+  const productKey = String(base?.productKey || product?.productKey || "").trim();
+  const localDuck = resolveLocalProductCardDuckUrl(productKey);
+  const promoOnly = isPromoOnlyCatalogCard(base);
+
+  if (promoOnly && localDuck) {
+    return {
+      ...base,
+      // Classic cart layout: duck PNG left, title/price/qty/flavor as HTML on the right.
+      useOrderHero: false,
+      cardDuckUrl: localDuck,
+      cardBgUrl: CARD_BG_REF[productKey] || "",
+      classCardDuck: "productCardImageLeft",
+      orderImgUrl: String(base.orderImgUrl || "").trim(),
+    };
+  }
+
+  const orderImgUrl = String(base.orderImgUrl || "").trim();
+  const useOrderHero = promoOnly && Boolean(orderImgUrl) && !localDuck;
+
+  return {
+    ...base,
+    useOrderHero,
+    cardDuckUrl: useOrderHero
+      ? ""
+      : String(base.cardDuckUrl || localDuck || "").trim(),
+    cardBgUrl: useOrderHero ? "" : String(base.cardBgUrl || "").trim(),
+    orderImgUrl,
+  };
 }
 
 /** Локальні превʼю (дизайн) + назви для окремих productKey. */

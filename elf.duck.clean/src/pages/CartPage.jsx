@@ -23,8 +23,7 @@ import {
   merryGiftQtyOf,
 } from "../utils/merryOnePlusOne";
 import {
-  enrichProductVisuals,
-  isPromoOnlyCatalogCard,
+  resolveCartCardVisuals,
 } from "../lib/productImages";
 import {
   canAcceptOrdersToday,
@@ -2432,36 +2431,25 @@ const incQty = (key) => {
     const title2 = (p?.title2 ?? snap?.title2 ?? "") || "";
     const cardImageUrl = (p?.cardImageUrl ?? snap?.cardImageUrl ?? "") || "";
 
-    const visualBase = enrichProductVisuals({
+    const visualBase = resolveCartCardVisuals({
       productKey: pk,
       ...(p || {}),
       cardBgUrl: (p?.cardBgUrl ?? snap?.cardBgUrl ?? "") || "",
       cardDuckUrl: (p?.cardDuckUrl ?? snap?.cardDuckUrl ?? "") || "",
       orderImgUrl: (p?.orderImgUrl ?? snap?.orderImgUrl ?? "") || "",
+      classCardDuck: p?.classCardDuck || snap?.classCardDuck || "",
     });
-    const orderImgUrl = String(visualBase.orderImgUrl || "").trim();
-    const useOrderHero =
-      isPromoOnlyCatalogCard(visualBase) && Boolean(orderImgUrl);
-
-    // в деталях заказа у тебе може не бути качки в snapshot — тоді беремо з productsByKey,
-    // а якщо товару вже немає — fallback на orderImgUrl
-    const cardDuckUrl = useOrderHero
-      ? ""
-      : (p?.cardDuckUrl ?? snap?.orderImgUrl ?? "") || "";
-    const cardBgUrl = useOrderHero
-      ? ""
-      : String(visualBase.cardBgUrl || (p?.cardBgUrl ?? snap?.cardBgUrl ?? "") || "");
 
     return {
       product: p,
       title1,
       title2,
-      cardBgUrl,
-      cardDuckUrl,
+      cardBgUrl: String(visualBase.cardBgUrl || "").trim(),
+      cardDuckUrl: String(visualBase.cardDuckUrl || "").trim(),
       cardImageUrl,
-      orderImgUrl,
-      useOrderHero,
-      classCardDuck: p?.classCardDuck || "",
+      orderImgUrl: String(visualBase.orderImgUrl || "").trim(),
+      useOrderHero: Boolean(visualBase.useOrderHero),
+      classCardDuck: visualBase.classCardDuck || p?.classCardDuck || "",
       newBadge: p?.newBadge || "",
       unitPrice,
       isSale: String(p?.newBadge || "").toUpperCase() === "SALE",

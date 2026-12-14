@@ -1483,6 +1483,9 @@ body {
 
   height: 95%;
   width: auto;
+  max-width: 46%;
+  object-fit: contain;
+  object-position: left bottom;
 
   pointer-events: none;
 }
