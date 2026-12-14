@@ -1,0 +1,30 @@
+---
+description: Keep design/reference media out of the repo root; put assets in the right package folder
+alwaysApply: true
+---
+
+# No media dumps in project root
+
+Never leave design frames, screenshots, mockups, or reference images in the **repository root** (`elf-duck-shop/`).
+
+## After using a media file
+
+1. Copy/convert it into the correct package asset path (e.g. `elf.duck.clean/src/assets/...`).
+2. Wire imports to that asset path only.
+3. **Delete** the temporary file from the repo root (and any other scratch location outside `src/assets` / documented media dirs).
+
+## Where assets belong
+
+| Kind | Put here |
+|------|----------|
+| Shop UI images | `elf.duck.clean/src/assets/` (or a subfolder like `checkout/`) |
+| Backend/catalog media | documented upload/data dirs — not root |
+| One-off review docs | keep only if intentional; prefer not dumping binaries at root |
+
+## Do not
+
+- Commit `Frame *.png`, Telegram/export screenshots, or untitled `image_*.png` at root
+- Keep both the source dump and the imported asset “just in case”
+- Add large binaries to root “for later”
+
+If the user drops files into the root for a task, treat them as **temporary inputs**: import → then clean up in the same turn.

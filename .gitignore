@@ -17,6 +17,19 @@ telebots-e-commerce-bc2114cbc876.json
 # Local scratch / leaked env copies
 ewrrwr/
 
+# Scratch design dumps accidentally saved in repo root (use src/assets instead)
+/Frame *.png
+/Frame *.jpg
+/image_*.png
+/image_*.jpg
+/IMAGE *.jpg
+/IMAGE *.png
+/*.webp
+/novorichna_*.png
+/Новогодняя *.png
+/Різдвяна *.png
+/Святковий *.png
+
 # Dependencies & build output
 node_modules/
 **/node_modules/

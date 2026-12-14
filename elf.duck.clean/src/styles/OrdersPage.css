@@ -1701,24 +1701,13 @@ body {
   border-radius: 25px;
   display: flex;
   align-items: stretch;
-  justify-content: space-between;
-  gap: 10px;
-  padding: 18px 6px 0 18px;
+  justify-content: flex-start;
+  gap: 0;
+  padding: 0;
   box-sizing: border-box;
   overflow: hidden;
   isolation: isolate;
-  background:
-    radial-gradient(
-      90% 120% at 88% 30%,
-      rgba(var(--accent-color, 137, 117, 201), 0.55) 0%,
-      rgba(18, 10, 36, 0.15) 48%,
-      rgba(6, 4, 14, 0.92) 100%
-    ),
-    linear-gradient(
-      145deg,
-      rgba(var(--accent-color, 137, 117, 201), 0.42) 0%,
-      rgba(12, 8, 24, 0.98) 72%
-    );
+  background: #0a0a0c;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 14px 28px rgba(0, 0, 0, 0.28);
@@ -1741,18 +1730,7 @@ body {
 }
 
 .paymentHeroGlow {
-  position: absolute;
-  top: -24%;
-  right: -8%;
-  width: 62%;
-  height: 130%;
-  background: radial-gradient(
-    circle,
-    rgba(var(--accent-color, 137, 117, 201), 0.34) 0%,
-    transparent 68%
-  );
-  pointer-events: none;
-  z-index: 0;
+  display: none;
 }
 
 .paymentHeroCopy {
@@ -1760,12 +1738,18 @@ body {
   z-index: 2;
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 46%;
+  max-width: 52%;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 10px;
-  padding: 8px 0 18px;
+  padding: 18px 12px 18px 18px;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.22) 70%,
+    transparent 100%
+  );
 }
 
 .paymentHeroText {
@@ -1788,19 +1772,18 @@ body {
 }
 
 .paymentHeroDuck {
-  position: relative;
-  z-index: 2;
-  flex: 0 0 auto;
-  width: auto;
-  max-width: min(54%, 230px);
-  height: 178px;
-  align-self: flex-end;
-  object-fit: contain;
-  object-position: right bottom;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center right;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
-  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.4));
+  filter: none;
 }
 
 .paymentOrderName {
@@ -3401,9 +3384,7 @@ width:100%;
   border-radius: 25px;
   overflow: hidden;
   border: 1px solid rgba(206, 206, 206, 0.45);
-  background:
-    radial-gradient(90% 120% at 88% 30%, rgba(168, 120, 255, 0.5) 0%, rgba(40, 18, 70, 0.16) 48%, rgba(6, 4, 14, 0.94) 100%),
-    linear-gradient(145deg, rgba(92, 58, 160, 0.42) 0%, rgba(12, 8, 24, 0.98) 72%);
+  background: #0a0a0c;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.08),
     0 14px 28px rgba(0, 0, 0, 0.28);
@@ -3415,19 +3396,25 @@ width:100%;
   display: flex;
   align-items: stretch;
   min-height: 188px;
-  padding: 18px 6px 0 18px;
+  padding: 0;
 }
 
 .nyCheckoutHeroCopy {
   flex: 1 1 auto;
   min-width: 0;
-  max-width: 48%;
+  max-width: 52%;
   display: flex;
   flex-direction: column;
   justify-content: center;
   gap: 8px;
-  padding: 4px 0 14px;
+  padding: 18px 12px 18px 18px;
   z-index: 2;
+  background: linear-gradient(
+    90deg,
+    rgba(0, 0, 0, 0.55) 0%,
+    rgba(0, 0, 0, 0.22) 70%,
+    transparent 100%
+  );
 }
 
 .nyCheckoutHeroTitle {
@@ -3449,17 +3436,18 @@ width:100%;
 }
 
 .nyCheckoutHeroDuck {
-  flex: 0 0 auto;
-  width: auto;
-  max-width: min(54%, 230px);
-  height: 178px;
-  object-fit: contain;
-  object-position: right bottom;
-  align-self: flex-end;
+  position: absolute;
+  inset: 0;
+  z-index: 0;
+  width: 100%;
+  height: 100%;
+  max-width: none;
+  object-fit: cover;
+  object-position: center right;
   pointer-events: none;
   user-select: none;
   -webkit-user-drag: none;
-  filter: drop-shadow(0 10px 20px rgba(0, 0, 0, 0.4));
+  filter: none;
 }
 
 .arrivalMinHint {
@@ -3866,17 +3854,23 @@ width:100%;
   .nyCheckoutHero,
   .arrivalHeroCard {
     min-height: 168px;
-    padding: 14px 4px 0 14px;
+    padding: 0;
   }
 
   .paymentHeroText {
     font-size: 15px;
   }
 
+  .paymentHeroCopy,
+  .nyCheckoutHeroCopy {
+    max-width: 56%;
+    padding: 14px 10px 14px 14px;
+  }
+
   .paymentHeroDuck,
   .nyCheckoutHeroDuck {
-    height: 156px;
-    max-width: min(54%, 190px);
+    height: 100%;
+    max-width: none;
   }
 
   .orderThanksTitle {
