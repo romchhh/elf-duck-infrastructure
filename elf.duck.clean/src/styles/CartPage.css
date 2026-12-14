@@ -204,7 +204,7 @@ body {
   justify-content: center;
 
   gap: 12px;
-  margin: 20px 0;
+  margin: 10px 0 8px;
   align-self: center;
 }
 
@@ -1909,12 +1909,12 @@ body {
 /* ================= Cart after section ================= */
 .cartAfter {
   width: 100%;
-  padding: 0 16px 10px;
+  padding: 0 16px 8px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 22px;
+  gap: 10px;
   position: relative;
   z-index: 1;
   overflow: visible;
@@ -1940,7 +1940,8 @@ body {
   text-underline-offset: 6px;
   cursor: pointer;
 
-  margin-top: 10px;
+  margin-top: 2px;
+  margin-bottom: 0;
 }
 
 .cartContinueLink:active {
@@ -1951,17 +1952,17 @@ body {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 26px;
-  margin-top: 14px;
-  margin-bottom: 30px;
+  gap: 10px;
+  margin-top: 4px;
+  margin-bottom: 4px;
 }
 
 .cartInfoSection {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  margin: 8px 0 4px;
+  gap: 8px;
+  margin: 0;
 }
 
 .cartInfoSectionTitle {
@@ -1970,7 +1971,7 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin: 12px 0 0;
+  margin: 0;
   align-self: center;
 }
 
@@ -2071,9 +2072,9 @@ body {
   align-self: center;
   display: flex;
   flex-direction: column;
-  gap: 12px;
-  padding: 14px 12px 12px;
-  border-radius: 18px;
+  gap: 8px;
+  padding: 10px 12px 10px;
+  border-radius: 16px;
   border: 1px solid rgba(140, 100, 255, 0.5);
   background:
     radial-gradient(ellipse 110% 70% at 18% -10%, rgba(110, 70, 255, 0.32), transparent 52%),
@@ -2176,8 +2177,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 3px;
-  min-height: 36px;
-  padding: 7px 4px;
+  min-height: 30px;
+  padding: 5px 4px;
   border-radius: 12px;
   border: 1px solid rgba(90, 90, 110, 0.55);
   background: rgba(10, 10, 16, 0.92);
@@ -2227,7 +2228,7 @@ body {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  height: 34px;
+  height: 28px;
   padding: 0 14px;
   margin-top: 0;
   border-radius: 999px;
@@ -2323,8 +2324,8 @@ body {
   justify-content: center;
   gap: 8px;
   align-self: stretch;
-  min-height: 44px;
-  margin-top: 2px;
+  min-height: 38px;
+  margin-top: 0;
   padding: 0 14px;
   border-radius: 14px;
   border: 1px solid rgba(150, 110, 255, 0.55);
@@ -2368,9 +2369,32 @@ body {
   object-fit: contain;
 }
 
+.cartConfirmDock {
+  position: sticky;
+  bottom: 0;
+  z-index: 50;
+  width: 100%;
+  display: flex;
+  justify-content: center;
+  padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
+  margin-top: 4px;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0) 0%,
+      rgba(0, 0, 0, 0.72) 28%,
+      rgba(0, 0, 0, 0.92) 100%
+    );
+  pointer-events: none;
+}
+
+.cartConfirmDock .cartCheckoutBtn {
+  pointer-events: auto;
+}
+
 .cartCheckoutBtn {
   width: 97%;
-  height: 54px;
+  height: 50px;
   border-radius: 18px;
   border: none;
   background: rgba(121, 93, 255, 0.55);
@@ -2380,6 +2404,7 @@ body {
   letter-spacing: 0.02em;
   text-transform: uppercase;
   cursor: pointer;
+  box-shadow: 0 8px 22px rgba(90, 60, 200, 0.35);
 }
 
 .cartCheckoutBtn:active {
@@ -2470,7 +2495,8 @@ body {
 
 .checkoutBlock {
   width: 100%;
-  margin-top: -8px;
+  margin-top: 0;
+  margin-bottom: 0;
   text-align: center;
   align-content: center;
 }
@@ -2481,7 +2507,7 @@ body {
   line-height: 1;
   color: rgba(255, 255, 255, 0.82);
   text-align: center;
-  margin: 20px 0;
+  margin: 6px 0 8px;
   white-space: nowrap;
 
   display: flex;
@@ -2501,8 +2527,8 @@ body {
   justify-content: stretch;
   gap: 0;
   width: 100%;
-  margin: 0 0 18px;
-  padding: 4px;
+  margin: 0 0 10px;
+  padding: 3px;
   box-sizing: border-box;
   border-radius: 999px;
   background: rgba(0, 0, 0, 0.45);
@@ -2602,8 +2628,8 @@ body {
 .pickupCheckoutCard{
   position: relative;
   overflow: hidden;
-  border-radius: 25px;
-  padding: 22px 25px;
+  border-radius: 22px;
+  padding: 14px 16px;
   /* no isolation — open dropdowns must paint above siblings */
 
   background: rgba(217,217,217,0.2);
@@ -4249,10 +4275,10 @@ body {
 }
 
 .guestContactBlock {
-  margin: 12px 0 16px;
+  margin: 6px 0 8px;
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: 8px;
 }
 
 .guestContactField {

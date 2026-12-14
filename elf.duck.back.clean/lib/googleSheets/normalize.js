@@ -550,6 +550,7 @@ export const ASSORTMENT_FLAVOR_ALIASES_BY_PRODUCT = {
       "Blueberry Sour Raspberry",
       "Bluberry Sour Raspberry",
     ],
+    "cherry-lemon": ["Cherry lemon", "Cherry Lemon", "CherryLemon"],
   },
   "chaser-black-30-ml-2": {
     "bali-triple-shot": ["Bali Triple Shot", "Bali Tripple Shot"],
