@@ -5171,7 +5171,7 @@ if (pointBlob.includes("srodmiescie")) {
                   )
                   ) : (
                   <>
-                  {/* Checkout then Smart Cena — confirm sits close under Smart Cena */
+                  {/* Checkout then Smart Cena — confirm sits close under Smart Cena */}
                   <div className="checkoutBlock">
 
                     <div className="checkoutTitle">
