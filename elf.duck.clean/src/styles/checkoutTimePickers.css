@@ -10,30 +10,49 @@
 
 /* TZ #13: simple label + chips, no icon card chrome */
 .deliveryTimeBlock--compact {
-  margin-top: 8px;
+  width: 100%;
+  margin-top: 10px;
   padding: 0;
   border: 0;
   background: transparent;
   border-radius: 0;
+  box-sizing: border-box;
 }
 
 .deliveryTimeBlock--compact .deliveryTimeCompactLabel {
-  margin: 14px 0 8px;
+  margin: 14px 0 10px;
 }
 
 .deliveryTimeBlock--compact .deliveryTimeChipGrid {
+  width: 100%;
   gap: 10px;
-}
-
-.deliveryTimeBlock--compact .deliveryTimeChip.is-active {
-  background: rgba(110, 70, 210, 0.85);
-  border-color: rgba(160, 130, 255, 0.75);
 }
 
 .deliveryTimeBlock--compact .deliveryTimeChip {
   align-items: center;
-  min-height: 44px;
+  justify-content: center;
+  min-height: 48px;
+  padding: 12px 10px;
   text-align: center;
+  border-radius: 14px;
+  border: 1px solid rgba(168, 142, 255, 0.38);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.07), rgba(255, 255, 255, 0.02)),
+    rgba(8, 6, 18, 0.55);
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.05);
+}
+
+.deliveryTimeBlock--compact .deliveryTimeChip.is-active {
+  background: linear-gradient(
+    180deg,
+    rgba(130, 95, 235, 0.95),
+    rgba(95, 60, 200, 0.92)
+  );
+  border-color: rgba(200, 175, 255, 0.85);
+  box-shadow:
+    inset 0 1px 0 rgba(255, 255, 255, 0.18),
+    0 0 0 1px rgba(120, 90, 220, 0.25),
+    0 8px 18px rgba(70, 40, 160, 0.28);
 }
 
 .deliveryTimeBlock--compact .deliveryTimeChipRange {
