@@ -31,12 +31,6 @@ export function resolveZabkaMapsUrl(pointKey = "", address = "") {
   return "https://www.google.com/maps/search/?api=1&query=%C5%BBabka+Warszawa";
 }
 
-export const BLIK_GIVEAWAY_NOTICE_RU =
-  "Обратите внимание: при оплате через BLIK заказ не участвует в ежемесячном розыгрыше 2 000 zł.";
-
-export const BLIK_GIVEAWAY_NOTICE_PL =
-  "Uwaga: przy płatności BLIK zamówienie nie bierze udziału w comiesięcznym konkursie 2 000 zł.";
-
 export const BLIK_CASH_PREFERENCE_RU = `Будем вам очень благодарны, если вы выберете оплату наличными 🙏
 
 💡 Наличные можно снять в магазине Żabka рядом с точкой самовывоза.`;

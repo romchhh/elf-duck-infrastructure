@@ -4300,7 +4300,16 @@ navigate("/cart", { replace: true });
             : ""
         }
         productKey={String(activeProduct?.productKey || "").trim()}
-        productTitle={String(activeProduct?.title || "").trim()}
+        productTitle={
+          [activeProduct?.title1, activeProduct?.title2]
+            .map((part) => String(part || "").trim())
+            .filter(Boolean)
+            .join(" ")
+            .trim() ||
+          String(
+            activeProduct?.titleModal || activeProduct?.title || ""
+          ).trim()
+        }
         productImageUrl={
           activeProduct ? getProductHeroUrl(activeProduct) : ""
         }

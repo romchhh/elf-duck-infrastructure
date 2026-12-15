@@ -770,8 +770,7 @@ export default function Giveaway() {
       <div className="space-y-4">
         <div className="rounded-2xl border border-amber-400/25 bg-amber-400/10 p-4 text-[13px] leading-relaxed text-amber-100/90">
           Выберите месяц розыгрыша, чтобы увидеть участников, провести
-          розыгрыш и начислить призы. BLIK-заказы не участвуют и не дают
-          кэшбэк.
+          розыгрыш и начислить призы.
         </div>
 
         <div className="flex flex-wrap items-center justify-between gap-3">

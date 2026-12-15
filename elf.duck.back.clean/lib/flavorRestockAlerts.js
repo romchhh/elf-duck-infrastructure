@@ -1,3 +1,5 @@
+import fs from "fs";
+import path from "path";
 import mongoose from "mongoose";
 import FlavorRestockAlert from "../models/FlavorRestockAlert.js";
 import Product from "../models/Product.js";
@@ -8,10 +10,111 @@ import {
   getClientWebAppBaseUrl,
 } from "./telegram/clientOrderMessages.js";
 
+const PINATA_PUBLIC_GATEWAY = "https://gateway.pinata.cloud";
+
 function roundId(value) {
   const raw = String(value || "").trim();
   if (!raw || !mongoose.isValidObjectId(raw)) return null;
   return new mongoose.Types.ObjectId(raw);
+}
+
+function escapeHtml(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+}
+
+function formatProductDisplayTitle(product, fallback = "") {
+  const joined = [product?.title1, product?.title2]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  if (joined) return joined;
+  const modal = String(product?.titleModal || product?.title || "").trim();
+  if (modal) return modal;
+  return String(fallback || product?.productKey || "").trim();
+}
+
+function rewritePinataUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return "";
+  try {
+    const parsed = new URL(raw);
+    const host = parsed.hostname.toLowerCase();
+    if (
+      host.endsWith(".mypinata.cloud") &&
+      host !== "gateway.pinata.cloud" &&
+      parsed.pathname.includes("/ipfs/")
+    ) {
+      return `${PINATA_PUBLIC_GATEWAY}${parsed.pathname}${parsed.search}`;
+    }
+  } catch {
+    /* keep raw */
+  }
+  return raw;
+}
+
+function toAbsoluteMediaUrl(raw) {
+  const rewritten = rewritePinataUrl(raw);
+  if (!rewritten) return "";
+  if (/^https?:\/\//i.test(rewritten)) return rewritten;
+  if (rewritten.startsWith("/")) {
+    const base = getClientWebAppBaseUrl();
+    return base ? `${base}${rewritten}` : "";
+  }
+  return "";
+}
+
+function resolveLocalOrderPhotoPath(productKey) {
+  const key = String(productKey || "").trim();
+  if (!key) return "";
+  const names = [
+    `${key}-order.png`,
+    `${key}-order.jpg`,
+    `${key}-order.webp`,
+    `${key}-card.png`,
+    `${key}.webp`,
+  ];
+  const roots = [
+    path.resolve(process.cwd(), "elf.duck.clean/public/products"),
+    path.resolve(process.cwd(), "../elf.duck.clean/public/products"),
+    path.resolve(process.cwd(), "public/products"),
+  ];
+  for (const root of roots) {
+    for (const name of names) {
+      const full = path.join(root, name);
+      try {
+        if (fs.existsSync(full)) return full;
+      } catch {
+        /* ignore */
+      }
+    }
+  }
+  return "";
+}
+
+function resolveRestockPhoto(product) {
+  const fromDb = [
+    product?.orderImageUrl,
+    product?.orderImgUrl,
+    product?.cardImageUrl,
+    product?.cardDuckUrl,
+  ]
+    .map((value) => toAbsoluteMediaUrl(value))
+    .find(Boolean);
+  if (fromDb) return { kind: "url", value: fromDb };
+
+  const key = String(product?.productKey || "").trim();
+  const localPath = resolveLocalOrderPhotoPath(key);
+  if (localPath) return { kind: "file", value: localPath };
+
+  const base = getClientWebAppBaseUrl();
+  if (key && base) {
+    return { kind: "url", value: `${base}/products/${key}-order.png` };
+  }
+  return null;
 }
 
 function aggregateAvailableForFlavor(flavor, pointObjIds) {
@@ -78,7 +181,17 @@ export async function subscribeFlavorRestockAlert({
 
 async function loadFlavorFromProduct(productKey, flavorKey) {
   const product = await Product.findOne({ productKey: String(productKey || "").trim() })
-    .select({ flavors: 1, title: 1, productKey: 1 })
+    .select({
+      flavors: 1,
+      title1: 1,
+      title2: 1,
+      titleModal: 1,
+      productKey: 1,
+      orderImageUrl: 1,
+      orderImgUrl: 1,
+      cardImageUrl: 1,
+      cardDuckUrl: 1,
+    })
     .lean();
   if (!product) return null;
   const flavor = (product.flavors || []).find(
@@ -86,6 +199,25 @@ async function loadFlavorFromProduct(productKey, flavorKey) {
   );
   if (!flavor) return null;
   return { product, flavor };
+}
+
+function buildRestockCaption({ lang, flavorLabel, productTitle }) {
+  if (lang === "pl") {
+    return [
+      `✅ Smak <b>${escapeHtml(flavorLabel)}</b> jest znowu dostępny!`,
+      "",
+      `📦 <b>${escapeHtml(productTitle)}</b>`,
+      "",
+      "Kliknij przycisk poniżej — otworzy się karta produktu.",
+    ].join("\n");
+  }
+  return [
+    `✅ Вкус <b>${escapeHtml(flavorLabel)}</b> снова в наличии!`,
+    "",
+    `📦 <b>${escapeHtml(productTitle)}</b>`,
+    "",
+    "Нажмите кнопку ниже — откроется карточка товара.",
+  ].join("\n");
 }
 
 export async function notifyFlavorRestockSubscribers({
@@ -120,14 +252,18 @@ export async function notifyFlavorRestockSubscribers({
 
   const loaded = await loadFlavorFromProduct(pk, fk);
   const productTitle =
-    String(loaded?.product?.title || alerts[0]?.productTitle || "").trim() ||
-    pk;
+    formatProductDisplayTitle(
+      loaded?.product,
+      alerts[0]?.productTitle
+    ) || pk;
   const flavorLabel =
     String(loaded?.flavor?.label || alerts[0]?.flavorLabel || "").trim() || fk;
+  const photo = resolveRestockPhoto(loaded?.product || { productKey: pk });
 
-  const { sendClientTelegramMessage } = await import(
-    "./telegram/clientBotDelivery.js"
-  );
+  const {
+    sendClientTelegramMessage,
+    sendClientTelegramPhoto,
+  } = await import("./telegram/clientBotDelivery.js");
   if (typeof sendClientTelegramMessage !== "function") {
     return { ok: false, reason: "BOT_UNAVAILABLE" };
   }
@@ -142,10 +278,7 @@ export async function notifyFlavorRestockSubscribers({
 
   for (const alert of alerts) {
     const lang = normalizeAppLanguage(alert?.language) || "ru";
-    const text =
-      lang === "pl"
-        ? `✅ Smak <b>${escapeHtml(flavorLabel)}</b> jest znowu dostępny!\n\n${escapeHtml(productTitle)}\n\nKliknij przycisk poniżej — otworzy się karta produktu.`
-        : `✅ Вкус <b>${escapeHtml(flavorLabel)}</b> снова в наличии!\n\n${escapeHtml(productTitle)}\n\nНажмите кнопку ниже — откроется карточка товара.`;
+    const text = buildRestockCaption({ lang, flavorLabel, productTitle });
 
     const keyboard = buildProductWebAppKeyboard(lang, {
       productKey: pk,
@@ -156,7 +289,21 @@ export async function notifyFlavorRestockSubscribers({
       : { parse_mode: "HTML" };
 
     try {
-      await sendClientTelegramMessage(String(alert.telegramId), text, extra);
+      if (photo?.kind === "file") {
+        await sendClientTelegramPhoto(
+          String(alert.telegramId),
+          { source: fs.createReadStream(photo.value) },
+          { ...extra, caption: text }
+        );
+      } else if (photo?.kind === "url" && photo.value) {
+        await sendClientTelegramPhoto(
+          String(alert.telegramId),
+          photo.value,
+          { ...extra, caption: text }
+        );
+      } else {
+        await sendClientTelegramMessage(String(alert.telegramId), text, extra);
+      }
       await FlavorRestockAlert.updateOne(
         { _id: alert._id },
         { $set: { notifiedAt: now } }
@@ -164,6 +311,23 @@ export async function notifyFlavorRestockSubscribers({
       notified += 1;
     } catch (error) {
       console.error("flavor restock notify error:", alert.telegramId, error);
+      // If photo send fails, still try plain text once.
+      if (photo) {
+        try {
+          await sendClientTelegramMessage(String(alert.telegramId), text, extra);
+          await FlavorRestockAlert.updateOne(
+            { _id: alert._id },
+            { $set: { notifiedAt: now } }
+          );
+          notified += 1;
+        } catch (fallbackErr) {
+          console.error(
+            "flavor restock notify fallback error:",
+            alert.telegramId,
+            fallbackErr
+          );
+        }
+      }
     }
   }
 
@@ -231,11 +395,4 @@ export async function processStockPullRestockChanges(changes = []) {
     notified += Number(result?.notified || 0);
   }
   return { ok: true, notified };
-}
-
-function escapeHtml(value) {
-  return String(value || "")
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;");
 }

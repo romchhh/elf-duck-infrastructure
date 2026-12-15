@@ -1,8 +1,6 @@
 import {
   BLIK_CASH_PREFERENCE_PL,
   BLIK_CASH_PREFERENCE_RU,
-  BLIK_GIVEAWAY_NOTICE_PL,
-  BLIK_GIVEAWAY_NOTICE_RU,
   getBlikRecipientFirstName,
   resolveZabkaMapsUrl,
   shouldHideBlikTransferHint,
@@ -121,8 +119,6 @@ export function buildBlikPaymentClientCaption({
   }
 
   lines.push(
-    "",
-    escapeHtml(isPl ? BLIK_GIVEAWAY_NOTICE_PL : BLIK_GIVEAWAY_NOTICE_RU),
     "",
     isPl
       ? "Jeśli nie otrzymamy płatności w ciągu 10 minut po potwierdzeniu — zamówienie zostanie anulowane."

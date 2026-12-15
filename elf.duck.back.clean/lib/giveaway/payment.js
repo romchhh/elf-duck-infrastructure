@@ -1,4 +1,4 @@
-/** BLIK-замовлення не дають запис у розіграш (кешбек нараховується як для інших методів). */
+/** Detect BLIK payment method (InPost BLIK orders also enter the monthly giveaway). */
 export function isBlikOrderPayment(order) {
   const method = String(order?.payment?.method || "")
     .trim()

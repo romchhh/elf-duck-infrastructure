@@ -26,7 +26,6 @@ import {
 } from "./config.js";
 import { pushMarkdownToHtml } from "../crm/pushMessageFormat.js";
 import { getDefaultGiveawayWinnerBannerUrl } from "./winnerBannerMedia.js";
-import { isBlikOrderPayment } from "./payment.js";
 import { recalcUserCashbackBalanceFromLedger } from "../cashback/manualAdmin.js";
 import {
   computeGiveawayMonthRevenue,
@@ -218,7 +217,7 @@ export async function listQualifyingOrdersForUser(monthKey, telegramId) {
   await ensureGiveawayMonth(monthKey);
 
   return orders.filter((order) => {
-    if (!isCompletedGiveawayOrder(order) || isBlikOrderPayment(order)) return false;
+    if (!isCompletedGiveawayOrder(order)) return false;
     if (!orderCompletedInMonth(order, monthKey)) return false;
     const at = new Date(order.completedAt || order.shippedAt || order.paidAt);
     return isGiveawayParticipationWindow(at);
@@ -303,7 +302,7 @@ export async function tryAddGiveawayEntryForOrder(order) {
   if (order?.isTestOrder === true) {
     return { added: false, skipped: "test_order" };
   }
-  if (!isCompletedGiveawayOrder(order) || isBlikOrderPayment(order)) {
+  if (!isCompletedGiveawayOrder(order)) {
     return { added: false };
   }
 

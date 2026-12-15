@@ -2,7 +2,6 @@ import zlotyIcon from "../assets/zlotyIcon.webp";
 import CartInfoIcon from "../assets/CartInfoIcon.webp";
 import doneIcon from "../assets/doneIcon.webp";
 import buyIcon from "../assets/buyIcon.webp";
-import blikIcon from "../assets/blikIcon.webp";
 import cashbackCoinsIcon from "../assets/cashbackCoinsIcon.svg";
 import promoTicketIcon from "../assets/promoTicketIcon.svg";
 import { t } from "../utils/i18n";
@@ -63,12 +62,6 @@ export default function GiveawayRulesContent({ rulesText = "" }) {
           {t(
             "Один оплаченный заказ = один шанс на победу. Сумма заказа не важна.",
             "Jedno opłacone zamówienie = jedna szansa na wygraną. Kwota zamówienia nie ma znaczenia."
-          )}
-        </RuleRow>
-        <RuleRow icon={blikIcon} iconClassName="giveawayRulesIconWrap--blik">
-          {t(
-            "Заказы, оплаченные через BLIK, в розыгрыше не участвуют.",
-            "Zamówienia opłacone BLIK-iem nie biorą udziału w losowaniu."
           )}
         </RuleRow>
         <RuleRow icon={promoTicketIcon} iconClassName="giveawayRulesIconWrap--ticket">
