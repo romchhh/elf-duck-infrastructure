@@ -86,6 +86,8 @@ import emptyCartIMG  from "../assets/emptyCartIMG.webp"
 
 import saveIcon from "../assets/saveIcon.webp";
 import DeliveryTimeWindowPicker from "../components/checkout/DeliveryTimeWindowPicker.jsx";
+import pickupIcon from "../assets/pickupIcon.webp";
+import deliveryIcon from "../assets/deliveryIcon.webp";
 
 import arrowIcon from "../assets/arrowIcon.webp";
 import arrowBack from "../assets/arrowBack.webp";
@@ -1088,6 +1090,8 @@ const CartPage = () => {
   const [referralFirstOrderDiscount, setReferralFirstOrderDiscount] = useState(null);
   const [checkoutPickupPointId, setCheckoutPickupPointId] = useState(null);
   const [isPickupOpen, setIsPickupOpen] = useState(false);
+  const [isFulfillmentEditorOpen, setIsFulfillmentEditorOpen] = useState(false);
+  const fulfillmentEditorRef = useRef(null);
   const [productsByKey, setProductsByKey] = useState(() => readProductVisualCache());
 
   /** Ціни з Smart Cena одразу в UI (не чекаємо PUT /cart). */
@@ -3764,6 +3768,108 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
   return true;
 };
 
+  const persistCheckoutSelection = async ({
+    nextType,
+    nextMethod = null,
+    nextPickupPointId = null,
+  }) => {
+    const telegramId = String(user?.telegramId || "").trim();
+    if (!telegramId && !isGuestBrowser) return;
+
+    const canLock =
+      nextType === "delivery" || (nextType === "pickup" && !!nextPickupPointId);
+
+    try {
+      const saved = await saveCart(
+        telegramId || null,
+        cartItems,
+        nextType === "pickup" ? nextPickupPointId : null,
+        canLock ? nextType : null,
+        canLock && nextType === "delivery" ? nextMethod : null,
+        true,
+        {
+          courierAddress,
+          courierDistrict: savedCourierDistrict || null,
+          deliveryFeeZl: Number(savedDeliveryFeeZl || 0),
+          inpostData: inpostForm,
+          arrivalTime: nextType === "pickup" ? arrivalTime : "",
+          deliveryTimeWindow:
+            nextType === "delivery" && nextMethod === "courier"
+              ? deliveryTimeWindow
+              : "",
+          comment: normalizedOrderComment,
+          courierContactPhone: normalizedCourierContactPhone || null,
+        }
+      );
+      const { cart: savedCart } = extractSavedCartPayload(saved);
+      if (savedCart) setSavedCartData(savedCart);
+    } catch (e) {
+      console.error("persistCheckoutSelection failed", e);
+    }
+  };
+
+  const applyFulfillmentChange = async ({
+    nextType,
+    nextMethod = null,
+    nextPickupPointId = null,
+    targetLabel = "",
+  }) => {
+    const ok = trySwitchCheckout({
+      nextType,
+      nextMethod,
+      nextPickupPointId,
+      targetLabel:
+        targetLabel ||
+        (nextType === "pickup"
+          ? t("Самовывоз", "Odbiór osobisty")
+          : nextMethod === "inpost"
+            ? "InPost"
+            : t("Доставка — Курьер", "Dostawa — Kurier")),
+    });
+    if (!ok) return false;
+
+    const resolvedPickupId =
+      nextType === "pickup"
+        ? String(nextPickupPointId || "").trim() ||
+          String(
+            getPickupCandidatesForCart(cartItems)?.[0]?._id || ""
+          ).trim() ||
+          null
+        : null;
+
+    await persistCheckoutSelection({
+      nextType,
+      nextMethod:
+        nextType === "delivery"
+          ? nextMethod === "inpost"
+            ? "inpost"
+            : "courier"
+          : null,
+      nextPickupPointId: resolvedPickupId,
+    });
+
+    if (nextType === "delivery") {
+      setIsFulfillmentEditorOpen(false);
+    }
+    return true;
+  };
+
+  const openFulfillmentEditor = () => {
+    haptic.light();
+    setIsFulfillmentEditorOpen((prev) => {
+      const next = !prev;
+      if (next) {
+        requestAnimationFrame(() => {
+          fulfillmentEditorRef.current?.scrollIntoView?.({
+            behavior: "smooth",
+            block: "center",
+          });
+        });
+      }
+      return next;
+    });
+  };
+
   const buildCartPayloadForConfirm = () => ({
     items: cartItems,
     checkoutPickupPointId,
@@ -5508,6 +5614,164 @@ if (pointBlob.includes("srodmiescie")) {
 
                   <div className="checkoutBlock">
 
+                    {isFulfillmentEditorOpen ? (
+                      <div
+                        className="cartFulfillmentEditor"
+                        ref={fulfillmentEditorRef}
+                      >
+                        <div className="cartFulfillmentEditorTitle">
+                          {t(
+                            "Способ получения заказа",
+                            "Sposób odbioru zamówienia"
+                          )}
+                        </div>
+
+                        <div className="checkoutDeliveryButtons cartFulfillmentTabs">
+                          {showPickupTab ? (
+                            <button
+                              type="button"
+                              className={`deliveryButton ${
+                                deliveryType === "pickup" ? "primary" : ""
+                              } ${!hasAvailablePickup ? "scheduleDimmed" : ""}`}
+                              onClick={() => {
+                                haptic.light();
+                                const candidates =
+                                  getPickupCandidatesForCart(cartItems);
+                                const preferredId =
+                                  candidates.some(
+                                    (p) =>
+                                      String(p?._id) ===
+                                      String(checkoutPickupPointId || "")
+                                  )
+                                    ? checkoutPickupPointId
+                                    : candidates[0]?._id || null;
+                                applyFulfillmentChange({
+                                  nextType: "pickup",
+                                  nextPickupPointId: preferredId,
+                                  targetLabel: t(
+                                    "Самовывоз",
+                                    "Odbiór osobisty"
+                                  ),
+                                });
+                              }}
+                            >
+                              <img src={pickupIcon} alt="" />
+                              <span>
+                                {t("Самовывоз", "Odbiór osobisty")}
+                              </span>
+                            </button>
+                          ) : null}
+
+                          {showDeliveryTab ? (
+                            <button
+                              type="button"
+                              className={`deliveryButton ${
+                                deliveryType === "delivery" ? "primary" : ""
+                              } ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
+                              onClick={() => {
+                                haptic.light();
+                                const method = hasAvailableCourier
+                                  ? "courier"
+                                  : hasAvailableInpost
+                                    ? "inpost"
+                                    : "courier";
+                                applyFulfillmentChange({
+                                  nextType: "delivery",
+                                  nextMethod: method,
+                                  targetLabel:
+                                    method === "inpost"
+                                      ? "InPost"
+                                      : t(
+                                          "Доставка — Курьер",
+                                          "Dostawa — Kurier"
+                                        ),
+                                });
+                              }}
+                            >
+                              <img src={deliveryIcon} alt="" />
+                              <span>{t("Доставка", "Dostawa")}</span>
+                            </button>
+                          ) : null}
+                        </div>
+
+                        {deliveryType === "pickup" ? (
+                          <div className="cartPickupPointList">
+                            <div className="cartPickupPointListLabel">
+                              {t(
+                                "Выбери точку самовывоза",
+                                "Wybierz punkt odbioru"
+                              )}
+                            </div>
+                            {(getPickupCandidatesForCart(cartItems).length
+                              ? getPickupCandidatesForCart(cartItems)
+                              : visiblePickupPoints
+                            ).map((point) => {
+                              const pointId = String(point?._id || "");
+                              const active =
+                                pointId ===
+                                String(checkoutPickupPointId || "");
+                              const accepting = isPointAcceptingOrders(point);
+                              return (
+                                <button
+                                  key={pointId || point?.key}
+                                  type="button"
+                                  className={`cartPickupPointBtn ${
+                                    active ? "is-active" : ""
+                                  } ${!accepting ? "scheduleDimmed" : ""}`}
+                                  disabled={!accepting}
+                                  onClick={() => {
+                                    if (!accepting) return;
+                                    haptic.light();
+                                    applyFulfillmentChange({
+                                      nextType: "pickup",
+                                      nextPickupPointId: pointId,
+                                      targetLabel:
+                                        point?.address ||
+                                        point?.title ||
+                                        t("Самовывоз", "Odbiór osobisty"),
+                                    }).then((ok) => {
+                                      if (ok) setIsFulfillmentEditorOpen(false);
+                                    });
+                                  }}
+                                >
+                                  <span className="cartPickupPointAddress">
+                                    {point?.address ||
+                                      point?.title ||
+                                      pointId}
+                                  </span>
+                                  {!accepting ? (
+                                    <span className="cartPickupPointMeta">
+                                      {labelWithScheduleClosed("")}
+                                    </span>
+                                  ) : null}
+                                </button>
+                              );
+                            })}
+                          </div>
+                        ) : null}
+
+                        {deliveryType === "delivery" ? (
+                          <p className="cartFulfillmentHint">
+                            {t(
+                              "Дальше выбери Курьер или InPost ниже.",
+                              "Dalej wybierz Kurier lub InPost poniżej."
+                            )}
+                          </p>
+                        ) : null}
+
+                        <button
+                          type="button"
+                          className="cartFulfillmentDoneBtn"
+                          onClick={() => {
+                            haptic.light();
+                            setIsFulfillmentEditorOpen(false);
+                          }}
+                        >
+                          {t("Готово", "Gotowe")}
+                        </button>
+                      </div>
+                    ) : null}
+
                     {deliveryType === "delivery" ? (
                     <div className="checkoutTitle">
                       <span className="sectionCartLine" />
@@ -5925,183 +6189,197 @@ if (pointBlob.includes("srodmiescie")) {
                           }
                         }}
                       >
-                        <div className="pickupCheckoutLeft">
-                          <div className="pickupCheckoutHeader">{t("ДОСТАВКА", "DOSTAWA")}</div>
-                          <p className="pickupCheckoutSubhead">
-                            {t(
-                              "Выбери способ получения заказа",
-                              "Wybierz sposób odbioru zamówienia"
-                            )}
-                          </p>
-
-                          <div
-                            className={`inpostCountryBlock ${isInpostCountryOpen ? "open" : ""}`}
-                          >
-                            <span className="deliveryFlatLabel">
-                              {t("Страна доставки", "Kraj dostawy")}
-                            </span>
-                            <div className="inpostCountryMain">
-                              <button
-                                type="button"
-                                className="deliveryFlatInput deliveryFlatSelect inpostCountrySelect"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  haptic.light();
-                                  setIsPickupOpen(false);
-                                  setIsInpostCountryOpen((prev) => !prev);
-                                }}
-                              >
-                                <span className="inpostFieldValue">
-                                  {deliveryCountry === "PL"
-                                    ? t("Польша", "Polska")
-                                    : getDpdCountryLabel(
-                                        deliveryCountry,
-                                        getCurrentLanguage()
-                                      )}
-                                </span>
-                                <span
-                                  className={`pickupCheckoutCaret ${isInpostCountryOpen ? "open" : ""}`}
-                                />
-                              </button>
-
-                              {isInpostCountryOpen && (
-                                <div
-                                  className="pickupTimeDropdown inpostCountryDropdown"
-                                  onClick={(e) => e.stopPropagation()}
-                                >
-                                  {[
-                                    {
-                                      code: "PL",
-                                      label: t("Польша", "Polska"),
-                                    },
-                                    ...DPD_COUNTRIES.map((row) => ({
-                                      code: row.code,
-                                      label: getDpdCountryLabel(
-                                        row.code,
-                                        getCurrentLanguage()
-                                      ),
-                                    })),
-                                  ].map((opt, index) => (
-                                    <div
-                                      className="pickupTimeDropdownOptionRow"
-                                      key={opt.code}
-                                    >
-                                      <span className="pickupTimeDropdownOptionIndex">
-                                        {index + 1}.
-                                      </span>
-                                      <span className="pickupTimeDropdownOptionValue">
-                                        {opt.label}
-                                      </span>
-                                      <button
-                                        type="button"
-                                        className={`pickupTimeDropdownChooseBtn ${
-                                          deliveryCountry === opt.code
-                                            ? "active"
-                                            : ""
-                                        }`}
-                                        onClick={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          haptic.light();
-                                          const code = String(
-                                            opt.code || "PL"
-                                          ).toUpperCase();
-                                          setDeliveryCountry(code);
-                                          setInpostForm((prev) => ({
-                                            ...prev,
-                                            country: code,
-                                          }));
-                                          if (code === "PL") {
-                                            setDeliveryMethod("inpost");
-                                            setInpostService("locker");
-                                          } else {
-                                            setDeliveryMethod("dpd");
-                                            setInpostService("courier");
-                                          }
-                                          setInpostStep(1);
-                                          setIsInpostCountryOpen(false);
-                                        }}
-                                      >
-                                        {t("выбрать", "wybierz")}
-                                      </button>
-                                    </div>
-                                  ))}
-                                </div>
+                        <div className="deliveryFlatInner">
+                          <header className="deliveryFlatHead">
+                            <div className="pickupCheckoutHeader">
+                              {t("ДОСТАВКА", "DOSTAWA")}
+                            </div>
+                            <p className="pickupCheckoutSubhead">
+                              {t(
+                                "Выбери способ получения заказа",
+                                "Wybierz sposób odbioru zamówienia"
                               )}
-                            </div>
-                          </div>
+                            </p>
+                          </header>
 
-                          {deliveryCountry === "PL" ? (
-                            <div className="inpostServiceSwitch">
-                              <button
-                                type="button"
-                                className={`inpostServiceBtn ${
-                                  inpostService === "locker" ? "active" : ""
-                                }`}
-                                onClick={() => {
-                                  haptic.light();
-                                  setInpostService("locker");
-                                  setDeliveryMethod("inpost");
-                                  setInpostStep(1);
-                                  setIsInpostCountryOpen(false);
-                                }}
-                              >
-                                {t("Пачкомат", "Paczkomat")}
-                              </button>
-                              <button
-                                type="button"
-                                className={`inpostServiceBtn ${
-                                  inpostService === "courier" ? "active" : ""
-                                }`}
-                                onClick={() => {
-                                  haptic.light();
-                                  setInpostService("courier");
-                                  setDeliveryMethod("inpost");
-                                  setInpostStep(1);
-                                  setIsInpostCountryOpen(false);
-                                }}
-                              >
-                                {t("Курьер InPost", "Kurier InPost")}
-                              </button>
-                            </div>
-                          ) : (
-                            <div className="inpostMethodBanner">
-                              {t("Международная доставка", "Dostawa międzynarodowa")}
-                            </div>
-                          )}
+                          <div className="deliveryFlatFields">
+                            <div
+                              className={`deliveryFlatField inpostCountryBlock ${
+                                isInpostCountryOpen ? "open" : ""
+                              }`}
+                            >
+                              <span className="deliveryFieldLabel">
+                                <span className="deliveryFieldLabelLine" />
+                                <span className="deliveryFieldLabelText">
+                                  {t("Страна доставки", "Kraj dostawy")}
+                                </span>
+                                <span className="deliveryFieldLabelLine" />
+                              </span>
+                              <div className="inpostCountryMain">
+                                <button
+                                  type="button"
+                                  className="deliveryFlatInput deliveryFlatSelect inpostCountrySelect"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    haptic.light();
+                                    setIsPickupOpen(false);
+                                    setIsInpostCountryOpen((prev) => !prev);
+                                  }}
+                                >
+                                  <span className="inpostFieldValue">
+                                    {deliveryCountry === "PL"
+                                      ? t("Польша", "Polska")
+                                      : getDpdCountryLabel(
+                                          deliveryCountry,
+                                          getCurrentLanguage()
+                                        )}
+                                  </span>
+                                  <span
+                                    className={`pickupCheckoutCaret ${
+                                      isInpostCountryOpen ? "open" : ""
+                                    }`}
+                                  />
+                                </button>
 
-                          {showSavedInpostOffer &&
-                            deliveryCountry === "PL" &&
-                            inpostService === "locker" && (
-                              <button
-                                type="button"
-                                className="inpostReuseOffer"
-                                onClick={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  applySavedInpostData();
-                                }}
-                              >
-                                <span className="inpostReuseOfferTitle">
-                                  {t(
-                                    "Использовать прошлые данные",
-                                    "Użyj poprzednich danych"
-                                  )}
-                                </span>
-                                <span className="inpostReuseOfferMeta">
-                                  {[
-                                    normalizedSavedInpost.fullName,
-                                    normalizedSavedInpost.phone,
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" · ")}
-                                </span>
-                              </button>
+                                {isInpostCountryOpen && (
+                                  <div
+                                    className="pickupTimeDropdown inpostCountryDropdown"
+                                    onClick={(e) => e.stopPropagation()}
+                                  >
+                                    {[
+                                      {
+                                        code: "PL",
+                                        label: t("Польша", "Polska"),
+                                      },
+                                      ...DPD_COUNTRIES.map((row) => ({
+                                        code: row.code,
+                                        label: getDpdCountryLabel(
+                                          row.code,
+                                          getCurrentLanguage()
+                                        ),
+                                      })),
+                                    ].map((opt, index) => (
+                                      <div
+                                        className="pickupTimeDropdownOptionRow"
+                                        key={opt.code}
+                                      >
+                                        <span className="pickupTimeDropdownOptionIndex">
+                                          {index + 1}.
+                                        </span>
+                                        <span className="pickupTimeDropdownOptionValue">
+                                          {opt.label}
+                                        </span>
+                                        <button
+                                          type="button"
+                                          className={`pickupTimeDropdownChooseBtn ${
+                                            deliveryCountry === opt.code
+                                              ? "active"
+                                              : ""
+                                          }`}
+                                          onClick={(e) => {
+                                            e.preventDefault();
+                                            e.stopPropagation();
+                                            haptic.light();
+                                            const code = String(
+                                              opt.code || "PL"
+                                            ).toUpperCase();
+                                            setDeliveryCountry(code);
+                                            setInpostForm((prev) => ({
+                                              ...prev,
+                                              country: code,
+                                            }));
+                                            if (code === "PL") {
+                                              setDeliveryMethod("inpost");
+                                              setInpostService("locker");
+                                            } else {
+                                              setDeliveryMethod("dpd");
+                                              setInpostService("courier");
+                                            }
+                                            setInpostStep(1);
+                                            setIsInpostCountryOpen(false);
+                                          }}
+                                        >
+                                          {t("выбрать", "wybierz")}
+                                        </button>
+                                      </div>
+                                    ))}
+                                  </div>
+                                )}
+                              </div>
+                            </div>
+
+                            {deliveryCountry === "PL" ? (
+                              <div className="inpostServiceSwitch">
+                                <button
+                                  type="button"
+                                  className={`inpostServiceBtn ${
+                                    inpostService === "locker" ? "active" : ""
+                                  }`}
+                                  onClick={() => {
+                                    haptic.light();
+                                    setInpostService("locker");
+                                    setDeliveryMethod("inpost");
+                                    setInpostStep(1);
+                                    setIsInpostCountryOpen(false);
+                                  }}
+                                >
+                                  {t("Пачкомат", "Paczkomat")}
+                                </button>
+                                <button
+                                  type="button"
+                                  className={`inpostServiceBtn ${
+                                    inpostService === "courier" ? "active" : ""
+                                  }`}
+                                  onClick={() => {
+                                    haptic.light();
+                                    setInpostService("courier");
+                                    setDeliveryMethod("inpost");
+                                    setInpostStep(1);
+                                    setIsInpostCountryOpen(false);
+                                  }}
+                                >
+                                  {t("Курьер InPost", "Kurier InPost")}
+                                </button>
+                              </div>
+                            ) : (
+                              <div className="inpostMethodBanner">
+                                {t(
+                                  "Международная доставка",
+                                  "Dostawa międzynarodowa"
+                                )}
+                              </div>
                             )}
 
-                          {/* #14–15 mock: direct inputs, label above field */}
-                          <div className="inpostFieldsStack">
+                            {showSavedInpostOffer &&
+                              deliveryCountry === "PL" &&
+                              inpostService === "locker" && (
+                                <button
+                                  type="button"
+                                  className="inpostReuseOffer"
+                                  onClick={(e) => {
+                                    e.preventDefault();
+                                    e.stopPropagation();
+                                    applySavedInpostData();
+                                  }}
+                                >
+                                  <span className="inpostReuseOfferTitle">
+                                    {t(
+                                      "Использовать прошлые данные",
+                                      "Użyj poprzednich danych"
+                                    )}
+                                  </span>
+                                  <span className="inpostReuseOfferMeta">
+                                    {[
+                                      normalizedSavedInpost.fullName,
+                                      normalizedSavedInpost.phone,
+                                    ]
+                                      .filter(Boolean)
+                                      .join(" · ")}
+                                  </span>
+                                </button>
+                              )}
+
                             {parcelFormSteps.map((step) => {
                               const fieldKey = step.key;
                               const fieldValue = String(
@@ -6109,16 +6387,18 @@ if (pointBlob.includes("srodmiescie")) {
                               );
 
                               return (
-                                <div
-                                  className="inpostFieldBlock"
+                                <label
+                                  className="deliveryFlatField"
                                   key={`inpost-field-${fieldKey}`}
+                                  htmlFor={`inpost-field-${fieldKey}`}
                                 >
-                                  <label
-                                    className="deliveryFlatLabel"
-                                    htmlFor={`inpost-field-${fieldKey}`}
-                                  >
-                                    {step.label}
-                                  </label>
+                                  <span className="deliveryFieldLabel">
+                                    <span className="deliveryFieldLabelLine" />
+                                    <span className="deliveryFieldLabelText">
+                                      {step.label}
+                                    </span>
+                                    <span className="deliveryFieldLabelLine" />
+                                  </span>
                                   <input
                                     id={`inpost-field-${fieldKey}`}
                                     type={
@@ -6151,13 +6431,15 @@ if (pointBlob.includes("srodmiescie")) {
                                       } else if (fieldKey === "email") {
                                         nextValue = sanitizeEmail(rawValue);
                                       } else if (fieldKey === "lockerAddress") {
-                                        nextValue = sanitizeLatinAddress(rawValue);
+                                        nextValue =
+                                          sanitizeLatinAddress(rawValue);
                                       } else if (
                                         fieldKey === "postalCode" ||
                                         fieldKey === "houseNumber" ||
                                         fieldKey === "apartment"
                                       ) {
-                                        nextValue = sanitizeLatinAddress(rawValue);
+                                        nextValue =
+                                          sanitizeLatinAddress(rawValue);
                                       } else {
                                         nextValue = sanitizeLatinText(rawValue);
                                       }
@@ -6173,102 +6455,108 @@ if (pointBlob.includes("srodmiescie")) {
                                             .split(/\s+/)
                                             .filter(Boolean);
                                           next.firstName = parts[0] || "";
-                                          next.lastName = parts.slice(1).join(" ") || "";
+                                          next.lastName =
+                                            parts.slice(1).join(" ") || "";
                                         }
                                         return next;
                                       });
                                     }}
                                   />
-                                </div>
+                                </label>
                               );
                             })}
                           </div>
 
-                          {(deliveryMethod === "inpost" ||
-                            deliveryMethod === "dpd") && (
-                            <div className="pickupCheckoutDeliveryFeeRow">
-                              <span className="pickupCheckoutDeliveryFeeLabel">
-                                {t("Стоимость доставки", "Koszt dostawy")}
-                              </span>
-
-                              <div className="pickupCheckoutDeliveryFeePill">
-                                <span className="pickupCheckoutDeliveryFeeValue">
-                                  {t("По тарифу", "Według taryfy")}
+                          <div className="deliveryFlatSummary">
+                            {(deliveryMethod === "inpost" ||
+                              deliveryMethod === "dpd") && (
+                              <div className="pickupCheckoutDeliveryFeeRow">
+                                <span className="pickupCheckoutDeliveryFeeLabel">
+                                  {t("Стоимость доставки", "Koszt dostawy")}
                                 </span>
-                              </div>
-                            </div>
-                          )}
 
-                          {deliveryMethod === "inpost" &&
-                            deliveryCountry === "PL" &&
-                            Number(cartItemsSubtotalZl || 0) <
-                              COURIER_FREE_DELIVERY_ZL && (
-                              <div className="courierFreeDeliveryPanel">
-                                <div className="courierFreeDeliveryTitle">
-                                  {t("БЕСПЛАТНАЯ ДОСТАВКА", "DARMOWA DOSTAWA")}
-                                </div>
-                                <p className="courierFreeDeliveryHint">
-                                  {(() => {
-                                    const rem = formatZlValue(
-                                      Math.max(
-                                        0,
-                                        COURIER_FREE_DELIVERY_ZL -
-                                          Number(cartItemsSubtotalZl || 0)
-                                      )
-                                    );
-                                    const amt = (
-                                      <span className="courierFreeDeliveryAmount">
-                                        {rem}&nbsp;zł
-                                      </span>
-                                    );
-                                    return t(
-                                      <>
-                                        Добавь товаров на {amt} и получи
-                                        бесплатную доставку
-                                      </>,
-                                      <>
-                                        Dodaj produkty za {amt} i uzyskaj
-                                        darmową dostawę
-                                      </>
-                                    );
-                                  })()}
-                                </p>
-                                <div
-                                  className="courierFreeDeliveryRail"
-                                  style={{
-                                    "--free-progress": `${Math.min(
-                                      100,
-                                      Math.max(
-                                        0,
-                                        (Number(cartItemsSubtotalZl || 0) /
-                                          COURIER_FREE_DELIVERY_ZL) *
-                                          100
-                                      )
-                                    )}%`,
-                                  }}
-                                  role="img"
-                                  aria-label={`${formatZlValue(cartItemsSubtotalZl)} / ${COURIER_FREE_DELIVERY_ZL} zł`}
-                                >
-                                  <span
-                                    className="courierFreeDeliveryRailFill"
-                                    aria-hidden="true"
-                                  />
-                                </div>
-                                <div className="courierFreeDeliveryMarks">
-                                  <span>
-                                    {formatZlValue(cartItemsSubtotalZl)} zł
+                                <div className="pickupCheckoutDeliveryFeePill">
+                                  <span className="pickupCheckoutDeliveryFeeValue">
+                                    {t("По тарифу", "Według taryfy")}
                                   </span>
-                                  <span>{COURIER_FREE_DELIVERY_ZL} zł</span>
                                 </div>
-                                <button
-                                  type="button"
-                                  className="courierFreeDeliveryBtn"
-                                  onClick={goCatalogForFreeCourierDelivery}
-                                >
-                                  {t("В КАТАЛОГ →", "DO KATALOGU →")}
-                                </button>
                               </div>
                             )}
+
+                            {deliveryMethod === "inpost" &&
+                              deliveryCountry === "PL" &&
+                              Number(cartItemsSubtotalZl || 0) <
+                                COURIER_FREE_DELIVERY_ZL && (
+                                <div className="courierFreeDeliveryPanel">
+                                  <div className="courierFreeDeliveryTitle">
+                                    {t(
+                                      "БЕСПЛАТНАЯ ДОСТАВКА",
+                                      "DARMOWA DOSTAWA"
+                                    )}
+                                  </div>
+                                  <p className="courierFreeDeliveryHint">
+                                    {(() => {
+                                      const rem = formatZlValue(
+                                        Math.max(
+                                          0,
+                                          COURIER_FREE_DELIVERY_ZL -
+                                            Number(cartItemsSubtotalZl || 0)
+                                        )
+                                      );
+                                      const amt = (
+                                        <span className="courierFreeDeliveryAmount">
+                                          {rem}&nbsp;zł
+                                        </span>
+                                      );
+                                      return t(
+                                        <>
+                                          Добавь товаров на {amt} и получи
+                                          бесплатную доставку
+                                        </>,
+                                        <>
+                                          Dodaj produkty za {amt} i uzyskaj
+                                          darmową dostawę
+                                        </>
+                                      );
+                                    })()}
+                                  </p>
+                                  <div
+                                    className="courierFreeDeliveryRail"
+                                    style={{
+                                      "--free-progress": `${Math.min(
+                                        100,
+                                        Math.max(
+                                          0,
+                                          (Number(cartItemsSubtotalZl || 0) /
+                                            COURIER_FREE_DELIVERY_ZL) *
+                                            100
+                                        )
+                                      )}%`,
+                                    }}
+                                    role="img"
+                                    aria-label={`${formatZlValue(cartItemsSubtotalZl)} / ${COURIER_FREE_DELIVERY_ZL} zł`}
+                                  >
+                                    <span
+                                      className="courierFreeDeliveryRailFill"
+                                      aria-hidden="true"
+                                    />
+                                  </div>
+                                  <div className="courierFreeDeliveryMarks">
+                                    <span>
+                                      {formatZlValue(cartItemsSubtotalZl)} zł
+                                    </span>
+                                    <span>{COURIER_FREE_DELIVERY_ZL} zł</span>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    className="courierFreeDeliveryBtn"
+                                    onClick={goCatalogForFreeCourierDelivery}
+                                  >
+                                    {t("В КАТАЛОГ →", "DO KATALOGU →")}
+                                  </button>
+                                </div>
+                              )}
+                          </div>
                         </div>
                     </div>
                     )}
@@ -6393,14 +6681,10 @@ if (pointBlob.includes("srodmiescie")) {
                   </div>
 
 
-                  {/* Change pickup/delivery in catalog (#7) */}
                   <button
                     type="button"
                     className="cartChangeFulfillmentBtn"
-                    onClick={() => {
-                      haptic.light();
-                      navigate("/");
-                    }}
+                    onClick={openFulfillmentEditor}
                   >
                     {t(
                       "Изменить способ получения",
