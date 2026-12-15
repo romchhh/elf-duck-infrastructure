@@ -15,6 +15,7 @@ import {
 } from "../../lib/crm/promoOrderUse.js";
 import { sendClientBlikPaymentInstructions } from "../../lib/payments/blikClientTelegram.js";
 import { persistSavedInpostData } from "../../lib/inpostSavedProfile.js";
+import { persistSavedCourierData } from "../../lib/courierSavedProfile.js";
 import {
   assertUserMayUsePickupPoint,
   isElfduckTestPoint,
@@ -1056,23 +1057,42 @@ app.post("/orders/confirm", async (req, res) => {
     created.stockReservedAt = new Date();
     await created.save();
 
-    // Зберігаємо останні дані InPost/DPD для автопідстановки (Telegram-користувачі).
-    if (
-      !isGuestOrder &&
-      deliveryType === "delivery" &&
-      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
-    ) {
-      try {
-        await persistSavedInpostData({
-          User,
-          telegramId,
-          inpostData: created.inpostData || cart.inpostData,
-        });
-      } catch (e) {
-        console.error(
-          "[inpostSaved] persist failed:",
-          e?.message || e
-        );
+    // Зберігаємо останні дані доставки для автопідстановки (Telegram-користувачі).
+    if (!isGuestOrder && deliveryType === "delivery") {
+      if (deliveryMethod === "inpost" || deliveryMethod === "dpd") {
+        try {
+          await persistSavedInpostData({
+            User,
+            telegramId,
+            inpostData: created.inpostData || cart.inpostData,
+          });
+        } catch (e) {
+          console.error(
+            "[inpostSaved] persist failed:",
+            e?.message || e
+          );
+        }
+      }
+
+      if (deliveryMethod === "courier") {
+        try {
+          await persistSavedCourierData({
+            User,
+            telegramId,
+            data: {
+              address: created.courierAddress || cart.courierAddress,
+              phone:
+                created.courierContactPhone || cart.courierContactPhone,
+              comment: created.comment || cart.comment,
+              district: created.courierDistrict || cart.courierDistrict,
+            },
+          });
+        } catch (e) {
+          console.error(
+            "[courierSaved] persist failed:",
+            e?.message || e
+          );
+        }
       }
     }
 

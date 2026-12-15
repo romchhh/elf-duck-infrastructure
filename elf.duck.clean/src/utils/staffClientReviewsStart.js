@@ -1,12 +1,25 @@
-/** Telegram startapp payload for manager client-reviews history. */
-const PREFIX = "scr.";
+/**
+ * Telegram startapp payload for manager client-reviews history.
+ * Allowed charset: A–Z a–z 0–9 _ - (no dots).
+ */
+const PREFIX_US = "scr_";
+const PREFIX_DOT = "scr."; // legacy (invalid in Telegram; kept for direct web URLs)
 
 export function parseStaffClientReviewsStartParam(raw) {
   const value = String(raw || "").trim();
-  if (!value.startsWith(PREFIX)) return null;
-  const parts = value.slice(PREFIX.length).split(".");
-  if (parts.length < 3) return null;
-  const [tid, exp, sig] = parts;
+  let rest = "";
+  if (value.startsWith(PREFIX_US)) {
+    rest = value.slice(PREFIX_US.length);
+  } else if (value.startsWith(PREFIX_DOT)) {
+    rest = value.slice(PREFIX_DOT.length);
+  } else {
+    return null;
+  }
+
+  // tid_exp_sig or tid.exp.sig
+  const match = rest.match(/^(\d+)[._](\d+)[._]([A-Za-z0-9_-]+)$/);
+  if (!match) return null;
+  const [, tid, exp, sig] = match;
   if (!tid || !exp || !sig) return null;
   return { tid, exp, sig };
 }
@@ -16,6 +29,10 @@ export function staffClientReviewsPathFromStartParam(raw) {
   if (!parsed) return null;
   const q = new URLSearchParams(parsed);
   return `/staff-client-reviews?${q.toString()}`;
+}
+
+export function isStaffClientReviewsStartParam(raw) {
+  return Boolean(parseStaffClientReviewsStartParam(raw));
 }
 
 export function readTelegramStartParam() {

@@ -50,11 +50,14 @@ export function buildStaffClientReviewsPageUrl(userTelegramId) {
   return `${base}/staff-client-reviews?${q.toString()}`;
 }
 
-/** startapp payload → opens Mini App on /staff-client-reviews (no browser / no shop preview). */
+/**
+ * startapp payload → opens Mini App on /staff-client-reviews.
+ * Telegram дозволяє лише A–Z a–z 0–9 _ - (без крапок).
+ */
 export function buildStaffClientReviewsStartParam(userTelegramId) {
   const parts = buildStaffClientReviewsAccessParts(userTelegramId);
   if (!parts) return "";
-  return `scr.${parts.tid}.${parts.exp}.${parts.sig}`;
+  return `scr_${parts.tid}_${parts.exp}_${parts.sig}`;
 }
 
 /**

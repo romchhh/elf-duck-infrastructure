@@ -1,6 +1,7 @@
 import { bindApiGlobals } from "./bindApiGlobals.js";
 import { loadSmartPricingSettings } from "../../lib/crm/smartPricingSettings.js";
 import { resolveSavedInpostData } from "../../lib/inpostSavedProfile.js";
+import { resolveSavedCourierData } from "../../lib/courierSavedProfile.js";
 
 export function registerRoutes(app) {
   bindApiGlobals();
@@ -76,16 +77,24 @@ app.get("/cart", async (req, res) => {
       reason = eligibility?.reason || null;
     }
 
-    const savedInpostData = await resolveSavedInpostData({
-      User,
-      Order,
-      telegramId,
-    });
+    const [savedInpostData, savedCourierData] = await Promise.all([
+      resolveSavedInpostData({
+        User,
+        Order,
+        telegramId,
+      }),
+      resolveSavedCourierData({
+        User,
+        Order,
+        telegramId,
+      }),
+    ]);
 
     return res.json({
       ok: true,
       cart: safeCart,
       savedInpostData,
+      savedCourierData,
       referralFirstOrderDiscount: {
         eligible: applied
           ? true

@@ -728,6 +728,11 @@ const CartPage = () => {
     isGuestBrowser ? getGuestSavedInpostData() : null
   );
 
+  /** Останні збережені дані кур’єра (Варшава). */
+  const [savedCourierData, setSavedCourierData] = useState(() =>
+    isGuestBrowser ? getGuestSavedCourierData() : null
+  );
+
   const [guestProfileForm, setGuestProfileForm] = useState(() => getGuestProfile());
 
   const [arrivalTime, setArrivalTime] = useState(""); // "HH:MM"
@@ -1694,13 +1699,29 @@ useEffect(() => {
           );
           setCartItems(loadedItems);
           const guestCourierSaved = getGuestSavedCourierData();
-          setCourierAddress(
-            String(
-              cart?.courierAddress || guestCourierSaved?.address || ""
-            )
+          if (guestCourierSaved) {
+            setSavedCourierData(guestCourierSaved);
+          }
+          const guestLoadedAddress = String(
+            cart?.courierAddress || guestCourierSaved?.address || ""
           );
+          setCourierAddress(guestLoadedAddress);
           setDeliveryTimeWindow(String(cart?.deliveryTimeWindow || ""));
-          setOrderComment(String(cart?.comment || "").slice(0, 500));
+          setOrderComment(
+            String(
+              cart?.comment || guestCourierSaved?.comment || ""
+            ).slice(0, 500)
+          );
+          if (guestCourierSaved?.district && !cart?.courierDistrict) {
+            setSavedCourierDistrict(String(guestCourierSaved.district));
+          }
+          if (guestLoadedAddress) {
+            setCourierPricingStatus(
+              cart?.courierDistrict || guestCourierSaved?.district
+                ? "resolved"
+                : "idle"
+            );
+          }
           setCourierContactPhone(
             sanitizePhone(
               String(
@@ -1829,17 +1850,35 @@ useEffect(() => {
             ? cartResponse.referralFirstOrderDiscount
             : cart?.referralFirstOrderDiscount || null;
 
-          const loadedCourierAddress = String(cart?.courierAddress || "");
-          const loadedCourierDistrict = String(cart?.courierDistrict || "");
+          const nextSavedCourier =
+            cartResponse?.savedCourierData || cart?.savedCourierData || null;
+          if (nextSavedCourier) {
+            setSavedCourierData(nextSavedCourier);
+          }
+
+          const loadedCourierAddress = String(
+            cart?.courierAddress || nextSavedCourier?.address || ""
+          );
+          const loadedCourierDistrict = String(
+            cart?.courierDistrict || nextSavedCourier?.district || ""
+          );
           const loadedDeliveryFeeZl = Number(cart?.deliveryFeeZl || 0);
 
           setCourierAddress(loadedCourierAddress);
           setIsEditingAddress(false);
           setIsCalculatingDelivery(false);
           setDeliveryTimeWindow(String(cart?.deliveryTimeWindow || ""));
-          setOrderComment(String(cart?.comment || "").slice(0, 500));
+          setOrderComment(
+            String(
+              cart?.comment || nextSavedCourier?.comment || ""
+            ).slice(0, 500)
+          );
           setCourierContactPhone(
-            sanitizePhone(String(cart?.courierContactPhone || "")).slice(0, 40)
+            sanitizePhone(
+              String(
+                cart?.courierContactPhone || nextSavedCourier?.phone || ""
+              )
+            ).slice(0, 40)
           );
           setSavedCourierDistrict(loadedCourierDistrict);
           setSavedDeliveryFeeZl(loadedDeliveryFeeZl);
@@ -1876,10 +1915,11 @@ useEffect(() => {
         setCartItems(loadedItems);
         setReferralFirstOrderDiscount(referralDiscount);
         setArrivalTime(cart?.arrivalTime || "");
-        setOrderComment(String(cart?.comment || "").slice(0, 500));
         {
           const phoneFromCart = sanitizePhone(
-            String(cart?.courierContactPhone || "")
+            String(
+              cart?.courierContactPhone || nextSavedCourier?.phone || ""
+            )
           ).slice(0, 40);
           if (phoneFromCart) {
             setCourierContactPhone(phoneFromCart);
@@ -2882,6 +2922,22 @@ const commitCourierAddress = (rawValue) => {
           setCourierPricingStatus("idle");
         }
 
+        if (isGuestBrowser && nextValue) {
+          const justSavedCourier = {
+            address: nextValue,
+            phone:
+              normalizedCourierContactPhone ||
+              guestProfileForm?.phone ||
+              "",
+            comment: normalizedOrderComment || "",
+            district: result?.matched
+              ? String(result?.districtLabel || "")
+              : null,
+          };
+          setSavedCourierData(justSavedCourier);
+          saveGuestSavedCourierData(justSavedCourier);
+        }
+
         const telegramId = String(user?.telegramId || "").trim();
         if (telegramId) {
           const canLockCheckout =
@@ -3197,6 +3253,70 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
     deliveryMethod,
     normalizedSavedInpost,
     inpostForm,
+  ]);
+
+  const courierAutofillDoneRef = useRef(false);
+  useEffect(() => {
+    if (!cartHydrated) return;
+    if (isOrderDetailsMode) return;
+    if (deliveryType !== "delivery") return;
+    if (deliveryMethod !== "courier") return;
+    if (courierAutofillDoneRef.current) return;
+
+    const saved =
+      savedCourierData && typeof savedCourierData === "object"
+        ? savedCourierData
+        : isGuestBrowser
+          ? getGuestSavedCourierData()
+          : null;
+    const savedAddress = String(saved?.address || "").trim();
+    const currentAddress = String(courierAddress || "").trim();
+    const hasAddress = Boolean(currentAddress);
+    const hasPhone = Boolean(String(courierContactPhone || "").trim());
+    const hasComment = Boolean(String(orderComment || "").trim());
+
+    // Немає нічого збереженого і поля вже порожні — нічого робити.
+    if (!savedAddress && !hasAddress) return;
+
+    courierAutofillDoneRef.current = true;
+
+    if (!hasAddress && savedAddress) {
+      if (saved?.phone && !hasPhone) {
+        setCourierContactPhone(
+          sanitizePhone(String(saved.phone)).slice(0, 40)
+        );
+      }
+      if (saved?.comment && !hasComment) {
+        setOrderComment(String(saved.comment).slice(0, 500));
+      }
+      commitCourierAddress(savedAddress);
+      return;
+    }
+
+    if (!hasPhone && saved?.phone) {
+      setCourierContactPhone(
+        sanitizePhone(String(saved.phone)).slice(0, 40)
+      );
+    }
+    if (!hasComment && saved?.comment) {
+      setOrderComment(String(saved.comment).slice(0, 500));
+    }
+
+    // Адреса з профілю вже в стейті, але тарифу ще немає — перерахувати.
+    if (hasAddress && Number(savedDeliveryFeeZl || 0) <= 0) {
+      commitCourierAddress(currentAddress);
+    }
+  }, [
+    cartHydrated,
+    isOrderDetailsMode,
+    deliveryType,
+    deliveryMethod,
+    savedCourierData,
+    courierAddress,
+    courierContactPhone,
+    orderComment,
+    savedDeliveryFeeZl,
+    isGuestBrowser,
   ]);
 
   const keepAddressInputInView = () => {
@@ -7267,18 +7387,27 @@ if (pointBlob.includes("srodmiescie")) {
                         }
 
                         if (
-                          isGuestBrowser &&
                           deliveryType === "delivery" &&
                           deliveryMethod === "courier" &&
                           String(courierAddress || "").trim()
                         ) {
-                          saveGuestSavedCourierData({
-                            address: courierAddress,
+                          const justSavedCourier = {
+                            address: String(courierAddress || "").trim(),
                             phone:
                               normalizedCourierContactPhone ||
-                              guestProfileForm?.phone ||
+                              (isGuestBrowser
+                                ? guestProfileForm?.phone
+                                : "") ||
                               "",
-                          });
+                            comment: normalizedOrderComment || "",
+                            district:
+                              String(savedCourierDistrict || "").trim() ||
+                              null,
+                          };
+                          setSavedCourierData(justSavedCourier);
+                          if (isGuestBrowser) {
+                            saveGuestSavedCourierData(justSavedCourier);
+                          }
                         }
 
                         if (isGuestBrowser && createdOrder) {

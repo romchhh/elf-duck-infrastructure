@@ -84,6 +84,15 @@ const userSchema = new mongoose.Schema(
       updatedAt: { type: Date, default: null },
     },
 
+    /** Останні дані кур’єра (Варшава) — для автопідстановки. */
+    savedCourierData: {
+      address: { type: String, default: null },
+      phone: { type: String, default: null },
+      comment: { type: String, default: null },
+      district: { type: String, default: null },
+      updatedAt: { type: Date, default: null },
+    },
+
     referral: {
       code: { type: String, default: "" },
       usedCode: { type: String, default: "" },

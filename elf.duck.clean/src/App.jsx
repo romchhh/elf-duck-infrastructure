@@ -68,7 +68,7 @@ const App = () => {
 
   useEffect(() => subscribeDesktopLayout(), []);
 
-  // Manager deep link: t.me/bot?startapp=scr.… → reviews page (skip home banners).
+  // Manager deep link: t.me/bot?startapp=scr_… → reviews page (skip home banners).
   useEffect(() => {
     if (location.pathname.startsWith("/staff-client-reviews")) return;
     const startParam = readTelegramStartParam();

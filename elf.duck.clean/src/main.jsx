@@ -21,7 +21,7 @@ applyDesktopLayoutClass();
 applyPlatformPerfClasses();
 subscribePlatformPerf();
 
-/** Manager startapp=scr.… → land on reviews before home banners mount. */
+/** Manager startapp=scr_… → land on reviews before home banners mount. */
 (function applyStaffReviewsStartRoute() {
   try {
     const startParam = readTelegramStartParam();

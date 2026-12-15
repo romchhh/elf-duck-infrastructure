@@ -241,8 +241,10 @@ export function getGuestSavedCourierData() {
     if (!p || typeof p !== "object") return null;
     const address = String(p.address || "").trim() || null;
     const phone = String(p.phone || "").trim() || null;
+    const comment = String(p.comment || "").trim().slice(0, 500) || null;
+    const district = String(p.district || "").trim() || null;
     if (!address && !phone) return null;
-    return { address, phone };
+    return { address, phone, comment, district };
   } catch {
     return null;
   }
@@ -251,8 +253,10 @@ export function getGuestSavedCourierData() {
 export function saveGuestSavedCourierData(data) {
   const address = String(data?.address || "").trim() || null;
   const phone = String(data?.phone || "").trim() || null;
+  const comment = String(data?.comment || "").trim().slice(0, 500) || null;
+  const district = String(data?.district || "").trim() || null;
   if (!address && !phone) return null;
-  const next = { address, phone };
+  const next = { address, phone, comment, district };
   try {
     window.localStorage.setItem(SAVED_COURIER_KEY, JSON.stringify(next));
   } catch {

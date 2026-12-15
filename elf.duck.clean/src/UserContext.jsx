@@ -71,9 +71,10 @@ useEffect(() => {
       startParam = null;
     }
   }
-  // Staff reviews deep link — not a referral code
+  // Staff reviews deep link — not a referral code (scr_tid_exp_sig)
   const isStaffReviewsStart =
-    typeof startParam === "string" && startParam.startsWith("scr.");
+    typeof startParam === "string" &&
+    (startParam.startsWith("scr_") || startParam.startsWith("scr."));
   if (isStaffReviewsStart) {
     try {
       sessionStorage.setItem("elf_tg_start_param", String(startParam));
