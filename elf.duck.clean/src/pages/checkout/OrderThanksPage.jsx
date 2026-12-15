@@ -11,6 +11,7 @@ import zlotyIcon from "../../assets/zlotyIcon.webp";
 import {
   enrichProductVisuals,
   resolveLocalProductCardDuckUrl,
+  resolveLocalProductOrderUrl,
 } from "../../lib/productImages.js";
 import "../../styles/OrdersPage.css";
 import CheckoutPageShell from "./CheckoutPageShell.jsx";
@@ -141,26 +142,49 @@ export default function OrderThanksPage() {
   const resolveProductPhoto = (productKey, item) => {
     const pk = String(productKey || item?.productKey || "").trim();
     const product = productsByKey[pk] || null;
-    const visual = product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
+    const visual =
+      product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
     const localCard = resolveLocalProductCardDuckUrl(pk);
-    // #9.2 Real product photos in square contain — not promo/order banners
-    return (
-      String(visual?.cardImageUrl || item?.cardImageUrl || item?.snapshot?.cardImageUrl || "").trim() ||
-      String(item?.imageUrl || item?.photoUrl || visual?.imageUrl || visual?.productImageUrl || "").trim() ||
+    const remoteDuck = String(
+      visual?.cardDuckUrl ||
+        item?.cardDuckUrl ||
+        item?.snapshot?.cardDuckUrl ||
+        ""
+    ).trim();
+    // #9.2: square product thumb — prefer local duck PNG (full character), never promo banners
+    const candidate =
       String(localCard || "").trim() ||
-      String(visual?.cardDuckUrl || item?.cardDuckUrl || item?.snapshot?.cardDuckUrl || "").trim() ||
-      ""
-    );
+      remoteDuck ||
+      String(
+        item?.imageUrl ||
+          item?.photoUrl ||
+          visual?.imageUrl ||
+          visual?.productImageUrl ||
+          ""
+      ).trim();
+    if (/promo-card/i.test(candidate)) {
+      return String(localCard || remoteDuck || "").trim();
+    }
+    return candidate;
   };
 
   const resolveProductDuckHero = (productKey, item) => {
     const pk = String(productKey || item?.productKey || "").trim();
     const product = productsByKey[pk] || null;
-    const visual = product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
-    // #9.1 Model-specific duck character (order art), not the generic confirmed duck
+    const visual =
+      product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
+    const localOrder = resolveLocalProductOrderUrl(pk);
+    const localCard = resolveLocalProductCardDuckUrl(pk);
+    const orderFromVisual = String(
+      visual?.orderImgUrl || item?.orderImgUrl || item?.snapshot?.orderImgUrl || ""
+    ).trim();
+    // #9.1: model duck fully visible — prefer local order/card art
     return (
-      String(visual?.orderImgUrl || item?.orderImgUrl || item?.snapshot?.orderImgUrl || "").trim() ||
-      String(resolveLocalProductCardDuckUrl(pk) || visual?.cardDuckUrl || "").trim() ||
+      String(localOrder || "").trim() ||
+      (orderFromVisual && !/promo/i.test(orderFromVisual)
+        ? orderFromVisual
+        : "") ||
+      String(localCard || visual?.cardDuckUrl || "").trim() ||
       duckConfirmedHero
     );
   };

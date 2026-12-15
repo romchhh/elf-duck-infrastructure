@@ -260,6 +260,15 @@ const currentChatId = String(
               },
             });
 
+            const instructionMessageId = Number(
+              ratingState.instructionMessageId || 0
+            );
+            const commentMessageId = Number(
+              incomingMessage?.message_id || 0
+            );
+            const cleanupChatId =
+              String(ratingState.managerChatId || currentChatId || "").trim();
+
             if (managerTelegramId) {
               managerClientStaffRatingState.delete(managerTelegramId);
             }
@@ -267,7 +276,17 @@ const currentChatId = String(
               managerClientStaffRatingStateByChat.delete(currentChatId);
             }
 
-            await ctx.reply("✅ Отрицательная оценка сохранена.");
+            const confirmMsg = await ctx.reply(
+              "✅ Отрицательная оценка сохранена."
+            );
+
+            // Clear rating thread (prompt + comment + confirm) so it doesn't clutter the group.
+            void cleanupManagerClientMessageThread(ctx.telegram, {
+              managerChatId: cleanupChatId,
+              instructionMessageId,
+              managerMessageId: commentMessageId,
+              confirmationMessageId: Number(confirmMsg?.message_id || 0),
+            });
 
             try {
               const { refreshManagerOrderMessage } = await import(
@@ -287,7 +306,25 @@ const currentChatId = String(
         } catch (error) {
           const code = String(error?.message || "");
           if (code === "STAFF_RATING_ALREADY_EXISTS") {
-            await ctx.reply("Оценка по этому заказу уже сохранена.");
+            if (managerTelegramId) {
+              managerClientStaffRatingState.delete(managerTelegramId);
+            }
+            if (currentChatId) {
+              managerClientStaffRatingStateByChat.delete(currentChatId);
+            }
+            const confirmMsg = await ctx.reply(
+              "Оценка по этому заказу уже сохранена."
+            );
+            void cleanupManagerClientMessageThread(ctx.telegram, {
+              managerChatId: String(
+                ratingState.managerChatId || currentChatId || ""
+              ).trim(),
+              instructionMessageId: Number(
+                ratingState.instructionMessageId || 0
+              ),
+              managerMessageId: Number(incomingMessage?.message_id || 0),
+              confirmationMessageId: Number(confirmMsg?.message_id || 0),
+            });
           } else {
             console.error("[staff rating] bad comment save error:", error);
             await ctx.reply("Не удалось сохранить оценку. Попробуйте ещё раз.");

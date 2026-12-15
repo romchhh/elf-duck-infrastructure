@@ -3690,11 +3690,16 @@ width:100%;
   color: #fff;
 }
 
+.nyCheckoutHero.orderThanksHero {
+  overflow: visible;
+}
+
 .orderThanksHero {
-  min-height: 200px;
+  min-height: 220px;
   display: grid;
   place-items: center;
-  padding: 10px 12px 0;
+  padding: 16px 14px 8px;
+  overflow: visible;
   background:
     radial-gradient(70% 80% at 50% 55%, rgba(52, 211, 120, 0.32) 0%, rgba(12, 40, 24, 0.14) 42%, rgba(6, 8, 14, 0.95) 100%),
     linear-gradient(180deg, rgba(20, 40, 28, 0.72), rgba(8, 8, 14, 0.96));
@@ -3705,10 +3710,11 @@ width:100%;
 }
 
 .orderThanksDuck {
-  width: min(92%, 340px);
+  width: min(88%, 320px);
   height: auto;
-  max-height: 210px;
+  max-height: 240px;
   object-fit: contain;
+  object-position: center bottom;
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.4));
 }
 
@@ -3781,14 +3787,17 @@ width:100%;
 }
 
 .orderThanksThumb {
-  width: 48px;
-  height: 48px;
-  border-radius: 10px;
+  width: 64px;
+  height: 64px;
+  border-radius: 12px;
   overflow: hidden;
-  background: rgba(255, 255, 255, 0.06);
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.1);
   flex-shrink: 0;
   display: grid;
   place-items: center;
+  padding: 4px;
+  box-sizing: border-box;
 }
 
 .orderThanksThumb img {
@@ -3796,6 +3805,7 @@ width:100%;
   height: 100%;
   object-fit: contain;
   object-position: center;
+  display: block;
 }
 
 .orderThanksSectionLabel {

@@ -4666,24 +4666,6 @@ if (pointBlob.includes("srodmiescie")) {
                     ? group.totalGiftQty
                     : merryGiftQtyOf(item);
                   const flavorCount = group.lines.length;
-                  const flavorWordRu =
-                    flavorCount % 10 === 1 && flavorCount % 100 !== 11
-                      ? "вкус"
-                      : flavorCount % 10 >= 2 &&
-                          flavorCount % 10 <= 4 &&
-                          (flavorCount % 100 < 10 || flavorCount % 100 >= 20)
-                        ? "вкуса"
-                        : "вкусов";
-                  const flavorWordPl =
-                    flavorCount === 1
-                      ? "smak"
-                      : flavorCount >= 2 && flavorCount <= 4
-                        ? "smaki"
-                        : "smaków";
-                  const groupSummary = t(
-                    `${flavorCount} ${flavorWordRu} • ${displayQty} шт.`,
-                    `${flavorCount} ${flavorWordPl} • ${displayQty} szt.`
-                  );
                   const primaryKey = cartItemKey(item);
                   const decTargetKey = multi
                     ? cartItemKey(
@@ -4791,10 +4773,6 @@ if (pointBlob.includes("srodmiescie")) {
                               </button>
                             )}
                           </div>
-
-                          {multi ? (
-                            <div className="cartGroupSummary">{groupSummary}</div>
-                          ) : null}
 
                           <div className="cartCardMidRow">
                             <div className="cartPriceBlock">
@@ -5333,22 +5311,6 @@ if (pointBlob.includes("srodmiescie")) {
                       {t("Данные доставки", "Dane dostawy")}
                       <span className="sectionCartLine" />
                     </div>
-                    ) : null}
-
-                    {/* #7: pickup locked in catalog — only point summary, no guest/delivery fields */}
-                    {deliveryType === "pickup" && checkoutPickupPointId ? (
-                      <div className="pickupCheckoutCard pickupCheckoutCard--flat pickupCheckoutCard--pickupLocked">
-                        <div className="pickupCheckoutLeft">
-                          <div className="pickupCheckoutHeader">
-                            {t("САМОВЫВОЗ", "ODBIÓR OSOBISTY")}
-                          </div>
-                          <div className="pickupCheckoutSelect pickupCheckoutSelectReadonly">
-                            {selectedPickupPoint?.address ||
-                              selectedPickupPoint?.title ||
-                              pickupLabel}
-                          </div>
-                        </div>
-                      </div>
                     ) : null}
 
                     {/* Guest contacts only for courier delivery (InPost has its own fields; pickup — none) */}
@@ -6492,6 +6454,21 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     </div>
                   </div>
+
+                  {/* Under Smart Cena — change pickup/delivery in catalog (#7) */}
+                  <button
+                    type="button"
+                    className="cartChangeFulfillmentBtn"
+                    onClick={() => {
+                      haptic.light();
+                      navigate("/");
+                    }}
+                  >
+                    {t(
+                      "Изменить способ получения",
+                      "Zmień sposób odbioru"
+                    )}
+                  </button>
 
                   </>
                 )}

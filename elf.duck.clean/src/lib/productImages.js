@@ -84,6 +84,24 @@ export function resolveLocalProductCardDuckUrl(productKey) {
   return cardAsset(`${productKey}-card.png`);
 }
 
+/** Local wide order/hero ducks in `public/products/{key}-order.png`. */
+const LOCAL_PRODUCT_ORDER_KEYS = new Set([
+  "oxva-30-ml-20-mg",
+  "xros-6-mini-pod",
+  "xros-6-pod",
+  "merry-mi",
+  "merry-mi-blade-30k",
+  "puffy-special",
+  "lost-mary",
+]);
+
+export function resolveLocalProductOrderUrl(productKey) {
+  if (!LOCAL_PRODUCT_ORDER_KEYS.has(productKey)) {
+    return null;
+  }
+  return cardAsset(`${productKey}-order.png`);
+}
+
 /** Cart/orders: always duck-left card art (never promo/order hero banners). */
 export function resolveCartCardVisuals(product) {
   const productKey = String(product?.productKey || "").trim();
