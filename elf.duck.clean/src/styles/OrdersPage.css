@@ -1793,17 +1793,38 @@ body {
 
 .paymentMethodSelect {
   margin-top: 8px;
+  /* Align with dropdown — base .checkoutSelect uses scale(0.97) and looks narrower */
+  transform: none;
+}
+
+.paymentMethodSelect:active {
+  transform: scale(0.98);
 }
 
 .paymentMethodDropdown {
   margin-top: -6px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .paymentMethodItem {
   width: 100%;
+  max-width: 100%;
+  min-width: 0;
+  box-sizing: border-box;
   border: none;
   background: transparent;
   color: rgba(255,255,255,0.92);
+}
+
+.paymentMethodItem > span:first-child {
+  min-width: 0;
+  flex: 1 1 auto;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .paymentMethodItem.is-disabled {
@@ -2005,12 +2026,16 @@ body {
 .pickupDropdown-pay {
   margin-top: -8px;
   border-radius: 16px;
-  padding: 16px 16px;
+  padding: 16px;
   border: 1px solid rgba(255,255,255,.55);
   background: rgba(0, 0, 0, 0.25);
   display: flex;
   flex-direction: column;
   gap: 10px;
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
+  min-width: 0;
 }
 
 .sheetBackButton {
@@ -2971,6 +2996,8 @@ button.paymentCashbackField {
   border: none;
   font-size: 10px;
   font-family: Unbounded-Light;
+  flex-shrink: 0;
+  white-space: nowrap;
 }
 
 .pickupAction-pay.disabled {

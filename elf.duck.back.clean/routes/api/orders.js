@@ -203,6 +203,72 @@ app.post("/orders/confirm", async (req, res) => {
 
     if (
       deliveryType === "delivery" &&
+      (deliveryMethod === "inpost" || deliveryMethod === "dpd")
+    ) {
+      const inpost = cart?.inpostData && typeof cart.inpostData === "object"
+        ? cart.inpostData
+        : {};
+      const inpostService = String(cart?.inpostService || "locker")
+        .trim()
+        .toLowerCase();
+      const requireField = (field, error) => {
+        if (!String(inpost?.[field] || "").trim()) {
+          return { ok: false, field, error };
+        }
+        return null;
+      };
+
+      const missingContact =
+        requireField(
+          "fullName",
+          "Для доставки InPost/DPD нужно указать имя и фамилию."
+        ) ||
+        requireField(
+          "phone",
+          "Для доставки InPost/DPD нужно указать номер телефона."
+        ) ||
+        requireField(
+          "email",
+          "Для доставки InPost/DPD нужно указать e-mail."
+        );
+      if (missingContact) {
+        return res.status(400).json(missingContact);
+      }
+
+      if (deliveryMethod === "inpost" && inpostService !== "courier") {
+        const missingLocker = requireField(
+          "lockerAddress",
+          "Для доставки в пачкомат InPost нужно указать номер/адрес пачкомата."
+        );
+        if (missingLocker) {
+          return res.status(400).json(missingLocker);
+        }
+      } else {
+        const missingAddress =
+          requireField(
+            "city",
+            "Для адресной доставки нужно указать город."
+          ) ||
+          requireField(
+            "street",
+            "Для адресной доставки нужно указать улицу."
+          ) ||
+          requireField(
+            "houseNumber",
+            "Для адресной доставки нужно указать дом / квартиру."
+          ) ||
+          requireField(
+            "postalCode",
+            "Для адресной доставки нужно указать почтовый индекс."
+          );
+        if (missingAddress) {
+          return res.status(400).json(missingAddress);
+        }
+      }
+    }
+
+    if (
+      deliveryType === "delivery" &&
       deliveryMethod === "courier" &&
       Number(itemsTotalZl || 0) < COURIER_MIN_ORDER_TOTAL_ZL
     ) {

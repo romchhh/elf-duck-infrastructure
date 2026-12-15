@@ -157,6 +157,36 @@ function inpostDataHasUsableFields(raw) {
   return Boolean(f.fullName || f.phone || f.firstName || f.lockerAddress);
 }
 
+/** Contact + street from profile — never auto-fill paczkomat number. */
+function buildInpostSoftFillFromSaved(raw = {}, countryFallback = "PL") {
+  const f = buildInpostFormState(raw, countryFallback);
+  return {
+    fullName: f.fullName,
+    firstName: f.firstName,
+    lastName: f.lastName,
+    phone: f.phone,
+    email: f.email,
+    city: f.city,
+    postalCode: f.postalCode,
+    street: f.street,
+    houseNumber: f.houseNumber,
+    apartment: f.apartment,
+    country: f.country,
+    lockerAddress: "",
+  };
+}
+
+function mergeInpostSoftFill(prev, soft) {
+  const next = { ...(prev || {}) };
+  for (const [key, value] of Object.entries(soft || {})) {
+    if (key === "lockerAddress") continue;
+    if (!String(next[key] || "").trim() && String(value || "").trim()) {
+      next[key] = value;
+    }
+  }
+  return next;
+}
+
 const CartPage = () => {
   const navigate = useNavigate();
 
@@ -1741,11 +1771,9 @@ useEffect(() => {
             setSavedInpostData(guestSaved);
           }
           {
-            const source = inpostDataHasUsableFields(cart?.inpostData)
-              ? cart.inpostData
-              : guestSaved;
-            if (inpostDataHasUsableFields(source)) {
-              const filled = buildInpostFormState(source, "PL");
+            if (inpostDataHasUsableFields(cart?.inpostData)) {
+              // Active cart session — keep everything, including locker.
+              const filled = buildInpostFormState(cart.inpostData, "PL");
               setInpostForm((prev) => ({ ...prev, ...filled }));
               if (filled.country) setDeliveryCountry(filled.country);
               if (
@@ -1758,6 +1786,22 @@ useEffect(() => {
                 filled.phone
               ) {
                 setCourierContactPhone(sanitizePhone(filled.phone).slice(0, 40));
+              }
+            } else if (guestSaved) {
+              // Profile soft-fill: name/phone/email/street — not paczkomat.
+              const soft = buildInpostSoftFillFromSaved(guestSaved, "PL");
+              setInpostForm((prev) => mergeInpostSoftFill(prev, soft));
+              if (soft.country) setDeliveryCountry(soft.country);
+              if (
+                !String(
+                  cart?.courierContactPhone ||
+                    guestCourierSaved?.phone ||
+                    guestProfileForm?.phone ||
+                    ""
+                ).trim() &&
+                soft.phone
+              ) {
+                setCourierContactPhone(sanitizePhone(soft.phone).slice(0, 40));
               }
             }
           }
@@ -1899,13 +1943,14 @@ useEffect(() => {
         }
 
         {
-          const source = inpostDataHasUsableFields(cart?.inpostData)
-            ? cart.inpostData
-            : nextSavedInpost;
-          if (inpostDataHasUsableFields(source)) {
-            const filled = buildInpostFormState(source, "PL");
+          if (inpostDataHasUsableFields(cart?.inpostData)) {
+            const filled = buildInpostFormState(cart.inpostData, "PL");
             setInpostForm((prev) => ({ ...prev, ...filled }));
             if (filled.country) setDeliveryCountry(filled.country);
+          } else if (nextSavedInpost) {
+            const soft = buildInpostSoftFillFromSaved(nextSavedInpost, "PL");
+            setInpostForm((prev) => mergeInpostSoftFill(prev, soft));
+            if (soft.country) setDeliveryCountry(soft.country);
           }
         }
 
@@ -3201,10 +3246,11 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
   const showSavedInpostOffer =
     !isOrderDetailsMode &&
     deliveryType === "delivery" &&
-    deliveryMethod === "inpost" &&
+    (deliveryMethod === "inpost" || deliveryMethod === "dpd") &&
     Boolean(normalizedSavedInpost) &&
     !inpostFormMatchesSaved;
 
+  /** Explicit reuse (button) — includes paczkomat / full address. */
   const applySavedInpostData = (opts = {}) => {
     if (!normalizedSavedInpost) return;
     if (!opts.silent) haptic.light();
@@ -3222,7 +3268,7 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
       setDeliveryCountry("PL");
       setInpostService("locker");
       setDeliveryMethod("inpost");
-      if (!opts.keepStep) setInpostStep(5);
+      if (!opts.keepStep) setInpostStep(1);
     }
     if (filled.phone && !normalizedCourierContactPhone) {
       setCourierContactPhone(sanitizePhone(filled.phone).slice(0, 40));
@@ -3231,29 +3277,6 @@ const normalizedInpostFieldName = rawEditingFieldKey.startsWith("inpost.")
     setEditingFieldKey(null);
     setIsInpostCountryOpen(false);
   };
-
-  const inpostAutofillDoneRef = useRef(false);
-  useEffect(() => {
-    if (!cartHydrated) return;
-    if (isOrderDetailsMode) return;
-    if (deliveryType !== "delivery") return;
-    if (deliveryMethod !== "inpost" && deliveryMethod !== "dpd") return;
-    if (!normalizedSavedInpost) return;
-    if (inpostDataHasUsableFields(inpostForm)) {
-      inpostAutofillDoneRef.current = true;
-      return;
-    }
-    if (inpostAutofillDoneRef.current) return;
-    inpostAutofillDoneRef.current = true;
-    applySavedInpostData({ silent: true, keepStep: true });
-  }, [
-    cartHydrated,
-    isOrderDetailsMode,
-    deliveryType,
-    deliveryMethod,
-    normalizedSavedInpost,
-    inpostForm,
-  ]);
 
   const courierAutofillDoneRef = useRef(false);
   useEffect(() => {
@@ -6022,11 +6045,17 @@ if (pointBlob.includes("srodmiescie")) {
 
                                 if (ok) {
                                   setInpostStep(1);
-                                  if (
-                                    normalizedSavedInpost &&
-                                    !inpostDataHasUsableFields(inpostForm)
-                                  ) {
-                                    applySavedInpostData();
+                                  setInpostService("locker");
+                                  // Soft-fill contact only; paczkomat stays empty
+                                  // until typed or «use previous data».
+                                  if (normalizedSavedInpost) {
+                                    const soft = buildInpostSoftFillFromSaved(
+                                      normalizedSavedInpost,
+                                      deliveryCountry || "PL"
+                                    );
+                                    setInpostForm((prev) =>
+                                      mergeInpostSoftFill(prev, soft)
+                                    );
                                   }
                                 }
                               }}
@@ -6438,10 +6467,19 @@ if (pointBlob.includes("srodmiescie")) {
                                   }`}
                                   onClick={() => {
                                     haptic.light();
+                                    const switchingFromCourier =
+                                      inpostService === "courier";
                                     setInpostService("locker");
                                     setDeliveryMethod("inpost");
                                     setInpostStep(1);
                                     setIsInpostCountryOpen(false);
+                                    // New paczkomat flow after courier: ask for locker again.
+                                    if (switchingFromCourier) {
+                                      setInpostForm((prev) => ({
+                                        ...prev,
+                                        lockerAddress: "",
+                                      }));
+                                    }
                                   }}
                                 >
                                   {t("Пачкомат", "Paczkomat")}
@@ -6471,9 +6509,7 @@ if (pointBlob.includes("srodmiescie")) {
                               </div>
                             )}
 
-                            {showSavedInpostOffer &&
-                              deliveryCountry === "PL" &&
-                              inpostService === "locker" && (
+                            {showSavedInpostOffer && (
                                 <button
                                   type="button"
                                   className="inpostReuseOffer"
@@ -6493,6 +6529,9 @@ if (pointBlob.includes("srodmiescie")) {
                                     {[
                                       normalizedSavedInpost.fullName,
                                       normalizedSavedInpost.phone,
+                                      inpostService === "locker"
+                                        ? normalizedSavedInpost.lockerAddress
+                                        : null,
                                     ]
                                       .filter(Boolean)
                                       .join(" · ")}
@@ -6954,6 +6993,22 @@ if (pointBlob.includes("srodmiescie")) {
                               t(
                                 `Для доставки нужно заполнить поле: ${missingField.label}.`,
                                 `Aby skorzystać z dostawy, uzupełnij pole: ${missingField.label}.`
+                              )
+                            );
+                            return;
+                          }
+
+                          // Paczkomat: номер обов’язковий навіть якщо кроки зібрались без нього.
+                          if (
+                            deliveryMethod === "inpost" &&
+                            inpostService === "locker" &&
+                            !String(inpostForm?.lockerAddress || "").trim()
+                          ) {
+                            showTelegramWarning(
+                              t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
+                              t(
+                                "Для доставки InPost нужно заполнить поле: Адрес пачкомата InPost.",
+                                "Aby skorzystać z dostawy InPost, uzupełnij pole: Adres paczkomatu InPost."
                               )
                             );
                             return;
