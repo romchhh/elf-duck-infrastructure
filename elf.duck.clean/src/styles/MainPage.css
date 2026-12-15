@@ -1750,8 +1750,9 @@ body {
   inset: 0;
   width: 100%;
   height: 100%;
-  object-fit: cover;
-  object-position: center right;
+  /* Full banner visible — cover + right crop was cutting cashback copy on the left */
+  object-fit: contain;
+  object-position: center center;
   z-index: 0;
   pointer-events: none;
   user-select: none;

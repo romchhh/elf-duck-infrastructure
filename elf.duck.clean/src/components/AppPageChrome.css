@@ -69,17 +69,26 @@
 }
 
 .appPageChromeScrollBody {
-  padding: 0 16px 12px;
+  /* Same side gutter as main (.headerContainer / .bannerScroll = 12px) */
+  padding: 0 12px 12px;
   box-sizing: border-box;
   width: 100%;
   height: auto;
   overflow: visible;
 }
 
+/* Nested stacks already sit inside the 12px chrome gutter — no second inset */
+.App.appPageChrome .checkoutContent.checkoutContentStack,
+.App.appPageChrome .paymentCheckoutContent,
+.App.appPageChrome .checkoutContent {
+  padding-left: 0 !important;
+  padding-right: 0 !important;
+}
+
 .appPageChromeFooter {
   margin-top: 16px;
   margin-bottom: 0;
-  padding: 12px 22px 8px;
+  padding: 12px 0 8px;
   position: static;
   width: 100%;
   box-sizing: border-box;

@@ -2131,7 +2131,8 @@ body {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
-  gap: 8px;
+  gap: 6px;
+  min-width: 0;
 }
 
 .cartSmartPanelHeadCopy {
@@ -2141,7 +2142,7 @@ body {
   gap: 3px;
   text-align: left;
   min-width: 0;
-  flex: 1;
+  flex: 1 1 auto;
 }
 
 .cartSmartPanelTitle {
@@ -2169,27 +2170,33 @@ body {
 }
 
 .cartSmartSavePill {
-  flex-shrink: 0;
+  flex: 0 1 auto;
+  max-width: min(46%, 9.75rem);
+  min-width: 0;
   display: inline-flex;
   align-items: center;
-  gap: 5px;
-  min-height: 30px;
-  padding: 0 12px 0 8px;
+  justify-content: center;
+  gap: 3px;
+  min-height: 28px;
+  padding: 0 8px 0 6px;
+  box-sizing: border-box;
   border-radius: 999px;
   background: linear-gradient(180deg, #2f9d5e 0%, #1f7a48 100%);
   border: 1px solid rgba(140, 255, 190, 0.55);
   color: #e8fff2;
   font-family: Unbounded-Regular;
-  font-size: 10px;
+  font-size: 9.5px;
+  line-height: 1.1;
   white-space: nowrap;
+  overflow: hidden;
   box-shadow:
     inset 0 1px 0 rgba(255, 255, 255, 0.22),
     0 0 14px rgba(46, 190, 110, 0.35);
 }
 
 .cartSmartSavePillIcon {
-  width: 15px;
-  height: 15px;
+  width: 13px;
+  height: 13px;
   object-fit: contain;
   flex-shrink: 0;
 }
@@ -2198,6 +2205,9 @@ body {
   font-family: Unbounded-Medium;
   font-weight: 500;
   color: #fff;
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
 .cartSmartHint {

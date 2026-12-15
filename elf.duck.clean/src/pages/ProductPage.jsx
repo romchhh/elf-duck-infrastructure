@@ -112,6 +112,7 @@ import {
 } from "../lib/cardMedia.js";
 import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
 import CatalogCardMedia from "../components/CatalogCardMedia.jsx";
+import ProductHeroImg from "../components/ProductHeroImg.jsx";
 import AppPageChrome from "../components/AppPageChrome.jsx";
 import "../components/AppPageChrome.css";
 import { clearCatalogPageState } from "../utils/catalogPageState.js";
@@ -3761,13 +3762,11 @@ navigate("/cart", { replace: true });
                     <div className="checkoutCard">
 
                       <div className="checkoutHero">
-                        <img
-                          src={getProductHeroUrl(activeProduct)}
+                        <ProductHeroImg
+                          product={activeProduct}
                           className="checkoutHeroImg"
-                          decoding="async"
                           loading="lazy"
-                          fetchpriority="low"
-                          alt=""
+                          fetchPriority="low"
                         />
 
                         {showPostAddOverlay && orderFlavors.length > 0 && (

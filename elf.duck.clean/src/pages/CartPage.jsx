@@ -6312,15 +6312,17 @@ if (pointBlob.includes("srodmiescie")) {
                           {smartInfo.hasSmartItems &&
                           smartInfo.qty >= 2 &&
                           smartInfo.currentSavings > 0 ? (
-                            <span className="cartSmartSavePill">
+                            <span
+                              className="cartSmartSavePill"
+                              title={`${t("Экономия", "Oszczędność")} ${formatZlValue(smartInfo.currentSavings)} zł`}
+                            >
                               <img
                                 src={zlotyIcon}
                                 className="cartSmartSavePillIcon"
                                 alt=""
                                 aria-hidden="true"
                               />
-                              {t("Экономия", "Oszczędność")}{" "}
-                              <b>{formatZlValue(smartInfo.currentSavings)} zł</b>
+                              <b>−{formatZlValue(smartInfo.currentSavings)} zł</b>
                             </span>
                           ) : null}
                         </div>
