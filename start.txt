@@ -1,0 +1,104 @@
+ELF DUCK — локальний запуск
+===========================
+
+Корінь репо: один спільний .env
+  cp .env.example .env
+  # заповни MONGODB_URI, BOT tokens, ADMIN_API_TOKEN, CRM_* тощо
+
+Порти (локально):
+  3000  Backend API + основний Telegram-бот магазину
+  3001  Mini App (shop)
+  3002  CRM
+  3003  admin-бот (процес без HTTP; порт зарезервовано)
+  8000  Tegger API (локально через uvicorn)
+  3005  Tegger UI (якщо так налаштовано у Vite / .env)
+
+
+────────────────────────────────────────
+1) Backend API + shop bot
+   elf.duck.back.clean
+────────────────────────────────────────
+cd elf.duck.back.clean
+npm install
+npm start
+# → http://127.0.0.1:3000/health
+
+# разово: upsert тестової точки «elfduck test»
+# node scripts/ensure-elfduck-test-point.mjs
+
+
+────────────────────────────────────────
+2) Mini App (магазин)
+   elf.duck.clean
+────────────────────────────────────────
+cd elf.duck.clean
+npm install
+npm run dev
+# → http://127.0.0.1:3001
+
+# production-збірка / превʼю:
+# npm run build
+# npm run preview
+
+
+────────────────────────────────────────
+3) CRM
+   elfduck.crm
+────────────────────────────────────────
+cd elfduck.crm
+npm install
+npm run dev
+# → http://127.0.0.1:3002
+
+# npm run build
+# npm run preview
+
+
+────────────────────────────────────────
+4) Admin Telegram bot
+   elf.duck.admin-bot.clean
+────────────────────────────────────────
+cd elf.duck.admin-bot.clean
+npm install
+npm start
+# потрібен запущений backend (API_URL / .env)
+
+
+────────────────────────────────────────
+5) Tegger (опційно)
+   tegger/tegger-tg + tegger/tegger_ui
+────────────────────────────────────────
+# API (Python):
+cd tegger/tegger-tg
+python3 -m venv .venv
+source .venv/bin/activate
+pip install -r requirements.txt
+cp .env.example .env   # якщо ще немає
+uvicorn api:app --host 127.0.0.1 --port 8000 --reload
+# → http://127.0.0.1:8000
+
+# UI:
+cd tegger/tegger_ui
+npm install
+npm run dev
+
+
+────────────────────────────────────────
+Типовий набір для шопу (3 термінали)
+────────────────────────────────────────
+# T1
+cd elf.duck.back.clean && npm start
+
+# T2
+cd elf.duck.clean && npm run dev
+
+# T3 (за потреби CRM / адмін-бот)
+cd elfduck.crm && npm run dev
+# або: cd elf.duck.admin-bot.clean && npm start
+
+
+────────────────────────────────────────
+Docker (усі сервіси)
+────────────────────────────────────────
+# див. docs/DOCKER.md
+docker compose up --build

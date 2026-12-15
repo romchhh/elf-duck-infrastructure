@@ -43,6 +43,7 @@ export async function grantManualCashbackToUser(user, amountZl, meta = {}) {
   });
 
   recalcUserCashbackBalanceFromLedger(user);
+  user.markModified?.("cashbackLedger");
   await user.save();
 
   return {
@@ -64,9 +65,12 @@ export async function deductManualCashbackFromUser(user, amountZl, meta = {}) {
 
   let leftToDeduct = Number(safeAmount.toFixed(2));
 
-  const activeRows = [...user.cashbackLedger]
-    .filter((row) => !row?.expiredAt && Number(row?.remainingZl || 0) > 0)
-    .sort((a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime());
+  const { sortActiveCashbackRowsForSpend } = await import("./ledgerSpendOrder.js");
+  const activeRows = sortActiveCashbackRowsForSpend(
+    user.cashbackLedger.filter(
+      (row) => !row?.expiredAt && Number(row?.remainingZl || 0) > 0
+    )
+  );
 
   for (const row of activeRows) {
     if (leftToDeduct <= 0) break;
@@ -100,6 +104,7 @@ export async function deductManualCashbackFromUser(user, amountZl, meta = {}) {
   });
 
   recalcUserCashbackBalanceFromLedger(user);
+  user.markModified?.("cashbackLedger");
   await user.save();
 
   return {

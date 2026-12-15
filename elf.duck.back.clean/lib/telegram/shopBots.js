@@ -9,6 +9,18 @@ import Order from "../../models/Order.js";
 import BroadcastCampaign from "../../models/BroadcastCampaign.js";
 import { getServerContext } from "../server/context.js";
 import {
+  managerClientStaffRatingState,
+  managerClientStaffRatingStateByChat,
+} from "../server/runtimeState.js";
+
+function escapeHtmlStaffRating(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+import {
   setUserBots,
   refreshPrimaryShopBot,
   bot,
@@ -3607,6 +3619,208 @@ return instructionMessage;
     }
   }
 );
+
+  // ===== #15 Internal client staff rating =====
+  activeBot.action(/mgr_client_rate_good:(.+)/, async (ctx) => {
+    try {
+      const order = await findOrderForManagerCallback(ctx.match?.[1], ctx);
+      if (!order) return;
+
+      const {
+        saveClientStaffRating,
+      } = await import("../crm/clientStaffRating.js");
+
+      await saveClientStaffRating({
+        order,
+        rating: "good",
+        manager: {
+          telegramId: ctx.from?.id,
+          username: ctx.from?.username,
+          firstName: ctx.from?.first_name,
+          lastName: ctx.from?.last_name,
+        },
+      });
+
+      await answerManagerCallbackQuery(ctx, "Оценка «Хороший» сохранена");
+      const fresh = await Order.findById(order._id);
+      await refreshManagerOrderCard(fresh, ctx);
+    } catch (error) {
+      const code = String(error?.message || "");
+      const msg =
+        code === "STAFF_RATING_ALREADY_EXISTS"
+          ? "Оценка уже сохранена"
+          : "Не удалось сохранить оценку";
+      console.error("mgr_client_rate_good error:", error);
+      await answerManagerCallbackQuery(ctx, msg, { show_alert: true });
+    }
+  });
+
+  activeBot.action(/mgr_client_rate_bad:(.+)/, async (ctx) => {
+    try {
+      const order = await findOrderForManagerCallback(ctx.match?.[1], ctx);
+      if (!order) return;
+
+      if (String(order.staffRatingStatus || "").trim().toLowerCase() === "done") {
+        await answerManagerCallbackQuery(ctx, "Оценка уже сохранена");
+        return;
+      }
+
+      const managerTelegramId = String(ctx?.from?.id || "").trim();
+      const chatId = String(ctx?.chat?.id || "").trim();
+
+      const instructionMessage = await ctx.reply(
+        [
+          "👎 <b>ОТРИЦАТЕЛЬНАЯ ОЦЕНКА</b>",
+          "",
+          `Заказ: <b>#${escapeHtmlStaffRating(order?.orderNo || "—")}</b>`,
+          "",
+          "Отправьте следующим сообщением обязательный комментарий.",
+          "Без комментария оценка не сохранится.",
+        ].join("\n"),
+        {
+          parse_mode: "HTML",
+          reply_markup: {
+            inline_keyboard: [
+              [
+                {
+                  text: "Отмена",
+                  callback_data: `mgr_client_rate_cancel:${order._id}`,
+                },
+              ],
+            ],
+          },
+        }
+      );
+
+      managerClientStaffRatingState.set(managerTelegramId, {
+        orderId: String(order._id),
+        orderNo: String(order?.orderNo || ""),
+        managerTelegramId,
+        managerChatId: chatId,
+        instructionMessageId: Number(instructionMessage?.message_id || 0),
+        username: ctx.from?.username || "",
+        firstName: ctx.from?.first_name || "",
+        lastName: ctx.from?.last_name || "",
+      });
+      managerClientStaffRatingStateByChat.set(chatId, {
+        orderId: String(order._id),
+        orderNo: String(order?.orderNo || ""),
+        managerTelegramId,
+        managerChatId: chatId,
+        instructionMessageId: Number(instructionMessage?.message_id || 0),
+        username: ctx.from?.username || "",
+        firstName: ctx.from?.first_name || "",
+        lastName: ctx.from?.last_name || "",
+      });
+
+      await answerManagerCallbackQuery(ctx, "Введите комментарий");
+    } catch (error) {
+      console.error("mgr_client_rate_bad error:", error);
+      await answerManagerCallbackQuery(ctx, "Не удалось запросить комментарий", {
+        show_alert: true,
+      });
+    }
+  });
+
+  activeBot.action(/mgr_client_rate_cancel:(.+)/, async (ctx) => {
+    try {
+      const orderId = String(ctx.match?.[1] || "").trim();
+      const managerTelegramId = String(ctx?.from?.id || "").trim();
+      const chatId = String(ctx?.chat?.id || "").trim();
+
+      managerClientStaffRatingState.delete(managerTelegramId);
+      managerClientStaffRatingStateByChat.delete(chatId);
+
+      await answerManagerCallbackQuery(ctx, "Оценка отменена");
+      try {
+        await ctx.deleteMessage();
+      } catch (_) {}
+
+      if (orderId) {
+        const order = await Order.findById(orderId);
+        if (order) await refreshManagerOrderCard(order, ctx);
+      }
+    } catch (error) {
+      console.error("mgr_client_rate_cancel error:", error);
+      await answerManagerCallbackQuery(ctx, "Не удалось отменить");
+    }
+  });
+
+  activeBot.action(/mgr_client_rate_fix:(.+)/, async (ctx) => {
+    try {
+      const order = await findOrderForManagerCallback(ctx.match?.[1], ctx);
+      if (!order) return;
+
+      const {
+        resetClientStaffRatingForCorrection,
+        isStaffRatingAdmin,
+      } = await import("../crm/clientStaffRating.js");
+
+      const adminId = String(ctx.from?.id || "").trim();
+      if (!isStaffRatingAdmin(adminId)) {
+        await answerManagerCallbackQuery(
+          ctx,
+          "Исправлять оценку может только администратор",
+          { show_alert: true }
+        );
+        return;
+      }
+
+      await resetClientStaffRatingForCorrection({
+        order,
+        adminTelegramId: adminId,
+      });
+
+      const fresh = await Order.findById(order._id);
+      await answerManagerCallbackQuery(ctx, "Можно выставить оценку заново");
+      await refreshManagerOrderCard(fresh, ctx);
+    } catch (error) {
+      const code = String(error?.message || "");
+      console.error("mgr_client_rate_fix error:", error);
+      await answerManagerCallbackQuery(
+        ctx,
+        code === "STAFF_RATING_ADMIN_ONLY"
+          ? "Исправлять оценку может только администратор"
+          : "Не удалось сбросить оценку",
+        { show_alert: true }
+      );
+    }
+  });
+
+  activeBot.action(/mgr_client_reviews:(.+)/, async (ctx) => {
+    try {
+      const tid = String(ctx.match?.[1] || "").trim();
+      if (!tid) {
+        await answerManagerCallbackQuery(ctx, "Клиент не найден");
+        return;
+      }
+
+      const {
+        getClientStaffRatingSummary,
+        listClientStaffRatings,
+        formatClientStaffRatingHistoryHtml,
+      } = await import("../crm/clientStaffRating.js");
+
+      const summary = await getClientStaffRatingSummary(tid);
+      const ratings = await listClientStaffRatings(tid, 30);
+      const body = formatClientStaffRatingHistoryHtml(
+        ratings,
+        summary,
+        escapeHtmlStaffRating
+      );
+
+      await answerManagerCallbackQuery(ctx);
+      await ctx.reply(body, {
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+      });
+    } catch (error) {
+      console.error("mgr_client_reviews error:", error);
+      await answerManagerCallbackQuery(ctx, "Не удалось загрузить отзывы", {
+        show_alert: true,
+      });
+    }
+  });
 
   };
 

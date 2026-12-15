@@ -119,6 +119,8 @@ export function isOrderReportSyncDisabledForPointKey(pointKey) {
   const key = normalizeGoogleSheetsPointKey(pointKey);
   if (!key) return false;
 
+  if (key === "elfduck-test") return true;
+
   const skip = new Set(getSkipOrderReportSyncPointKeys());
   if (skip.has(key)) return true;
 
@@ -137,6 +139,8 @@ export function isOrderReportSyncDisabledForPointKey(pointKey) {
 export function isOrderAssortmentSyncDisabledForPointKey(pointKey) {
   const key = normalizeGoogleSheetsPointKey(pointKey);
   if (!key) return false;
+
+  if (key === "elfduck-test") return true;
 
   const skip = new Set(getSkipOrderAssortmentSyncPointKeys());
   if (skip.has(key)) return true;

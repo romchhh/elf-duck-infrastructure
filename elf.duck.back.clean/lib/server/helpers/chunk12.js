@@ -195,6 +195,11 @@ export async function reserveOrderReservedStock(order) {
     return { ok: true, skipped: true };
   }
 
+  // elfduck test — без броні / списання складу
+  if (order?.isTestOrder === true) {
+    return { ok: true, skipped: true, test: true };
+  }
+
   const pickupPointIds = await resolveOrderReservePickupPointIds(order);
   if (!pickupPointIds.length) {
     return { ok: false, reason: "NO_PICKUP_POINTS" };
@@ -395,6 +400,10 @@ export async function releaseOrderReservedStock(order, options = {}) {
 
   if (!order.stockReservedAt && !options?.force) return true;
 
+  if (order?.isTestOrder === true) {
+    return true;
+  }
+
   const pickupPointIds = await resolveOrderReservePickupPointIds(order);
   if (!pickupPointIds.length) return false;
 
@@ -504,6 +513,10 @@ export async function releaseOrderReservedStock(order, options = {}) {
 /** Остаточное списание Mongo + Google Sheets. Вызывать только при «Заказ выполнен». */
 export async function commitOrderStock(order) {
   if (!order || order.stockCommittedAt) return false;
+
+  if (order?.isTestOrder === true) {
+    return true;
+  }
 
   const pickupPointIds = await resolveOrderReservePickupPointIds(order);
   if (!pickupPointIds.length) return false;

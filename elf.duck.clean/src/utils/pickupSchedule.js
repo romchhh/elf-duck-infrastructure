@@ -189,6 +189,28 @@ export function getPointOpenStateNow(point, now = new Date()) {
  * До openFrom (00:00–12:00) — так; після openTo (20:00–23:59) — ні.
  */
 export function canAcceptOrdersToday(point, now = new Date()) {
+  // Sandbox pickup (elfduck test) — always orderable for allow-listed users.
+  if (
+    point?.isTestPoint === true ||
+    String(point?.key || "")
+      .trim()
+      .toLowerCase()
+      .replace(/,+$/, "") === "elfduck-test"
+  ) {
+    return {
+      ok: true,
+      reason: "OPEN",
+      openState: {
+        reason: "OPEN",
+        openFrom: "00:00",
+        openTo: "23:59",
+        periods: [{ openFrom: "00:00", openTo: "23:59" }],
+      },
+      openFrom: "00:00",
+      openTo: "23:59",
+    };
+  }
+
   const openState = getPointOpenStateNow(point, now);
   if (openState.reason === "OPEN") {
     return {

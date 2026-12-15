@@ -1840,7 +1840,7 @@ export default function PaymentCheckoutPage() {
 
                     <button
                         type="button"
-                        className={`checkoutActionBtn paymentConfirmBtn pressableScale ${((paymentDetailsVisible || shouldAllowDirectCashbackConfirm) || paymentMethod === "cash") ? "active" : ""}`.trim()}
+                        className={`checkoutFlowCta paymentConfirmBtn pressableScale ${((paymentDetailsVisible || shouldAllowDirectCashbackConfirm) || paymentMethod === "cash") ? "active" : ""}`.trim()}
                         disabled={((!(paymentDetailsVisible || shouldAllowDirectCashbackConfirm)) && paymentMethod !== "cash") || paymentSubmitting}
                         onClick={() => {
                             haptic.light();
@@ -1856,11 +1856,7 @@ export default function PaymentCheckoutPage() {
                     >
                         {paymentSubmitting
                         ? t("ОТПРАВКА...", "WYSYŁANIE...")
-                        : cashbackFullyPaid
-                        ? t("ПОДТВЕРДИТЬ ОПЛАТУ КЭШБЕКОМ", "POTWIERDŹ PŁATNOŚĆ CASHBACKIEM")
-                        : paymentMethod === "cash"
-                        ? t("ОПЛАЧУ НА МЕСТЕ", "ZAPŁACĘ NA MIEJSCU")
-                        : t("ПОДТВЕРДИТЬ ОПЛАТУ", "POTWIERDŹ PŁATNOŚĆ")}
+                        : t("ПОДТВЕРДИТЬ ОПЛАТУ →", "POTWIERDŹ PŁATNOŚĆ →")}
                     </button>
                 </div>
 

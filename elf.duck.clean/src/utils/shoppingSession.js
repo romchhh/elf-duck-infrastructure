@@ -21,8 +21,13 @@ export function getGuestAuthHeaders() {
 
 export function buildApiHeaders(extra = {}) {
   const initData = String(window?.Telegram?.WebApp?.initData || "").trim();
+  const devTelegramId = getDevTelegramIdFromBrowser();
   return {
     ...(initData ? { "x-telegram-init-data": initData } : {}),
+    // Browser ?tgid= / DEV_TG_ID — allow-listed sandbox pickup visibility on API.
+    ...(!initData && devTelegramId
+      ? { "x-dev-telegram-id": String(devTelegramId) }
+      : {}),
     ...getGuestAuthHeaders(),
     ...extra,
   };

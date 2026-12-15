@@ -18,6 +18,19 @@
   touch-action: manipulation;
 }
 
+/* Side menu is position:fixed — overflow:hidden on the shell clips it / kills clicks */
+.App.appPageChrome.appPageChrome--menuOpen {
+  overflow: visible;
+}
+
+.App.appPageChrome .sideMenuBackdrop {
+  z-index: 10020;
+}
+
+.App.appPageChrome .sideMenu {
+  z-index: 10021;
+}
+
 .App.appPageChrome .appPageChromeWindow.Main_Window {
   width: 100%;
   height: 100% !important;

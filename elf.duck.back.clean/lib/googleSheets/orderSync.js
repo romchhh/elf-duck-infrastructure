@@ -358,6 +358,7 @@ export function orderQualifiesForAssortmentGoogleSync(order) {
 /** Після виконання / відправлення InPost: асортимент у Google Sheets, один раз на замовлення. */
 export function ensureGoogleSheetAssortmentForFulfilledOrder(order) {
   if (!order?._id || !isGoogleSheetsEnabled()) return;
+  if (order?.isTestOrder === true) return;
   if (!orderQualifiesForAssortmentGoogleSync(order)) return;
 
   setImmediate(() => {

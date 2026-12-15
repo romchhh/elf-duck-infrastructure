@@ -329,6 +329,7 @@ export async function reverseOrderReportOnGoogleSheets(order, options = {}) {
 /** Після виконання / InPost shipped: tiers + СКИДКИ в ОТЧЁТ (окремо від АССОРТИМЕНТ). */
 export function ensureGoogleSheetReportForFulfilledOrder(order) {
   if (!order?._id || !isGoogleSheetsEnabled()) return;
+  if (order?.isTestOrder === true) return;
   if (!orderQualifiesForAssortmentGoogleSync(order)) return;
 
   if (

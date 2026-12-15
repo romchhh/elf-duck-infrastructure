@@ -11,6 +11,39 @@ export const SMART_CENA_CART_STEPS = [
   { key: "5+", minQty: 5, label: "5+" },
 ];
 
+/** Accusative «штуку/штуки/штук» for Smart Cena copy (#11). */
+export function smartCenaPieceWordRu(qty) {
+  const n = Math.abs(Math.floor(Number(qty) || 0));
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  if (mod10 === 1 && mod100 !== 11) return "штуку";
+  if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) return "штуки";
+  return "штук";
+}
+
+/** Accusative «sztukę/sztuki/sztuk» for Smart Cena copy (#11). */
+export function smartCenaPieceWordPl(qty) {
+  const n = Math.abs(Math.floor(Number(qty) || 0));
+  if (n === 1) return "sztukę";
+  if (n >= 2 && n <= 4) return "sztuki";
+  return "sztuk";
+}
+
+/** Uppercase piece word for CTA buttons. */
+export function smartCenaPieceWordRuUpper(qty) {
+  const w = smartCenaPieceWordRu(qty);
+  if (w === "штуку") return "ШТУКУ";
+  if (w === "штуки") return "ШТУКИ";
+  return "ШТУК";
+}
+
+export function smartCenaPieceWordPlUpper(qty) {
+  const w = smartCenaPieceWordPl(qty);
+  if (w === "sztukę") return "SZTUKĘ";
+  if (w === "sztuki") return "SZTUKI";
+  return "SZTUK";
+}
+
 const SMART_CENA_THRESHOLDS = [1, 2, 3, 5];
 
 /**

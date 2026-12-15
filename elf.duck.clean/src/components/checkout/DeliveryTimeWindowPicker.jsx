@@ -16,38 +16,49 @@ export default function DeliveryTimeWindowPicker({
   value = "",
   onChange,
   scheduleTo = "",
+  compact = false,
 }) {
   const selected = parseWindow(value);
 
   return (
-    <div className="deliveryTimeBlock">
-      <div className="deliveryTimeBlockHead">
-        <span className="deliveryTimeBlockIcon" aria-hidden>
-          <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
-            <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
-            <path
-              d="M12 7v5l3.2 2"
-              stroke="currentColor"
-              strokeWidth="1.6"
-              strokeLinecap="round"
-            />
-          </svg>
-        </span>
-        <div className="deliveryTimeBlockHeadCopy">
-          <div className="deliveryTimeBlockTitle">
-            {t("Когда доставить заказ", "Kiedy dostarczyć zamówienie")}
-          </div>
-          <div className="deliveryTimeBlockSub">
-            {t(
-              "Курьер привезёт в выбранный интервал (не раньше чем через 10 минут).",
-              "Kurier dostarczy w wybranym przedziale (nie wcześniej niż za 10 minut)."
-            )}
+    <div className={`deliveryTimeBlock${compact ? " deliveryTimeBlock--compact" : ""}`}>
+      {compact ? (
+        <div className="deliveryFlatLabel deliveryTimeCompactLabel">
+          {t("Время доставки", "Czas dostawy")}
+        </div>
+      ) : (
+        <div className="deliveryTimeBlockHead">
+          <span className="deliveryTimeBlockIcon" aria-hidden>
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="none">
+              <circle cx="12" cy="12" r="9" stroke="currentColor" strokeWidth="1.6" />
+              <path
+                d="M12 7v5l3.2 2"
+                stroke="currentColor"
+                strokeWidth="1.6"
+                strokeLinecap="round"
+              />
+            </svg>
+          </span>
+          <div className="deliveryTimeBlockHeadCopy">
+            <div className="deliveryTimeBlockTitle">
+              {t("Когда доставить заказ", "Kiedy dostarczyć zamówienie")}
+            </div>
+            <div className="deliveryTimeBlockSub">
+              {t(
+                "Курьер привезёт в выбранный интервал (не раньше чем через 10 минут).",
+                "Kurier dostarczy w wybranym przedziale (nie wcześniej niż za 10 minut)."
+              )}
+            </div>
           </div>
         </div>
-      </div>
+      )}
 
       {options.length > 0 ? (
-        <div className="deliveryTimeChipGrid" role="listbox" aria-label={t("Интервал доставки", "Przedział dostawy")}>
+        <div
+          className="deliveryTimeChipGrid"
+          role="listbox"
+          aria-label={t("Интервал доставки", "Przedział dostawy")}
+        >
           {options.map((opt) => {
             const active = value === opt.value;
             const from = opt.from || parseWindow(opt.value).from;
@@ -66,10 +77,18 @@ export default function DeliveryTimeWindowPicker({
                   onChange?.(opt.value);
                 }}
               >
-                <span className="deliveryTimeChipFrom">{from}</span>
-                <span className="deliveryTimeChipTo">
-                  {t("до", "do")} {to}
-                </span>
+                {compact ? (
+                  <span className="deliveryTimeChipRange">
+                    {from}–{to}
+                  </span>
+                ) : (
+                  <>
+                    <span className="deliveryTimeChipFrom">{from}</span>
+                    <span className="deliveryTimeChipTo">
+                      {t("до", "do")} {to}
+                    </span>
+                  </>
+                )}
               </button>
             );
           })}
@@ -78,27 +97,16 @@ export default function DeliveryTimeWindowPicker({
         <p className="deliveryTimeEmpty">
           {t(
             "Сейчас нет доступных интервалов до конца смены курьера.",
-            "Teraz nie ma dostępnych przedziałów do końca zmiany kuriera."
+            "Brak dostępnych przedziałów do końca zmiany kuriera."
           )}
+          {scheduleTo
+            ? ` ${t(`Смена до ${scheduleTo}.`, `Zmiana do ${scheduleTo}.`)}`
+            : ""}
+          {selected.from
+            ? ` ${t(`Выбрано: ${value}`, `Wybrano: ${value}`)}`
+            : ""}
         </p>
       )}
-
-      {value ? (
-        <div className="deliveryTimeSelectedRow">
-          <span>{t("Выбрано:", "Wybrano:")}</span>
-          <span className="deliveryTimeSelectedPill">
-            {selected.from}
-            {selected.to ? ` – ${selected.to}` : ""}
-          </span>
-        </div>
-      ) : null}
-
-      {scheduleTo ? (
-        <p className="deliveryTimeScheduleNote">
-          {t("Курьер работает до", "Kurier pracuje do")}{" "}
-          <strong>{scheduleTo}</strong>
-        </p>
-      ) : null}
     </div>
   );
 }

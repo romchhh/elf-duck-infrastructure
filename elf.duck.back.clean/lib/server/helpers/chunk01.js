@@ -26,6 +26,8 @@ import crmRouter from "../../../routes/crm.js";
 import {
   managerClientMessageState,
   managerClientMessageStateByChat,
+  managerClientStaffRatingState,
+  managerClientStaffRatingStateByChat,
   PROMO_CODES_COLLECTION,
   BROADCAST_TEMPLATES_COLLECTION,
 } from "../runtimeState.js";
@@ -219,6 +221,81 @@ const currentChatId = String(
   ""
 
 ).trim();
+
+    // #15: negative staff rating comment (force_reply)
+    {
+      const ratingState =
+        (managerTelegramId &&
+          managerClientStaffRatingState.get(managerTelegramId)) ||
+        (currentChatId &&
+          managerClientStaffRatingStateByChat.get(currentChatId)) ||
+        null;
+
+      if (ratingState?.orderId) {
+        const comment = incomingText;
+        if (!comment) {
+          await ctx.reply(
+            "Комментарий обязателен. Отправьте текст или нажмите «Отмена»."
+          );
+          return;
+        }
+
+        try {
+          const order = await Order.findById(ratingState.orderId);
+          if (!order) {
+            await ctx.reply("Заказ не найден. Оценка не сохранена.");
+          } else {
+            const { saveClientStaffRating } = await import(
+              "../../crm/clientStaffRating.js"
+            );
+            await saveClientStaffRating({
+              order,
+              rating: "bad",
+              comment,
+              manager: {
+                telegramId: ratingState.managerTelegramId || managerTelegramId,
+                username: ratingState.username,
+                firstName: ratingState.firstName,
+                lastName: ratingState.lastName,
+              },
+            });
+
+            if (managerTelegramId) {
+              managerClientStaffRatingState.delete(managerTelegramId);
+            }
+            if (currentChatId) {
+              managerClientStaffRatingStateByChat.delete(currentChatId);
+            }
+
+            await ctx.reply("✅ Отрицательная оценка сохранена.");
+
+            try {
+              const { refreshManagerOrderMessage } = await import(
+                "./chunk11.js"
+              );
+              const fresh = await Order.findById(order._id);
+              await refreshManagerOrderMessage(fresh, {
+                telegramApi: ctx.telegram,
+              });
+            } catch (refreshErr) {
+              console.warn(
+                "[staff rating] refresh after bad rating failed:",
+                refreshErr
+              );
+            }
+          }
+        } catch (error) {
+          const code = String(error?.message || "");
+          if (code === "STAFF_RATING_ALREADY_EXISTS") {
+            await ctx.reply("Оценка по этому заказу уже сохранена.");
+          } else {
+            console.error("[staff rating] bad comment save error:", error);
+            await ctx.reply("Не удалось сохранить оценку. Попробуйте ещё раз.");
+          }
+        }
+        return;
+      }
+    }
 
     const stateByManager =
       managerTelegramId

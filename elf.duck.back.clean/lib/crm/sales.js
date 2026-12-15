@@ -2,6 +2,7 @@ import Order from "../../models/Order.js";
 
 export function getCompletedOrderMatch() {
   return {
+    isTestOrder: { $ne: true },
     $or: [
       // Самовывоз
       {

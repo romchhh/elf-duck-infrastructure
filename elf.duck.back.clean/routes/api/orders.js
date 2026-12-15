@@ -15,6 +15,10 @@ import {
 } from "../../lib/crm/promoOrderUse.js";
 import { sendClientBlikPaymentInstructions } from "../../lib/payments/blikClientTelegram.js";
 import { persistSavedInpostData } from "../../lib/inpostSavedProfile.js";
+import {
+  assertUserMayUsePickupPoint,
+  isElfduckTestPoint,
+} from "../../lib/pickup/testPoint.js";
 
 async function refundAndRejectClosedOrder(order, res) {
   const status = String(order?.status || "").trim().toLowerCase();
@@ -293,12 +297,31 @@ app.post("/orders/confirm", async (req, res) => {
 
     const pickupPointId = deliveryType === "pickup" ? (cart.checkoutPickupPointId || null) : null;
 
+    let isTestPickupOrder = false;
+    if (deliveryType === "pickup" && pickupPointId) {
+      const access = await assertUserMayUsePickupPoint(pickupPointId, telegramId);
+      if (!access.ok) {
+        return res.status(access.error === "TEST_PICKUP_FORBIDDEN" ? 403 : 400).json({
+          ok: false,
+          error: access.error || "PICKUP_POINT_FORBIDDEN",
+        });
+      }
+      isTestPickupOrder = Boolean(access.isTestPoint);
+    }
+
     let schedulePoint = null;
 
     if (deliveryType === "pickup" && pickupPointId) {
       schedulePoint = await PickupPoint.findById(
         pickupPointId,
-        { title: 1, address: 1, key: 1, scheduleByDate: 1 }
+        {
+          title: 1,
+          address: 1,
+          key: 1,
+          scheduleByDate: 1,
+          isTestPoint: 1,
+          skipStockDeduction: 1,
+        }
       ).lean();
     } else if (deliveryType === "delivery" && deliveryMethod === "courier") {
       schedulePoint = await PickupPoint.findOne(
@@ -315,7 +338,7 @@ app.post("/orders/confirm", async (req, res) => {
       ).lean();
     }
 
-    if (schedulePoint) {
+    if (schedulePoint && !isTestPickupOrder && !isElfduckTestPoint(schedulePoint)) {
       const isCourierDelivery =
         deliveryType === "delivery" && deliveryMethod === "courier";
 
@@ -596,93 +619,96 @@ app.post("/orders/confirm", async (req, res) => {
       })
     );
 
-    if (!contextId) {
+    if (!contextId && !isTestPickupOrder) {
       return res.status(400).json({ ok: false, error: "Stock context is not set (pickup point / delivery warehouse)" });
     }
 
     // Availability: min(total) − max(reserved) по звʼязаних складах (без броні кошика).
-    const cartSum = new Map(); // key -> qty
-    for (const it of cart.items) {
-      const pk = String(it.productKey || "").trim();
-      const fk = String(it.flavorKey || "").trim();
-      if (!pk || !fk) continue;
-      const key = `${pk}__${fk}`;
-      const q = Math.max(1, Number(it.qty || 1));
-      cartSum.set(key, (cartSum.get(key) || 0) + q);
-    }
-
-    const normFlavorKey = (v) => String(v || "").trim().replace(/,+$/, "");
-
-    const productKeysForCheck = Array.from(
-      new Set(cart.items.map((it) => String(it.productKey || "").trim()).filter(Boolean))
-    );
-
-    const productsForCheck = await Product.find(
-      { productKey: { $in: productKeysForCheck } },
-      { productKey: 1, title1: 1, title2: 1, flavors: 1 }
-    ).lean();
-
-    const prodByKey2 = new Map(productsForCheck.map((p) => [String(p.productKey), p]));
-
-    const missing = [];
-
-    for (const [k, myQty] of cartSum.entries()) {
-      const [productKey, flavorKey] = k.split("__");
-      const p = prodByKey2.get(productKey);
-
-      if (!p) {
-        missing.push({ productKey, flavorKey, need: myQty, have: 0, reason: "product_not_found" });
-        continue;
+    // elfduck test — skip stock gate entirely.
+    if (!isTestPickupOrder) {
+      const cartSum = new Map(); // key -> qty
+      for (const it of cart.items) {
+        const pk = String(it.productKey || "").trim();
+        const fk = String(it.flavorKey || "").trim();
+        if (!pk || !fk) continue;
+        const key = `${pk}__${fk}`;
+        const q = Math.max(1, Number(it.qty || 1));
+        cartSum.set(key, (cartSum.get(key) || 0) + q);
       }
 
-      const fkNorm = normFlavorKey(flavorKey);
-      const fkCandidates = Array.from(new Set([String(flavorKey).trim(), fkNorm, `${fkNorm},`].filter(Boolean)));
-      const flavor = (p.flavors || []).find((f) => fkCandidates.includes(String(f.flavorKey || "").trim()));
+      const normFlavorKey = (v) => String(v || "").trim().replace(/,+$/, "");
 
-      if (!flavor) {
-        missing.push({ productKey, flavorKey, need: myQty, have: 0, reason: "flavor_not_found" });
-        continue;
-      }
-
-      const syncedContextIds = await getSyncedPickupPointIdsByAnyPoint(contextId);
-      const pointIdsToCheck = syncedContextIds.length ? syncedContextIds : [String(contextId)];
-
-      const stockRows = (flavor.stockByPickupPoint || []).filter((s) =>
-        pointIdsToCheck.includes(String(s?.pickupPointId || ""))
+      const productKeysForCheck = Array.from(
+        new Set(cart.items.map((it) => String(it.productKey || "").trim()).filter(Boolean))
       );
 
-      const total = stockRows.length
-        ? Math.min(...stockRows.map((row) => Number(row?.totalQty || 0)))
-        : 0;
+      const productsForCheck = await Product.find(
+        { productKey: { $in: productKeysForCheck } },
+        { productKey: 1, title1: 1, title2: 1, flavors: 1 }
+      ).lean();
 
-      const reserved = stockRows.length
-        ? Math.max(...stockRows.map((row) => Number(row?.reservedQty || 0)))
-        : 0;
+      const prodByKey2 = new Map(productsForCheck.map((p) => [String(p.productKey), p]));
 
-      const effectiveHave = Math.max(0, total - reserved);
+      const missing = [];
 
-      if (effectiveHave < myQty) {
-        missing.push({
-          productKey,
-          flavorKey,
-          need: myQty,
-          have: effectiveHave,
-          total,
-          reserved,
-          syncedContextIds: pointIdsToCheck,
-          reason: "not_enough_stock",
+      for (const [k, myQty] of cartSum.entries()) {
+        const [productKey, flavorKey] = k.split("__");
+        const p = prodByKey2.get(productKey);
+
+        if (!p) {
+          missing.push({ productKey, flavorKey, need: myQty, have: 0, reason: "product_not_found" });
+          continue;
+        }
+
+        const fkNorm = normFlavorKey(flavorKey);
+        const fkCandidates = Array.from(new Set([String(flavorKey).trim(), fkNorm, `${fkNorm},`].filter(Boolean)));
+        const flavor = (p.flavors || []).find((f) => fkCandidates.includes(String(f.flavorKey || "").trim()));
+
+        if (!flavor) {
+          missing.push({ productKey, flavorKey, need: myQty, have: 0, reason: "flavor_not_found" });
+          continue;
+        }
+
+        const syncedContextIds = await getSyncedPickupPointIdsByAnyPoint(contextId);
+        const pointIdsToCheck = syncedContextIds.length ? syncedContextIds : [String(contextId)];
+
+        const stockRows = (flavor.stockByPickupPoint || []).filter((s) =>
+          pointIdsToCheck.includes(String(s?.pickupPointId || ""))
+        );
+
+        const total = stockRows.length
+          ? Math.min(...stockRows.map((row) => Number(row?.totalQty || 0)))
+          : 0;
+
+        const reserved = stockRows.length
+          ? Math.max(...stockRows.map((row) => Number(row?.reservedQty || 0)))
+          : 0;
+
+        const effectiveHave = Math.max(0, total - reserved);
+
+        if (effectiveHave < myQty) {
+          missing.push({
+            productKey,
+            flavorKey,
+            need: myQty,
+            have: effectiveHave,
+            total,
+            reserved,
+            syncedContextIds: pointIdsToCheck,
+            reason: "not_enough_stock",
+          });
+        }
+      }
+
+      if (missing.length) {
+        console.warn("[ORDER][CONFIRM][STOCK][MISSING]", JSON.stringify({ telegramId, contextId: String(contextId), missing }));
+        return res.status(409).json({
+          ok: false,
+          error: "Not enough stock",
+          code: "STOCK_TAKEN",
+          missing,
         });
       }
-    }
-
-    if (missing.length) {
-      console.warn("[ORDER][CONFIRM][STOCK][MISSING]", JSON.stringify({ telegramId, contextId: String(contextId), missing }));
-      return res.status(409).json({
-        ok: false,
-        error: "Not enough stock",
-        code: "STOCK_TAKEN",
-        missing,
-      });
     }
 
     // ================= /STOCK CHECK =================
@@ -941,6 +967,7 @@ app.post("/orders/confirm", async (req, res) => {
           ? String(cart.inpostService || "locker").trim().toLowerCase()
           : null,
       pickupPointId,
+      isTestOrder: Boolean(isTestPickupOrder),
 
       arrivalTime: orderArrivalTime,
       deliveryTimeWindow: cart.deliveryTimeWindow ?? null,
@@ -1557,9 +1584,16 @@ app.post("/orders/:id/apply-cashback", async (req, res) => {
 
     let cashbackLeftToDeduct = Math.max(0, Number(cashbackDeltaZl || 0));
 
-    const activeRows = [...user.cashbackLedger]
-      .filter((row) => !row?.expiredAt && Number(row?.remainingZl || 0) > 0)
-      .sort((a, b) => new Date(a.expiresAt).getTime() - new Date(b.expiresAt).getTime());
+    // Правка №1: списувати призові лоти першими, щоб CRM «воспользовались призом»
+    // відображало реальне використання виграшу (не лише FIFO за expiresAt).
+    const { sortActiveCashbackRowsForSpend } = await import(
+      "../../lib/cashback/ledgerSpendOrder.js"
+    );
+    const activeRows = sortActiveCashbackRowsForSpend(
+      user.cashbackLedger.filter(
+        (row) => !row?.expiredAt && Number(row?.remainingZl || 0) > 0
+      )
+    );
 
     for (const row of activeRows) {
       if (cashbackLeftToDeduct <= 0) break;

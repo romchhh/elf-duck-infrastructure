@@ -204,7 +204,8 @@ body {
   justify-content: center;
 
   gap: 12px;
-  margin: 10px 0 8px;
+  /* #4 unified lined-title margins */
+  margin: 16px 0;
   align-self: center;
 }
 
@@ -1481,13 +1482,16 @@ body {
   left: 0;
   bottom: 0;
 
-  height: 95%;
+  height: 100%;
   width: auto;
-  max-width: 46%;
+  max-width: 52%;
   object-fit: contain;
   object-position: left bottom;
 
   pointer-events: none;
+  z-index: 2;
+  opacity: 1;
+  visibility: visible;
 }
 
 .cartSaleBadge {
@@ -1748,7 +1752,24 @@ body {
   white-space: nowrap;
 }
 
-/* ===== Grouped product card: expandable flavors ===== */
+/* ===== Grouped product card: expandable flavors (TZ #3) ===== */
+
+.cartGroupSummary {
+  display: inline-flex;
+  align-items: center;
+  max-width: 100%;
+  margin: -4px 0 2px;
+  padding: 4px 10px;
+  border-radius: 999px;
+  background: rgba(120, 72, 180, 0.55);
+  border: 1px solid rgba(190, 150, 255, 0.35);
+  color: #f4ecff;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 10px;
+  line-height: 1.2;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+}
 
 .cartFlavorsBlock {
   display: flex;
@@ -1760,13 +1781,13 @@ body {
 .cartFlavorsToggle {
   display: flex;
   align-items: center;
-  justify-content: space-between;
-  gap: 10px;
+  justify-content: flex-start;
+  gap: 8px;
   width: 100%;
-  padding: 8px 12px;
-  border: 1px solid rgba(255, 255, 255, 0.14);
-  border-radius: 16px;
-  background: rgba(217, 217, 217, 0.28);
+  padding: 9px 12px;
+  border: 1px solid rgba(170, 130, 255, 0.35);
+  border-radius: 18px;
+  background: rgba(90, 50, 150, 0.42);
   color: #fff;
   cursor: pointer;
   touch-action: manipulation;
@@ -1777,37 +1798,37 @@ body {
   transform: scale(0.99);
 }
 
+.cartFlavorsToggleBar {
+  width: 5px;
+  height: 14px;
+  border-radius: 4px;
+  flex-shrink: 0;
+}
+
+.cartFlavorsToggleBar--neutral {
+  background: linear-gradient(180deg, #c4a6ff 0%, #7a4fd4 100%);
+}
+
 .cartFlavorsToggleLabel {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  flex: 1;
+  min-width: 0;
   font-family: Unbounded-Regular, Muller, sans-serif;
   font-size: 11px;
   line-height: 1.2;
   text-align: left;
 }
 
-.cartFlavorsToggleCount {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
-  border-radius: 999px;
-  background: rgba(0, 0, 0, 0.35);
-  font-family: Unbounded-Medium, Muller, sans-serif;
-  font-size: 10px;
-}
-
 .cartFlavorsToggleIcon {
   width: 14px;
   height: 14px;
   object-fit: contain;
-  opacity: 0.85;
+  opacity: 0.9;
   transform: rotate(90deg);
   transition: transform 0.2s ease;
   flex-shrink: 0;
+  margin-left: auto;
 }
 
 .cartFlavorsToggle.is-open .cartFlavorsToggleIcon {
@@ -1820,8 +1841,23 @@ body {
   z-index: 2;
   margin: 0;
   padding: 10px 12px 12px;
-  border-top: 1px solid rgba(255, 255, 255, 0.1);
-  background: rgba(12, 12, 14, 0.96);
+  border-top: 1px solid rgba(170, 130, 255, 0.18);
+  background: rgba(28, 16, 48, 0.96);
+}
+
+/* Keep duck visible above content on grouped cards */
+.cartCard--grouped .cartCardDuck {
+  z-index: 3;
+  max-width: 48%;
+  height: 100%;
+}
+
+.cartCard--grouped .cartCardContent {
+  z-index: 4;
+}
+
+.pickupCheckoutCard--pickupLocked {
+  margin-top: 4px;
 }
 
 .cartFlavorsList {
@@ -1974,7 +2010,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin: 0;
+  /* #4 */
+  margin: 16px 0;
   align-self: center;
 }
 
@@ -2310,10 +2347,15 @@ body {
   text-align: left;
 }
 
-.cartSmartFoot b {
-  color: #c9a8ff;
-  font-family: Unbounded-Medium;
-  font-weight: 500;
+/* TZ #11 mock: amount only — bright purple, no pill chrome */
+.cartSmartFoot b,
+.cartSmartSaveAmount,
+.courierFreeDeliveryAmount {
+  color: #c9a0ff;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-weight: 600;
+  text-shadow: 0 0 10px rgba(170, 120, 255, 0.75);
+  white-space: nowrap;
 }
 
 .cartSmartFoot.is-max {
@@ -2359,6 +2401,120 @@ body {
   transform: scale(0.98);
 }
 
+/* #14: hide legacy step wizard UI if anything still mounts it */
+.inpostStepsRow {
+  display: none !important;
+}
+
+/* #14: InPost / DPD — all fields visible at once */
+.inpostFieldsStack {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  width: 100%;
+  margin-top: 8px;
+}
+
+.inpostFieldBlock {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.inpostFieldsStack .inpostFieldBtn {
+  width: 100%;
+}
+
+/* #13.4 Free courier delivery progress (under 200 zł) */
+.courierFreeDeliveryPanel {
+  width: 100%;
+  margin-top: 10px;
+  padding: 12px 12px 12px;
+  box-sizing: border-box;
+  border-radius: 16px;
+  border: 1px solid rgba(150, 110, 255, 0.45);
+  background: linear-gradient(
+    180deg,
+    rgba(48, 30, 92, 0.45),
+    rgba(16, 12, 28, 0.92)
+  );
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.courierFreeDeliveryTitle {
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #fff;
+}
+
+.courierFreeDeliveryHint {
+  margin: 0;
+  font-family: Unbounded-Regular, sans-serif;
+  font-size: 10px;
+  line-height: 1.4;
+  color: rgba(210, 205, 230, 0.9);
+}
+
+.courierFreeDeliveryRail {
+  position: relative;
+  width: 100%;
+  height: 8px;
+  border-radius: 999px;
+  background: rgba(255, 255, 255, 0.1);
+  overflow: hidden;
+}
+
+.courierFreeDeliveryRailFill {
+  display: block;
+  height: 100%;
+  width: var(--free-progress, 0%);
+  border-radius: inherit;
+  background: linear-gradient(90deg, #7b5cff 0%, #5b3dff 55%, #3d6bff 100%);
+  box-shadow: 0 0 12px rgba(100, 70, 255, 0.45);
+  transition: width 0.25s ease;
+}
+
+.courierFreeDeliveryMarks {
+  display: flex;
+  justify-content: space-between;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 9px;
+  color: rgba(200, 200, 220, 0.75);
+}
+
+.courierFreeDeliveryBtn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  align-self: stretch;
+  min-height: 38px;
+  margin-top: 2px;
+  padding: 0 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(150, 110, 255, 0.55);
+  background: linear-gradient(
+    180deg,
+    rgba(72, 42, 150, 0.55),
+    rgba(24, 14, 42, 0.96)
+  );
+  color: #fff;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 11px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
+.courierFreeDeliveryBtn:active {
+  transform: scale(0.98);
+}
+
 .cartInfoSummaryPriceValue {
   font-family: Unbounded-Medium;
   font-size: 15px;
@@ -2377,6 +2533,7 @@ body {
   bottom: 0;
   z-index: 50;
   width: 100%;
+  box-sizing: border-box;
   display: flex;
   justify-content: center;
   padding: 8px 0 calc(8px + env(safe-area-inset-bottom, 0px));
@@ -2396,22 +2553,30 @@ body {
 }
 
 .cartCheckoutBtn {
-  width: 97%;
-  height: 50px;
-  border-radius: 18px;
+  width: 100%;
+  height: 48px;
+  min-height: 48px;
+  border-radius: 16px;
   border: none;
-  background: rgba(121, 93, 255, 0.55);
-  color: white;
-  font-family: Unbounded-Medium;
+  background: linear-gradient(90deg, #7b5cff 0%, #5b3dff 45%, #3d6bff 100%);
+  color: #fff;
+  font-family: Unbounded-Medium, sans-serif;
   font-size: 14px;
+  font-weight: 500;
   letter-spacing: 0.02em;
   text-transform: uppercase;
   cursor: pointer;
-  box-shadow: 0 8px 22px rgba(90, 60, 200, 0.35);
+  box-shadow: 0 10px 28px rgba(90, 70, 220, 0.35);
 }
 
 .cartCheckoutBtn:active {
   transform: scale(0.99);
+}
+
+.cartCheckoutBtn:disabled {
+  opacity: 0.45;
+  cursor: not-allowed;
+  box-shadow: none;
 }
 
 /* ================= FOOTER BAR (прозрачный) ================= */
@@ -2510,7 +2675,8 @@ body {
   line-height: 1;
   color: rgba(255, 255, 255, 0.82);
   text-align: center;
-  margin: 6px 0 8px;
+  /* #4 */
+  margin: 16px 0;
   white-space: nowrap;
 
   display: flex;
@@ -2637,6 +2803,58 @@ body {
 
   background: rgba(217,217,217,0.2);
   border: 1px solid rgba(206,206,206,1);
+}
+
+/* TZ #13–14: delivery form without side duck — full-width fields */
+.pickupCheckoutCard--flat {
+  padding: 18px 16px 20px;
+}
+
+.pickupCheckoutCard--flat::before {
+  display: none;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutLeft {
+  width: 100%;
+  max-width: 100%;
+  padding-right: 0;
+  position: relative;
+  z-index: 1;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutDuck {
+  display: none !important;
+}
+
+.pickupCheckoutCard--flat.managerCheckoutCourier .pickupCheckoutLeft,
+.pickupCheckoutCard--flat.managerCheckoutInPost .pickupCheckoutLeft {
+  width: 100%;
+  max-width: 100%;
+  padding-right: 0;
+  padding-bottom: 0;
+}
+
+.pickupCheckoutSubhead {
+  margin: 4px 0 14px;
+  font-family: Unbounded-Regular;
+  font-size: 12px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.62);
+}
+
+.deliveryFlatLabel {
+  display: block;
+  margin: 12px 0 6px;
+  font-family: Unbounded-Regular;
+  font-size: 11px;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.pickupCheckoutCard--flat .courierPhoneInput,
+.pickupCheckoutCard--flat .orderCommentInput {
+  width: 100%;
+  box-sizing: border-box;
 }
 
 /* Open lists overlay the card — do not stretch it.
@@ -3148,6 +3366,27 @@ body {
   font-family: Unbounded-Medium;
   font-size: 12px;
   color: #000;
+}
+
+.pickupCheckoutDeliveryFeeValue.is-free {
+  color: #3ecf7a;
+  text-shadow: 0 0 8px rgba(62, 207, 122, 0.45);
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutDeliveryFeePill {
+  background: transparent;
+  box-shadow: none;
+  padding: 0;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutDeliveryFeeValue {
+  color: #fff;
+  font-size: 13px;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutDeliveryFeeRow {
+  margin-top: 14px;
+  align-items: center;
 }
 
 .pickupCheckoutDeliveryFeeCoin {

@@ -176,6 +176,22 @@ app.put("/cart", async (req, res) => {
 
     const checkoutPickupPointId = b.checkoutPickupPointId || null;
 
+    if (checkoutPickupPointId) {
+      const { assertUserMayUsePickupPoint } = await import(
+        "../../lib/pickup/testPoint.js"
+      );
+      const access = await assertUserMayUsePickupPoint(
+        checkoutPickupPointId,
+        telegramId
+      );
+      if (!access.ok && access.error === "TEST_PICKUP_FORBIDDEN") {
+        return res.status(403).json({
+          ok: false,
+          error: "TEST_PICKUP_FORBIDDEN",
+        });
+      }
+    }
+
     const checkoutDeliveryType =
       b.checkoutDeliveryType === "pickup" || b.checkoutDeliveryType === "delivery"
         ? b.checkoutDeliveryType

@@ -5,20 +5,24 @@
   flex-shrink: 0;
   padding: 8px 16px 0;
   box-sizing: border-box;
+  display: flex;
+  justify-content: center;
 }
 
 .checkoutPageScrollInner {
   width: 100%;
 }
 
+/* #5 same plaque as .sheetBackButton */
 .checkoutPageBack,
 .checkoutPageBackSpacer {
   display: inline-flex;
   align-items: center;
   justify-content: center;
+  align-self: center;
   gap: 8px;
   min-height: 40px;
-  margin: 0 0 16px;
+  margin: 0 auto 16px;
   padding: 8px 16px 8px 10px;
   box-sizing: border-box;
   border: 1px solid rgba(255, 255, 255, 0.14);

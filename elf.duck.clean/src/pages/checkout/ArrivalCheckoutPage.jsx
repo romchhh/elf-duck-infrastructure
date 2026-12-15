@@ -355,7 +355,7 @@ export default function ArrivalCheckoutPage() {
 
         <button
           type="button"
-          className="paymentInputBtn primary arrivalConfirmSubmit nyCheckoutPrimaryBtn"
+          className="checkoutFlowCta arrivalConfirmSubmit nyCheckoutPrimaryBtn"
           disabled={
             arrivalConfirmSubmitting ||
             !arrivalConfirmTime ||
@@ -368,8 +368,7 @@ export default function ArrivalCheckoutPage() {
         >
           {arrivalConfirmSubmitting
             ? t("Отправка…", "Wysyłanie…")
-            : t("ПОДТВЕРДИТЬ ВРЕМЯ", "POTWIERDŹ GODZINĘ")}
-          <span aria-hidden> →</span>
+            : t("ПОДТВЕРДИТЬ ВРЕМЯ →", "POTWIERDŹ GODZINĘ →")}
         </button>
       </div>
 

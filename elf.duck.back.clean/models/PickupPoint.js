@@ -9,6 +9,14 @@ const PickupPointSchema = new mongoose.Schema(
     sortOrder: { type: Number, default: 0 },
     isActive: { type: Boolean, default: true },
 
+    /** Sandbox pickup (elfduck test): hidden from everyone except visibleToTelegramIds */
+    isTestPoint: { type: Boolean, default: false, index: true },
+    visibleToTelegramIds: { type: [String], default: [] },
+    /** Do not reserve/commit Mongo or Sheets stock for orders on this point */
+    skipStockDeduction: { type: Boolean, default: false },
+    /** Exclude from CRM / global sales aggregates (point-local daily report still OK) */
+    excludeFromStatistics: { type: Boolean, default: false },
+
     paymentConfig: {
       methods: {
         type: [

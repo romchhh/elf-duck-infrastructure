@@ -237,6 +237,18 @@ mongoose
 
     await ensurePromoCodeIndexes();
 
+    try {
+      const { ensureElfduckTestPickupPoint } = await import(
+        "./lib/pickup/testPoint.js"
+      );
+      await ensureElfduckTestPickupPoint();
+    } catch (testPointErr) {
+      console.error(
+        "[pickup] ensure elfduck test point failed:",
+        testPointErr?.message || testPointErr
+      );
+    }
+
     await ensureBroadcastTemplateIndexes();
 
     const { ensureDbIndexes } = await import("./lib/ensureDbIndexes.js");

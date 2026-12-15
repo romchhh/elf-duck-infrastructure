@@ -1,4 +1,4 @@
-import { useMemo } from "react";
+import { useMemo, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { haptic } from "../../utils/haptics";
 import { t } from "../../utils/i18n";
@@ -6,19 +6,72 @@ import { appPath } from "../../utils/appMode.js";
 import { API_URL } from "../../api.js";
 import duckConfirmedHero from "../../assets/checkout/duck-confirmed.webp";
 import googlePinIcon from "../../assets/googlePinIcon.webp";
+import telegramIcon from "../../assets/telegramIcon.webp";
 import zlotyIcon from "../../assets/zlotyIcon.webp";
+import {
+  enrichProductVisuals,
+  resolveLocalProductCardDuckUrl,
+} from "../../lib/productImages.js";
 import "../../styles/OrdersPage.css";
 import CheckoutPageShell from "./CheckoutPageShell.jsx";
 import useCheckoutOrder from "./useCheckoutOrder.js";
-import { useEffect, useState } from "react";
 
 const formatMoney = (v) => Number(Number(v || 0).toFixed(2)).toFixed(2);
+
+const MANAGER_LINKS = {
+  praga: "https://t.me/elfduck_praga",
+  "mokot-w": "https://t.me/elfduck_mokotow",
+  mokotow: "https://t.me/elfduck_mokotow",
+  wola: "https://t.me/elfduck_wola",
+  "r-dmie-cie": "https://t.me/elfduck_srodmiescie",
+  srodmiescie: "https://t.me/elfduck_srodmiescie",
+  delivery: "https://t.me/elfduck_dostawa",
+  "delivery-2": "https://t.me/elfduck_inpost",
+};
+
+const normalizePointKey = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/,+$/, "");
+
+function openExternal(url) {
+  const safe = String(url || "").trim();
+  if (!safe) return;
+  const tg = window.Telegram?.WebApp;
+  try {
+    if (tg?.openTelegramLink && /t\.me\//i.test(safe)) {
+      tg.openTelegramLink(safe);
+      return;
+    }
+    if (tg?.openLink) {
+      tg.openLink(safe);
+      return;
+    }
+  } catch {
+    /* fall through */
+  }
+  window.open(safe, "_blank", "noopener,noreferrer");
+}
+
+function Money({ value, dim = false, negative = false }) {
+  const n = Number(value || 0);
+  return (
+    <span className={`orderThanksMoney${dim ? " is-dim" : ""}${negative ? " is-neg" : ""}`}>
+      {negative ? "−" : ""}
+      {formatMoney(Math.abs(n))}
+      <img src={zlotyIcon} alt="" />
+    </span>
+  );
+}
 
 export default function OrderThanksPage() {
   const { orderId } = useParams();
   const navigate = useNavigate();
   const { order: thanksOrder, loading, error } = useCheckoutOrder(orderId);
   const [pickupPoints, setPickupPoints] = useState([]);
+  const [productsByKey, setProductsByKey] = useState({});
+  const [totalOpen, setTotalOpen] = useState(false);
 
   useEffect(() => {
     let alive = true;
@@ -41,10 +94,75 @@ export default function OrderThanksPage() {
     };
   }, []);
 
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch(`${API_URL}/products`);
+        const data = await r.json().catch(() => ({}));
+        const list = Array.isArray(data?.products)
+          ? data.products
+          : Array.isArray(data)
+            ? data
+            : [];
+        const map = {};
+        for (const p of list) {
+          const key = String(p?.productKey || "").trim();
+          if (!key) continue;
+          map[key] = enrichProductVisuals(p);
+        }
+        if (alive) setProductsByKey(map);
+      } catch {
+        if (alive) setProductsByKey({});
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
   const getOrderPickupPoint = (order = {}) => {
     const id = String(order?.pickupPointId || order?.pickupPoint?._id || "").trim();
-    if (!id) return null;
-    return pickupPoints.find((p) => String(p?._id || "") === id) || null;
+    if (id) {
+      const byId = pickupPoints.find((p) => String(p?._id || "") === id);
+      if (byId) return byId;
+    }
+    const key = normalizePointKey(
+      order?.pickupPointKey || order?.pickupPoint?.key || ""
+    );
+    if (!key) return null;
+    return (
+      pickupPoints.find(
+        (p) => normalizePointKey(p?.key) === key
+      ) || null
+    );
+  };
+
+  const resolveProductPhoto = (productKey, item) => {
+    const pk = String(productKey || item?.productKey || "").trim();
+    const product = productsByKey[pk] || null;
+    const visual = product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
+    const localCard = resolveLocalProductCardDuckUrl(pk);
+    // #9.2 Real product photos in square contain — not promo/order banners
+    return (
+      String(visual?.cardImageUrl || item?.cardImageUrl || item?.snapshot?.cardImageUrl || "").trim() ||
+      String(item?.imageUrl || item?.photoUrl || visual?.imageUrl || visual?.productImageUrl || "").trim() ||
+      String(localCard || "").trim() ||
+      String(visual?.cardDuckUrl || item?.cardDuckUrl || item?.snapshot?.cardDuckUrl || "").trim() ||
+      ""
+    );
+  };
+
+  const resolveProductDuckHero = (productKey, item) => {
+    const pk = String(productKey || item?.productKey || "").trim();
+    const product = productsByKey[pk] || null;
+    const visual = product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
+    // #9.1 Model-specific duck character (order art), not the generic confirmed duck
+    return (
+      String(visual?.orderImgUrl || item?.orderImgUrl || item?.snapshot?.orderImgUrl || "").trim() ||
+      String(resolveLocalProductCardDuckUrl(pk) || visual?.cardDuckUrl || "").trim() ||
+      duckConfirmedHero
+    );
   };
 
   const thanksItems = useMemo(() => {
@@ -53,80 +171,189 @@ export default function OrderThanksPage() {
       : Array.isArray(thanksOrder?.lines)
         ? thanksOrder.lines
         : [];
+
     return raw.flatMap((it) => {
-      const productTitle = String(
-        it?.productTitle ||
-          it?.title ||
-          it?.name ||
-          it?.product?.title ||
-          it?.snapshot?.productTitle ||
-          it?.snapshot?.title ||
-          it?.productKey ||
-          "ELF DUCK"
+      const productKey = String(it?.productKey || it?.product?.productKey || "").trim();
+      const title1 = String(
+        it?.productTitle1 || it?.title1 || it?.product?.title1 || ""
       ).trim();
-      const flavorLabel = String(
-        it?.flavorLabel ||
-          it?.flavor?.label ||
-          it?.snapshot?.flavorLabel ||
-          it?.snapshot?.label ||
-          ""
+      const title2 = String(
+        it?.productTitle2 || it?.title2 || it?.product?.title2 || ""
       ).trim();
-      const qty = Math.max(1, Number(it?.qty || it?.quantity || 1) || 1);
-      const unitPrice = Number(
-        it?.unitPrice || it?.price || it?.snapshot?.unitPrice || 0
-      );
-      const thumb =
-        it?.orderImgUrl ||
-        it?.cardDuckUrl ||
-        it?.cardBgUrl ||
-        it?.snapshot?.orderImgUrl ||
-        it?.snapshot?.cardDuckUrl ||
-        it?.product?.orderImgUrl ||
-        "";
-      const gradient = Array.isArray(it?.flavor?.gradient)
-        ? it.flavor.gradient.slice(0, 2)
-        : Array.isArray(it?.gradient)
-          ? it.gradient.slice(0, 2)
-          : Array.isArray(it?.snapshot?.gradient)
-            ? it.snapshot.gradient.slice(0, 2)
-            : null;
-      if (Array.isArray(it?.flavors) && it.flavors.length) {
-        return it.flavors.map((fl) => ({
-          key: `${productTitle}-${fl?.flavorKey || fl?.label || Math.random()}`,
-          productTitle,
-          flavorLabel: String(
-            fl?.flavorLabel || fl?.label || fl?.snapshot?.flavorLabel || ""
-          ).trim(),
-          qty: Math.max(1, Number(fl?.qty || fl?.quantity || 1) || 1),
-          unitPrice: Number(fl?.unitPrice || it?.unitPrice || it?.price || 0),
-          thumb:
-            fl?.orderImgUrl ||
-            fl?.cardDuckUrl ||
-            it?.orderImgUrl ||
-            it?.cardDuckUrl ||
-            "",
-          gradient: Array.isArray(fl?.gradient)
-            ? fl.gradient.slice(0, 2)
-            : gradient,
-        }));
+      const productTitle =
+        [title1, title2].filter(Boolean).join(" ").trim() ||
+        String(
+          it?.productTitle ||
+            it?.title ||
+            it?.name ||
+            it?.product?.title ||
+            productKey ||
+            "ELF DUCK"
+        ).trim();
+
+      const flavors = Array.isArray(it?.flavors) ? it.flavors : null;
+      if (flavors?.length) {
+        return flavors.map((fl) => {
+          const qty = Math.max(1, Number(fl?.qty || fl?.quantity || 1) || 1);
+          const unitPrice = Number(fl?.unitPrice || it?.unitPrice || 0);
+          const baseUnitPrice = Number(
+            fl?.baseUnitPrice || it?.baseUnitPrice || unitPrice || 0
+          );
+          return {
+            key: `${productKey}-${fl?.flavorKey || fl?.label || Math.random()}`,
+            productKey,
+            productTitle,
+            flavorLabel: String(
+              fl?.flavorLabel || fl?.label || fl?.snapshot?.flavorLabel || ""
+            ).trim(),
+            qty,
+            unitPrice,
+            baseUnitPrice,
+            smartDiscountTotalZl: Number(fl?.smartDiscountTotalZl || 0),
+            thumb: resolveProductPhoto(productKey, it),
+            gradient: Array.isArray(fl?.gradient)
+              ? fl.gradient.slice(0, 2)
+              : Array.isArray(it?.gradient)
+                ? it.gradient.slice(0, 2)
+                : null,
+          };
+        });
       }
+
+      const qty = Math.max(1, Number(it?.qty || it?.quantity || 1) || 1);
+      const unitPrice = Number(it?.unitPrice || it?.price || 0);
+      const flavorLabel = String(
+        it?.flavorLabel || it?.flavor?.label || it?.snapshot?.flavorLabel || ""
+      ).trim();
+
       return [
         {
-          key: `${productTitle}-${flavorLabel}-${qty}`,
+          key: `${productKey}-${flavorLabel}-${qty}`,
+          productKey,
           productTitle,
           flavorLabel,
           qty,
           unitPrice,
-          thumb,
-          gradient,
+          baseUnitPrice: Number(it?.baseUnitPrice || unitPrice || 0),
+          smartDiscountTotalZl: Number(it?.smartDiscountTotalZl || 0),
+          thumb: resolveProductPhoto(productKey, it),
+          gradient: Array.isArray(it?.flavor?.gradient)
+            ? it.flavor.gradient.slice(0, 2)
+            : Array.isArray(it?.gradient)
+              ? it.gradient.slice(0, 2)
+              : null,
         },
       ];
     });
-  }, [thanksOrder]);
+  }, [thanksOrder, productsByKey]);
+
+  const heroDuckUrl = useMemo(() => {
+    const first = thanksItems[0];
+    if (!first) return duckConfirmedHero;
+    return resolveProductDuckHero(first.productKey, first);
+  }, [thanksItems, productsByKey]);
+
+  const costBreakdown = useMemo(() => {
+    const itemsBaseZl = thanksItems.reduce(
+      (sum, it) => sum + Number(it.baseUnitPrice || it.unitPrice || 0) * it.qty,
+      0
+    );
+    const itemsPaidZl = thanksItems.reduce(
+      (sum, it) => sum + Number(it.unitPrice || 0) * it.qty,
+      0
+    );
+    const smartFromFlags = thanksItems.reduce(
+      (sum, it) => sum + Number(it.smartDiscountTotalZl || 0),
+      0
+    );
+    const smartCenaZl = Math.max(
+      0,
+      smartFromFlags > 0 ? smartFromFlags : itemsBaseZl - itemsPaidZl
+    );
+
+    const promoDiscountZl = Math.max(
+      0,
+      Number(thanksOrder?.payment?.promoDiscountZl || 0)
+    );
+    const cashbackAppliedZl = Math.max(
+      0,
+      Number(thanksOrder?.payment?.cashbackAppliedZl || 0)
+    );
+
+    const deliveryType = String(thanksOrder?.deliveryType || "").trim();
+    const deliveryMethod = String(thanksOrder?.deliveryMethod || "").trim();
+    let deliveryFeeZl = 0;
+    if (deliveryType === "delivery") {
+      if (deliveryMethod === "courier") {
+        deliveryFeeZl = Number(thanksOrder?.deliveryFeeZl || 0);
+      } else if (deliveryMethod === "inpost") {
+        deliveryFeeZl = Number(thanksOrder?.inpostDeliveryFeeZl || 0);
+      } else if (deliveryMethod === "dpd") {
+        deliveryFeeZl = Number(thanksOrder?.dpdDeliveryFeeZl || 0);
+      }
+    }
+
+    const orderTotalZl = Number(thanksOrder?.totalZl || 0);
+    const payableZl = Math.max(
+      0,
+      (orderTotalZl || itemsPaidZl + deliveryFeeZl) -
+        promoDiscountZl -
+        cashbackAppliedZl
+    );
+
+    return {
+      itemsBaseZl: Number(itemsBaseZl.toFixed(2)),
+      smartCenaZl: Number(smartCenaZl.toFixed(2)),
+      promoDiscountZl: Number(promoDiscountZl.toFixed(2)),
+      cashbackAppliedZl: Number(cashbackAppliedZl.toFixed(2)),
+      deliveryFeeZl: Number(deliveryFeeZl.toFixed(2)),
+      payableZl: Number(payableZl.toFixed(2)),
+      showDelivery: deliveryType === "delivery",
+    };
+  }, [thanksItems, thanksOrder]);
+
+  const managerUrl = useMemo(() => {
+    if (!thanksOrder) return "";
+    const deliveryType = normalizePointKey(thanksOrder.deliveryType);
+    const deliveryMethod = normalizePointKey(thanksOrder.deliveryMethod);
+    let pointKey = normalizePointKey(
+      thanksOrder?.pickupPointKey || thanksOrder?.pickupPoint?.key
+    );
+
+    if (deliveryType === "delivery") {
+      pointKey = deliveryMethod === "inpost" ? "delivery-2" : "delivery";
+    } else {
+      const point = getOrderPickupPoint(thanksOrder);
+      pointKey = normalizePointKey(point?.key) || pointKey;
+    }
+
+    return MANAGER_LINKS[pointKey] || "";
+  }, [thanksOrder, pickupPoints]);
 
   const goHome = () => {
     haptic.light();
     navigate(appPath("/"), { replace: true });
+  };
+
+  const openPickupMap = () => {
+    const point = getOrderPickupPoint(thanksOrder);
+    if (!point) return;
+    haptic.light();
+    const mapUrl = String(point?.mapUrl || point?.googleMapsUrl || "").trim();
+    if (mapUrl) {
+      openExternal(mapUrl);
+      return;
+    }
+    const query = encodeURIComponent(
+      [point?.title, point?.address].filter(Boolean).join(" ")
+    );
+    openExternal(`https://www.google.com/maps/search/?api=1&query=${query}`);
+  };
+
+  const openManagerChat = () => {
+    if (!managerUrl) return;
+    haptic.light();
+    openExternal(managerUrl);
   };
 
   if (loading) {
@@ -145,12 +372,74 @@ export default function OrderThanksPage() {
         <div className="checkoutPageError">
           <p>{t("Заказ не найден", "Nie znaleziono zamówienia")}</p>
           <button type="button" className="checkoutPageErrorBtn" onClick={goHome}>
-            {t("Вернуться", "Wróć")}
+            {t("НА ГЛАВНУЮ", "NA GŁÓWNĄ")}
           </button>
         </div>
       </CheckoutPageShell>
     );
   }
+
+  const pickupPoint = getOrderPickupPoint(thanksOrder);
+  const pickupTitle = String(
+    pickupPoint?.title ||
+      thanksOrder?.pickupPointTitle ||
+      thanksOrder?.pickupPoint?.title ||
+      ""
+  ).trim();
+  const isPickup = String(thanksOrder?.deliveryType || "") === "pickup";
+  const deliveryMethod = normalizePointKey(thanksOrder?.deliveryMethod);
+  const isCourierDelivery =
+    normalizePointKey(thanksOrder?.deliveryType) === "delivery" &&
+    deliveryMethod === "courier";
+  const isInpostDelivery =
+    normalizePointKey(thanksOrder?.deliveryType) === "delivery" &&
+    deliveryMethod === "inpost";
+  const isDpdDelivery =
+    normalizePointKey(thanksOrder?.deliveryType) === "delivery" &&
+    deliveryMethod === "dpd";
+  const inpostService = normalizePointKey(thanksOrder?.inpostService);
+  const inpostData =
+    thanksOrder?.inpostData && typeof thanksOrder.inpostData === "object"
+      ? thanksOrder.inpostData
+      : {};
+  const inpostRecipientName = [
+    String(inpostData.firstName || "").trim(),
+    String(inpostData.lastName || "").trim(),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim() || String(inpostData.fullName || "").trim();
+  const inpostLocker = String(inpostData.lockerAddress || "").trim();
+  const inpostAddressLine = [
+    String(inpostData.street || "").trim(),
+    String(inpostData.houseNumber || "").trim(),
+    String(inpostData.apartment || "").trim()
+      ? `/${String(inpostData.apartment || "").trim()}`
+      : "",
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .replace(/\s+\//, "/")
+    .trim();
+  const inpostCityLine = [
+    String(inpostData.postalCode || "").trim(),
+    String(inpostData.city || "").trim(),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+  const courierAddress = String(
+    thanksOrder?.courierAddress ||
+      thanksOrder?.deliveryAddress ||
+      thanksOrder?.address ||
+      ""
+  ).trim();
+  const deliveryTimeWindow = String(
+    thanksOrder?.deliveryTimeWindow ||
+      thanksOrder?.deliveryWindow ||
+      thanksOrder?.courierTimeWindow ||
+      ""
+  ).trim();
 
   return (
     <CheckoutPageShell showBack={false} onBack={goHome}>
@@ -176,15 +465,20 @@ export default function OrderThanksPage() {
         </div>
 
         <div className="nyCheckoutHero orderThanksHero">
-          <img src={duckConfirmedHero} className="orderThanksDuck" alt="" />
+          <img
+            src={heroDuckUrl || duckConfirmedHero}
+            className="orderThanksDuck"
+            alt=""
+          />
         </div>
 
         <div className="orderThanksMetaCard">
+          <div className="orderThanksSectionLabel">
+            {t("Детали заказа", "Szczegóły zamówienia")}
+          </div>
+
           <div className="orderThanksMetaRow">
             <span className="orderThanksMetaLeft">
-              <span className="orderThanksMetaIcon" aria-hidden>
-                ▦
-              </span>
               <span>
                 {t("Номер заказа", "Numer zamówienia")} #
                 {thanksOrder?.orderNo || "—"}
@@ -220,44 +514,139 @@ export default function OrderThanksPage() {
               </svg>
             </button>
           </div>
-          {(() => {
-            const point = getOrderPickupPoint(thanksOrder);
-            const pointTitle = String(
-              point?.title ||
-                thanksOrder?.pickupPointTitle ||
-                thanksOrder?.pickupPoint?.title ||
-                ""
-            ).trim();
-            if (!pointTitle) return null;
-            return (
-              <div className="orderThanksMetaRow">
-                <span className="orderThanksMetaLeft">
-                  <span className="orderThanksMetaIcon" aria-hidden>
-                    ⌂
-                  </span>
-                  <span>
-                    {t("Точка самовывоза", "Punkt odbioru")} {pointTitle}
-                  </span>
+
+          {isPickup && pickupTitle ? (
+            <button
+              type="button"
+              className="orderThanksMetaRow orderThanksMetaRowBtn"
+              onClick={openPickupMap}
+            >
+              <span className="orderThanksMetaLeft">
+                <span>
+                  {t("Точка самовывоза", "Punkt odbioru")} {pickupTitle}
                 </span>
-                <img src={googlePinIcon} className="orderThanksPin" alt="" />
-              </div>
-            );
-          })()}
-          {thanksOrder?.arrivalTime ? (
+              </span>
+              <img src={googlePinIcon} className="orderThanksPin" alt="" />
+            </button>
+          ) : null}
+
+          {isCourierDelivery && courierAddress ? (
             <div className="orderThanksMetaRow">
               <span className="orderThanksMetaLeft">
-                <span className="orderThanksMetaIcon" aria-hidden>
-                  ◷
+                <span>
+                  {t("Адрес доставки", "Adres dostawy")} {courierAddress}
+                </span>
+              </span>
+            </div>
+          ) : null}
+
+          {(isInpostDelivery || isDpdDelivery) && inpostRecipientName ? (
+            <div className="orderThanksMetaRow">
+              <span className="orderThanksMetaLeft">
+                <span>
+                  {t("Получатель", "Odbiorca")} {inpostRecipientName}
+                </span>
+              </span>
+            </div>
+          ) : null}
+
+          {isInpostDelivery && inpostService !== "courier" && inpostLocker ? (
+            <div className="orderThanksMetaRow">
+              <span className="orderThanksMetaLeft">
+                <span>
+                  {t("Пачкомат", "Paczkomat")} {inpostLocker}
+                </span>
+              </span>
+            </div>
+          ) : null}
+
+          {(isDpdDelivery ||
+            (isInpostDelivery && inpostService === "courier")) &&
+          (inpostAddressLine || inpostCityLine) ? (
+            <div className="orderThanksMetaRow">
+              <span className="orderThanksMetaLeft">
+                <span>
+                  {t("Адрес доставки", "Adres dostawy")}{" "}
+                  {[inpostAddressLine, inpostCityLine]
+                    .filter(Boolean)
+                    .join(", ")}
+                </span>
+              </span>
+            </div>
+          ) : null}
+
+          {isPickup && thanksOrder?.arrivalTime ? (
+            <div className="orderThanksMetaRow">
+              <span className="orderThanksMetaLeft">
+                <span className="orderThanksClockIcon" aria-hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="8.25"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                    />
+                    <path
+                      d="M12 8v4.2l2.6 1.6"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
                 </span>
                 <span>
                   {t("Время прибытия", "Godzina przybycia")}{" "}
                   {thanksOrder.arrivalTime}
                 </span>
               </span>
-              <span className="orderThanksMetaIconSoft" aria-hidden>
-                ▦
+            </div>
+          ) : null}
+
+          {isCourierDelivery && deliveryTimeWindow ? (
+            <div className="orderThanksMetaRow">
+              <span className="orderThanksMetaLeft">
+                <span className="orderThanksClockIcon" aria-hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <circle
+                      cx="12"
+                      cy="12"
+                      r="8.25"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                    />
+                    <path
+                      d="M12 8v4.2l2.6 1.6"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinecap="round"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
+                <span>
+                  {t("Время доставки", "Godzina dostawy")} {deliveryTimeWindow}
+                </span>
               </span>
             </div>
+          ) : null}
+
+          {managerUrl ? (
+            <button
+              type="button"
+              className="orderThanksMetaRow orderThanksMetaRowBtn"
+              onClick={openManagerChat}
+            >
+              <span className="orderThanksMetaLeft">
+                <span>{t("Связаться с менеджером", "Napisz do menedżera")}</span>
+              </span>
+              <img
+                src={telegramIcon}
+                className="orderThanksTelegram"
+                alt=""
+              />
+            </button>
           ) : null}
         </div>
 
@@ -296,34 +685,74 @@ export default function OrderThanksPage() {
               </div>
             </div>
           ))}
-          <div className="orderThanksTotalRow">
+
+          <button
+            type="button"
+            className={`orderThanksTotalToggle${totalOpen ? " is-open" : ""}`}
+            aria-expanded={totalOpen}
+            onClick={() => {
+              haptic.light();
+              setTotalOpen((v) => !v);
+            }}
+          >
             <span className="orderThanksTotalLeft">
-              <span className="orderThanksMetaIcon" aria-hidden>
-                ✦
+              <span className="orderThanksTotalCaret" aria-hidden>
+                ▾
               </span>
               {t("Итого к оплате:", "Razem do zapłaty:")}
             </span>
             <span className="orderThanksTotalPill">
-              {formatMoney(
-                Math.max(
-                  0,
-                  Number(thanksOrder?.totalZl || 0) -
-                    Number(thanksOrder?.payment?.promoDiscountZl || 0) -
-                    Number(thanksOrder?.payment?.cashbackAppliedZl || 0)
-                ) || Number(thanksOrder?.totalZl || 0)
-              )}
+              {formatMoney(costBreakdown.payableZl)}
               <img src={zlotyIcon} alt="" />
             </span>
-          </div>
+          </button>
+
+          {totalOpen ? (
+            <div className="orderThanksTotalDetails">
+              <div className="orderThanksTotalDetailRow">
+                <span>{t("Стоимость товаров", "Koszt produktów")}</span>
+                <Money value={costBreakdown.itemsBaseZl} />
+              </div>
+              {costBreakdown.smartCenaZl > 0 ? (
+                <div className="orderThanksTotalDetailRow">
+                  <span>Smart Cena</span>
+                  <Money value={costBreakdown.smartCenaZl} negative />
+                </div>
+              ) : null}
+              {costBreakdown.promoDiscountZl > 0 ? (
+                <div className="orderThanksTotalDetailRow">
+                  <span>{t("Промокод", "Kod promocyjny")}</span>
+                  <Money value={costBreakdown.promoDiscountZl} negative />
+                </div>
+              ) : null}
+              {costBreakdown.cashbackAppliedZl > 0 ? (
+                <div className="orderThanksTotalDetailRow">
+                  <span>
+                    {t("Использованный кэшбэк", "Wykorzystany cashback")}
+                  </span>
+                  <Money value={costBreakdown.cashbackAppliedZl} negative />
+                </div>
+              ) : null}
+              {costBreakdown.showDelivery ? (
+                <div className="orderThanksTotalDetailRow">
+                  <span>{t("Доставка", "Dostawa")}</span>
+                  <Money value={costBreakdown.deliveryFeeZl} />
+                </div>
+              ) : null}
+              <div className="orderThanksTotalDetailRow is-final">
+                <span>{t("Итого", "Razem")}</span>
+                <Money value={costBreakdown.payableZl} />
+              </div>
+            </div>
+          ) : null}
         </div>
 
         <button
           type="button"
-          className="paymentInputBtn primary nyCheckoutPrimaryBtn"
+          className="checkoutFlowCta nyCheckoutPrimaryBtn"
           onClick={goHome}
         >
-          {t("Вернуться", "Wróć")}
-          <span aria-hidden> →</span>
+          {t("НА ГЛАВНУЮ", "NA GŁÓWNĄ")}
         </button>
       </div>
     </CheckoutPageShell>

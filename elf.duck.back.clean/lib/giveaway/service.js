@@ -33,7 +33,10 @@ import {
   loadGiveawayOrderEconomicsMap,
   sumNetForParticipantEntries,
 } from "./economics.js";
-import { computeGiveawayWinnerImpact } from "./winnerImpact.js";
+import {
+  computeGiveawayWinnerImpact,
+  refreshFrozenImpactPrizeStats,
+} from "./winnerImpact.js";
 
 export const GIVEAWAY_MONTHS = "crm_giveaway_months";
 export const GIVEAWAY_PARTICIPANTS = "crm_giveaway_participants";
@@ -297,6 +300,9 @@ export async function joinGiveaway(monthKey, telegramId) {
 }
 
 export async function tryAddGiveawayEntryForOrder(order) {
+  if (order?.isTestOrder === true) {
+    return { added: false, skipped: "test_order" };
+  }
   if (!isCompletedGiveawayOrder(order) || isBlikOrderPayment(order)) {
     return { added: false };
   }
@@ -639,7 +645,14 @@ export async function getGiveawayAdminState(monthKey = getActiveGiveawayMonthKey
 /** Живий або зафіксований звіт 60 днів до/після визначення переможців. */
 async function resolveGiveawayImpact(month, winners) {
   if (!month?.drawnAt) return null;
-  if (month.impactSnapshot?.final) return month.impactSnapshot;
+  if (month.impactSnapshot?.final) {
+    // Вікно фіксуємо; призові spent/remaining — з живого ledger (Правка №1).
+    return refreshFrozenImpactPrizeStats(
+      month.impactSnapshot,
+      winners,
+      month.monthKey
+    );
+  }
 
   const impact = await computeGiveawayWinnerImpact({
     monthKey: month.monthKey,

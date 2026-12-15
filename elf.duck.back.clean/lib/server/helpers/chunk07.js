@@ -28,6 +28,7 @@ import {
   isPickupArrivalNotifyStale,
 } from "./orderStatsDay.js";
 import { isOrderEligibleForEarnedCashback } from "../../cashback/eligibility.js";
+import { compareCashbackLedgerSpendOrder } from "../../cashback/ledgerSpendOrder.js";
 import crmRouter from "../../../routes/crm.js";
 
 const APP_URL = String(
@@ -268,6 +269,8 @@ export async function processCashbackLedgerExpirations() {
       recalcUserCashbackBalanceFromLedger(user);
 
       if (changed) {
+        // Nested remainingZl/expiredAt on subdocs — force dirty for prize stats.
+        user.markModified?.("cashbackLedger");
         await user.save();
       }
 
@@ -790,15 +793,7 @@ export async function deductRefundedOrderCashback(order) {
             ) > 0 &&
             !refundRows.includes(row)
         )
-        .sort(
-          (a, b) =>
-            new Date(
-              a?.expiresAt || 0
-            ).getTime() -
-            new Date(
-              b?.expiresAt || 0
-            ).getTime()
-        );
+        .sort(compareCashbackLedgerSpendOrder);
 
     for (
       const row of otherActiveRows
@@ -1036,15 +1031,7 @@ export async function rollbackEarnedOrderCashback(order) {
             ) > 0 &&
             !activeEarnedRows.includes(row)
         )
-        .sort(
-          (a, b) =>
-            new Date(
-              a?.expiresAt || 0
-            ).getTime() -
-            new Date(
-              b?.expiresAt || 0
-            ).getTime()
-        );
+        .sort(compareCashbackLedgerSpendOrder);
 
     for (
       const row of otherActiveRows
@@ -1479,6 +1466,11 @@ export async function changePickupOrderStatusByManager(
   fresh.stockReleasedAt = null;
 
   fresh.status = "completed";
+
+  // #15: после завершения временно просим оценку клиента
+  if (String(fresh.staffRatingStatus || "").trim().toLowerCase() !== "done") {
+    fresh.staffRatingStatus = "pending";
+  }
 
   const priorPayment = fresh.payment?.toObject
     ? fresh.payment.toObject()

@@ -55,6 +55,9 @@ const orderSchema = new mongoose.Schema(
     // точка самовывоза (если pickup)
     pickupPointId: { type: mongoose.Schema.Types.ObjectId, ref: "PickupPoint", default: null },
 
+    /** Sandbox order (elfduck test): no stock / no global stats / no giveaway */
+    isTestOrder: { type: Boolean, default: false, index: true },
+
     // позиции заказа
     items: { 
       type: [orderItemSchema], 
@@ -242,6 +245,22 @@ const orderSchema = new mongoose.Schema(
     managerArrivalMessageIds: { type: [String], default: [] },
     
     completedAt: { type: Date, default: null },
+
+    /**
+     * Внутренняя оценка клиента сотрудником (#15).
+     * pending — показать «Хороший/Плохой»; done — оценка сохранена.
+     */
+    staffRatingStatus: {
+      type: String,
+      enum: ["", "pending", "done"],
+      default: "",
+    },
+    staffRatedAt: { type: Date, default: null },
+    staffRating: {
+      type: String,
+      enum: ["", "good", "bad"],
+      default: "",
+    },
 
     /** Кур’єр: момент «🚚 Заказ доставлен» (день у статистиці). */
     deliveredAt: { type: Date, default: null },

@@ -8,7 +8,7 @@ import {
 } from "./productCardLayout.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "28";
+export const PRODUCT_CARD_ASSET_VERSION = "29";
 
 /** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
 const CARD_BG_REF = {
@@ -84,36 +84,40 @@ export function resolveLocalProductCardDuckUrl(productKey) {
   return cardAsset(`${productKey}-card.png`);
 }
 
-/** Cart/orders: duck-left card art (not promo/order banners with baked titles). */
+/** Cart/orders: always duck-left card art (never promo/order hero banners). */
 export function resolveCartCardVisuals(product) {
-  const base = enrichProductVisuals(product);
-  const productKey = String(base?.productKey || product?.productKey || "").trim();
-  const localDuck = resolveLocalProductCardDuckUrl(productKey);
-  const promoOnly = isPromoOnlyCatalogCard(base);
-
-  if (promoOnly && localDuck) {
-    return {
-      ...base,
-      // Classic cart layout: duck PNG left, title/price/qty/flavor as HTML on the right.
-      useOrderHero: false,
-      cardDuckUrl: localDuck,
-      cardBgUrl: CARD_BG_REF[productKey] || "",
-      classCardDuck: "productCardImageLeft",
-      orderImgUrl: String(base.orderImgUrl || "").trim(),
-    };
-  }
-
-  const orderImgUrl = String(base.orderImgUrl || "").trim();
-  const useOrderHero = promoOnly && Boolean(orderImgUrl) && !localDuck;
+  const productKey = String(product?.productKey || "").trim();
+  const base = enrichProductVisuals({ ...product, productKey });
+  const key = String(base?.productKey || productKey || "").trim();
+  const localDuck = resolveLocalProductCardDuckUrl(key);
+  const remoteDuck = String(
+    product?.cardDuckUrl || base.cardDuckUrl || ""
+  ).trim();
+  // Prefer local shop duck PNG so cart always shows the character.
+  // For merry-mi / blade promo catalog cards, enrich clears duck — restore local PNG here.
+  const cardDuckUrl = String(localDuck || remoteDuck || "").trim();
+  const rawBg = String(
+    CARD_BG_REF[key] ||
+      product?.cardBgUrl ||
+      base.cardBgUrl ||
+      ""
+  ).trim();
+  // Avoid promo-only baked banners in cart (they hide the duck composition).
+  const cardBgUrl = /promo-card/i.test(rawBg)
+    ? String(CARD_BG_REF[key] || "").trim()
+    : rawBg;
 
   return {
     ...base,
-    useOrderHero,
-    cardDuckUrl: useOrderHero
-      ? ""
-      : String(base.cardDuckUrl || localDuck || "").trim(),
-    cardBgUrl: useOrderHero ? "" : String(base.cardBgUrl || "").trim(),
-    orderImgUrl,
+    productKey: key,
+    useOrderHero: false,
+    cardDuckUrl,
+    cardBgUrl,
+    classCardDuck:
+      base.classCardDuck ||
+      product?.classCardDuck ||
+      "productCardImageLeft",
+    orderImgUrl: String(base.orderImgUrl || "").trim(),
   };
 }
 

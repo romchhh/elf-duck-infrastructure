@@ -22,7 +22,6 @@ import historyDuckIMG from "../assets/historyDuckIMG.webp";
 import managerDuckIMG from "../assets/managerDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp";
 import savedDuckIMG from "../assets/savedDuckIMG.webp";
-import supportDuckIMG from "../assets/supportDuckIMG.webp";
 import "../styles/sideMenuLanguage.css";
 import "../styles/MainPage.css";
 
@@ -151,7 +150,9 @@ export default function AppPageChrome({
 
   return (
     <div
-      className={`App appPageChrome ${newYearDecorActive ? "App--ny" : ""} ${className}`.trim()}
+      className={`App appPageChrome ${newYearDecorActive ? "App--ny" : ""} ${
+        menuVisible ? "appPageChrome--menuOpen" : ""
+      } ${className}`.trim()}
     >
       {menuVisible ? (
         <>
@@ -207,10 +208,10 @@ export default function AppPageChrome({
                         setLanguageMenuOpen((v) => !v);
                       }}
                     >
-                      <span className="sideLanguageFlag" aria-hidden>
+                      <span className="sideLanguageFlag" aria-hidden="true">
                         {language === "ru" ? "RU" : "PL"}
                       </span>
-                      <span className="sideLanguageChevron" aria-hidden>
+                      <span className="sideLanguageChevron" aria-hidden="true">
                         ▾
                       </span>
                     </button>
@@ -223,7 +224,7 @@ export default function AppPageChrome({
                           }`}
                           onClick={() => selectLanguage("ru")}
                         >
-                          <span>RU</span>
+                          <span aria-hidden="true" />
                           <span>Русский</span>
                         </button>
                         <button
@@ -233,7 +234,7 @@ export default function AppPageChrome({
                           }`}
                           onClick={() => selectLanguage("pl")}
                         >
-                          <span>PL</span>
+                          <span aria-hidden="true" />
                           <span>Polski</span>
                         </button>
                       </div>
@@ -244,132 +245,126 @@ export default function AppPageChrome({
                 <div className="sideMenuCard">
                   <span className="sideMenuCardAccent" />
                   <img src={bucketDuckIMG} className="sideMenuCardDuck" alt="" />
-                  <div className="sideMenuCardBody">
-                    <div className="sideMenuCardTitle">
-                      {t("Корзина", "Koszyk")}
+                  <div className="sideMenuCardContent">
+                    <div className="sideMenuCardInfo">
+                      <div className="sideMenuCardTitle">
+                        {t("КОРЗИНА", "KOSZYK")}
+                      </div>
+                      <button
+                        type="button"
+                        className="sideMenuCardAction"
+                        onClick={() => {
+                          haptic.light();
+                          go("/cart");
+                        }}
+                      >
+                        {t("открыть", "otwórz")}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="sideMenuCardBtn"
-                      onClick={() => {
-                        haptic.light();
-                        go("/cart");
-                      }}
-                    >
-                      {t("открыть", "otwórz")}
-                    </button>
                   </div>
                 </div>
 
-                <div className="sideMenuCard">
-                  <span className="sideMenuCardAccent" />
-                  <img src={historyDuckIMG} className="sideMenuCardDuck" alt="" />
-                  <div className="sideMenuCardBody">
-                    <div className="sideMenuCardTitle">
-                      {t("Заказы", "Zamówienia")}
+                <div className="sideSavedCard">
+                  <span className="sideSavedCardAccent" />
+                  <img src={savedDuckIMG} className="sideSavedCardDuck" alt="" />
+                  <div className="sideSavedCardContent">
+                    <div className="sideSavedCardInfo">
+                      <div className="sideSavedCardTitle">
+                        {t("ИЗБРАННОЕ", "ULUBIONE")}
+                      </div>
+                      <button
+                        type="button"
+                        className="sideSavedCardAction"
+                        onClick={() => {
+                          haptic.light();
+                          go("/favorites");
+                        }}
+                      >
+                        {t("открыть", "otwórz")}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="sideMenuCardBtn"
-                      onClick={() => {
-                        haptic.light();
-                        go("/orders");
-                      }}
-                    >
-                      {t("открыть", "otwórz")}
-                    </button>
                   </div>
                 </div>
 
-                <div className="sideMenuCard">
-                  <span className="sideMenuCardAccent" />
-                  <img src={savedDuckIMG} className="sideMenuCardDuck" alt="" />
-                  <div className="sideMenuCardBody">
-                    <div className="sideMenuCardTitle">
-                      {t("Избранное", "Ulubione")}
+                <div className="sideHistoryCard">
+                  <span className="sideHistoryCardAccent" />
+                  <img
+                    src={historyDuckIMG}
+                    className="sideHistoryCardDuck"
+                    alt=""
+                  />
+                  <div className="sideHistoryCardContent">
+                    <div className="sideHistoryCardInfo">
+                      <div className="sideHistoryCardTitle">
+                        {t("ИСТОРИЯ", "HISTORIA")} <br />{" "}
+                        {t("ПОКУПОК", "ZAKUPÓW")}
+                      </div>
+                      <button
+                        type="button"
+                        className="sideHistoryCardAction"
+                        onClick={() => {
+                          haptic.light();
+                          go("/orders");
+                        }}
+                      >
+                        {t("просмотреть", "zobacz")}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="sideMenuCardBtn"
-                      onClick={() => {
-                        haptic.light();
-                        go("/favorites");
-                      }}
-                    >
-                      {t("открыть", "otwórz")}
-                    </button>
                   </div>
                 </div>
 
-                <div className="sideMenuCard">
-                  <span className="sideMenuCardAccent" />
+                <div className="sideRefferalCard">
+                  <span className="sideRefferalCardAccent" />
                   <img
                     src={refferalDucksIMG}
-                    className="sideMenuCardDuck"
+                    className="sideRefferalCardDuck"
                     alt=""
                   />
-                  <div className="sideMenuCardBody">
-                    <div className="sideMenuCardTitle">
-                      {t("Рефералка", "Polecenia")}
+                  <div className="sideRefferalCardContent">
+                    <div className="sideRefferalCardInfo">
+                      <div className="sideRefferalCardTitle">
+                        {t("РЕФЕРАЛЬНАЯ", "PROGRAM")} <br />{" "}
+                        {t("ПРОГРАММА", "POLECEŃ")}
+                      </div>
+                      <button
+                        type="button"
+                        className="sideRefferalCardAction"
+                        onClick={() => {
+                          haptic.light();
+                          go("/referral");
+                        }}
+                      >
+                        {t("перейти", "przejdź")}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="sideMenuCardBtn"
-                      onClick={() => {
-                        haptic.light();
-                        go("/referral");
-                      }}
-                    >
-                      {t("открыть", "otwórz")}
-                    </button>
                   </div>
                 </div>
+              </div>
 
-                <div className="sideMenuCard">
-                  <span className="sideMenuCardAccent" />
+              <div className="sideMenuBottom">
+                <div className="sideSupportCard">
+                  <span className="sideSupportCardAccent" />
                   <img
                     src={managerDuckIMG}
-                    className="sideMenuCardDuck"
+                    className="sideSupportCardDuck"
                     alt=""
                   />
-                  <div className="sideMenuCardBody">
-                    <div className="sideMenuCardTitle">
-                      {t("Менеджеры", "Managerowie")}
+                  <div className="sideSupportCardContent">
+                    <div className="sideSupportCardInfo">
+                      <div className="sideSupportCardTitle">
+                        {t("ПОДДЕРЖКА", "WSPARCIE")}
+                      </div>
+                      <button
+                        type="button"
+                        className="sideSupportCardAction"
+                        onClick={() => {
+                          haptic.light();
+                          go("/managers");
+                        }}
+                      >
+                        {t("связаться", "skontaktuj się")}
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      className="sideMenuCardBtn"
-                      onClick={() => {
-                        haptic.light();
-                        go("/managers");
-                      }}
-                    >
-                      {t("открыть", "otwórz")}
-                    </button>
-                  </div>
-                </div>
-
-                <div className="sideMenuCard">
-                  <span className="sideMenuCardAccent" />
-                  <img
-                    src={supportDuckIMG}
-                    className="sideMenuCardDuck"
-                    alt=""
-                  />
-                  <div className="sideMenuCardBody">
-                    <div className="sideMenuCardTitle">
-                      {t("Поддержка", "Wsparcie")}
-                    </div>
-                    <button
-                      type="button"
-                      className="sideMenuCardBtn"
-                      onClick={() => {
-                        haptic.light();
-                        go("/managers");
-                      }}
-                    >
-                      {t("связаться", "skontaktuj się")}
-                    </button>
                   </div>
                 </div>
               </div>

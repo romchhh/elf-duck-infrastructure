@@ -50,6 +50,7 @@ import { flushSync } from "react-dom";
 
 import { getCart, saveCart } from "../cartApi";
 import { getPersonalizedTelegramId } from "../utils/telegramSession";
+import { buildApiHeaders } from "../utils/shoppingSession";
 import {
   getGuestFavorites,
   toggleGuestFavorite,
@@ -852,7 +853,8 @@ const MainPage = () => {
         ).trim();
 
         const response = await fetch(
-          `${API_URL}/pickup-points?active=0&_ts=${Date.now()}`
+          `${API_URL}/pickup-points?active=0&_ts=${Date.now()}`,
+          { headers: buildApiHeaders() }
         );
 
         const data = await response.json().catch(() => ({}));
@@ -3434,7 +3436,9 @@ navigate("/cart");
 
     (async () => {
       try {
-        const r = await fetch(`${API_URL}/pickup-points`);
+        const r = await fetch(`${API_URL}/pickup-points`, {
+          headers: buildApiHeaders(),
+        });
         const data = await r.json();
 
         if (!alive) return;

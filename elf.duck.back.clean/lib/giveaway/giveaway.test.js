@@ -143,4 +143,43 @@ const legacyMissingKey = prizeFromLedger(
 assert.equal(legacyMissingKey.spentZl, 49.65);
 assert.equal(legacyMissingKey.remainingZl, 0.35);
 
+// Stale nested remaining (balance already reduced) → reconcile prize spend.
+const staleReconciled = prizeFromLedger(
+  {
+    cashbackBalance: 20,
+    cashbackLedger: [
+      {
+        source: "giveaway_prize",
+        giveawayMonthKey: "2026-11",
+        amountZl: 100,
+        remainingZl: 100, // not persisted after spend
+      },
+    ],
+  },
+  "2026-11",
+  100
+);
+assert.equal(staleReconciled.spentZl, 80);
+assert.equal(staleReconciled.remainingZl, 20);
+assert.equal(staleReconciled.reconciledFromBalance, true);
+
+const notStale = prizeFromLedger(
+  {
+    cashbackBalance: 100,
+    cashbackLedger: [
+      {
+        source: "giveaway_prize",
+        giveawayMonthKey: "2026-11",
+        amountZl: 100,
+        remainingZl: 100,
+      },
+    ],
+  },
+  "2026-11",
+  100
+);
+assert.equal(notStale.spentZl, 0);
+assert.equal(notStale.remainingZl, 100);
+assert.equal(Boolean(notStale.reconciledFromBalance), false);
+
 console.log("giveaway tests ok");

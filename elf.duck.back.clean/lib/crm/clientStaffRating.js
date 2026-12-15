@@ -1,0 +1,304 @@
+import ClientStaffRating from "../../models/ClientStaffRating.js";
+import Order from "../../models/Order.js";
+
+function esc(value) {
+  return String(value || "")
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;")
+    .replace(/"/g, "&quot;");
+}
+
+function formatRuDate(date) {
+  try {
+    return new Intl.DateTimeFormat("ru-RU", {
+      timeZone: "Europe/Warsaw",
+      day: "2-digit",
+      month: "2-digit",
+      year: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+    }).format(date instanceof Date ? date : new Date(date));
+  } catch {
+    return String(date || "");
+  }
+}
+
+/**
+ * Рейтинг = 5 × good / total. Без оценок — null.
+ */
+export function computeClientStaffScore(goodCount, totalCount) {
+  const total = Math.max(0, Number(totalCount) || 0);
+  const good = Math.max(0, Number(goodCount) || 0);
+  if (total <= 0) return null;
+  return Number(((5 * good) / total).toFixed(1));
+}
+
+export async function getClientStaffRatingSummary(userTelegramId) {
+  const tid = String(userTelegramId || "").trim();
+  if (!tid) {
+    return { total: 0, good: 0, bad: 0, score: null };
+  }
+
+  const rows = await ClientStaffRating.aggregate([
+    { $match: { userTelegramId: tid } },
+    {
+      $group: {
+        _id: "$rating",
+        count: { $sum: 1 },
+      },
+    },
+  ]);
+
+  let good = 0;
+  let bad = 0;
+  for (const row of rows) {
+    if (row._id === "good") good = Number(row.count || 0);
+    if (row._id === "bad") bad = Number(row.count || 0);
+  }
+  const total = good + bad;
+  return {
+    total,
+    good,
+    bad,
+    score: computeClientStaffScore(good, total),
+  };
+}
+
+export async function listClientStaffRatings(userTelegramId, limit = 40) {
+  const tid = String(userTelegramId || "").trim();
+  if (!tid) return [];
+  return ClientStaffRating.find({ userTelegramId: tid })
+    .sort({ createdAt: -1 })
+    .limit(Math.max(1, Math.min(100, Number(limit) || 40)))
+    .lean();
+}
+
+/**
+ * Компактная цитата для карточки нового заказа (#15.5).
+ */
+export function formatClientStaffRatingQuoteHtml(summary, escapeHtmlFn = esc) {
+  const e = escapeHtmlFn || esc;
+  const total = Number(summary?.total || 0);
+  if (total <= 0 || summary?.score == null) {
+    return `⭐ <b>Рейтинг пока отсутствует</b>`;
+  }
+  const score = Number(summary.score).toFixed(1);
+  return `⭐ <b>Рейтинг клиента:</b> ${e(score)}/5 · отзывов: ${total}`;
+}
+
+export function formatClientStaffRatingHistoryHtml(
+  ratings,
+  summary,
+  escapeHtmlFn = esc
+) {
+  const e = escapeHtmlFn || esc;
+  const lines = [];
+  const total = Number(summary?.total || 0);
+  const good = Number(summary?.good || 0);
+  const bad = Number(summary?.bad || 0);
+  const score =
+    summary?.score == null ? null : Number(summary.score).toFixed(1);
+
+  lines.push(`⭐ <b>История отзывов</b>`);
+  if (score == null || total <= 0) {
+    lines.push(`Рейтинг пока отсутствует`);
+    return lines.join("\n");
+  }
+
+  lines.push(`Итого: ${score}/5 · всего ${total} · 👍 ${good} · 👎 ${bad}`);
+  lines.push(``);
+
+  for (const row of ratings || []) {
+    const isGood = String(row.rating || "") === "good";
+    const mark = isGood ? "👍 Хороший" : "👎 Плохой";
+    const when = formatRuDate(row.createdAt);
+    const point = String(row.pickupPointTitle || row.pickupPointKey || "").trim();
+    const manager =
+      String(row.managerUsername || "").trim() ||
+      String(row.managerDisplayName || "").trim() ||
+      String(row.managerTelegramId || "").trim();
+    const orderNo = String(row.orderNo || "").trim();
+
+    lines.push(`• ${mark} · ${e(when)}`);
+    if (orderNo) lines.push(`  Заказ: #${e(orderNo)}`);
+    if (point) lines.push(`  Точка: ${e(point)}`);
+    if (manager) lines.push(`  Менеджер: ${e(manager)}`);
+    if (!isGood && String(row.comment || "").trim()) {
+      lines.push(`  Комментарий: ${e(String(row.comment).trim())}`);
+    }
+    lines.push(``);
+  }
+
+  return lines.filter(Boolean).join("\n");
+}
+
+export function orderNeedsStaffRating(order) {
+  const status = String(order?.status || "").trim().toLowerCase();
+  if (status !== "completed") return false;
+  const ratingStatus = String(order?.staffRatingStatus || "")
+    .trim()
+    .toLowerCase();
+  return ratingStatus !== "done";
+}
+
+export function isStaffRatingAdmin(telegramId) {
+  const id = String(telegramId || "").trim();
+  if (!id) return false;
+  const pools = [
+    process.env.SUPER_ADMIN_IDS,
+    process.env.ADMIN_IDS,
+    process.env.ADMIN_TELEGRAM_ID,
+  ];
+  for (const pool of pools) {
+    for (const part of String(pool || "").split(",")) {
+      if (String(part).trim() === id) return true;
+    }
+  }
+  return false;
+}
+
+export async function saveClientStaffRating({
+  order,
+  rating,
+  comment = "",
+  manager,
+  corrected = false,
+}) {
+  const orderId = order?._id;
+  const userTelegramId = String(order?.userTelegramId || "").trim();
+  if (!orderId || !userTelegramId) {
+    throw new Error("STAFF_RATING_MISSING_ORDER_OR_USER");
+  }
+
+  const kind = String(rating || "").trim().toLowerCase();
+  if (kind !== "good" && kind !== "bad") {
+    throw new Error("STAFF_RATING_INVALID");
+  }
+
+  const safeComment = String(comment || "").trim();
+  if (kind === "bad" && !safeComment) {
+    throw new Error("STAFF_RATING_COMMENT_REQUIRED");
+  }
+
+  const existing = await ClientStaffRating.findOne({ orderId });
+  if (existing && !corrected) {
+    throw new Error("STAFF_RATING_ALREADY_EXISTS");
+  }
+
+  const managerTelegramId = String(manager?.telegramId || "").trim();
+  const managerUsername = String(manager?.username || "")
+    .trim()
+    .replace(/^@/, "");
+  const managerDisplayName = [
+    String(manager?.firstName || "").trim(),
+    String(manager?.lastName || "").trim(),
+  ]
+    .filter(Boolean)
+    .join(" ")
+    .trim();
+
+  const payload = {
+    userTelegramId,
+    orderId,
+    orderNo: String(order?.orderNo || ""),
+    rating: kind,
+    comment: kind === "bad" ? safeComment : "",
+    managerTelegramId,
+    managerUsername,
+    managerDisplayName,
+    pickupPointId: order?.pickupPointId || null,
+    pickupPointKey: String(order?.pickupPointKey || "").trim(),
+    pickupPointTitle: String(
+      order?.pickupPointTitle || order?.pickupPoint?.title || ""
+    ).trim(),
+    deliveryType: String(order?.deliveryType || "").trim(),
+    deliveryMethod: String(order?.deliveryMethod || "").trim(),
+  };
+
+  let doc;
+  if (existing && corrected) {
+    existing.rating = kind;
+    existing.comment = kind === "bad" ? safeComment : "";
+    existing.managerTelegramId = managerTelegramId;
+    existing.managerUsername = managerUsername;
+    existing.managerDisplayName = managerDisplayName;
+    existing.correctedAt = new Date();
+    existing.correctedByTelegramId = managerTelegramId;
+    doc = await existing.save();
+  } else {
+    doc = await ClientStaffRating.create(payload);
+  }
+
+  await Order.updateOne(
+    { _id: orderId },
+    {
+      $set: {
+        staffRatingStatus: "done",
+        staffRatedAt: new Date(),
+        staffRating: kind,
+      },
+    }
+  );
+
+  return doc;
+}
+
+export async function resetClientStaffRatingForCorrection({
+  order,
+  adminTelegramId,
+}) {
+  const orderId = order?._id;
+  if (!orderId) throw new Error("STAFF_RATING_MISSING_ORDER_OR_USER");
+  if (!isStaffRatingAdmin(adminTelegramId)) {
+    throw new Error("STAFF_RATING_ADMIN_ONLY");
+  }
+
+  const existing = await ClientStaffRating.findOne({ orderId });
+  if (existing) {
+    existing.correctedAt = new Date();
+    existing.correctedByTelegramId = String(adminTelegramId || "").trim();
+    await existing.save();
+    await ClientStaffRating.deleteOne({ _id: existing._id });
+  }
+
+  await Order.updateOne(
+    { _id: orderId },
+    {
+      $set: {
+        staffRatingStatus: "pending",
+        staffRatedAt: null,
+        staffRating: "",
+      },
+    }
+  );
+}
+
+export async function markOrderAwaitingStaffRating(orderId) {
+  if (!orderId) return;
+  await Order.updateOne(
+    {
+      _id: orderId,
+      $or: [
+        { staffRatingStatus: { $exists: false } },
+        { staffRatingStatus: null },
+        { staffRatingStatus: "" },
+        { staffRatingStatus: "pending" },
+      ],
+    },
+    { $set: { staffRatingStatus: "pending" } }
+  );
+}
+
+/**
+ * Inline button to expand history (callback).
+ */
+export function buildClientStaffRatingViewButton(userTelegramId, total) {
+  const tid = String(userTelegramId || "").trim();
+  const count = Number(total || 0);
+  if (!tid || count <= 0) return null;
+  return {
+    text: `Посмотреть отзывы (${count})`,
+    callback_data: `mgr_client_reviews:${tid}`,
+  };
+}

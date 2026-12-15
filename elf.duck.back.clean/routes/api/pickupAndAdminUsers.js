@@ -13,6 +13,10 @@ import {
   buildUsersExportRows,
   sendUsersExportCsvResponse,
 } from "../../lib/usersExport.js";
+import {
+  canUserAccessElfduckTestPoint,
+  filterPickupPointsForViewer,
+} from "../../lib/pickup/testPoint.js";
 
 export function registerRoutes(app) {
   bindApiGlobals();
@@ -22,14 +26,42 @@ app.get("/pickup-points", async (req, res) => {
   try {
     const onlyActive = String(req.query.active || "1") === "1";
     const cacheKey = `pickup-points:${onlyActive ? "1" : "0"}`;
+    let points;
     const cached = cacheGet(cacheKey);
-    if (cached) return res.json(cached);
+    if (cached?.pickupPoints) {
+      points = cached.pickupPoints;
+    } else {
+      const filter = onlyActive ? { isActive: true } : {};
+      points = await PickupPoint.find(filter).sort({ sortOrder: 1, createdAt: -1 }).lean();
+      cacheSet(cacheKey, { ok: true, pickupPoints: points }, 60 * 1000);
+    }
 
-    const filter = onlyActive ? { isActive: true } : {};
-    const points = await PickupPoint.find(filter).sort({ sortOrder: 1, createdAt: -1 }).lean();
-    const payload = { ok: true, pickupPoints: points };
-    cacheSet(cacheKey, payload, 60 * 1000);
-    res.json(payload);
+    // bindApiGlobals exposes helpers on globalThis (incl. getTrustedTelegramIdFromRequest)
+    const resolveTg =
+      globalThis.getTrustedTelegramIdFromRequest ||
+      (typeof getTrustedTelegramIdFromRequest !== "undefined"
+        ? getTrustedTelegramIdFromRequest
+        : null);
+    let telegramId = String(
+      typeof resolveTg === "function" ? resolveTg(req) : ""
+    ).trim();
+    // Local/browser ?tgid= / DEV_TG_ID: signed initData is absent, but allow-listed
+    // testers still need to see «elfduck test» in the pickup list.
+    if (!telegramId) {
+      const devId = String(
+        req.headers?.["x-dev-telegram-id"] || req.query?.tgid || ""
+      ).trim();
+      if (devId && canUserAccessElfduckTestPoint(devId)) {
+        telegramId = devId;
+      } else if (
+        String(process.env.ALLOW_DEV_TELEGRAM_ID || "").trim() === "1" &&
+        devId
+      ) {
+        telegramId = devId;
+      }
+    }
+    const pickupPoints = filterPickupPointsForViewer(points, telegramId);
+    res.json({ ok: true, pickupPoints });
   } catch (e) {
     console.error("GET /pickup-points error:", e);
     res.status(500).json({ ok: false, error: "Server error" });
@@ -1181,6 +1213,10 @@ app.patch("/admin/pickup-points/:id", requireAdmin, async (req, res) => {
       "address",
       "sortOrder",
       "isActive",
+      "isTestPoint",
+      "visibleToTelegramIds",
+      "skipStockDeduction",
+      "excludeFromStatistics",
       "allowedAdminTelegramIds",
       "notificationChatId",
       "statsChatId",

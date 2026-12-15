@@ -10,7 +10,6 @@ import React, {
 } from "react";
 import { isAndroidPlatform } from "../utils/platformPerf.js";
 import Lottie from "lottie-react";
-import "../styles/sideMenuLanguage.css";
 import "../styles/MainPage.css";
 import "./ProductPage.css";
 import { useUser } from "../UserContext";
@@ -48,6 +47,7 @@ import { flushSync } from "react-dom";
 
 import { getCart, saveCart } from "../cartApi";
 import { getPersonalizedTelegramId } from "../utils/telegramSession";
+import { buildApiHeaders } from "../utils/shoppingSession";
 import {
   getGuestFavorites,
   toggleGuestFavorite,
@@ -69,7 +69,6 @@ import {
   SCHEDULE_CLOSED_MARK,
 } from "../utils/pickupSchedule";
 
-import menuIcon from "../assets/menuIcon.webp";
 import swapIcon from "../assets/swapIcon.webp";
 import {
   isMerryMiNewBanner,
@@ -84,31 +83,20 @@ import { useGiveawayPublic } from "../hooks/useGiveawayPublic.js";
 import categoriesIcon from "../assets/categoriesIcon.webp";
 import allItemsIcon from "../assets/allItemsIcon.webp";    
   
-import telegramIcon from "../assets/telegramIcon.webp";
-import supportIcon from "../assets/supportIcon.webp";
 import likedIcon from "../assets/likedIcon.webp";
 import buyIcon from "../assets/buyIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
 
 import deliveryIcon from "../assets/deliveryIcon.webp";
 import pickupIcon from "../assets/pickupIcon.webp";
-import percentIcon from "../assets/percentIcon.webp";
-import sideMenuBackIcon from "../assets/sideMenuBackIcon.webp";
-import hideSideMenuIcon from "../assets/hideSideMenuIcon.webp"
-import managerDuckIMG from "../assets/managerDuckIMG.webp";
-import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
-import historyDuckIMG from "../assets/historyDuckIMG.webp";
-import refferalDucksIMG from "../assets/refferalDucksIMG.webp"
-import supportDuckIMG from "../assets/supportDuckIMG.webp"
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
+import coinIcon from "../assets/coinIcon.webp";
+import cashbackBanner from "../assets/cashbackBanner.webp";
 import trashIcon from "../assets/trashIcon.webp";
 
 import cashbackSfx from "../assets/cashback.mp3";
 import discountSfx from "../assets/cashback2.mp3";
 
 import editIcon from "../assets/editIcon.webp";
-import curierIcon from "../assets/curierIcon.webp";
-import curierInPostIcon from "../assets/curier-InPost-Icon.webp";
 
 import saveIcon from "../assets/saveIcon.webp";
 import doneIcon from "../assets/doneIcon.webp";
@@ -116,26 +104,17 @@ import doneIcon from "../assets/doneIcon.webp";
 import moneyAnimation from "../assets/moneyAnimation.json";
 
 import {
-
   getCurrentLanguage,
-
-  switchAppLanguage,
-
   t,
-
 } from "../utils/i18n";
 import {
   getProductHeroUrl,
 } from "../lib/cardMedia.js";
 import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
 import CatalogCardMedia from "../components/CatalogCardMedia.jsx";
-import BrandLogo from "../components/BrandLogo.jsx";
 import AppPageChrome from "../components/AppPageChrome.jsx";
 import "../components/AppPageChrome.css";
 import { clearCatalogPageState } from "../utils/catalogPageState.js";
-import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
-import NewYearGarland from "../components/NewYearGarland.jsx";
-import { isNewYearDecorActive } from "../utils/newYearDecor";
 import { getChristmasCardFrame } from "../utils/christmasCardFrames.js";
 import {
   orderNeedsArrivalConfirm,
@@ -858,7 +837,8 @@ const ProductPage = () => {
         ).trim();
 
         const response = await fetch(
-          `${API_URL}/pickup-points?active=0&_ts=${Date.now()}`
+          `${API_URL}/pickup-points?active=0&_ts=${Date.now()}`,
+          { headers: buildApiHeaders() }
         );
 
         const data = await response.json().catch(() => ({}));
@@ -1377,9 +1357,9 @@ const ProductPage = () => {
     showTgAlert(text);
   };
 
-  // Coins/sfx + cashback banner dwell (3–4s), then back to model hero
-  const FX_ONCE_MS = 3800;
-  const POST_ADD_BANNER_MS = 3500;
+  // Coins/sfx + opaque cashback banner dwell (чуть дольше — читабельність), then back to model hero
+  const FX_ONCE_MS = 4600;
+  const POST_ADD_BANNER_MS = 4500;
   const POST_ADD_FADE_MS = 280;
 
   const getCashbackPercentByTotal = (totalZl) => {
@@ -1756,15 +1736,14 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
 
   // const [activeProduct, setActiveProduct] = useState(null);
 
-  const overlayDuckSide =
-  activeProduct?.classCardDuck?.toLowerCase().includes("left")
-    ? "left"
-    : "right";
-
   const checkoutAccentRgbImmediate = useMemo(() => {
-    // #8 XROS Cartridge — dark purple for readable white button text
-    if (String(activeProduct?.productKey || "") === "xros-cartridge") {
+    const productKey = String(activeProduct?.productKey || "");
+    // Cartridge pages — muted accents so white CTA text stays readable
+    if (productKey === "xros-cartridge") {
       return "72, 48, 110";
+    }
+    if (productKey === "cartridge-oxva") {
+      return "120, 52, 48";
     }
 
     const pageTint = String(activeProduct?.pageAccentRgb || "").trim();
@@ -3502,7 +3481,9 @@ navigate("/cart", { replace: true });
 
     (async () => {
       try {
-        const r = await fetch(`${API_URL}/pickup-points`);
+        const r = await fetch(`${API_URL}/pickup-points`, {
+          headers: buildApiHeaders(),
+        });
         const data = await r.json();
 
         if (!alive) return;
@@ -3603,58 +3584,7 @@ navigate("/cart", { replace: true });
     })();
   }, [isCheckoutOpen, pickupPoints]);
 
-  /* ================= SIDE MENU STATE ================= */
-
-  const [menuVisible, setMenuVisible] = useState(false);
-  const [isMenuOpen, setIsMenuOpen] = useState(false);
-  const [isMenuClosing, setIsMenuClosing] = useState(false);
-
-      const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
-
-    const [language, setLanguage] = useState(() => getCurrentLanguage());
-
-  const openMenu = () => {
-    if (menuVisible) return;
-
-    setMenuVisible(true);          // 1️⃣ смонтировали (ещё закрыто)
-    requestAnimationFrame(() => {
-      setIsMenuOpen(true);         // 2️⃣ В СЛЕДУЮЩЕМ КАДРЕ → анимация
-    });
-  };
-
-  const closeMenu = () => {
-    if (isMenuClosing) return;
-
-    setIsMenuClosing(true);
-    setIsMenuOpen(false); // запускаем анимацию закрытия
-
-    setTimeout(() => {
-      setMenuVisible(false); // ⬅️ ВОТ ЭТОГО НЕ ХВАТАЛО
-      setIsMenuClosing(false);
-    }, 280); // = transition-duration
-  };
-
-    const selectLanguage = async (nextLanguage) => {
-        haptic.light();
-        setLanguageMenuOpen(false);
-        await switchAppLanguage(nextLanguage);
-    };
-
-  useEffect(() => {
-    if (menuVisible) {
-      document.body.style.overflow = "hidden";
-    } else {
-      document.body.style.overflow = "";
-    }
-  }, [menuVisible]);
-
-  useEffect(() => {
-    const onKey = (e) => e.key === "Escape" && closeMenu();
-    if (isMenuOpen) window.addEventListener("keydown", onKey);
-    return () => window.removeEventListener("keydown", onKey);
-  }, [isMenuOpen]);
-
-  const newYearDecorActive = useMemo(() => isNewYearDecorActive(), []);
+  /* Side menu lives in AppPageChrome (same as checkout) */
 
   if (!activeProduct) {
     const productsReady = Array.isArray(products) && products.length > 0;
@@ -3697,7 +3627,9 @@ navigate("/cart", { replace: true });
                 className={`productPageSheet${
                   String(activeProduct?.productKey || "") === "xros-cartridge"
                     ? " productPageSheet--xrosCartridge"
-                    : ""
+                    : String(activeProduct?.productKey || "") === "cartridge-oxva"
+                      ? " productPageSheet--oxvaCartridge"
+                      : ""
                 }`}
                 style={{ "--accent-color": checkoutAccentRgb }}
                 data-product-key={String(activeProduct?.productKey || "")}
@@ -3790,7 +3722,6 @@ navigate("/cart", { replace: true });
                               setInpostStep(1);
                             }}
                           >
-                            <img className="deliveryMethodIcon" src={curierIcon} alt="" />
                             <span className="deliveryMethodText">
                               {hasAvailableCourier
                                 ? t("Курьер", "Kurier")
@@ -3815,7 +3746,6 @@ navigate("/cart", { replace: true });
                               setInpostStep(1);
                             }}
                           >
-                            <img className="deliveryMethodIcon" src={curierInPostIcon} alt="" />
                             <span className="deliveryMethodText">
                               {hasAvailableInpost
                                 ? t("InPost", "InPost")
@@ -3846,6 +3776,14 @@ navigate("/cart", { replace: true });
                               postAddLeaving ? " heroPostAddOverlay--leaving" : ""
                             }`}
                           >
+                            <img
+                              className="heroPostAddBannerArt"
+                              src={cashbackBanner}
+                              alt=""
+                              decoding="async"
+                              draggable={false}
+                            />
+
                             <div className="heroPostAddProgress" aria-hidden>
                               <span
                                 className="heroPostAddProgressBar"
@@ -3859,65 +3797,42 @@ navigate("/cart", { replace: true });
                             </div>
 
                             {showPostAddFx && (
-                              <div key={fxRunId} className="heroDiscountFX">
-                                <Lottie
-                                  lottieRef={cashbackLottieRef}
-                                  animationData={moneyAnimation}
-                                  loop={false}
-                                  autoplay={true}
-                                  style={{ width: "100%", height: "100%" }}
-                                  rendererSettings={{
-                                    preserveAspectRatio: "xMidYMid slice",
-                                    progressiveLoad: true,
-                                  }}
-                                />
-                              </div>
+                              <>
+                                <div key={fxRunId} className="heroPostAddCoins" aria-hidden>
+                                  {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                                    <img
+                                      key={`${fxRunId}-${i}`}
+                                      className="heroPostAddCoinFall"
+                                      src={coinIcon}
+                                      alt=""
+                                      style={{ "--i": i }}
+                                      draggable={false}
+                                    />
+                                  ))}
+                                </div>
+                                <div className="heroDiscountFX heroDiscountFX--soft">
+                                  <Lottie
+                                    lottieRef={cashbackLottieRef}
+                                    animationData={moneyAnimation}
+                                    loop={false}
+                                    autoplay={true}
+                                    style={{ width: "100%", height: "100%" }}
+                                    rendererSettings={{
+                                      preserveAspectRatio: "xMidYMid slice",
+                                      progressiveLoad: true,
+                                    }}
+                                  />
+                                </div>
+                              </>
                             )}
 
-                            <div className="heroPostAddInner">
-                              <div className="heroPostAddTop">
-                                <span className="heroPostAddLine" />
-                                <span className="heroPostAddTopText">
-                                  {t("ПОСЛЕ ОПЛАТЫ ЗАКАЗА", "PO OPŁACENIU ZAMÓWIENIA")}{" "}
-                                  <br /> {t("ВЫ ПОЛУЧИТЕ -", "OTRZYMASZ -")}
-                                </span>
-                                <span className="heroPostAddLine" />
-                              </div>
-
-                              <div className="heroPostAddBody">
-                                <div className="heroPostAddHighlight">
-                                  {/* Percent is dynamic — not baked into banner art */}
-                                  <div className="heroPostAddRow">
-                                    <div className="heroPostAddBadge">
-                                      <span className="heroPostAddValue">
-                                        {getCashbackPercentByTotal(
-                                          getProjectedCashbackTotal()
-                                        )}
-                                      </span>
-                                      <img
-                                        className="heroPostAddCoin"
-                                        src={percentIcon}
-                                        alt=""
-                                      />
-                                    </div>
-
-                                    <div className="heroPostAddBigText">
-                                      {t("КЭШБЕКА", "CASHBACKU")}
-                                    </div>
-                                  </div>
-                                  <div className="heroPostAddTitle">
-                                    {t("НА ВАШ БАЛАНС!", "NA TWOJE SALDO!")}
-                                  </div>
-                                </div>
-                              </div>
-
-                              <img
-                                src={activeProduct.cardDuckUrl}
-                                className="heroPostAddDuck"
-                                data-side={overlayDuckSide}
-                                alt=""
-                              />
-                            </div>
+                            {/* Copy is baked into cashbackBanner art — no HTML text overlay */}
+                            <div
+                              className="heroPostAddInner"
+                              aria-label={`${getCashbackPercentByTotal(
+                                getProjectedCashbackTotal()
+                              )}% cashback`}
+                            />
                           </div>
                         )}
 

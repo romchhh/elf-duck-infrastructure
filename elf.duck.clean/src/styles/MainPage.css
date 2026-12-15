@@ -445,7 +445,8 @@ body {
   justify-content: center;
 
   gap: 12px;
-  margin: 20px 0;
+  /* #4 unified vertical margins for lined titles */
+  margin: 16px 0;
   align-self: center;
 }
 
@@ -1601,7 +1602,8 @@ body {
   gap: 12px;
 
   width: 100%;
-  margin: 20px 0;
+  /* #4 */
+  margin: 16px 0;
 }
 
 .checkoutSectionLine {
@@ -1685,6 +1687,7 @@ body {
 }
 
 /* ===== HERO POST-ADD OVERLAY (cashback) ===== */
+/* Opaque banner art (duck + bag) — not a translucent glass over the product */
 
 .heroPostAddOverlay {
   position: absolute;
@@ -1695,8 +1698,7 @@ body {
   display: flex;
   flex-direction: column;
 
-  background: transparent;
-
+  background: #111;
   border-radius: 22px;
   overflow: hidden;
   opacity: 1;
@@ -1736,6 +1738,23 @@ body {
   .heroPostAddOverlay--leaving {
     opacity: 0;
   }
+
+  .heroPostAddCoinFall {
+    animation: none !important;
+    opacity: 0 !important;
+  }
+}
+
+.heroPostAddBannerArt {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center right;
+  z-index: 0;
+  pointer-events: none;
+  user-select: none;
 }
 
 /* Progress strip — same idea as giveaway join banner (no timer digits) */
@@ -1761,21 +1780,60 @@ body {
   will-change: transform;
 }
 
-.heroPostAddOverlay::before{
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-
-  background: rgba(0, 0, 0, 0.45);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
-
-  z-index: 0; /* blur layer */
-  pointer-events: none;
+/* Soft ambient Lottie — bag-targeted coins are the primary FX */
+.heroDiscountFX--soft {
+  opacity: 0.35;
+  mix-blend-mode: screen;
+  z-index: 1;
 }
 
-/* FX layer sits above blur but below content */
+.heroPostAddCoins {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  overflow: hidden;
+}
+
+/* Coins fall into the open pouch (right side of banner art) */
+.heroPostAddCoinFall {
+  --i: 0;
+  position: absolute;
+  left: calc(46% + (var(--i) * 3.6%));
+  top: -16%;
+  width: clamp(18px, 7.2vw, 28px);
+  height: auto;
+  object-fit: contain;
+  opacity: 0;
+  z-index: 2;
+  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
+  animation: heroPostAddCoinIntoBag 1.2s cubic-bezier(0.33, 0.12, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 0.12s);
+  will-change: top, left, transform, opacity;
+}
+
+@keyframes heroPostAddCoinIntoBag {
+  0% {
+    opacity: 0;
+    top: -16%;
+    left: calc(46% + (var(--i) * 3.6%));
+    transform: rotate(-22deg) scale(0.72);
+  }
+  14% {
+    opacity: 1;
+  }
+  72% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+    /* Bag mouth ≈ right-center of opaque banner */
+    top: 56%;
+    left: calc(70% + (var(--i) * 0.6%));
+    transform: rotate(38deg) scale(0.5);
+  }
+}
+
 .heroPostAddFX{
   position: absolute;
   inset: 0;
@@ -1788,7 +1846,6 @@ body {
 
   z-index: 1;
   pointer-events: none;
-  /* mix-blend-mode: screen; */
   opacity: 0.9;
 }
 
@@ -1808,100 +1865,50 @@ body {
   pointer-events: none;
 }
 
-/* padding теперь здесь */
 .heroPostAddInner{
   --heroPadX: 16px;
   height: 100%;
-  padding: 16px var(--heroPadX) 18px;
+  padding: 18px var(--heroPadX) 18px;
   box-sizing: border-box;
 
   display: flex;
   flex-direction: column;
+  justify-content: center;
 
   position: relative;
-  z-index: 2;
+  z-index: 3;
 }
 
-.heroPostAddHighlight{
-  position: relative;
+.heroPostAddCopy {
+  max-width: 54%;
   display: flex;
   flex-direction: column;
-  gap: 4px;
-}
-
-/* полоска ровно напротив title+row, но у левого края */
-.heroPostAddHighlight::before{
-  content: "";
-  position: absolute;
-  left: calc(-1 * var(--heroPadX)); /* “вынесли” за padding к границе */
-  top: 0;
-  bottom: 0;
-  width: 4px;
-  border-radius: 0px 10px 10px 0px;
-
-  background: rgba(206,206,206,0.85);
-  box-shadow: 0 0 0 1px rgba(206,206,206,0.12);
-  pointer-events: none;
-}
-
-.heroPostAddTop {
-  display: flex;
-  align-items: center;
-  gap: 14px;
-  margin-top: 4px;
-}
-
-.heroPostAddLine {
-  height: 2px;
-  flex: 1;
-  background: rgba(255, 255, 255, 0.25);
+  align-items: flex-start;
+  gap: 10px;
 }
 
 .heroPostAddTopText {
   font-family: Unbounded-Medium;
-  font-size: 12px;
-  letter-spacing: 0.08em;
-  color: rgba(255, 255, 255, 0.65);
-  white-space: nowrap;
-}
-
-.heroPostAddBody {
-  position: relative;
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 14px;
-  margin-top: 18px;
-}
-
-.heroPostAddTitle {
-  font-family: Unbounded-Medium;
-  font-size: 16px;
-  color: #fff;
-
-  text-align: start;
-
-  margin-top: 8px;
-  margin-left: 5px;
-}
-
-.heroPostAddRow {
-  display: flex;
-  align-items: center;
-  gap: 13px;
-  margin-left: 5px;
+  font-size: 11px;
+  line-height: 1.35;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.92);
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
+  white-space: normal;
 }
 
 .heroPostAddBadge {
   height: 34px;
-  padding: 0 14px;
+  padding: 0 12px 0 14px;
   border-radius: 999px;
 
   display: inline-flex;
   align-items: center;
   gap: 6px;
 
-  background: rgba(255, 255, 255, 0.92);
+  background: #fff;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.25);
 }
 
 .heroPostAddValue {
@@ -1910,7 +1917,7 @@ body {
   color: #1f2a1f;
 }
 
-.heroPostAddCoin {
+.heroPostAddPercentIcon {
   width: 24px;
   height: 24px;
   object-fit: contain;
@@ -1918,10 +1925,14 @@ body {
 
 .heroPostAddBigText {
   font-family: Unbounded-Medium;
-  font-size: 16px;
+  font-size: 15px;
+  line-height: 1.25;
   color: #fff;
+  text-transform: uppercase;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, 0.55);
 }
 
+/* Legacy duck overlay kept for discount card mirroring only */
 .heroPostAddDuck {
   position: absolute;
   right: 0px;
@@ -1932,8 +1943,6 @@ body {
   z-index: 3;
 }
 
-/* Зеркалим ТОЛЬКО уток, которые в карточке были слева */
-.heroPostAddOverlay .heroPostAddDuck[data-side="left"],
 .heroDiscountOverlay .heroDiscountDuck[data-side="left"]{
   transform: scaleX(-1);
   transform-origin: center;
@@ -2334,6 +2343,12 @@ body {
   --xros-btn-deep: #3a275c;
 }
 
+/* #12 Delivery switcher: text only, centered — no duck icons */
+.deliveryMethodBtn-2 .deliveryMethodIcon,
+.deliveryMethodButtons .deliveryMethodIcon {
+  display: none !important;
+}
+
 .productPageSheet--xrosCartridge .checkoutActionBtn.active {
   background: linear-gradient(180deg, var(--xros-btn) 0%, var(--xros-btn-deep) 100%) !important;
   color: #fff !important;
@@ -2350,6 +2365,33 @@ body {
 
 .productPageSheet--xrosCartridge .checkoutSelect {
   background: rgba(58, 39, 92, 0.55) !important;
+  border-color: rgba(255, 255, 255, 0.28) !important;
+  box-shadow: none !important;
+}
+
+/* OXVA Cartridge — dark coral CTAs (not the bright salmon accent) */
+.productPageSheet--oxvaCartridge {
+  --accent-color: 120, 52, 48;
+  --oxva-btn: #783430;
+  --oxva-btn-deep: #5e2824;
+}
+
+.productPageSheet--oxvaCartridge .checkoutActionBtn.active {
+  background: linear-gradient(180deg, var(--oxva-btn) 0%, var(--oxva-btn-deep) 100%) !important;
+  color: #fff !important;
+  border: 1px solid rgba(255, 255, 255, 0.14) !important;
+  box-shadow: none !important;
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.35);
+}
+
+.productPageSheet--oxvaCartridge .qtyBtn {
+  background: var(--oxva-btn-deep) !important;
+  color: #fff !important;
+  box-shadow: none !important;
+}
+
+.productPageSheet--oxvaCartridge .checkoutSelect {
+  background: rgba(94, 40, 36, 0.55) !important;
   border-color: rgba(255, 255, 255, 0.28) !important;
   box-shadow: none !important;
 }
@@ -4054,7 +4096,8 @@ body {
   align-items: center;
   justify-content: center;
   gap: 12px;
-  margin: 20px 0;
+  /* #4 */
+  margin: 16px 0;
 }
 
 .checkoutSubsectionTitle .checkoutSectionLine{
@@ -4426,17 +4469,13 @@ body {
     width: 75%;
   }
 
-  .heroPostAddBody {
-    gap: 12px;
+  .heroPostAddCopy {
+    max-width: 56%;
+    gap: 8px;
   }
 
-  .heroPostAddTitle {
-    font-size: 14px;
-    margin-top: 8px;
-  }
-
-  .heroPostAddRow {
-    gap: 10px;
+  .heroPostAddTopText {
+    font-size: 10px;
   }
 
   .heroPostAddBadge {
@@ -4444,13 +4483,13 @@ body {
     gap: 6px;
   }
 
-  .heroPostAddCoin {
+  .heroPostAddPercentIcon {
     width: 22px;
     height: 22px;
   }
 
   .heroPostAddBigText {
-    font-size: 14px;
+    font-size: 13px;
   }
 
   .heroDiscountTop {
@@ -4585,11 +4624,6 @@ body {
     margin-right: 75px;
   }
 
-  .heroPostAddBody {
-    gap: 8px; 
-    margin-top: 13px;
-  }
-
 }
 
 @media (max-width: 320px) {
@@ -4700,27 +4734,23 @@ body {
     width: 85%;
   }
 
-  .heroPostAddTop {
-    margin-top: 0px;
+  .heroPostAddInner {
+    padding: 14px 12px 14px;
   }
 
-  .heroPostAddBody {
-    gap: 11px;
+  .heroPostAddCopy {
+    max-width: 58%;
+    gap: 7px;
   }
 
-  .heroPostAddTitle {
-    font-size: 11px;
-    margin-top: 3px;
-    margin-left: 1px;
-  }
-
-  .heroPostAddRow {
-    margin-left: 1px;
-    gap: 8px;
+  .heroPostAddTopText {
+    font-size: 9px;
+    letter-spacing: 0.02em;
   }
 
   .heroPostAddBadge {
-    height: 22px;
+    height: 24px;
+    padding: 0 8px 0 10px;
     gap: 4px;
   }
 
@@ -4728,17 +4758,17 @@ body {
     font-size: 12px;
   }
 
-  .heroPostAddCoin {
+  .heroPostAddPercentIcon {
     width: 16px;
     height: 16px;
   }
 
   .heroPostAddBigText {
-    font-size: 12px;
+    font-size: 11px;
   }
 
-  .heroPostAddHighlight {
-    gap: 6px;
+  .heroPostAddCoinFall {
+    width: clamp(14px, 6.5vw, 22px);
   }
 
   .heroDiscountTop {

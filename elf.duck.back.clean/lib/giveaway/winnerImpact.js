@@ -139,7 +139,7 @@ export function prizeFromLedger(user, monthKey, fallbackAmount) {
   const spentPct = amountZl > 0 ? round2((spentZl / amountZl) * 100) : 0;
   const remainingPct =
     amountZl > 0 ? round2((remainingZl / amountZl) * 100) : 0;
-  return {
+  const base = {
     creditedZl: amountZl,
     spentZl,
     spentPct,
@@ -148,6 +148,52 @@ export function prizeFromLedger(user, monthKey, fallbackAmount) {
     burnedZl,
     creditedAt: row?.earnedAt || null,
     expiresAt: row?.expiresAt || null,
+  };
+
+  // Правка №1: якщо nested remainingZl не зберігся (до markModified),
+  // cashbackBalance вже нижчий за суму remaining у ledger — відновлюємо списання.
+  return reconcileStalePrizeSpendFromBalance(user, row, base);
+}
+
+/**
+ * Detect stale nested remainingZl (balance already reduced, lot still "full").
+ * Attribute the gap to the prize lot first so CRM prize stats match reality.
+ */
+export function reconcileStalePrizeSpendFromBalance(user, prizeRow, prizeStats) {
+  if (!prizeStats || prizeStats.missingLedger || !prizeRow) return prizeStats;
+  if (Number(prizeStats.spentZl || 0) > 0.009) return prizeStats;
+  if (Number(prizeStats.remainingZl || 0) < 0.01) return prizeStats;
+
+  const ledger = Array.isArray(user?.cashbackLedger) ? user.cashbackLedger : [];
+  const active = ledger.filter(
+    (r) => !r?.expiredAt && Number(r?.remainingZl || 0) > 0
+  );
+  const sumRem = round2(
+    active.reduce((s, r) => s + Number(r?.remainingZl || 0), 0)
+  );
+  const balance = round2(Number(user?.cashbackBalance || 0));
+  const gap = round2(sumRem - balance);
+  if (gap < 0.01) return prizeStats;
+
+  const adjust = round2(
+    Math.min(
+      Number(prizeStats.remainingZl || 0),
+      Number(prizeStats.creditedZl || 0),
+      gap
+    )
+  );
+  if (adjust < 0.01) return prizeStats;
+
+  const amountZl = Number(prizeStats.creditedZl || 0);
+  const spentZl = round2(Number(prizeStats.spentZl || 0) + adjust);
+  const remainingZl = round2(Math.max(0, Number(prizeStats.remainingZl || 0) - adjust));
+  return {
+    ...prizeStats,
+    spentZl,
+    remainingZl,
+    spentPct: amountZl > 0 ? round2((spentZl / amountZl) * 100) : 0,
+    remainingPct: amountZl > 0 ? round2((remainingZl / amountZl) * 100) : 0,
+    reconciledFromBalance: true,
   };
 }
 
@@ -291,7 +337,14 @@ export async function computeGiveawayWinnerImpact({
     loadWinnerOrdersInRange(telegramIds, windows.afterFrom, windows.afterTo),
     telegramIds.length
       ? User.find({ telegramId: { $in: telegramIds } })
-          .select({ telegramId: 1, cashbackLedger: 1, username: 1, firstName: 1, lastName: 1 })
+          .select({
+            telegramId: 1,
+            cashbackLedger: 1,
+            cashbackBalance: 1,
+            username: 1,
+            firstName: 1,
+            lastName: 1,
+          })
           .lean()
       : Promise.resolve([]),
   ]);
@@ -424,6 +477,82 @@ export async function computeGiveawayWinnerImpact({
       },
     },
     winners: perWinner,
+  };
+}
+
+/**
+ * Правка №1: у final impactSnapshot віконні метрики фіксуємо,
+ * але prize spent/remaining оновлюємо з живого ledger (stale nested remaining).
+ */
+export async function refreshFrozenImpactPrizeStats(snapshot, winners, monthKey) {
+  if (!snapshot || typeof snapshot !== "object") return snapshot;
+
+  const key = String(monthKey || snapshot.monthKey || "").trim();
+  const winnerRows = Array.isArray(winners) ? winners : [];
+  const snapshotWinners = Array.isArray(snapshot.winners) ? snapshot.winners : [];
+  const telegramIds = [
+    ...new Set(
+      [
+        ...winnerRows.map((row) => String(row.telegramId || "").trim()),
+        ...snapshotWinners.map((row) => String(row.telegramId || "").trim()),
+      ].filter(Boolean)
+    ),
+  ];
+
+  const users = telegramIds.length
+    ? await User.find({ telegramId: { $in: telegramIds } })
+        .select({ telegramId: 1, cashbackLedger: 1, cashbackBalance: 1 })
+        .lean()
+    : [];
+  const userMap = new Map(users.map((u) => [String(u.telegramId), u]));
+  const amountByTg = new Map(
+    winnerRows.map((row) => [
+      String(row.telegramId || "").trim(),
+      Number(row.amountZl || 0),
+    ])
+  );
+
+  const refreshedWinners = snapshotWinners.map((row) => {
+    const tg = String(row.telegramId || "").trim();
+    const fallbackAmount = amountByTg.has(tg)
+      ? amountByTg.get(tg)
+      : Number(row.amountZl || row.prize?.creditedZl || 0);
+    const prize = prizeFromLedger(userMap.get(tg), key, fallbackAmount);
+    return {
+      ...row,
+      prize,
+      prizeUsed: prize.spentZl > 0.009,
+    };
+  });
+
+  const prizeUsedCount = refreshedWinners.filter((row) => row.prizeUsed).length;
+  const all = snapshot.summary?.allWinners || {};
+  const summary = {
+    ...snapshot.summary,
+    allWinners: {
+      ...all,
+      count: refreshedWinners.length || all.count || 0,
+      prizeUsedCount,
+      prizeUsedPct: refreshedWinners.length
+        ? round2((prizeUsedCount / refreshedWinners.length) * 100)
+        : 0,
+      prizeCreditedZl: round2(
+        refreshedWinners.reduce((s, row) => s + Number(row.prize.creditedZl || 0), 0)
+      ),
+      prizeSpentZl: round2(
+        refreshedWinners.reduce((s, row) => s + Number(row.prize.spentZl || 0), 0)
+      ),
+      prizeRemainingZl: round2(
+        refreshedWinners.reduce((s, row) => s + Number(row.prize.remainingZl || 0), 0)
+      ),
+    },
+  };
+
+  return {
+    ...snapshot,
+    summary,
+    winners: refreshedWinners,
+    prizeStatsRefreshedAt: new Date().toISOString(),
   };
 }
 

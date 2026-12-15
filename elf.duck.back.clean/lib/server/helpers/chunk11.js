@@ -715,6 +715,26 @@ export async function sendOrderCreatedNotification(order, options = {}) {
 
     lines.push(...formatManagerCashChangeLines(order, escapeHtml));
 
+    let staffRatingSummaryForNotify = null;
+    try {
+      const {
+        getClientStaffRatingSummary,
+        formatClientStaffRatingQuoteHtml,
+      } = await import("../../crm/clientStaffRating.js");
+      staffRatingSummaryForNotify = await getClientStaffRatingSummary(
+        order?.userTelegramId
+      );
+      lines.push(``);
+      lines.push(
+        formatClientStaffRatingQuoteHtml(
+          staffRatingSummaryForNotify,
+          escapeHtml
+        )
+      );
+    } catch (ratingErr) {
+      console.warn("[staff rating] notify quote error:", ratingErr);
+    }
+
     const text = lines.filter((line) => line !== null && line !== undefined).join("\n");
 
     // const contactClientButton = {
@@ -739,6 +759,18 @@ const isCashPayment =
   String(order?.payment?.method || "")
     .trim()
     .toLowerCase() === "cash";
+
+const staffReviewsNotifyButton =
+  Number(staffRatingSummaryForNotify?.total || 0) > 0
+    ? [
+        {
+          text: `Посмотреть отзывы (${staffRatingSummaryForNotify.total})`,
+          callback_data: `mgr_client_reviews:${String(
+            order?.userTelegramId || ""
+          ).trim()}`,
+        },
+      ]
+    : null;
 
 const initialReplyMarkup = applyManagerClientContactUrl(
   String(order?.deliveryType || "") === "pickup" &&
@@ -767,6 +799,9 @@ const initialReplyMarkup = applyManagerClientContactUrl(
               )}`,
             },
           ],
+          ...(staffReviewsNotifyButton
+            ? [staffReviewsNotifyButton]
+            : []),
           [
 
             {
@@ -819,6 +854,9 @@ const initialReplyMarkup = applyManagerClientContactUrl(
             )}`,
           },
         ],
+        ...(staffReviewsNotifyButton
+          ? [staffReviewsNotifyButton]
+          : []),
         [
 
           {
@@ -1346,6 +1384,23 @@ export async function refreshManagerOrderMessage(order, options = {}) {
 
     lines.push(...formatManagerCashChangeLines(order, escapeHtml));
 
+    let staffRatingSummary = null;
+    try {
+      const {
+        getClientStaffRatingSummary,
+        formatClientStaffRatingQuoteHtml,
+      } = await import("../../crm/clientStaffRating.js");
+      staffRatingSummary = await getClientStaffRatingSummary(
+        order?.userTelegramId
+      );
+      lines.push(``);
+      lines.push(
+        formatClientStaffRatingQuoteHtml(staffRatingSummary, escapeHtml)
+      );
+    } catch (ratingErr) {
+      console.warn("[staff rating] refresh quote error:", ratingErr);
+    }
+
     const text = lines.filter((line) => line !== null && line !== undefined).join("\n");
 
     const isCourierOrder =
@@ -1393,20 +1448,50 @@ export async function refreshManagerOrderMessage(order, options = {}) {
       ],
     ];
 
+    if (Number(staffRatingSummary?.total || 0) > 0) {
+      permanentManagerButtons.splice(1, 0, [
+        {
+          text: `Посмотреть отзывы (${staffRatingSummary.total})`,
+          callback_data: `mgr_client_reviews:${String(
+            order?.userTelegramId || ""
+          ).trim()}`,
+        },
+      ]);
+    }
+
+    const needsStaffRating =
+      orderStatusKey === "completed" &&
+      String(order?.staffRatingStatus || "").trim().toLowerCase() !== "done";
+
+    const completedDoneButton = {
+      text: isCourierOrder ? "🚚 Заказ доставлен" : "✅ Заказ выполнен",
+      callback_data: `mgr_order_completed_done:${order._id}`,
+    };
+
     const baseInlineKeyboard =
       orderStatusKey === "completed"
-        ? [
-            [
-              {
-                text: isCourierOrder
-                  ? "🚚 Заказ доставлен"
-                  : "✅ Заказ выполнен",
-
-                callback_data:
-                  `mgr_order_completed_done:${order._id}`,
-              },
-            ],
-          ]
+        ? needsStaffRating
+          ? [
+              [
+                {
+                  text: "👍 Хороший",
+                  callback_data: `mgr_client_rate_good:${order._id}`,
+                },
+                {
+                  text: "👎 Плохой",
+                  callback_data: `mgr_client_rate_bad:${order._id}`,
+                },
+              ],
+            ]
+          : [
+              [completedDoneButton],
+              [
+                {
+                  text: "✏️ Исправить оценку",
+                  callback_data: `mgr_client_rate_fix:${order._id}`,
+                },
+              ],
+            ]
 
         : orderStatusKey === "shipped"
         ? [

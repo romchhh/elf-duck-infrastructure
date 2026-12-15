@@ -48,8 +48,19 @@ export function getAssortmentStockRowsForContext(flavor, contextId, pickupPoints
   );
 }
 
+function isTestPickupContext(contextId, pickupPoints) {
+  const ctx = String(contextId || "").trim();
+  if (!ctx) return false;
+  const list = Array.isArray(pickupPoints) ? pickupPoints : [];
+  const point = list.find((p) => String(p?._id || "") === ctx);
+  if (!point) return false;
+  if (point?.isTestPoint === true) return true;
+  return normalizePickupPointKey(point?.key) === "elfduck-test";
+}
+
 /** Чи показувати смак/характеристику для обраного складу (після sheet pull). */
 export function isFlavorListedOnAssortmentForContext(flavor, contextId, pickupPoints) {
+  if (isTestPickupContext(contextId, pickupPoints)) return true;
   const stockRows = getAssortmentStockRowsForContext(flavor, contextId, pickupPoints);
   if (!stockRows.length) return true;
   return stockRows.some((row) => row?.listedOnAssortment !== false);
@@ -75,6 +86,11 @@ export function getFlavorAssortmentSortIndexForContext(flavor, contextId, pickup
 
 /** Same aggregation as API cart/orders: min(total), max(reserved) across linked rows. */
 export function getAggregatedStockForFlavor(flavor, contextId, pickupPoints) {
+  // Sandbox «elfduck test» — завжди в наявності (навіть до seed у Mongo).
+  if (isTestPickupContext(contextId, pickupPoints)) {
+    return { total: 9999, reserved: 0, available: 9999 };
+  }
+
   const linkedIds = getLinkedPickupPointIds(pickupPoints, contextId);
   if (!linkedIds.length) {
     return { total: 0, reserved: 0, available: 0 };

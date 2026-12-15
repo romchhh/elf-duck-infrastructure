@@ -8,6 +8,34 @@
   box-sizing: border-box;
 }
 
+/* TZ #13: simple label + chips, no icon card chrome */
+.deliveryTimeBlock--compact {
+  margin-top: 8px;
+  padding: 0;
+  border: 0;
+  background: transparent;
+  border-radius: 0;
+}
+
+.deliveryTimeBlock--compact .deliveryTimeCompactLabel {
+  margin: 12px 0 8px;
+}
+
+.deliveryTimeBlock--compact .deliveryTimeChip {
+  align-items: center;
+  min-height: 44px;
+  text-align: center;
+}
+
+.deliveryTimeBlock--compact .deliveryTimeChipRange {
+  width: 100%;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 13px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-align: center;
+}
+
 .deliveryTimeBlockHead {
   display: flex;
   align-items: flex-start;
