@@ -5665,109 +5665,120 @@ if (pointBlob.includes("srodmiescie")) {
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
                           )}`}
                       >
-                        <div className="pickupCheckoutLeft">
-                          {/* TZ #13 mock: banner + 3 direct fields + time */}
-                          <div className="pickupCheckoutHeader">
-                            {t("ДОСТАВКА ПО ВАРШАВЕ", "DOSTAWA PO WARSZAWIE")}
-                          </div>
-                          <p className="pickupCheckoutSubhead">
-                            {t(
-                              "Укажи адрес и время доставки",
-                              "Podaj adres i czas dostawy"
-                            )}
-                          </p>
+                        <div className="deliveryFlatInner">
+                          <header className="deliveryFlatHead">
+                            <div className="pickupCheckoutHeader">
+                              {t("ДОСТАВКА ПО ВАРШАВЕ", "DOSTAWA PO WARSZAWIE")}
+                            </div>
+                            <p className="pickupCheckoutSubhead">
+                              {t(
+                                "Укажи адрес и время доставки",
+                                "Podaj adres i czas dostawy"
+                              )}
+                            </p>
+                          </header>
 
-                          <div className="deliveryFieldLabel">
-                            <span className="deliveryFieldLabelLine" />
-                            <span className="deliveryFieldLabelText">
-                              {t("Адрес доставки", "Adres dostawy")}
-                            </span>
-                            <span className="deliveryFieldLabelLine" />
+                          <div className="deliveryFlatFields">
+                            <label className="deliveryFlatField" htmlFor="courier-address-input">
+                              <span className="deliveryFieldLabel">
+                                <span className="deliveryFieldLabelLine" />
+                                <span className="deliveryFieldLabelText">
+                                  {t("Адрес доставки", "Adres dostawy")}
+                                </span>
+                                <span className="deliveryFieldLabelLine" />
+                              </span>
+                              <input
+                                id="courier-address-input"
+                                type="text"
+                                className="deliveryFlatInput"
+                                value={courierAddress}
+                                placeholder={getPlaceholderForField("courierAddress")}
+                                inputMode={getInputModeForField("courierAddress")}
+                                autoComplete="street-address"
+                                onChange={(e) => {
+                                  const nextDraft = e.target.value;
+                                  setSavedCourierDistrict("");
+                                  setSavedDeliveryFeeZl(0);
+                                  const trimmedDraft = String(nextDraft || "").trim();
+                                  setIsCalculatingDelivery(false);
+                                  setCourierPricingStatus(trimmedDraft ? "editing" : "idle");
+                                  setCourierAddress(nextDraft);
+                                }}
+                                onBlur={() => {
+                                  const trimmed = String(courierAddress || "").trim();
+                                  if (trimmed !== String(courierAddress || "")) {
+                                    setCourierAddress(trimmed);
+                                  }
+                                  commitCourierAddress(trimmed);
+                                }}
+                              />
+                            </label>
+
+                            <label className="deliveryFlatField" htmlFor="courier-contact-phone">
+                              <span className="deliveryFieldLabel">
+                                <span className="deliveryFieldLabelLine" />
+                                <span className="deliveryFieldLabelText">
+                                  {t("Номер телефона", "Numer telefonu")}
+                                </span>
+                                <span className="deliveryFieldLabelLine" />
+                              </span>
+                              <input
+                                id="courier-contact-phone"
+                                type="tel"
+                                inputMode="tel"
+                                autoComplete="tel"
+                                className="deliveryFlatInput"
+                                value={normalizedCourierContactPhone}
+                                maxLength={40}
+                                placeholder={t("+48 ___ ___ ___", "+48 ___ ___ ___")}
+                                onChange={(e) => {
+                                  const nextPhone = sanitizePhone(e.target.value).slice(0, 40);
+                                  setCourierContactPhone(nextPhone);
+                                  if (isGuestBrowser) {
+                                    setGuestProfileForm((prev) => ({
+                                      ...prev,
+                                      phone: nextPhone,
+                                    }));
+                                  }
+                                }}
+                              />
+                            </label>
+
+                            <label className="deliveryFlatField" htmlFor="courier-order-comment">
+                              <span className="deliveryFieldLabel">
+                                <span className="deliveryFieldLabelLine" />
+                                <span className="deliveryFieldLabelText">
+                                  {t("Комментарий для курьера", "Komentarz dla kuriera")}
+                                </span>
+                                <span className="deliveryFieldLabelLine" />
+                              </span>
+                              <input
+                                id="courier-order-comment"
+                                type="text"
+                                className="deliveryFlatInput"
+                                value={normalizedOrderComment}
+                                maxLength={500}
+                                placeholder={t("Необязательно", "Opcjonalnie")}
+                                onChange={(e) =>
+                                  setOrderComment(String(e.target.value || "").slice(0, 500))
+                                }
+                              />
+                            </label>
                           </div>
-                          <input
-                            id="courier-address-input"
-                            type="text"
-                            className="deliveryFlatInput"
-                            value={courierAddress}
-                            placeholder={getPlaceholderForField("courierAddress")}
-                            inputMode={getInputModeForField("courierAddress")}
-                            autoComplete="street-address"
-                            onChange={(e) => {
-                              const nextDraft = e.target.value;
-                              setSavedCourierDistrict("");
-                              setSavedDeliveryFeeZl(0);
-                              const trimmedDraft = String(nextDraft || "").trim();
-                              setIsCalculatingDelivery(false);
-                              setCourierPricingStatus(trimmedDraft ? "editing" : "idle");
-                              setCourierAddress(nextDraft);
-                            }}
-                            onBlur={() => {
-                              const trimmed = String(courierAddress || "").trim();
-                              if (trimmed !== String(courierAddress || "")) {
-                                setCourierAddress(trimmed);
+
+                          <div className="deliveryFlatTime">
+                            <DeliveryTimeWindowPicker
+                              compact
+                              options={courierTimeWindowOptions}
+                              value={deliveryTimeWindow}
+                              onChange={setDeliveryTimeWindow}
+                              scheduleTo={
+                                todayCourierSchedule?.isOpen && todayCourierSchedule?.to
+                                  ? todayCourierSchedule.to
+                                  : ""
                               }
-                              commitCourierAddress(trimmed);
-                            }}
-                          />
-
-                          <div className="deliveryFieldLabel">
-                            <span className="deliveryFieldLabelLine" />
-                            <span className="deliveryFieldLabelText">
-                              {t("Номер телефона", "Numer telefonu")}
-                            </span>
-                            <span className="deliveryFieldLabelLine" />
+                            />
                           </div>
-                          <input
-                            id="courier-contact-phone"
-                            type="tel"
-                            inputMode="tel"
-                            autoComplete="tel"
-                            className="deliveryFlatInput"
-                            value={normalizedCourierContactPhone}
-                            maxLength={40}
-                            placeholder={t("+48 ___ ___ ___", "+48 ___ ___ ___")}
-                            onChange={(e) => {
-                              const nextPhone = sanitizePhone(e.target.value).slice(0, 40);
-                              setCourierContactPhone(nextPhone);
-                              if (isGuestBrowser) {
-                                setGuestProfileForm((prev) => ({
-                                  ...prev,
-                                  phone: nextPhone,
-                                }));
-                              }
-                            }}
-                          />
-
-                          <div className="deliveryFieldLabel">
-                            <span className="deliveryFieldLabelLine" />
-                            <span className="deliveryFieldLabelText">
-                              {t("Комментарий для курьера", "Komentarz dla kuriera")}
-                            </span>
-                            <span className="deliveryFieldLabelLine" />
-                          </div>
-                          <input
-                            id="courier-order-comment"
-                            type="text"
-                            className="deliveryFlatInput"
-                            value={normalizedOrderComment}
-                            maxLength={500}
-                            placeholder={t("Необязательно", "Opcjonalnie")}
-                            onChange={(e) =>
-                              setOrderComment(String(e.target.value || "").slice(0, 500))
-                            }
-                          />
-
-                          <DeliveryTimeWindowPicker
-                            compact
-                            options={courierTimeWindowOptions}
-                            value={deliveryTimeWindow}
-                            onChange={setDeliveryTimeWindow}
-                            scheduleTo={
-                              todayCourierSchedule?.isOpen && todayCourierSchedule?.to
-                                ? todayCourierSchedule.to
-                                : ""
-                            }
-                          />
 
                           {courierAddress && (() => {
                             const itemsSubtotalZl = (
@@ -5795,11 +5806,13 @@ if (pointBlob.includes("srodmiescie")) {
 
                             if (showUnsupported) {
                               return (
-                                <div className="pickupCheckoutDeliveryUnsupported">
-                                  {t(
-                                    "Мы не доставляем на этот адрес",
-                                    "Nie dostarczamy pod ten adres"
-                                  )}
+                                <div className="deliveryFlatSummary">
+                                  <div className="pickupCheckoutDeliveryUnsupported">
+                                    {t(
+                                      "Мы не доставляем на этот адрес",
+                                      "Nie dostarczamy pod ten adres"
+                                    )}
+                                  </div>
                                 </div>
                               );
                             }
@@ -5823,7 +5836,7 @@ if (pointBlob.includes("srodmiescie")) {
                               : String(Number(visibleDeliveryFeeZl || 0));
 
                             return (
-                              <>
+                              <div className="deliveryFlatSummary">
                                 <div className="pickupCheckoutDeliveryFeeRow">
                                   <span className="pickupCheckoutDeliveryFeeLabel">
                                     {t("Стоимость доставки", "Koszt dostawy")}
@@ -5889,7 +5902,7 @@ if (pointBlob.includes("srodmiescie")) {
                                     </button>
                                   </div>
                                 ) : null}
-                              </>
+                              </div>
                             );
                           })()}
                         </div>
