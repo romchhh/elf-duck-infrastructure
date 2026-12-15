@@ -1515,18 +1515,22 @@ export async function refreshManagerOrderMessage(order, options = {}) {
       callback_data: `mgr_order_completed_done:${order._id}`,
     };
 
+    const leaveReviewRow = staffLeaveReviewButton
+      ? [staffLeaveReviewButton]
+      : [
+          {
+            text: "Оставить отзыв",
+            callback_data: `mgr_client_reviews:${order.userTelegramId}`,
+          },
+        ];
+
     const baseInlineKeyboard =
       orderStatusKey === "completed"
         ? needsStaffRating
           ? [
-              staffLeaveReviewButton
-                ? [staffLeaveReviewButton]
-                : [
-                    {
-                      text: "Оставить отзыв",
-                      callback_data: `mgr_client_reviews:${order.userTelegramId}`,
-                    },
-                  ],
+              // Status first, review below (manager UX).
+              [completedDoneButton],
+              leaveReviewRow,
             ]
           : [
               [completedDoneButton],
