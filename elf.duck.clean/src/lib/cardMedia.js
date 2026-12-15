@@ -1,4 +1,7 @@
-import { getBundledOrderHeroUrl } from "./productLocalMedia.js";
+import {
+  getBundledOrderHeroUrl,
+  getLocalOrderHeroUrl,
+} from "./productLocalMedia.js";
 
 /** Є запечене одне фото картки (фон+утка). */
 export function hasBakedCardImage(item) {
@@ -47,14 +50,15 @@ function uniqUrls(urls) {
 
 /**
  * Hero candidates — order art only (never catalog card bake).
- * Bundled local → rewritten Pinata → original CRM URL.
+ * Local public file → Vite bundle → rewritten Pinata → original CRM URL.
  */
 export function getProductHeroCandidates(product) {
   const productKey = String(product?.productKey || "").trim();
+  const local = getLocalOrderHeroUrl(productKey);
   const bundled = getBundledOrderHeroUrl(productKey);
   const order = String(product?.orderImgUrl || "").trim();
   const rewritten = rewriteMediaUrl(order);
-  return uniqUrls([bundled, rewritten, order]);
+  return uniqUrls([local, bundled, rewritten, order]);
 }
 
 /**

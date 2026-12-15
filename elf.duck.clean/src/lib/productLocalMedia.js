@@ -21,12 +21,50 @@ export const BUNDLED_CART_LAYERS = {
   "chaser-special-30-ml": { duck: chaserSpecialDuck, bg: chaserSpecialBg },
 };
 
-/** Product-page / checkout wide hero («картинка заказа») */
+/** Product-page / checkout wide hero («картинка заказа») — Vite-bundled fallbacks */
 export const BUNDLED_ORDER_HERO = {
   "vozol-prime-30-ml": vozolOrder,
   "chaser-for-pods-30-ml": chaserForPodsOrder,
   "chaser-special-30-ml": chaserSpecialOrder,
 };
+
+/**
+ * Local wide heroes in `public/products/` (Pinata-independent).
+ * Prefer these on product page / checkout.
+ */
+export const LOCAL_ORDER_HERO_FILES = {
+  "cartridge-oxva": "cartridge-oxva-order.png",
+  "chaser-black-30-ml": "chaser-black-30-ml-order.png",
+  "chaser-black-30-ml-2": "chaser-black-30-ml-2-order.png",
+  "chaser-for-pods-30-ml": "chaser-for-pods-30-ml-order.png",
+  "elf-duck-1500": "elf-duck-1500-order.png",
+  "elf-duck-1500-2": "elf-duck-1500-2-order.png",
+  "elf-duck-3000": "elf-duck-3000-order.png",
+  "elf-duck-bc-45000": "elf-duck-bc-45000-order.jpg",
+  "elf-duck-d3-25k": "elf-duck-d3-25k-order.png",
+  "elf-duck-gh-33000-pro": "elf-duck-gh-33000-pro-order.png",
+  "elf-duck-moon-40k": "elf-duck-moon-40k-order.png",
+  "elf-duck-trio-40k": "elf-duck-trio-40k-order.png",
+  "elfliq-30-ml": "elfliq-30-ml-order.png",
+  "lost-mary": "lost-mary-order.png",
+  "merry-mi": "merry-mi-order.png",
+  "merry-mi-blade-30k": "merry-mi-blade-30k-order.png",
+  "oxva-30-ml-20-mg": "oxva-30-ml-20-mg-order.png",
+  "oxva-pod": "oxva-pod-order.png",
+  "puffy-30-ml": "puffy-30-ml-order.png",
+  "puffy-30-ml-70-mg": "puffy-30-ml-70-mg-order.png",
+  "puffy-special": "puffy-special-order.png",
+  "vozol-prime-30-ml": "vozol-prime-30-ml-order.png",
+  "xros-5-mini-pod": "xros-5-mini-pod-order.png",
+  "xros-5-pod": "xros-5-pod-order.png",
+  "xros-6-mini-pod": "xros-6-mini-pod-order.png",
+  "xros-6-pod": "xros-6-pod-order.png",
+  "xros-cartridge": "xros-cartridge-order.png",
+  "yami-30ml": "yami-30ml-order.jpg",
+};
+
+/** Cache-bust query for `/public/products` order files */
+export const LOCAL_ORDER_ASSET_VERSION = "31";
 
 export function getBundledCartLayers(productKey) {
   const key = String(productKey || "").trim();
@@ -36,4 +74,12 @@ export function getBundledCartLayers(productKey) {
 export function getBundledOrderHeroUrl(productKey) {
   const key = String(productKey || "").trim();
   return BUNDLED_ORDER_HERO[key] || "";
+}
+
+/** `/products/{file}?v=` for product-page hero — never Pinata. */
+export function getLocalOrderHeroUrl(productKey) {
+  const key = String(productKey || "").trim();
+  const file = LOCAL_ORDER_HERO_FILES[key];
+  if (!file) return "";
+  return `/products/${file}?v=${LOCAL_ORDER_ASSET_VERSION}`;
 }

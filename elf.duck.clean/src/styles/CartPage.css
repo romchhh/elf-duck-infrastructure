@@ -2832,32 +2832,72 @@ body {
   border: 1px solid rgba(206,206,206,1);
 }
 
-/* TZ #13–14: delivery form without side duck — full-width fields */
+/* TZ #13–14: delivery form without side duck — full-width fields + manager BG */
 .pickupCheckoutCard--flat {
-  padding: 18px 16px 20px;
-  width: min(100%, 420px);
+  width: 100%;
+  max-width: 100%;
+  align-self: stretch;
+  box-sizing: border-box;
+  padding: 18px 14px 20px;
 }
 
+/* Hide generic flat BG; courier / InPost restore manager art below */
 .pickupCheckoutCard--flat::before {
   display: none;
+}
+
+.pickupCheckoutCard--flat.managerCheckoutCourier::before,
+.pickupCheckoutCard--flat.managerCheckoutInPost::before {
+  display: block;
+  opacity: 0.55;
+  background-size: cover;
+  background-position: right center;
+  z-index: 0;
+}
+
+/* Readability scrim over bright BG art */
+.pickupCheckoutCard--flat.managerCheckoutCourier::after,
+.pickupCheckoutCard--flat.managerCheckoutInPost::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: inherit;
+  background: linear-gradient(
+    180deg,
+    rgba(10, 8, 22, 0.42) 0%,
+    rgba(10, 8, 22, 0.62) 55%,
+    rgba(8, 6, 18, 0.72) 100%
+  );
+  z-index: 1;
+  pointer-events: none;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutLeft {
   width: 100%;
   max-width: 100%;
   padding-right: 0;
+  padding-left: 0;
   position: relative;
-  z-index: 1;
+  z-index: 2;
+  display: flex;
+  flex-direction: column;
+  align-items: stretch;
+  box-sizing: border-box;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutHeader {
   margin-left: 0;
+  margin-right: 0;
   margin-bottom: 6px;
   text-align: center;
+  width: 100%;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutSubhead {
   text-align: center;
+  width: 100%;
+  margin-left: 0;
+  margin-right: 0;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutDuck {
@@ -2870,6 +2910,26 @@ body {
   max-width: 100%;
   padding-right: 0;
   padding-bottom: 0;
+}
+
+.pickupCheckoutCard--flat .deliveryFieldLabel,
+.pickupCheckoutCard--flat .deliveryFlatInput,
+.pickupCheckoutCard--flat .deliveryTimeBlock,
+.pickupCheckoutCard--flat .courierFreeDeliveryPanel,
+.pickupCheckoutCard--flat .pickupCheckoutDeliveryFeeRow,
+.pickupCheckoutCard--flat .inpostFieldsStack,
+.pickupCheckoutCard--flat .inpostCountryBlock,
+.pickupCheckoutCard--flat .inpostServiceSwitch,
+.pickupCheckoutCard--flat .inpostMethodBanner,
+.pickupCheckoutCard--flat .inpostReuseOffer {
+  width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  align-self: stretch;
+}
+
+.pickupCheckoutCard--flat .deliveryFlatInput {
+  text-align: left;
 }
 
 .pickupCheckoutSubhead {
@@ -2959,6 +3019,20 @@ button.deliveryFlatSelect {
 .pickupCheckoutCard--flat .orderCommentInput,
 .pickupCheckoutCard--flat .deliveryFlatInput {
   width: 100%;
+  max-width: 100%;
+  box-sizing: border-box;
+  align-self: stretch;
+}
+
+.pickupCheckoutCard--flat .deliveryTimeChipGrid {
+  width: 100%;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutDeliveryFeeRow {
+  width: 100%;
+  justify-content: space-between;
+  margin-left: 0;
+  padding: 0 2px;
   box-sizing: border-box;
 }
 

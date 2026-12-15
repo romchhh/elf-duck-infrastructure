@@ -10,10 +10,11 @@ import { rewriteMediaUrl } from "./cardMedia.js";
 import {
   getBundledCartLayers,
   getBundledOrderHeroUrl,
+  getLocalOrderHeroUrl,
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "30";
+export const PRODUCT_CARD_ASSET_VERSION = "31";
 
 /** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
 const CARD_BG_REF = {
@@ -89,22 +90,9 @@ export function resolveLocalProductCardDuckUrl(productKey) {
   return cardAsset(`${productKey}-card.png`);
 }
 
-/** Local wide order/hero ducks in `public/products/{key}-order.png`. */
-const LOCAL_PRODUCT_ORDER_KEYS = new Set([
-  "oxva-30-ml-20-mg",
-  "xros-6-mini-pod",
-  "xros-6-pod",
-  "merry-mi",
-  "merry-mi-blade-30k",
-  "puffy-special",
-  "lost-mary",
-]);
-
+/** Local wide order/hero in `public/products/` (png/jpg/webp). */
 export function resolveLocalProductOrderUrl(productKey) {
-  if (!LOCAL_PRODUCT_ORDER_KEYS.has(productKey)) {
-    return null;
-  }
-  return cardAsset(`${productKey}-order.png`);
+  return getLocalOrderHeroUrl(productKey) || null;
 }
 
 /** Cart/orders: always duck-left card art (never promo/order hero banners). */
@@ -377,6 +365,7 @@ export function enrichProductVisuals(product) {
     }
   } else {
     const bundledLayers = getBundledCartLayers(productKey);
+    const localOrder = getLocalOrderHeroUrl(productKey);
     const bundledOrder = getBundledOrderHeroUrl(productKey);
     // Local / bundled art first; else rewrite dead dedicated Pinata → public gateway.
     next = {
@@ -389,7 +378,9 @@ export function enrichProductVisuals(product) {
         String(bundledLayers?.bg || "") ||
         rewriteMediaUrl(next.cardBgUrl || ""),
       orderImgUrl:
-        bundledOrder || rewriteMediaUrl(next.orderImgUrl || ""),
+        localOrder ||
+        bundledOrder ||
+        rewriteMediaUrl(next.orderImgUrl || ""),
     };
   }
 
