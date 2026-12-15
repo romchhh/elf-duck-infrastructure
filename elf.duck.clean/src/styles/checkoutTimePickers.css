@@ -18,7 +18,16 @@
 }
 
 .deliveryTimeBlock--compact .deliveryTimeCompactLabel {
-  margin: 12px 0 8px;
+  margin: 14px 0 8px;
+}
+
+.deliveryTimeBlock--compact .deliveryTimeChipGrid {
+  gap: 10px;
+}
+
+.deliveryTimeBlock--compact .deliveryTimeChip.is-active {
+  background: rgba(110, 70, 210, 0.85);
+  border-color: rgba(160, 130, 255, 0.75);
 }
 
 .deliveryTimeBlock--compact .deliveryTimeChip {

@@ -320,6 +320,38 @@ export async function resolveManagerOrderClientContact(order) {
   };
 }
 
+/** Only client-profile links — never Mini App (?startapp=) or bot ?start= deep links. */
+function isManagerClientContactButtonUrl(url) {
+  const raw = String(url || "").trim();
+  if (!raw) return false;
+  const lower = raw.toLowerCase();
+  if (
+    lower.startsWith("tg://user?id=") ||
+    lower.startsWith("tg://openmessage?user_id=")
+  ) {
+    return true;
+  }
+  if (!lower.startsWith("https://t.me/") && !lower.startsWith("http://t.me/")) {
+    return false;
+  }
+  // Reviews / shop Mini App buttons must keep their startapp URL.
+  if (
+    lower.includes("startapp=") ||
+    lower.includes("?start=") ||
+    lower.includes("&start=")
+  ) {
+    return false;
+  }
+  try {
+    const path = new URL(raw).pathname.replace(/\/+$/, "");
+    const parts = path.split("/").filter(Boolean);
+    // https://t.me/username — single path segment
+    return parts.length === 1 && /^[a-z0-9_]{4,}$/i.test(parts[0]);
+  } catch {
+    return false;
+  }
+}
+
 export function applyManagerClientContactUrl(replyMarkup, contactUrl) {
   const safeUrl = String(contactUrl || "").trim();
   if (!safeUrl || !replyMarkup) {
@@ -334,15 +366,7 @@ export function applyManagerClientContactUrl(replyMarkup, contactUrl) {
     ...(replyMarkup || {}),
     inline_keyboard: rows.map((row) =>
       (Array.isArray(row) ? row : []).map((button) => {
-        const url = String(button?.url || "")
-          .trim()
-          .toLowerCase();
-
-        if (
-          url.startsWith("tg://user?id=") ||
-          url.startsWith("tg://openmessage?user_id=") ||
-          url.startsWith("https://t.me/")
-        ) {
+        if (isManagerClientContactButtonUrl(button?.url)) {
           return {
             ...button,
             url: safeUrl,

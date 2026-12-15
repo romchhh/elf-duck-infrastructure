@@ -23,8 +23,12 @@ export default function DeliveryTimeWindowPicker({
   return (
     <div className={`deliveryTimeBlock${compact ? " deliveryTimeBlock--compact" : ""}`}>
       {compact ? (
-        <div className="deliveryFlatLabel deliveryTimeCompactLabel">
-          {t("Время доставки", "Czas dostawy")}
+        <div className="deliveryFieldLabel deliveryTimeCompactLabel">
+          <span className="deliveryFieldLabelLine" />
+          <span className="deliveryFieldLabelText">
+            {t("Время доставки", "Czas dostawy")}
+          </span>
+          <span className="deliveryFieldLabelLine" />
         </div>
       ) : (
         <div className="deliveryTimeBlockHead">

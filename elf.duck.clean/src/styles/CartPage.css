@@ -2429,11 +2429,11 @@ body {
   display: none !important;
 }
 
-/* #14: InPost / DPD — all fields visible at once */
+/* #14–15: InPost / DPD — all fields visible at once */
 .inpostFieldsStack {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: 2px;
   width: 100%;
   margin-top: 8px;
 }
@@ -2442,7 +2442,11 @@ body {
   width: 100%;
   display: flex;
   flex-direction: column;
-  gap: 6px;
+  gap: 0;
+}
+
+.inpostFieldBlock .deliveryFlatLabel {
+  margin-top: 10px;
 }
 
 .inpostFieldsStack .inpostFieldBtn {
@@ -2831,6 +2835,7 @@ body {
 /* TZ #13–14: delivery form without side duck — full-width fields */
 .pickupCheckoutCard--flat {
   padding: 18px 16px 20px;
+  width: min(100%, 420px);
 }
 
 .pickupCheckoutCard--flat::before {
@@ -2843,6 +2848,16 @@ body {
   padding-right: 0;
   position: relative;
   z-index: 1;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutHeader {
+  margin-left: 0;
+  margin-bottom: 6px;
+  text-align: center;
+}
+
+.pickupCheckoutCard--flat .pickupCheckoutSubhead {
+  text-align: center;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutDuck {
@@ -2874,10 +2889,93 @@ body {
   color: rgba(255, 255, 255, 0.72);
 }
 
+/* TZ #13: centered label with side rules */
+.deliveryFieldLabel {
+  width: 100%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 10px;
+  margin: 14px 0 8px;
+  box-sizing: border-box;
+}
+
+.deliveryFieldLabelLine {
+  flex: 1;
+  height: 1px;
+  background: rgba(180, 160, 220, 0.35);
+}
+
+.deliveryFieldLabelText {
+  flex: 0 0 auto;
+  font-family: Unbounded-Regular;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  color: rgba(255, 255, 255, 0.78);
+  white-space: nowrap;
+  text-align: center;
+}
+
+.deliveryFlatInput {
+  width: 100%;
+  min-height: 44px;
+  margin: 0 0 4px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 120, 220, 0.55);
+  background: rgba(12, 8, 24, 0.72);
+  color: #fff;
+  font-family: Unbounded-Regular;
+  font-size: 13px;
+  line-height: 1.35;
+  letter-spacing: 0.02em;
+  outline: none;
+  transition: border-color 0.2s ease;
+}
+
+.deliveryFlatInput::placeholder {
+  color: rgba(255, 255, 255, 0.38);
+  font-family: Unbounded-Light;
+  font-size: 12px;
+}
+
+.deliveryFlatInput:focus {
+  border-color: rgba(180, 150, 255, 0.85);
+}
+
+button.deliveryFlatSelect {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  text-align: left;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+
 .pickupCheckoutCard--flat .courierPhoneInput,
-.pickupCheckoutCard--flat .orderCommentInput {
+.pickupCheckoutCard--flat .orderCommentInput,
+.pickupCheckoutCard--flat .deliveryFlatInput {
   width: 100%;
   box-sizing: border-box;
+}
+
+.inpostMethodBanner {
+  width: 100%;
+  margin: 12px 0 4px;
+  padding: 12px 14px;
+  box-sizing: border-box;
+  border-radius: 12px;
+  border: 1px solid rgba(150, 120, 220, 0.45);
+  background: rgba(72, 42, 150, 0.55);
+  color: #fff;
+  font-family: Unbounded-Medium;
+  font-size: 12px;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  text-align: center;
 }
 
 /* Open lists overlay the card — do not stretch it.
@@ -3175,14 +3273,18 @@ body {
 }
 
 .inpostCountryBlock {
-  width: 75%;
+  width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
-  gap: 6px;
+  align-items: stretch;
+  gap: 0;
   margin: 10px 0 0;
   position: relative;
   z-index: 6;
+}
+
+.pickupCheckoutCard--flat .inpostCountryBlock {
+  width: 100%;
 }
 
 .inpostCountryBlock.open {

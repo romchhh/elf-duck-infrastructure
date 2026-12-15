@@ -2832,6 +2832,158 @@ const incQty = (key) => {
     setEditingFieldKey(null);
   };
 
+const commitCourierAddress = (rawValue) => {
+  if (isSavingAddressRef.current) return;
+  isSavingAddressRef.current = true;
+
+  const nextValue = String(rawValue || "").trim();
+
+  flushSync(() => {
+    setCourierAddress(nextValue);
+    setIsEditingAddress(false);
+    setIsCalculatingDelivery(Boolean(nextValue));
+    setCourierPricingStatus(
+      nextValue
+        ? savedCourierDistrict || savedDeliveryFeeZl > 0
+          ? "resolved"
+          : "calculating"
+        : "idle"
+    );
+    setIsAddressEditing(false);
+    setEditingFieldKey(null);
+    setAddressDraft("");
+  });
+
+  requestAnimationFrame(() => {
+    setTimeout(async () => {
+      try {
+        if (!nextValue) {
+          setIsCalculatingDelivery(false);
+          setCourierPricingStatus("idle");
+          return;
+        }
+
+        const result = await resolveWarsawDeliveryPricing(
+          nextValue,
+          cartItems.reduce((sum, item) => sum + lineChargeZl(item), 0)
+        );
+
+        if (result?.matched) {
+          setSavedCourierDistrict(String(result?.districtLabel || ""));
+          setSavedDeliveryFeeZl(Number(result?.deliveryFeeZl || 0));
+          setCourierPricingStatus("resolved");
+        } else if (!(savedCourierDistrict || savedDeliveryFeeZl > 0)) {
+          setSavedCourierDistrict("");
+          setSavedDeliveryFeeZl(0);
+          setCourierPricingStatus("idle");
+        }
+
+        const telegramId = String(user?.telegramId || "").trim();
+        if (telegramId) {
+          const canLockCheckout =
+            deliveryType === "delivery" ||
+            (deliveryType === "pickup" && !!checkoutPickupPointId);
+
+          const checkoutTypeToSend = canLockCheckout ? deliveryType : null;
+          const checkoutMethodToSend =
+            canLockCheckout && checkoutTypeToSend === "delivery"
+              ? deliveryMethod
+              : null;
+
+          const saved = await saveCart(
+            telegramId,
+            cartItems,
+            checkoutPickupPointId,
+            checkoutTypeToSend,
+            checkoutMethodToSend,
+            canLockCheckout,
+            {
+              courierAddress: nextValue,
+              courierDistrict: result?.matched
+                ? String(result?.districtLabel || "")
+                : null,
+              deliveryFeeZl: result?.matched
+                ? Number(result?.deliveryFeeZl || 0)
+                : 0,
+              inpostData: inpostForm,
+              arrivalTime,
+              deliveryTimeWindow,
+              comment: normalizedOrderComment,
+              courierContactPhone: normalizedCourierContactPhone || null,
+            }
+          );
+
+          const {
+            cart: savedCart,
+            referralFirstOrderDiscount: savedReferralFirstOrderDiscount,
+          } = extractSavedCartPayload(saved);
+
+          const nextSavedCourierDistrict = String(
+            savedCart?.courierDistrict || ""
+          );
+          const nextSavedDeliveryFeeZl = Number(savedCart?.deliveryFeeZl || 0);
+
+          setSavedCourierDistrict(nextSavedCourierDistrict);
+          setSavedDeliveryFeeZl(nextSavedDeliveryFeeZl);
+          setSavedCartData(savedCart || null);
+
+          if (savedReferralFirstOrderDiscount) {
+            setReferralFirstOrderDiscount(savedReferralFirstOrderDiscount);
+          }
+
+          if (
+            String(
+              savedCart?.courierAddress || nextValue || courierAddress || ""
+            ).trim()
+          ) {
+            setCourierPricingStatus(
+              nextSavedCourierDistrict || nextSavedDeliveryFeeZl > 0
+                ? "resolved"
+                : "unsupported"
+            );
+          } else {
+            setCourierPricingStatus("idle");
+          }
+
+          if (savedCart) {
+            const savedPickupPointId = savedCart?.checkoutPickupPointId || null;
+            const savedDeliveryType = savedCart?.checkoutDeliveryType || null;
+            const savedDeliveryMethod =
+              savedCart?.checkoutDeliveryMethod || null;
+            const savedItems = applyMerryOnePlusOne(
+              Array.isArray(savedCart?.items) ? savedCart.items : cartItems
+            );
+
+            syncedCartQtyRef.current = sumCartQty(savedItems);
+
+            if (!areCartItemsEqual(savedItems, cartItems)) {
+              setCartItems(savedItems);
+            }
+
+            if (savedPickupPointId !== checkoutPickupPointId) {
+              setCheckoutPickupPointId(savedPickupPointId);
+            }
+            if (savedDeliveryType && savedDeliveryType !== deliveryType) {
+              setDeliveryType(savedDeliveryType);
+            }
+            if (
+              savedDeliveryMethod &&
+              savedDeliveryMethod !== deliveryMethod
+            ) {
+              setDeliveryMethod(savedDeliveryMethod);
+            }
+          }
+        }
+      } catch (e) {
+        console.error("commitCourierAddress failed", e);
+      } finally {
+        setIsCalculatingDelivery(false);
+        isSavingAddressRef.current = false;
+      }
+    }, 250);
+  });
+};
+
 const saveAddress = async () => {
   // iOS/TG WebView: защита от «дабл-тапа» и клика сквозь
   if (isSavingAddressRef.current) return;
@@ -2840,134 +2992,8 @@ const saveAddress = async () => {
   const v = String(addressDraft || "").trim();
 
   if (editingFieldKey === "courierAddress") {
-    const nextValue = String(addressDraft || courierAddress || "").trim();
-
-    flushSync(() => {
-      setCourierAddress(nextValue);
-      setIsEditingAddress(false);
-      setIsCalculatingDelivery(Boolean(nextValue));
-      setCourierPricingStatus(
-        nextValue
-          ? (savedCourierDistrict || savedDeliveryFeeZl > 0 ? "resolved" : "calculating")
-          : "idle"
-      );
-      // setSavedCourierDistrict("");
-      // setSavedDeliveryFeeZl(0);
-      setIsAddressEditing(false);
-      setEditingFieldKey(null);
-      setAddressDraft("");
-    });
-
-    requestAnimationFrame(() => {
-      setTimeout(async () => {
-        try {
-          if (!nextValue) {
-            setIsCalculatingDelivery(false);
-            setCourierPricingStatus("idle");
-            return;
-          }
-
-          const result = await resolveWarsawDeliveryPricing(
-            nextValue,
-            cartItems.reduce((sum, item) => sum + lineChargeZl(item), 0)
-          );
-
-          if (result?.matched) {
-            setSavedCourierDistrict(String(result?.districtLabel || ""));
-            setSavedDeliveryFeeZl(Number(result?.deliveryFeeZl || 0));
-            setCourierPricingStatus("resolved");
-          } else if (!(savedCourierDistrict || savedDeliveryFeeZl > 0)) {
-            setSavedCourierDistrict("");
-            setSavedDeliveryFeeZl(0);
-            setCourierPricingStatus("idle");
-          }
-
-          const telegramId = String(user?.telegramId || "").trim();
-          if (telegramId) {
-            const canLockCheckout =
-              deliveryType === "delivery" || (deliveryType === "pickup" && !!checkoutPickupPointId);
-
-            const checkoutTypeToSend = canLockCheckout ? deliveryType : null;
-            const checkoutMethodToSend =
-              canLockCheckout && checkoutTypeToSend === "delivery" ? deliveryMethod : null;
-
-            const saved = await saveCart(
-              telegramId,
-              cartItems,
-              checkoutPickupPointId,
-              checkoutTypeToSend,
-              checkoutMethodToSend,
-              canLockCheckout,
-              {
-                courierAddress: nextValue,
-                courierDistrict: result?.matched ? String(result?.districtLabel || "") : null,
-                deliveryFeeZl: result?.matched ? Number(result?.deliveryFeeZl || 0) : 0,
-                inpostData: inpostForm,
-                arrivalTime,
-                deliveryTimeWindow,
-                comment: normalizedOrderComment,
-                courierContactPhone: normalizedCourierContactPhone || null,
-              }
-            );
-
-            const {
-              cart: savedCart,
-              referralFirstOrderDiscount: savedReferralFirstOrderDiscount,
-            } = extractSavedCartPayload(saved);
-
-            const nextSavedCourierDistrict = String(savedCart?.courierDistrict || "");
-            const nextSavedDeliveryFeeZl = Number(savedCart?.deliveryFeeZl || 0);
-
-            setSavedCourierDistrict(nextSavedCourierDistrict);
-            setSavedDeliveryFeeZl(nextSavedDeliveryFeeZl);
-            setSavedCartData(savedCart || null);
-
-            if (savedReferralFirstOrderDiscount) {
-              setReferralFirstOrderDiscount(savedReferralFirstOrderDiscount);
-            }
-
-            if (String(savedCart?.courierAddress || nextValue || courierAddress || "").trim()) {
-              setCourierPricingStatus(
-                nextSavedCourierDistrict || nextSavedDeliveryFeeZl > 0 ? "resolved" : "unsupported"
-              );
-            } else {
-              setCourierPricingStatus("idle");
-            }
-
-            if (savedCart) {
-              const savedPickupPointId = savedCart?.checkoutPickupPointId || null;
-              const savedDeliveryType = savedCart?.checkoutDeliveryType || null;
-              const savedDeliveryMethod = savedCart?.checkoutDeliveryMethod || null;
-              const savedItems = applyMerryOnePlusOne(
-                Array.isArray(savedCart?.items) ? savedCart.items : cartItems
-              );
-
-              syncedCartQtyRef.current = sumCartQty(savedItems);
-
-              if (!areCartItemsEqual(savedItems, cartItems)) {
-                setCartItems(savedItems);
-              }
-
-              if (savedPickupPointId !== checkoutPickupPointId) {
-                setCheckoutPickupPointId(savedPickupPointId);
-              }
-              if (savedDeliveryType && savedDeliveryType !== deliveryType) {
-                setDeliveryType(savedDeliveryType);
-              }
-              if (savedDeliveryMethod && savedDeliveryMethod !== deliveryMethod) {
-                setDeliveryMethod(savedDeliveryMethod);
-              }
-            }
-          }
-        } catch (e) {
-          console.error("saveAddress failed", e);
-        } finally {
-          setIsCalculatingDelivery(false);
-          isSavingAddressRef.current = false;
-        }
-      }, 250);
-    });
-
+    isSavingAddressRef.current = false;
+    commitCourierAddress(String(addressDraft || courierAddress || "").trim());
     return;
   }
 
@@ -5307,7 +5333,179 @@ if (pointBlob.includes("srodmiescie")) {
                   )
                   ) : (
                   <>
-                  {/* Checkout then Smart Cena — confirm sits close under Smart Cena */}
+                  {/* Smart Cena under Continue — then delivery data (#13–15) */}
+                  <div className="cartInfoBlock">
+                    <div className="cartInfoSection">
+                      <div className="cartInfoSectionTitle">
+                        <div className="cartInfoSectionLine" />
+                        <span className="cartInfoSectionText">Smart Cena</span>
+                        <div className="cartInfoSectionLine" />
+                      </div>
+
+                      <div className="cartSmartPanel">
+                        <div className="cartSmartPanelHead">
+                          <div className="cartSmartPanelHeadCopy">
+                            <span className="cartSmartPanelTitle">
+                              <span className="cartSmartPanelStar" aria-hidden="true">
+                                ★
+                              </span>
+                              SMART CENA
+                            </span>
+                            <p className="cartSmartPanelSub">
+                              {t(
+                                "Чем больше штук — тем ниже цена за штуку",
+                                "Im więcej sztuk — tym niższa cena za sztukę"
+                              )}
+                            </p>
+                          </div>
+                          {smartInfo.hasSmartItems &&
+                          smartInfo.qty >= 2 &&
+                          smartInfo.currentSavings > 0 ? (
+                            <span
+                              className="cartSmartSavePill"
+                              title={`${t("Экономия", "Oszczędność")} ${formatZlValue(smartInfo.currentSavings)} zł`}
+                            >
+                              <img
+                                src={zlotyIcon}
+                                className="cartSmartSavePillIcon"
+                                alt=""
+                                aria-hidden="true"
+                              />
+                              <b>−{formatZlValue(smartInfo.currentSavings)} zł</b>
+                            </span>
+                          ) : null}
+                        </div>
+
+                        {!smartInfo.hasSmartItems ? (
+                          <p className="cartSmartHint">
+                            {t(
+                              "Добавьте smart-товары в корзину, чтобы активировать Smart Cena.",
+                              "Dodaj smart-produkty do koszyka, aby aktywować Smart Cena."
+                            )}
+                          </p>
+                        ) : (
+                          <>
+                            <div
+                              className="cartSmartTierRow"
+                              role="group"
+                              aria-label={t("Ступени Smart Cena", "Stopnie Smart Cena")}
+                            >
+                              {smartInfo.steps.map((step, index) => (
+                                <span
+                                  key={`tier-${step.key}`}
+                                  className={[
+                                    "cartSmartTierChip",
+                                    index === smartInfo.stepIndex
+                                      ? "is-current"
+                                      : index < smartInfo.stepIndex
+                                        ? "is-done"
+                                        : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                >
+                                  {step.label}
+                                  <small>{t("шт.", "szt.")}</small>
+                                </span>
+                              ))}
+                            </div>
+
+                            <div
+                              className={`cartSmartRail ${smartInfo.isMax ? "is-max" : ""}`}
+                              style={{
+                                "--smart-progress": `${smartInfo.isMax ? 100 : smartInfo.progress}%`,
+                              }}
+                              role="img"
+                              aria-label={`Smart Cena: ${smartInfo.qty} ${t("шт.", "szt.")}`}
+                            >
+                              <span className="cartSmartRailFill" aria-hidden="true" />
+                              {smartInfo.steps.map((step, index) => (
+                                <i
+                                  key={step.key}
+                                  className={[
+                                    index <= smartInfo.stepIndex ? "is-active" : "",
+                                    index === smartInfo.stepIndex ? "is-current" : "",
+                                  ]
+                                    .filter(Boolean)
+                                    .join(" ")}
+                                  aria-hidden="true"
+                                />
+                              ))}
+                            </div>
+
+                            {smartInfo.isMax ? (
+                              <p className="cartSmartFoot is-max">
+                                {t(
+                                  `Лучшая цена. Вы сэкономили ${formatZlValue(smartInfo.currentSavings)} zł`,
+                                  `Najlepsza cena. Zaoszczędziłeś ${formatZlValue(smartInfo.currentSavings)} zł`
+                                )}
+                              </p>
+                            ) : (
+                              <>
+                                <p className="cartSmartFoot">
+                                  {(() => {
+                                    const n = Math.max(1, Number(smartInfo.nextMissing || 1));
+                                    const saveZl = formatZlValue(smartInfo.extraToNext);
+                                    const hasDiscount =
+                                      Number(smartInfo.currentSavings || 0) > 0;
+                                    const ruPiece = smartCenaPieceWordRu(n);
+                                    const plPiece = smartCenaPieceWordPl(n);
+                                    const save = (
+                                      <span className="cartSmartSaveAmount">
+                                        {saveZl}&nbsp;zł
+                                      </span>
+                                    );
+                                    return hasDiscount
+                                      ? t(
+                                          <>
+                                            Добавь {n} {ruPiece} и сэкономь ещё{" "}
+                                            {save}
+                                          </>,
+                                          <>
+                                            Dodaj {n} {plPiece} i zaoszczędź jeszcze{" "}
+                                            {save}
+                                          </>
+                                        )
+                                      : t(
+                                          <>
+                                            Добавь {n} {ruPiece} и сэкономь{" "}
+                                            {save}
+                                          </>,
+                                          <>
+                                            Dodaj {n} {plPiece} i zaoszczędź{" "}
+                                            {save}
+                                          </>
+                                        );
+                                  })()}
+                                </p>
+                                {smartInfo.nextMissing > 0 ? (
+                                  <button
+                                    type="button"
+                                    className="cartSmartAddBtn"
+                                    onClick={() =>
+                                      goAddMoreSmart(smartInfo.focusKey)
+                                    }
+                                  >
+                                    {(() => {
+                                      const n = Math.max(
+                                        1,
+                                        Number(smartInfo.nextMissing || 1)
+                                      );
+                                      return t(
+                                        `ДОБАВИТЬ ${n} ${smartCenaPieceWordRuUpper(n)} →`,
+                                        `DODAJ ${n} ${smartCenaPieceWordPlUpper(n)} →`
+                                      );
+                                    })()}
+                                  </button>
+                                ) : null}
+                              </>
+                            )}
+                          </>
+                        )}
+                      </div>
+                    </div>
+                  </div>
+
                   <div className="checkoutBlock">
 
                     {deliveryType === "delivery" ? (
@@ -5466,28 +5664,9 @@ if (pointBlob.includes("srodmiescie")) {
                             { deliveryType, deliveryMethod },
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
                           )}`}
-                        onClick={(e) => {
-                          const t = e.target;
-
-                          if (t.closest(".deliveryTimeBlock")) {
-                            return;
-                          }
-
-                          if (!isAddressEditing) return;
-
-                          // не закрываем редактор, если тапнули по интерактивным зонам
-                          if (
-                            t.closest(".pickupCheckoutSelect") ||
-                            t.closest(".deliveryAddressEditor")
-                          ) {
-                            return;
-                          }
-
-                          closeAddressEditor();
-                        }}
                       >
                         <div className="pickupCheckoutLeft">
-                          {/* TZ #13 mock */}
+                          {/* TZ #13 mock: banner + 3 direct fields + time */}
                           <div className="pickupCheckoutHeader">
                             {t("ДОСТАВКА ПО ВАРШАВЕ", "DOSTAWA PO WARSZAWIE")}
                           </div>
@@ -5498,82 +5677,52 @@ if (pointBlob.includes("srodmiescie")) {
                             )}
                           </p>
 
-                          <label className="deliveryFlatLabel" htmlFor="courier-address-btn">
-                            {t("Адрес доставки", "Adres dostawy")}
-                          </label>
-                          <button
-                            id="courier-address-btn"
-                            type="button"
-                            className="pickupCheckoutSelect"
-                            onPointerDown={(e) => {
-                              e.preventDefault();
-                              e.stopPropagation();
-                              openAddressEditor("courierAddress", courierAddress);
-                            }}
-                          >
-                            {courierLabel}
-                            <span className="pickupCheckoutCaret" />
-                          </button>
-
-                          <div className="pickupCheckoutAddressExample">
-                            {t("Пример: Karmelicka 11", "Przykład: Karmelicka 11")}
+                          <div className="deliveryFieldLabel">
+                            <span className="deliveryFieldLabelLine" />
+                            <span className="deliveryFieldLabelText">
+                              {t("Адрес доставки", "Adres dostawy")}
+                            </span>
+                            <span className="deliveryFieldLabelLine" />
                           </div>
+                          <input
+                            id="courier-address-input"
+                            type="text"
+                            className="deliveryFlatInput"
+                            value={courierAddress}
+                            placeholder={getPlaceholderForField("courierAddress")}
+                            inputMode={getInputModeForField("courierAddress")}
+                            autoComplete="street-address"
+                            onChange={(e) => {
+                              const nextDraft = e.target.value;
+                              setSavedCourierDistrict("");
+                              setSavedDeliveryFeeZl(0);
+                              const trimmedDraft = String(nextDraft || "").trim();
+                              setIsCalculatingDelivery(false);
+                              setCourierPricingStatus(trimmedDraft ? "editing" : "idle");
+                              setCourierAddress(nextDraft);
+                            }}
+                            onBlur={() => {
+                              const trimmed = String(courierAddress || "").trim();
+                              if (trimmed !== String(courierAddress || "")) {
+                                setCourierAddress(trimmed);
+                              }
+                              commitCourierAddress(trimmed);
+                            }}
+                          />
 
-                          {isAddressEditing && editingFieldKey === "courierAddress" && (
-                            <div
-                              className="deliveryAddressEditor"
-                              onPointerDown={(e) => e.stopPropagation()}
-                              onClick={(e) => e.stopPropagation()}
-                            >
-                              <input
-                                ref={addressInputRef}
-                                type="text"
-                                className="deliveryAddressInput"
-                                value={addressDraft}
-                                onChange={(e) => {
-                                  const nextDraft = e.target.value;
-                                  setAddressDraft(nextDraft);
-                                  setSavedCourierDistrict("");
-                                  setSavedDeliveryFeeZl(0);
-                                  const trimmedDraft = String(nextDraft || "").trim();
-                                  setIsCalculatingDelivery(false);
-                                  setCourierPricingStatus(trimmedDraft ? "editing" : "idle");
-                                  setCourierAddress(trimmedDraft);
-                                }}
-                                placeholder={getPlaceholderForField("courierAddress")}
-                                inputMode={getInputModeForField("courierAddress")}
-                                autoComplete="off"
-                                onFocus={() => keepAddressInputInView()}
-                                onInput={() => keepAddressInputInView()}
-                                onBlur={() => {
-                                  if (isSavingAddressRef.current) return;
-                                  closeAddressEditor();
-                                }}
-                              />
-                              <button
-                                type="button"
-                                className="deliveryAddressDone"
-                                onPointerDown={(e) => {
-                                  e.preventDefault();
-                                  e.stopPropagation();
-                                  haptic.light();
-                                  saveAddress();
-                                }}
-                              >
-                                <img src={saveIcon} className="deliveryAddressDoneIcon" alt="" />
-                              </button>
-                            </div>
-                          )}
-
-                          <label className="deliveryFlatLabel" htmlFor="courier-contact-phone">
-                            {t("Номер телефона", "Numer telefonu")}
-                          </label>
+                          <div className="deliveryFieldLabel">
+                            <span className="deliveryFieldLabelLine" />
+                            <span className="deliveryFieldLabelText">
+                              {t("Номер телефона", "Numer telefonu")}
+                            </span>
+                            <span className="deliveryFieldLabelLine" />
+                          </div>
                           <input
                             id="courier-contact-phone"
                             type="tel"
                             inputMode="tel"
                             autoComplete="tel"
-                            className="courierPhoneInput"
+                            className="deliveryFlatInput"
                             value={normalizedCourierContactPhone}
                             maxLength={40}
                             placeholder={t("+48 ___ ___ ___", "+48 ___ ___ ___")}
@@ -5589,15 +5738,19 @@ if (pointBlob.includes("srodmiescie")) {
                             }}
                           />
 
-                          <label className="deliveryFlatLabel" htmlFor="courier-order-comment">
-                            {t("Комментарий для курьера", "Komentarz dla kuriera")}
-                          </label>
-                          <textarea
+                          <div className="deliveryFieldLabel">
+                            <span className="deliveryFieldLabelLine" />
+                            <span className="deliveryFieldLabelText">
+                              {t("Комментарий для курьера", "Komentarz dla kuriera")}
+                            </span>
+                            <span className="deliveryFieldLabelLine" />
+                          </div>
+                          <input
                             id="courier-order-comment"
-                            className="orderCommentInput"
+                            type="text"
+                            className="deliveryFlatInput"
                             value={normalizedOrderComment}
                             maxLength={500}
-                            rows={2}
                             placeholder={t("Необязательно", "Opcjonalnie")}
                             onChange={(e) =>
                               setOrderComment(String(e.target.value || "").slice(0, 500))
@@ -5751,23 +5904,12 @@ if (pointBlob.includes("srodmiescie")) {
                             pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
                           )}${isInpostCountryOpen ? " is-dropdown-open" : ""}`}
                         onClick={(e) => {
-                          const target = e.target;
-                          const keepOpen =
-                            target.closest(".pickupCheckoutSelect") ||
-                            target.closest(".deliveryAddressEditor") ||
-                            target.closest(".pickupTimeBtn") ||
-                            target.closest(".inpostCountryDropdown") ||
-                            target.closest(".inpostServiceSwitch") ||
-                            target.closest(".inpostStepsRow") ||
-                            target.closest(".inpostReuseOffer");
-
-                          if (isInpostCountryOpen && !target.closest(".inpostCountryBlock")) {
+                          if (
+                            isInpostCountryOpen &&
+                            !e.target.closest(".inpostCountryBlock")
+                          ) {
                             setIsInpostCountryOpen(false);
                           }
-
-                          if (!isAddressEditing) return;
-                          if (keepOpen) return;
-                          closeAddressEditor();
                         }}
                       >
                         <div className="pickupCheckoutLeft">
@@ -5782,13 +5924,13 @@ if (pointBlob.includes("srodmiescie")) {
                           <div
                             className={`inpostCountryBlock ${isInpostCountryOpen ? "open" : ""}`}
                           >
-                            <span className="inpostCountryLabel">
+                            <span className="deliveryFlatLabel">
                               {t("Страна доставки", "Kraj dostawy")}
                             </span>
                             <div className="inpostCountryMain">
                               <button
                                 type="button"
-                                className="pickupCheckoutSelect inpostCountrySelect"
+                                className="deliveryFlatInput deliveryFlatSelect inpostCountrySelect"
                                 onClick={(e) => {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -5911,12 +6053,9 @@ if (pointBlob.includes("srodmiescie")) {
                               </button>
                             </div>
                           ) : (
-                            <p className="inpostDpdHint">
-                              {t(
-                                `DPD · ${countCartPieces(cartItems)} шт.`,
-                                `DPD · ${countCartPieces(cartItems)} szt.`
-                              )}
-                            </p>
+                            <div className="inpostMethodBanner">
+                              {t("Международная доставка", "Dostawa międzynarodowa")}
+                            </div>
                           )}
 
                           {showSavedInpostOffer &&
@@ -5948,126 +6087,85 @@ if (pointBlob.includes("srodmiescie")) {
                               </button>
                             )}
 
-                          {/* #14 mock: label above field, all on one screen */}
+                          {/* #14–15 mock: direct inputs, label above field */}
                           <div className="inpostFieldsStack">
                             {parcelFormSteps.map((step) => {
                               const fieldKey = step.key;
                               const fieldValue = String(
                                 inpostForm?.[fieldKey] || ""
-                              ).trim();
-                              const isEditingThis =
-                                isAddressEditing &&
-                                String(editingFieldKey || "") === fieldKey;
+                              );
 
                               return (
                                 <div
                                   className="inpostFieldBlock"
                                   key={`inpost-field-${fieldKey}`}
                                 >
-                                  <label className="deliveryFlatLabel">
+                                  <label
+                                    className="deliveryFlatLabel"
+                                    htmlFor={`inpost-field-${fieldKey}`}
+                                  >
                                     {step.label}
                                   </label>
-                                  <button
-                                    type="button"
-                                    className="pickupCheckoutSelect inpostFieldBtn"
-                                    onPointerDown={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      setIsInpostCountryOpen(false);
-                                      openAddressEditor(
-                                        fieldKey,
-                                        inpostForm?.[fieldKey] || ""
-                                      );
+                                  <input
+                                    id={`inpost-field-${fieldKey}`}
+                                    type={
+                                      fieldKey === "email"
+                                        ? "email"
+                                        : fieldKey === "phone"
+                                          ? "tel"
+                                          : "text"
+                                    }
+                                    className="deliveryFlatInput"
+                                    value={fieldValue}
+                                    placeholder={getPlaceholderForField(fieldKey)}
+                                    inputMode={getInputModeForField(fieldKey)}
+                                    autoComplete={
+                                      fieldKey === "email"
+                                        ? "email"
+                                        : fieldKey === "phone"
+                                          ? "tel"
+                                          : fieldKey === "fullName"
+                                            ? "name"
+                                            : "off"
+                                    }
+                                    onFocus={() => setIsInpostCountryOpen(false)}
+                                    onChange={(e) => {
+                                      const rawValue = e.target.value;
+                                      let nextValue = rawValue;
+
+                                      if (fieldKey === "phone") {
+                                        nextValue = sanitizePhone(rawValue);
+                                      } else if (fieldKey === "email") {
+                                        nextValue = sanitizeEmail(rawValue);
+                                      } else if (fieldKey === "lockerAddress") {
+                                        nextValue = sanitizeLatinAddress(rawValue);
+                                      } else if (
+                                        fieldKey === "postalCode" ||
+                                        fieldKey === "houseNumber" ||
+                                        fieldKey === "apartment"
+                                      ) {
+                                        nextValue = sanitizeLatinAddress(rawValue);
+                                      } else {
+                                        nextValue = sanitizeLatinText(rawValue);
+                                      }
+
+                                      setInpostForm((prev) => {
+                                        const next = {
+                                          ...prev,
+                                          [fieldKey]: nextValue,
+                                        };
+                                        if (fieldKey === "fullName") {
+                                          const parts = String(nextValue || "")
+                                            .trim()
+                                            .split(/\s+/)
+                                            .filter(Boolean);
+                                          next.firstName = parts[0] || "";
+                                          next.lastName = parts.slice(1).join(" ") || "";
+                                        }
+                                        return next;
+                                      });
                                     }}
-                                  >
-                                    <span className="inpostFieldBtnText">
-                                      <span className="inpostFieldValue">
-                                        {fieldValue ||
-                                          getPlaceholderForField(fieldKey) ||
-                                          (step.optional
-                                            ? t("необязательно", "opcjonalnie")
-                                            : t("указать", "podaj"))}
-                                      </span>
-                                    </span>
-                                    <span className="pickupCheckoutCaret" />
-                                  </button>
-
-                                  {isEditingThis ? (
-                                    <div
-                                      className="deliveryAddressEditor"
-                                      onPointerDown={(e) => e.stopPropagation()}
-                                      onClick={(e) => e.stopPropagation()}
-                                    >
-                                      <input
-                                        ref={addressInputRef}
-                                        type="text"
-                                        className="deliveryAddressInput"
-                                        value={addressDraft}
-                                        onChange={(e) => {
-                                          const rawValue = e.target.value;
-                                          const fieldName = String(
-                                            editingFieldKey || ""
-                                          ).trim();
-                                          let nextDraft = rawValue;
-
-                                          if (fieldName === "phone") {
-                                            nextDraft = sanitizePhone(rawValue);
-                                          } else if (fieldName === "email") {
-                                            nextDraft = sanitizeEmail(rawValue);
-                                          } else if (
-                                            fieldName === "lockerAddress"
-                                          ) {
-                                            nextDraft =
-                                              sanitizeLatinAddress(rawValue);
-                                          } else if (
-                                            fieldName === "fullName" ||
-                                            fieldName === "firstName" ||
-                                            fieldName === "lastName" ||
-                                            fieldName === "city" ||
-                                            fieldName === "street" ||
-                                            fieldName === "postalCode" ||
-                                            fieldName === "houseNumber" ||
-                                            fieldName === "apartment"
-                                          ) {
-                                            nextDraft =
-                                              sanitizeLatinText(rawValue);
-                                          }
-
-                                          setAddressDraft(nextDraft);
-                                        }}
-                                        placeholder={getPlaceholderForField(
-                                          editingFieldKey
-                                        )}
-                                        inputMode={getInputModeForField(
-                                          editingFieldKey
-                                        )}
-                                        autoComplete="off"
-                                        onFocus={() => keepAddressInputInView()}
-                                        onInput={() => keepAddressInputInView()}
-                                        onBlur={() => {
-                                          if (isSavingAddressRef.current) return;
-                                          saveAddress();
-                                        }}
-                                      />
-
-                                      <button
-                                        type="button"
-                                        className="deliveryAddressDone"
-                                        onPointerDown={(e) => {
-                                          e.preventDefault();
-                                          e.stopPropagation();
-                                          haptic.light();
-                                          saveAddress();
-                                        }}
-                                      >
-                                        <img
-                                          src={saveIcon}
-                                          className="deliveryAddressDoneIcon"
-                                          alt=""
-                                        />
-                                      </button>
-                                    </div>
-                                  ) : null}
+                                  />
                                 </div>
                               );
                             })}
@@ -6078,21 +6176,12 @@ if (pointBlob.includes("srodmiescie")) {
                             <div className="pickupCheckoutDeliveryFeeRow">
                               <span className="pickupCheckoutDeliveryFeeLabel">
                                 {t("Стоимость доставки", "Koszt dostawy")}
-                                <br />
-                                {deliveryMethod === "dpd"
-                                  ? t("DPD:", "DPD:")
-                                  : t("InPost:", "InPost:")}
                               </span>
 
                               <div className="pickupCheckoutDeliveryFeePill">
                                 <span className="pickupCheckoutDeliveryFeeValue">
-                                  {editableInpostDeliveryFeeZl}
+                                  {t("По тарифу", "Według taryfy")}
                                 </span>
-                                <img
-                                  className="pickupCheckoutDeliveryFeeCoin"
-                                  src={zlotyIcon}
-                                  alt=""
-                                />
                               </div>
                             </div>
                           )}
@@ -6290,179 +6379,8 @@ if (pointBlob.includes("srodmiescie")) {
 
                   </div>
 
-                  <div className="cartInfoBlock">
-                    <div className="cartInfoSection">
-                      <div className="cartInfoSectionTitle">
-                        <div className="cartInfoSectionLine" />
-                        <span className="cartInfoSectionText">Smart Cena</span>
-                        <div className="cartInfoSectionLine" />
-                      </div>
 
-                      <div className="cartSmartPanel">
-                        <div className="cartSmartPanelHead">
-                          <div className="cartSmartPanelHeadCopy">
-                            <span className="cartSmartPanelTitle">
-                              <span className="cartSmartPanelStar" aria-hidden="true">
-                                ★
-                              </span>
-                              SMART CENA
-                            </span>
-                            <p className="cartSmartPanelSub">
-                              {t(
-                                "Чем больше штук — тем ниже цена за штуку",
-                                "Im więcej sztuk — tym niższa cena za sztukę"
-                              )}
-                            </p>
-                          </div>
-                          {smartInfo.hasSmartItems &&
-                          smartInfo.qty >= 2 &&
-                          smartInfo.currentSavings > 0 ? (
-                            <span
-                              className="cartSmartSavePill"
-                              title={`${t("Экономия", "Oszczędność")} ${formatZlValue(smartInfo.currentSavings)} zł`}
-                            >
-                              <img
-                                src={zlotyIcon}
-                                className="cartSmartSavePillIcon"
-                                alt=""
-                                aria-hidden="true"
-                              />
-                              <b>−{formatZlValue(smartInfo.currentSavings)} zł</b>
-                            </span>
-                          ) : null}
-                        </div>
-
-                        {!smartInfo.hasSmartItems ? (
-                          <p className="cartSmartHint">
-                            {t(
-                              "Добавьте smart-товары в корзину, чтобы активировать Smart Cena.",
-                              "Dodaj smart-produkty do koszyka, aby aktywować Smart Cena."
-                            )}
-                          </p>
-                        ) : (
-                          <>
-                            <div
-                              className="cartSmartTierRow"
-                              role="group"
-                              aria-label={t("Ступени Smart Cena", "Stopnie Smart Cena")}
-                            >
-                              {smartInfo.steps.map((step, index) => (
-                                <span
-                                  key={`tier-${step.key}`}
-                                  className={[
-                                    "cartSmartTierChip",
-                                    index === smartInfo.stepIndex
-                                      ? "is-current"
-                                      : index < smartInfo.stepIndex
-                                        ? "is-done"
-                                        : "",
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                                >
-                                  {step.label}
-                                  <small>{t("шт.", "szt.")}</small>
-                                </span>
-                              ))}
-                            </div>
-
-                            <div
-                              className={`cartSmartRail ${smartInfo.isMax ? "is-max" : ""}`}
-                              style={{
-                                "--smart-progress": `${smartInfo.isMax ? 100 : smartInfo.progress}%`,
-                              }}
-                              role="img"
-                              aria-label={`Smart Cena: ${smartInfo.qty} ${t("шт.", "szt.")}`}
-                            >
-                              <span className="cartSmartRailFill" aria-hidden="true" />
-                              {smartInfo.steps.map((step, index) => (
-                                <i
-                                  key={step.key}
-                                  className={[
-                                    index <= smartInfo.stepIndex ? "is-active" : "",
-                                    index === smartInfo.stepIndex ? "is-current" : "",
-                                  ]
-                                    .filter(Boolean)
-                                    .join(" ")}
-                                  aria-hidden="true"
-                                />
-                              ))}
-                            </div>
-
-                            {smartInfo.isMax ? (
-                              <p className="cartSmartFoot is-max">
-                                {t(
-                                  `Лучшая цена. Вы сэкономили ${formatZlValue(smartInfo.currentSavings)} zł`,
-                                  `Najlepsza cena. Zaoszczędziłeś ${formatZlValue(smartInfo.currentSavings)} zł`
-                                )}
-                              </p>
-                            ) : (
-                              <>
-                                <p className="cartSmartFoot">
-                                  {(() => {
-                                    const n = Math.max(1, Number(smartInfo.nextMissing || 1));
-                                    const saveZl = formatZlValue(smartInfo.extraToNext);
-                                    const hasDiscount =
-                                      Number(smartInfo.currentSavings || 0) > 0;
-                                    const ruPiece = smartCenaPieceWordRu(n);
-                                    const plPiece = smartCenaPieceWordPl(n);
-                                    const save = (
-                                      <span className="cartSmartSaveAmount">
-                                        {saveZl}&nbsp;zł
-                                      </span>
-                                    );
-                                    return hasDiscount
-                                      ? t(
-                                          <>
-                                            Добавь {n} {ruPiece} и сэкономь ещё{" "}
-                                            {save}
-                                          </>,
-                                          <>
-                                            Dodaj {n} {plPiece} i zaoszczędź jeszcze{" "}
-                                            {save}
-                                          </>
-                                        )
-                                      : t(
-                                          <>
-                                            Добавь {n} {ruPiece} и сэкономь{" "}
-                                            {save}
-                                          </>,
-                                          <>
-                                            Dodaj {n} {plPiece} i zaoszczędź{" "}
-                                            {save}
-                                          </>
-                                        );
-                                  })()}
-                                </p>
-                                {smartInfo.nextMissing > 0 ? (
-                                  <button
-                                    type="button"
-                                    className="cartSmartAddBtn"
-                                    onClick={() =>
-                                      goAddMoreSmart(smartInfo.focusKey)
-                                    }
-                                  >
-                                    {(() => {
-                                      const n = Math.max(
-                                        1,
-                                        Number(smartInfo.nextMissing || 1)
-                                      );
-                                      return t(
-                                        `ДОБАВИТЬ ${n} ${smartCenaPieceWordRuUpper(n)} →`,
-                                        `DODAJ ${n} ${smartCenaPieceWordPlUpper(n)} →`
-                                      );
-                                    })()}
-                                  </button>
-                                ) : null}
-                              </>
-                            )}
-                          </>
-                        )}
-                      </div>
-                    </div>
-                  </div>
-
-                  {/* Under Smart Cena — change pickup/delivery in catalog (#7) */}
+                  {/* Change pickup/delivery in catalog (#7) */}
                   <button
                     type="button"
                     className="cartChangeFulfillmentBtn"
