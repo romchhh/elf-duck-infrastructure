@@ -20,25 +20,28 @@ function staffReviewsSigningSecret() {
   ).trim();
 }
 
-function signStaffReviewsPayload(tid, exp) {
+function signStaffReviewsPayload(tid, exp, oid = "") {
+  const safeOid = String(oid || "").trim();
+  const payload = safeOid ? `${tid}.${exp}.${safeOid}` : `${tid}.${exp}`;
   return crypto
     .createHmac("sha256", staffReviewsSigningSecret())
-    .update(`${tid}.${exp}`)
+    .update(payload)
     .digest("hex")
     .slice(0, 32);
 }
 
-function buildStaffClientReviewsAccessParts(userTelegramId) {
+function buildStaffClientReviewsAccessParts(userTelegramId, { orderId } = {}) {
   const tid = String(userTelegramId || "").trim();
   if (!tid) return null;
+  const oid = String(orderId || "").trim();
   const exp = String(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  const sig = signStaffReviewsPayload(tid, exp);
-  return { tid, exp, sig };
+  const sig = signStaffReviewsPayload(tid, exp, oid);
+  return oid ? { tid, exp, sig, oid } : { tid, exp, sig };
 }
 
 /** Signed in-app path for manager review history page. */
-export function buildStaffClientReviewsPageUrl(userTelegramId) {
-  const parts = buildStaffClientReviewsAccessParts(userTelegramId);
+export function buildStaffClientReviewsPageUrl(userTelegramId, opts = {}) {
+  const parts = buildStaffClientReviewsAccessParts(userTelegramId, opts);
   if (!parts) return "";
   const base = String(
     process.env.WEBAPP_URL || process.env.APP_URL || ""
@@ -53,10 +56,14 @@ export function buildStaffClientReviewsPageUrl(userTelegramId) {
 /**
  * startapp payload → opens Mini App on /staff-client-reviews.
  * Telegram дозволяє лише A–Z a–z 0–9 _ - (без крапок).
+ * Optional orderId: scr_tid_exp_sig_oid
  */
-export function buildStaffClientReviewsStartParam(userTelegramId) {
-  const parts = buildStaffClientReviewsAccessParts(userTelegramId);
+export function buildStaffClientReviewsStartParam(userTelegramId, opts = {}) {
+  const parts = buildStaffClientReviewsAccessParts(userTelegramId, opts);
   if (!parts) return "";
+  if (parts.oid) {
+    return `scr_${parts.tid}_${parts.exp}_${parts.sig}_${parts.oid}`;
+  }
   return `scr_${parts.tid}_${parts.exp}_${parts.sig}`;
 }
 
@@ -64,8 +71,8 @@ export function buildStaffClientReviewsStartParam(userTelegramId) {
  * t.me deep link that launches the shop Mini App (works from groups).
  * Prefer this over raw WEBAPP_URL — that opens the browser + shop OG banner.
  */
-export function buildStaffClientReviewsMiniAppOpenUrl(userTelegramId) {
-  const startParam = buildStaffClientReviewsStartParam(userTelegramId);
+export function buildStaffClientReviewsMiniAppOpenUrl(userTelegramId, opts = {}) {
+  const startParam = buildStaffClientReviewsStartParam(userTelegramId, opts);
   if (!startParam) return "";
   const username = String(getPrimaryShopBotUsername() || "")
     .replace(/^@/, "")
@@ -80,15 +87,36 @@ export function buildStaffClientReviewsOpenButton(userTelegramId, total) {
   const url = buildStaffClientReviewsMiniAppOpenUrl(userTelegramId);
   if (!url || count <= 0) return null;
   return {
-    text: `Посмотреть отзывы (${count})`,
+    text: `Отзывы (${count})`,
     url,
   };
 }
 
-export function verifyStaffClientReviewsAccess({ tid, exp, sig } = {}) {
+/**
+ * One order-card button: leave review + history in Mini App.
+ */
+export function buildStaffClientLeaveReviewButton(order, summary = null) {
+  const tid = String(order?.userTelegramId || "").trim();
+  const oid = String(order?._id || "").trim();
+  if (!tid || !oid) return null;
+  const url = buildStaffClientReviewsMiniAppOpenUrl(tid, { orderId: oid });
+  if (!url) return null;
+  const needs = orderNeedsStaffRating(order);
+  const total = Number(summary?.total || 0);
+  if (needs) {
+    return { text: "Оставить отзыв", url };
+  }
+  if (total > 0) {
+    return { text: `Отзывы (${total})`, url };
+  }
+  return { text: "Отзывы", url };
+}
+
+export function verifyStaffClientReviewsAccess({ tid, exp, sig, oid } = {}) {
   const safeTid = String(tid || "").trim();
   const safeExp = String(exp || "").trim();
   const safeSig = String(sig || "").trim().toLowerCase();
+  const safeOid = String(oid || "").trim();
   if (!safeTid || !safeExp || !safeSig) {
     return { ok: false, error: "MISSING_PARAMS" };
   }
@@ -96,13 +124,17 @@ export function verifyStaffClientReviewsAccess({ tid, exp, sig } = {}) {
   if (!Number.isFinite(expMs) || expMs < Date.now()) {
     return { ok: false, error: "EXPIRED" };
   }
-  const expected = signStaffReviewsPayload(safeTid, safeExp).toLowerCase();
+  const expected = signStaffReviewsPayload(
+    safeTid,
+    safeExp,
+    safeOid
+  ).toLowerCase();
   const a = Buffer.from(expected);
   const b = Buffer.from(safeSig);
   if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
     return { ok: false, error: "BAD_SIGNATURE" };
   }
-  return { ok: true, tid: safeTid };
+  return { ok: true, tid: safeTid, oid: safeOid || null };
 }
 
 function formatRuDate(date) {
@@ -283,7 +315,7 @@ export async function saveClientStaffRating({
     throw new Error("STAFF_RATING_INVALID");
   }
 
-  const safeComment = String(comment || "").trim();
+  const safeComment = String(comment || "").trim().slice(0, 1000);
   if (kind === "bad" && !safeComment) {
     throw new Error("STAFF_RATING_COMMENT_REQUIRED");
   }
@@ -310,7 +342,7 @@ export async function saveClientStaffRating({
     orderId,
     orderNo: String(order?.orderNo || ""),
     rating: kind,
-    comment: kind === "bad" ? safeComment : "",
+    comment: safeComment,
     managerTelegramId,
     managerUsername,
     managerDisplayName,
@@ -326,7 +358,7 @@ export async function saveClientStaffRating({
   let doc;
   if (existing && corrected) {
     existing.rating = kind;
-    existing.comment = kind === "bad" ? safeComment : "";
+    existing.comment = safeComment;
     existing.managerTelegramId = managerTelegramId;
     existing.managerUsername = managerUsername;
     existing.managerDisplayName = managerDisplayName;
@@ -402,4 +434,41 @@ export async function markOrderAwaitingStaffRating(orderId) {
  */
 export function buildClientStaffRatingViewButton(userTelegramId, total) {
   return buildStaffClientReviewsOpenButton(userTelegramId, total);
+}
+
+export async function resolveStaffReviewOrderTarget(userTelegramId, orderId) {
+  const tid = String(userTelegramId || "").trim();
+  const oid = String(orderId || "").trim();
+  if (!tid || !oid) return null;
+
+  const order = await Order.findById(oid)
+    .select({
+      _id: 1,
+      orderNo: 1,
+      userTelegramId: 1,
+      status: 1,
+      staffRatingStatus: 1,
+      staffRating: 1,
+      staffRatedAt: 1,
+      pickupPointId: 1,
+      pickupPointKey: 1,
+      pickupPointTitle: 1,
+      deliveryType: 1,
+      deliveryMethod: 1,
+    })
+    .lean();
+
+  if (!order) return null;
+  if (String(order.userTelegramId || "").trim() !== tid) return null;
+
+  const canRate = orderNeedsStaffRating(order);
+  return {
+    orderId: String(order._id),
+    orderNo: String(order.orderNo || ""),
+    status: String(order.status || ""),
+    staffRatingStatus: String(order.staffRatingStatus || ""),
+    staffRating: String(order.staffRating || ""),
+    canRate,
+    alreadyRated: !canRate && String(order.staffRatingStatus || "") === "done",
+  };
 }

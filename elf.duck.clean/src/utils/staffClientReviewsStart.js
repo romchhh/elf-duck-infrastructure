@@ -1,6 +1,9 @@
 /**
  * Telegram startapp payload for manager client-reviews history.
  * Allowed charset: A–Z a–z 0–9 _ - (no dots).
+ * Formats:
+ *   scr_tid_exp_sig
+ *   scr_tid_exp_sig_oid   (leave review for order)
  */
 const PREFIX_US = "scr_";
 const PREFIX_DOT = "scr."; // legacy (invalid in Telegram; kept for direct web URLs)
@@ -16,12 +19,14 @@ export function parseStaffClientReviewsStartParam(raw) {
     return null;
   }
 
-  // tid_exp_sig or tid.exp.sig
-  const match = rest.match(/^(\d+)[._](\d+)[._]([A-Za-z0-9_-]+)$/);
+  // tid_exp_sig[_oid] — sig is hex (no underscore); oid is Mongo ObjectId hex.
+  const match = rest.match(
+    /^(\d+)[._](\d+)[._]([A-Fa-f0-9]{16,64})(?:[._]([A-Fa-f0-9]{24}))?$/
+  );
   if (!match) return null;
-  const [, tid, exp, sig] = match;
+  const [, tid, exp, sig, oid] = match;
   if (!tid || !exp || !sig) return null;
-  return { tid, exp, sig };
+  return oid ? { tid, exp, sig, oid } : { tid, exp, sig };
 }
 
 export function staffClientReviewsPathFromStartParam(raw) {

@@ -791,20 +791,26 @@ const isCashPayment =
     .toLowerCase() === "cash";
 
 let staffReviewsNotifyButton = null;
-if (Number(staffRatingSummaryForNotify?.total || 0) > 0) {
-  try {
-    const { buildStaffClientReviewsOpenButton } = await import(
-      "../../crm/clientStaffRating.js"
-    );
-    const reviewsBtn = buildStaffClientReviewsOpenButton(
-      order?.userTelegramId,
-      staffRatingSummaryForNotify.total
-    );
-    if (reviewsBtn) {
-      staffReviewsNotifyButton = [reviewsBtn];
+{
+  const statusKey = String(order?.status || "").trim().toLowerCase();
+  const showStaffReviewBtn =
+    statusKey === "completed" ||
+    Number(staffRatingSummaryForNotify?.total || 0) > 0;
+  if (showStaffReviewBtn) {
+    try {
+      const { buildStaffClientLeaveReviewButton } = await import(
+        "../../crm/clientStaffRating.js"
+      );
+      const reviewsBtn = buildStaffClientLeaveReviewButton(
+        order,
+        staffRatingSummaryForNotify
+      );
+      if (reviewsBtn) {
+        staffReviewsNotifyButton = [reviewsBtn];
+      }
+    } catch (urlErr) {
+      console.warn("[staff rating] reviews url error:", urlErr);
     }
-  } catch (urlErr) {
-    console.warn("[staff rating] reviews url error:", urlErr);
   }
 }
 
@@ -1483,26 +1489,26 @@ export async function refreshManagerOrderMessage(order, options = {}) {
       ],
     ];
 
-    if (Number(staffRatingSummary?.total || 0) > 0) {
-      try {
-        const { buildStaffClientReviewsOpenButton } = await import(
-          "../../crm/clientStaffRating.js"
-        );
-        const reviewsBtn = buildStaffClientReviewsOpenButton(
-          order?.userTelegramId,
-          staffRatingSummary.total
-        );
-        if (reviewsBtn) {
-          permanentManagerButtons.splice(1, 0, [reviewsBtn]);
-        }
-      } catch (urlErr) {
-        console.warn("[staff rating] refresh reviews url error:", urlErr);
-      }
-    }
-
     const needsStaffRating =
       orderStatusKey === "completed" &&
       String(order?.staffRatingStatus || "").trim().toLowerCase() !== "done";
+
+    let staffLeaveReviewButton = null;
+    try {
+      const { buildStaffClientLeaveReviewButton } = await import(
+        "../../crm/clientStaffRating.js"
+      );
+      staffLeaveReviewButton = buildStaffClientLeaveReviewButton(
+        order,
+        staffRatingSummary
+      );
+      // Pending rating: button lives in base keyboard only (no duplicate).
+      if (staffLeaveReviewButton && !needsStaffRating) {
+        permanentManagerButtons.splice(1, 0, [staffLeaveReviewButton]);
+      }
+    } catch (urlErr) {
+      console.warn("[staff rating] refresh reviews url error:", urlErr);
+    }
 
     const completedDoneButton = {
       text: isCourierOrder ? "🚚 Заказ доставлен" : "✅ Заказ выполнен",
@@ -1513,16 +1519,14 @@ export async function refreshManagerOrderMessage(order, options = {}) {
       orderStatusKey === "completed"
         ? needsStaffRating
           ? [
-              [
-                {
-                  text: "👍 Хороший",
-                  callback_data: `mgr_client_rate_good:${order._id}`,
-                },
-                {
-                  text: "👎 Плохой",
-                  callback_data: `mgr_client_rate_bad:${order._id}`,
-                },
-              ],
+              staffLeaveReviewButton
+                ? [staffLeaveReviewButton]
+                : [
+                    {
+                      text: "Оставить отзыв",
+                      callback_data: `mgr_client_reviews:${order.userTelegramId}`,
+                    },
+                  ],
             ]
           : [
               [completedDoneButton],
