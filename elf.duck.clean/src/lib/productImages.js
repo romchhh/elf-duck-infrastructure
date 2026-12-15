@@ -6,9 +6,14 @@ import {
   normalizeCardDuckClass,
   resolveProductActionsClass,
 } from "./productCardLayout.js";
+import { rewriteMediaUrl } from "./cardMedia.js";
+import {
+  getBundledCartLayers,
+  getBundledOrderHeroUrl,
+} from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "29";
+export const PRODUCT_CARD_ASSET_VERSION = "30";
 
 /** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
 const CARD_BG_REF = {
@@ -107,23 +112,52 @@ export function resolveCartCardVisuals(product) {
   const productKey = String(product?.productKey || "").trim();
   const base = enrichProductVisuals({ ...product, productKey });
   const key = String(base?.productKey || productKey || "").trim();
-  const localDuck = resolveLocalProductCardDuckUrl(key);
-  const remoteDuck = String(
+  const bundled = getBundledCartLayers(key);
+  const localDuck =
+    resolveLocalProductCardDuckUrl(key) ||
+    String(bundled?.duck || "").trim() ||
+    null;
+  const remoteDuck = rewriteMediaUrl(
     product?.cardDuckUrl || base.cardDuckUrl || ""
-  ).trim();
-  // Prefer local shop duck PNG so cart always shows the character.
-  // For merry-mi / blade promo catalog cards, enrich clears duck — restore local PNG here.
+  );
   const cardDuckUrl = String(localDuck || remoteDuck || "").trim();
+
   const rawBg = String(
     CARD_BG_REF[key] ||
+      bundled?.bg ||
       product?.cardBgUrl ||
       base.cardBgUrl ||
       ""
   ).trim();
   // Avoid promo-only baked banners in cart (they hide the duck composition).
-  const cardBgUrl = /promo-card/i.test(rawBg)
-    ? String(CARD_BG_REF[key] || "").trim()
+  const bgSource = /promo-card/i.test(rawBg)
+    ? String(CARD_BG_REF[key] || bundled?.bg || "").trim()
     : rawBg;
+  // Bundled bg is already a local URL — don't run through Pinata rewrite.
+  const cardBgUrl = String(bundled?.bg || "").trim()
+    ? String(bundled.bg)
+    : rewriteMediaUrl(bgSource);
+
+  const baked = String(
+    product?.cardImageUrl || base.cardImageUrl || ""
+  ).trim();
+
+  // No duck layer at all → show hosted baked card so cart isn't blank.
+  if (!cardDuckUrl && baked) {
+    return {
+      ...base,
+      productKey: key,
+      useOrderHero: true,
+      cardDuckUrl: "",
+      cardBgUrl: "",
+      cardImageUrl: baked,
+      classCardDuck:
+        base.classCardDuck ||
+        product?.classCardDuck ||
+        "productCardImageLeft",
+      orderImgUrl: baked,
+    };
+  }
 
   return {
     ...base,
@@ -131,11 +165,12 @@ export function resolveCartCardVisuals(product) {
     useOrderHero: false,
     cardDuckUrl,
     cardBgUrl,
+    cardImageUrl: baked,
     classCardDuck:
       base.classCardDuck ||
       product?.classCardDuck ||
       "productCardImageLeft",
-    orderImgUrl: String(base.orderImgUrl || "").trim(),
+    orderImgUrl: rewriteMediaUrl(base.orderImgUrl || ""),
   };
 }
 
@@ -291,7 +326,7 @@ export function enrichProductVisuals(product) {
 
   const productKey = String(product.productKey || "").trim();
   const preset = productVisualByKey[productKey];
-  let next = preset ? applyPreset(product, preset) : product;
+  let next = preset ? applyPreset(product, preset) : { ...product };
 
   if (FLAVOR_GRADIENT_PRODUCT_KEYS.has(productKey)) {
     next = applyFlavorGradientsToProduct(next);
@@ -332,7 +367,7 @@ export function enrichProductVisuals(product) {
     } else {
       next = {
         ...next,
-        cardBgUrl: presetLocal.cardBgUrl || next.cardBgUrl || "",
+        cardBgUrl: rewriteMediaUrl(presetLocal.cardBgUrl || next.cardBgUrl || ""),
         cardDuckUrl: cardAsset(`${productKey}-card.png`),
         orderImgUrl: cardAsset(`${productKey}-order.png`),
         classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
@@ -340,6 +375,22 @@ export function enrichProductVisuals(product) {
         cardImageUrl: "",
       };
     }
+  } else {
+    const bundledLayers = getBundledCartLayers(productKey);
+    const bundledOrder = getBundledOrderHeroUrl(productKey);
+    // Local / bundled art first; else rewrite dead dedicated Pinata → public gateway.
+    next = {
+      ...next,
+      cardDuckUrl:
+        localCardDuckUrl ||
+        String(bundledLayers?.duck || "") ||
+        rewriteMediaUrl(next.cardDuckUrl || ""),
+      cardBgUrl:
+        String(bundledLayers?.bg || "") ||
+        rewriteMediaUrl(next.cardBgUrl || ""),
+      orderImgUrl:
+        bundledOrder || rewriteMediaUrl(next.orderImgUrl || ""),
+    };
   }
 
   return next;

@@ -2,7 +2,8 @@ import { useEffect, useMemo, useState } from "react";
 import { getProductHeroCandidates } from "../lib/cardMedia.js";
 
 /**
- * Product-page hero with CDN fallback (order → order bake → card bake).
+ * Product-page hero: order art only (Pinata host rewrite + one retry URL).
+ * Never falls back to catalog card photos.
  */
 export default function ProductHeroImg({
   product,
@@ -13,12 +14,7 @@ export default function ProductHeroImg({
 }) {
   const candidates = useMemo(
     () => getProductHeroCandidates(product),
-    [
-      product?.orderImgUrl,
-      product?.orderImageUrl,
-      product?.cardImageUrl,
-      product?.productKey,
-    ]
+    [product?.orderImgUrl, product?.productKey]
   );
   const [index, setIndex] = useState(0);
 

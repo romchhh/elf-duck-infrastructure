@@ -4720,15 +4720,20 @@ if (pointBlob.includes("srodmiescie")) {
                                 fetchpriority={priorityVisuals ? "high" : "low"}
                                 decoding="async"
                                 onError={(e) => {
+                                  const img = e.currentTarget;
+                                  if (img.dataset.mediaRetry === "1") return;
+                                  img.dataset.mediaRetry = "1";
                                   const pk = String(group.productKey || "").trim();
-                                  const fallback = pk
-                                    ? `/products/${pk}-card.png?v=29`
+                                  const local = pk
+                                    ? `/products/${pk}-card.png?v=30`
                                     : "";
+                                  // Prefer local PNG; else already-rewritten URL failed — stop.
                                   if (
-                                    fallback &&
-                                    e.currentTarget.src.indexOf(fallback) === -1
+                                    local &&
+                                    img.src.indexOf(`/products/${pk}-card.png`) ===
+                                      -1
                                   ) {
-                                    e.currentTarget.src = fallback;
+                                    img.src = local;
                                   }
                                 }}
                               />
