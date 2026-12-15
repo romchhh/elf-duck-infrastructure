@@ -10,6 +10,10 @@ import {
   subscribePlatformPerf,
 } from "./utils/platformPerf.js";
 import { warmBannerImageCache } from "./utils/bannerImageCache.js";
+import {
+  readTelegramStartParam,
+  staffClientReviewsPathFromStartParam,
+} from "./utils/staffClientReviewsStart.js";
 import "./styles/androidPerf.css";
 import "./styles/iosPerf.css";
 
@@ -17,8 +21,35 @@ applyDesktopLayoutClass();
 applyPlatformPerfClasses();
 subscribePlatformPerf();
 
+/** Manager startapp=scr.… → land on reviews before home banners mount. */
+(function applyStaffReviewsStartRoute() {
+  try {
+    const startParam = readTelegramStartParam();
+    const target = staffClientReviewsPathFromStartParam(startParam);
+    if (!target) return;
+    const basename = detectAppBasename() || "";
+    const nextPath = `${basename}${target}`;
+    const here = `${window.location.pathname}${window.location.search}`;
+    if (here.startsWith(`${basename}/staff-client-reviews`)) return;
+    sessionStorage.setItem("elf_tg_start_param", String(startParam));
+    window.history.replaceState(null, "", nextPath);
+  } catch {}
+})();
+
+const isStaffReviewsBoot = (() => {
+  try {
+    return String(window.location.pathname || "").includes(
+      "/staff-client-reviews"
+    );
+  } catch {
+    return false;
+  }
+})();
+
 /** Прогрів банерів каруселі в Cache API якомога раніше. */
-warmBannerImageCache();
+if (!isStaffReviewsBoot) {
+  warmBannerImageCache();
+}
 
 console.log("🚀 React загружается...");
 

@@ -1353,7 +1353,7 @@ body {
 
 .cartGrid {
   width: 100%;
-  padding: 0 16px 10px;
+  padding: 0 12px 10px;
   box-sizing: border-box;
 
   display: grid;
@@ -1951,7 +1951,7 @@ body {
 /* ================= Cart after section ================= */
 .cartAfter {
   width: 100%;
-  padding: 0 16px 8px;
+  padding: 0 12px 8px;
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -2008,7 +2008,7 @@ body {
 }
 
 .cartInfoSectionTitle {
-  width: 92%;
+  width: 90%;
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2033,11 +2033,11 @@ body {
 }
 
 .cartInfoSummaryRow {
-  width: 90%;
+  width: 100%;
   display: grid;
   grid-template-columns: 56px 1fr;
   align-items: center;
-  align-self: center;
+  align-self: stretch;
   column-gap: 14px;
 }
 
@@ -2111,8 +2111,8 @@ body {
 }
 
 .cartSmartPanel {
-  width: 92%;
-  align-self: center;
+  width: 100%;
+  align-self: stretch;
   display: flex;
   flex-direction: column;
   gap: 8px;
@@ -4410,12 +4410,12 @@ body {
 /* ===== Order comment ===== */
 
 .orderCommentSection {
-  width: 93%;
-  margin: 6px auto 0px;
+  width: 100%;
+  margin: 6px 0 0;
   display: flex;
   flex-direction: column;
   justify-content: center;
-  align-items: center;
+  align-items: stretch;
 }
 
 .courierPhoneLabel {

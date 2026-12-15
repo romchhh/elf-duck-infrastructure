@@ -71,12 +71,21 @@ useEffect(() => {
       startParam = null;
     }
   }
+  // Staff reviews deep link — not a referral code
+  const isStaffReviewsStart =
+    typeof startParam === "string" && startParam.startsWith("scr.");
+  if (isStaffReviewsStart) {
+    try {
+      sessionStorage.setItem("elf_tg_start_param", String(startParam));
+    } catch {}
+    startParam = null;
+  }
   // Persist for retries / late register (e.g. after guest → login)
   if (startParam) {
     try {
       sessionStorage.setItem("elf_referral_start_param", String(startParam));
     } catch {}
-  } else {
+  } else if (!isStaffReviewsStart) {
     try {
       startParam = sessionStorage.getItem("elf_referral_start_param");
     } catch {

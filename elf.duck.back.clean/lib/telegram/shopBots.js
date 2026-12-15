@@ -3795,10 +3795,10 @@ return instructionMessage;
         return;
       }
 
-      const { buildStaffClientReviewsPageUrl } = await import(
+      const { buildStaffClientReviewsMiniAppOpenUrl } = await import(
         "../crm/clientStaffRating.js"
       );
-      const url = buildStaffClientReviewsPageUrl(tid);
+      const url = buildStaffClientReviewsMiniAppOpenUrl(tid);
       if (!url) {
         await answerManagerCallbackQuery(ctx, "Ссылка недоступна", {
           show_alert: true,
@@ -3807,16 +3807,13 @@ return instructionMessage;
       }
 
       await answerManagerCallbackQuery(ctx);
-      await ctx.reply(
-        `⭐ <b>История отзывов</b>\n\nОткройте удобную страницу:\n${url}`,
-        {
-          parse_mode: "HTML",
-          disable_web_page_preview: false,
-          reply_markup: {
-            inline_keyboard: [[{ text: "Открыть отзывы", url }]],
-          },
-        }
-      );
+      await ctx.reply(`⭐ <b>История отзывов</b>\n\nОткройте в мини-приложении:`, {
+        parse_mode: "HTML",
+        disable_web_page_preview: true,
+        reply_markup: {
+          inline_keyboard: [[{ text: "Открыть отзывы", url }]],
+        },
+      });
     } catch (error) {
       console.error("mgr_client_reviews error:", error);
       await answerManagerCallbackQuery(ctx, "Не удалось открыть отзывы", {

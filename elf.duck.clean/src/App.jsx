@@ -9,6 +9,10 @@ import NewYearDecorRoot from "./components/NewYearDecorRoot.jsx";
 import DuckEgg from "./components/duckEgg/DuckEgg.jsx";
 import AppNavTransition from "./components/AppNavTransition.jsx";
 import { subscribeDesktopLayout } from "./utils/desktopLayout.js";
+import {
+  readTelegramStartParam,
+  staffClientReviewsPathFromStartParam,
+} from "./utils/staffClientReviewsStart.js";
 
 const ReferralPage = React.lazy(() => import("./pages/ReferralPage"));
 const FavoritePage = React.lazy(() => import("./pages/FavoritePage"));
@@ -64,6 +68,18 @@ const App = () => {
 
   useEffect(() => subscribeDesktopLayout(), []);
 
+  // Manager deep link: t.me/bot?startapp=scr.… → reviews page (skip home banners).
+  useEffect(() => {
+    if (location.pathname.startsWith("/staff-client-reviews")) return;
+    const startParam = readTelegramStartParam();
+    const target = staffClientReviewsPathFromStartParam(startParam);
+    if (!target) return;
+    try {
+      sessionStorage.setItem("elf_tg_start_param", String(startParam));
+    } catch {}
+    navigate(target, { replace: true });
+  }, [location.pathname, navigate]);
+
   // Warm lazy chunks early so Suspense rarely blanks the UI.
   useEffect(() => {
     // Product page ASAP — highest-traffic transition from catalog.
@@ -113,11 +129,15 @@ const App = () => {
     };
   }, [location.pathname, navigate]);
 
+  const isStaffReviewsPage = location.pathname.startsWith(
+    "/staff-client-reviews"
+  );
+
   return (
     <DesktopShell>
-      <NewYearDecorRoot />
-      <GiveawayJoinModal />
-      <DuckEgg />
+      {!isStaffReviewsPage ? <NewYearDecorRoot /> : null}
+      {!isStaffReviewsPage ? <GiveawayJoinModal /> : null}
+      {!isStaffReviewsPage ? <DuckEgg /> : null}
       <AppNavTransition>
         {(displayLocation) => (
           <Suspense fallback={<RouteFallback />}>

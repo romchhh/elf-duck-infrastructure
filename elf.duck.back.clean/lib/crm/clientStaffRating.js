@@ -1,6 +1,7 @@
 import crypto from "crypto";
 import ClientStaffRating from "../../models/ClientStaffRating.js";
 import Order from "../../models/Order.js";
+import { getPrimaryShopBotUsername } from "../telegram/shopBotPrimary.js";
 
 function esc(value) {
   return String(value || "")
@@ -27,20 +28,58 @@ function signStaffReviewsPayload(tid, exp) {
     .slice(0, 32);
 }
 
-/** Signed shop URL for manager review history page. */
-export function buildStaffClientReviewsPageUrl(userTelegramId) {
+function buildStaffClientReviewsAccessParts(userTelegramId) {
   const tid = String(userTelegramId || "").trim();
-  if (!tid) return "";
+  if (!tid) return null;
+  const exp = String(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const sig = signStaffReviewsPayload(tid, exp);
+  return { tid, exp, sig };
+}
+
+/** Signed in-app path for manager review history page. */
+export function buildStaffClientReviewsPageUrl(userTelegramId) {
+  const parts = buildStaffClientReviewsAccessParts(userTelegramId);
+  if (!parts) return "";
   const base = String(
     process.env.WEBAPP_URL || process.env.APP_URL || ""
   )
     .trim()
     .replace(/\/+$/, "");
   if (!base) return "";
-  const exp = String(Date.now() + 30 * 24 * 60 * 60 * 1000);
-  const sig = signStaffReviewsPayload(tid, exp);
-  const q = new URLSearchParams({ tid, exp, sig });
+  const q = new URLSearchParams(parts);
   return `${base}/staff-client-reviews?${q.toString()}`;
+}
+
+/** startapp payload → opens Mini App on /staff-client-reviews (no browser / no shop preview). */
+export function buildStaffClientReviewsStartParam(userTelegramId) {
+  const parts = buildStaffClientReviewsAccessParts(userTelegramId);
+  if (!parts) return "";
+  return `scr.${parts.tid}.${parts.exp}.${parts.sig}`;
+}
+
+/**
+ * t.me deep link that launches the shop Mini App (works from groups).
+ * Prefer this over raw WEBAPP_URL — that opens the browser + shop OG banner.
+ */
+export function buildStaffClientReviewsMiniAppOpenUrl(userTelegramId) {
+  const startParam = buildStaffClientReviewsStartParam(userTelegramId);
+  if (!startParam) return "";
+  const username = String(getPrimaryShopBotUsername() || "")
+    .replace(/^@/, "")
+    .trim();
+  if (!username) return "";
+  return `https://t.me/${username}?startapp=${encodeURIComponent(startParam)}`;
+}
+
+/** Inline button: open reviews history inside Mini App. */
+export function buildStaffClientReviewsOpenButton(userTelegramId, total) {
+  const count = Number(total || 0);
+  const url = buildStaffClientReviewsMiniAppOpenUrl(userTelegramId);
+  if (!url || count <= 0) return null;
+  return {
+    text: `Посмотреть отзывы (${count})`,
+    url,
+  };
 }
 
 export function verifyStaffClientReviewsAccess({ tid, exp, sig } = {}) {
@@ -356,14 +395,8 @@ export async function markOrderAwaitingStaffRating(orderId) {
 }
 
 /**
- * Inline button to expand history (callback).
+ * Inline button to open review history in Mini App (t.me?startapp=…).
  */
 export function buildClientStaffRatingViewButton(userTelegramId, total) {
-  const tid = String(userTelegramId || "").trim();
-  const count = Number(total || 0);
-  if (!tid || count <= 0) return null;
-  return {
-    text: `Посмотреть отзывы (${count})`,
-    callback_data: `mgr_client_reviews:${tid}`,
-  };
+  return buildStaffClientReviewsOpenButton(userTelegramId, total);
 }

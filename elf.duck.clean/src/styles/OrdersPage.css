@@ -1646,7 +1646,7 @@ body {
   justify-content: center;
   width: 100%;
   margin: 0;
-  padding: 0 16px;
+  padding: 0 12px;
   box-sizing: border-box;
 }
 
@@ -1688,7 +1688,7 @@ body {
   overflow: visible;
   flex: 0 0 auto;
   gap: 14px;
-  padding: 0 16px;
+  padding: 0 12px;
   box-sizing: border-box;
 }
 
@@ -2094,7 +2094,7 @@ body {
   gap: 10px;
 
   width: 100%;
-  padding: 0 16px;
+  padding: 0;
   box-sizing: border-box;
   /* #4 unified lined-title margins */
   margin: 16px 0;
@@ -2110,7 +2110,7 @@ body {
   width: 100%;
   margin: 0;
   box-sizing: border-box;
-  padding: 0 16px 16px;
+  padding: 0 12px 16px;
   overflow: visible;
 }
 
@@ -3691,15 +3691,17 @@ width:100%;
 }
 
 .nyCheckoutHero.orderThanksHero {
-  overflow: visible;
+  overflow: hidden;
 }
 
 .orderThanksHero {
-  min-height: 220px;
-  display: grid;
-  place-items: center;
-  padding: 16px 14px 8px;
-  overflow: visible;
+  position: relative;
+  min-height: 0;
+  aspect-ratio: 3 / 2;
+  width: 100%;
+  padding: 0;
+  overflow: hidden;
+  box-sizing: border-box;
   background:
     radial-gradient(70% 80% at 50% 55%, rgba(52, 211, 120, 0.32) 0%, rgba(12, 40, 24, 0.14) 42%, rgba(6, 8, 14, 0.95) 100%),
     linear-gradient(180deg, rgba(20, 40, 28, 0.72), rgba(8, 8, 14, 0.96));
@@ -3710,11 +3712,14 @@ width:100%;
 }
 
 .orderThanksDuck {
-  width: min(88%, 320px);
-  height: auto;
-  max-height: 240px;
+  position: absolute;
+  inset: 12px;
+  width: calc(100% - 24px);
+  height: calc(100% - 24px);
+  margin: auto;
   object-fit: contain;
-  object-position: center bottom;
+  object-position: center center;
+  display: block;
   filter: drop-shadow(0 10px 22px rgba(0, 0, 0, 0.4));
 }
 
@@ -3991,9 +3996,14 @@ width:100%;
 
   .paymentCheckoutHero,
   .paymentCheckoutHero--composed,
-  .nyCheckoutHero,
+  .nyCheckoutHero:not(.orderThanksHero),
   .arrivalHeroCard {
     min-height: 168px;
+    padding: 0;
+  }
+
+  .orderThanksHero {
+    min-height: 0;
     padding: 0;
   }
 

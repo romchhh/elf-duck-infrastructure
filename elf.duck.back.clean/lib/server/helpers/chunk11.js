@@ -769,17 +769,15 @@ const isCashPayment =
 let staffReviewsNotifyButton = null;
 if (Number(staffRatingSummaryForNotify?.total || 0) > 0) {
   try {
-    const { buildStaffClientReviewsPageUrl } = await import(
+    const { buildStaffClientReviewsOpenButton } = await import(
       "../../crm/clientStaffRating.js"
     );
-    const reviewsUrl = buildStaffClientReviewsPageUrl(order?.userTelegramId);
-    if (reviewsUrl) {
-      staffReviewsNotifyButton = [
-        {
-          text: `Посмотреть отзывы (${staffRatingSummaryForNotify.total})`,
-          url: reviewsUrl,
-        },
-      ];
+    const reviewsBtn = buildStaffClientReviewsOpenButton(
+      order?.userTelegramId,
+      staffRatingSummaryForNotify.total
+    );
+    if (reviewsBtn) {
+      staffReviewsNotifyButton = [reviewsBtn];
     }
   } catch (urlErr) {
     console.warn("[staff rating] reviews url error:", urlErr);
@@ -1463,19 +1461,15 @@ export async function refreshManagerOrderMessage(order, options = {}) {
 
     if (Number(staffRatingSummary?.total || 0) > 0) {
       try {
-        const { buildStaffClientReviewsPageUrl } = await import(
+        const { buildStaffClientReviewsOpenButton } = await import(
           "../../crm/clientStaffRating.js"
         );
-        const reviewsUrl = buildStaffClientReviewsPageUrl(
-          order?.userTelegramId
+        const reviewsBtn = buildStaffClientReviewsOpenButton(
+          order?.userTelegramId,
+          staffRatingSummary.total
         );
-        if (reviewsUrl) {
-          permanentManagerButtons.splice(1, 0, [
-            {
-              text: `Посмотреть отзывы (${staffRatingSummary.total})`,
-              url: reviewsUrl,
-            },
-          ]);
+        if (reviewsBtn) {
+          permanentManagerButtons.splice(1, 0, [reviewsBtn]);
         }
       } catch (urlErr) {
         console.warn("[staff rating] refresh reviews url error:", urlErr);

@@ -11,7 +11,6 @@ import zlotyIcon from "../../assets/zlotyIcon.webp";
 import {
   enrichProductVisuals,
   resolveLocalProductCardDuckUrl,
-  resolveLocalProductOrderUrl,
 } from "../../lib/productImages.js";
 import "../../styles/OrdersPage.css";
 import CheckoutPageShell from "./CheckoutPageShell.jsx";
@@ -168,27 +167,6 @@ export default function OrderThanksPage() {
     return candidate;
   };
 
-  const resolveProductDuckHero = (productKey, item) => {
-    const pk = String(productKey || item?.productKey || "").trim();
-    const product = productsByKey[pk] || null;
-    const visual =
-      product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
-    const localOrder = resolveLocalProductOrderUrl(pk);
-    const localCard = resolveLocalProductCardDuckUrl(pk);
-    const orderFromVisual = String(
-      visual?.orderImgUrl || item?.orderImgUrl || item?.snapshot?.orderImgUrl || ""
-    ).trim();
-    // #9.1: model duck fully visible — prefer local order/card art
-    return (
-      String(localOrder || "").trim() ||
-      (orderFromVisual && !/promo/i.test(orderFromVisual)
-        ? orderFromVisual
-        : "") ||
-      String(localCard || visual?.cardDuckUrl || "").trim() ||
-      duckConfirmedHero
-    );
-  };
-
   const thanksItems = useMemo(() => {
     const raw = Array.isArray(thanksOrder?.items)
       ? thanksOrder.items
@@ -270,12 +248,6 @@ export default function OrderThanksPage() {
       ];
     });
   }, [thanksOrder, productsByKey]);
-
-  const heroDuckUrl = useMemo(() => {
-    const first = thanksItems[0];
-    if (!first) return duckConfirmedHero;
-    return resolveProductDuckHero(first.productKey, first);
-  }, [thanksItems, productsByKey]);
 
   const costBreakdown = useMemo(() => {
     const itemsBaseZl = thanksItems.reduce(
@@ -490,7 +462,7 @@ export default function OrderThanksPage() {
 
         <div className="nyCheckoutHero orderThanksHero">
           <img
-            src={heroDuckUrl || duckConfirmedHero}
+            src={duckConfirmedHero}
             className="orderThanksDuck"
             alt=""
           />
