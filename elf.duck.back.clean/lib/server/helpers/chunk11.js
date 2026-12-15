@@ -243,11 +243,21 @@ export async function isCustomerFirstBotOrder(order) {
 
 export function buildManagerOrderClientChannelLine(
   customerName,
-  isFirstOrder = false
+  isFirstOrder = false,
+  staffRatingSummary = null
 ) {
   const label = escapeHtml(String(customerName || "—"));
   const badge = isFirstOrder ? " 🆕 NEW" : "";
-  return `👤 <b>Клиент:</b> ${label}${badge}`;
+  let ratingSuffix = "";
+  if (staffRatingSummary && typeof staffRatingSummary === "string") {
+    ratingSuffix = staffRatingSummary;
+  } else if (staffRatingSummary && Number(staffRatingSummary.total || 0) > 0) {
+    const score = Number(staffRatingSummary.score);
+    if (Number.isFinite(score)) {
+      ratingSuffix = ` ⭐ ${score.toFixed(1)}/5`;
+    }
+  }
+  return `👤 <b>Клиент:</b> ${label}${ratingSuffix}${badge}`;
 }
 
 export async function resolveManagerOrderClientContact(order) {
@@ -651,6 +661,18 @@ export async function sendOrderCreatedNotification(order, options = {}) {
         .trim()
         .toLowerCase() === "cash";
 
+    let staffRatingSummaryForNotify = null;
+    try {
+      const { getClientStaffRatingSummary } = await import(
+        "../../crm/clientStaffRating.js"
+      );
+      staffRatingSummaryForNotify = await getClientStaffRatingSummary(
+        order?.userTelegramId
+      );
+    } catch (ratingErr) {
+      console.warn("[staff rating] notify summary error:", ratingErr);
+    }
+
     const lines = [
       isCashOrderNotification
         ? `🛒 <b>НОВЫЙ ЗАКАЗ — ОПЛАТА НАЛИЧНЫМИ</b>`
@@ -658,7 +680,11 @@ export async function sendOrderCreatedNotification(order, options = {}) {
       ``,
       `🔢 <b>Номер:</b> #${escapeHtml(order.orderNo)}`,
       ``,
-      buildManagerOrderClientChannelLine(customerName, isFirstOrder),
+      buildManagerOrderClientChannelLine(
+        customerName,
+        isFirstOrder,
+        staffRatingSummaryForNotify
+      ),
       `🕒 <b>Создан:</b> ${escapeHtml(formatOrderDate(order.createdAt))}`,
       ``,
       `📋 <b>Состав заказа:</b>`,
@@ -715,26 +741,6 @@ export async function sendOrderCreatedNotification(order, options = {}) {
 
     lines.push(...formatManagerCashChangeLines(order, escapeHtml));
 
-    let staffRatingSummaryForNotify = null;
-    try {
-      const {
-        getClientStaffRatingSummary,
-        formatClientStaffRatingQuoteHtml,
-      } = await import("../../crm/clientStaffRating.js");
-      staffRatingSummaryForNotify = await getClientStaffRatingSummary(
-        order?.userTelegramId
-      );
-      lines.push(``);
-      lines.push(
-        formatClientStaffRatingQuoteHtml(
-          staffRatingSummaryForNotify,
-          escapeHtml
-        )
-      );
-    } catch (ratingErr) {
-      console.warn("[staff rating] notify quote error:", ratingErr);
-    }
-
     const text = lines.filter((line) => line !== null && line !== undefined).join("\n");
 
     // const contactClientButton = {
@@ -760,17 +766,25 @@ const isCashPayment =
     .trim()
     .toLowerCase() === "cash";
 
-const staffReviewsNotifyButton =
-  Number(staffRatingSummaryForNotify?.total || 0) > 0
-    ? [
+let staffReviewsNotifyButton = null;
+if (Number(staffRatingSummaryForNotify?.total || 0) > 0) {
+  try {
+    const { buildStaffClientReviewsPageUrl } = await import(
+      "../../crm/clientStaffRating.js"
+    );
+    const reviewsUrl = buildStaffClientReviewsPageUrl(order?.userTelegramId);
+    if (reviewsUrl) {
+      staffReviewsNotifyButton = [
         {
           text: `Посмотреть отзывы (${staffRatingSummaryForNotify.total})`,
-          callback_data: `mgr_client_reviews:${String(
-            order?.userTelegramId || ""
-          ).trim()}`,
+          url: reviewsUrl,
         },
-      ]
-    : null;
+      ];
+    }
+  } catch (urlErr) {
+    console.warn("[staff rating] reviews url error:", urlErr);
+  }
+}
 
 const initialReplyMarkup = applyManagerClientContactUrl(
   String(order?.deliveryType || "") === "pickup" &&
@@ -1313,12 +1327,28 @@ export async function refreshManagerOrderMessage(order, options = {}) {
         ? `🛒 <b>ЗАКАЗ (САМОВЫВОЗ / НАЛИЧНЫЕ)</b>`
         : `🛒 <b>ОПЛАТА ОТПРАВЛЕНА НА ПРОВЕРКУ</b>`;
 
+    let staffRatingSummary = null;
+    try {
+      const { getClientStaffRatingSummary } = await import(
+        "../../crm/clientStaffRating.js"
+      );
+      staffRatingSummary = await getClientStaffRatingSummary(
+        order?.userTelegramId
+      );
+    } catch (ratingErr) {
+      console.warn("[staff rating] refresh summary error:", ratingErr);
+    }
+
     const lines = [
       managerHeader,
       ``,
       `🔢 <b>Номер:</b> #${escapeHtml(order.orderNo)}`,
       ``,
-      buildManagerOrderClientChannelLine(customerName, isFirstOrder),
+      buildManagerOrderClientChannelLine(
+        customerName,
+        isFirstOrder,
+        staffRatingSummary
+      ),
       `🕒 <b>Создан:</b> ${escapeHtml(formatOrderDate(order.createdAt))}`,
       ``,
       `📋 <b>Состав заказа:</b>`,
@@ -1384,23 +1414,6 @@ export async function refreshManagerOrderMessage(order, options = {}) {
 
     lines.push(...formatManagerCashChangeLines(order, escapeHtml));
 
-    let staffRatingSummary = null;
-    try {
-      const {
-        getClientStaffRatingSummary,
-        formatClientStaffRatingQuoteHtml,
-      } = await import("../../crm/clientStaffRating.js");
-      staffRatingSummary = await getClientStaffRatingSummary(
-        order?.userTelegramId
-      );
-      lines.push(``);
-      lines.push(
-        formatClientStaffRatingQuoteHtml(staffRatingSummary, escapeHtml)
-      );
-    } catch (ratingErr) {
-      console.warn("[staff rating] refresh quote error:", ratingErr);
-    }
-
     const text = lines.filter((line) => line !== null && line !== undefined).join("\n");
 
     const isCourierOrder =
@@ -1449,14 +1462,24 @@ export async function refreshManagerOrderMessage(order, options = {}) {
     ];
 
     if (Number(staffRatingSummary?.total || 0) > 0) {
-      permanentManagerButtons.splice(1, 0, [
-        {
-          text: `Посмотреть отзывы (${staffRatingSummary.total})`,
-          callback_data: `mgr_client_reviews:${String(
-            order?.userTelegramId || ""
-          ).trim()}`,
-        },
-      ]);
+      try {
+        const { buildStaffClientReviewsPageUrl } = await import(
+          "../../crm/clientStaffRating.js"
+        );
+        const reviewsUrl = buildStaffClientReviewsPageUrl(
+          order?.userTelegramId
+        );
+        if (reviewsUrl) {
+          permanentManagerButtons.splice(1, 0, [
+            {
+              text: `Посмотреть отзывы (${staffRatingSummary.total})`,
+              url: reviewsUrl,
+            },
+          ]);
+        }
+      } catch (urlErr) {
+        console.warn("[staff rating] refresh reviews url error:", urlErr);
+      }
     }
 
     const needsStaffRating =

@@ -16,6 +16,9 @@ const ManagersPage = React.lazy(() => import("./pages/ManagersPage"));
 const PromoPage = React.lazy(() => import("./pages/PromoPage"));
 const ServiceReviewPage = React.lazy(() => import("./pages/ServiceReviewPage"));
 const GiveawayReviewPage = React.lazy(() => import("./pages/GiveawayReviewPage"));
+const StaffClientReviewsPage = React.lazy(() =>
+  import("./pages/StaffClientReviewsPage.jsx")
+);
 const PaymentCheckoutPage = React.lazy(() =>
   import("./pages/checkout/PaymentCheckoutPage.jsx")
 );
@@ -141,6 +144,10 @@ const App = () => {
               <Route path="/promo" element={<PromoPage />} />
               <Route path="/service-review" element={<ServiceReviewPage />} />
               <Route path="/giveaway-review" element={<GiveawayReviewPage />} />
+              <Route
+                path="/staff-client-reviews"
+                element={<StaffClientReviewsPage />}
+              />
             </Routes>
           </Suspense>
         )}

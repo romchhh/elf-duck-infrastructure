@@ -13,6 +13,7 @@ import { registerRoutes as registerGiveaway } from "./giveaway.js";
 import { registerRoutes as registerComplaints } from "./complaints.js";
 import { registerRoutes as registerServiceReview } from "./serviceReview.js";
 import { registerRoutes as registerRestockAlerts } from "./restockAlerts.js";
+import { registerRoutes as registerStaffClientReviews } from "./staffClientReviews.js";
 
 export function registerShopApiRoutes(app) {
   registerCourier(app);
@@ -25,6 +26,7 @@ export function registerShopApiRoutes(app) {
   registerGiveaway(app);
   registerComplaints(app);
   registerServiceReview(app);
+  registerStaffClientReviews(app);
   registerRestockAlerts(app);
   registerAdminProducts(app);
   registerBroadcast(app);

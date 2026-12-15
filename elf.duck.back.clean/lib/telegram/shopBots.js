@@ -3795,28 +3795,31 @@ return instructionMessage;
         return;
       }
 
-      const {
-        getClientStaffRatingSummary,
-        listClientStaffRatings,
-        formatClientStaffRatingHistoryHtml,
-      } = await import("../crm/clientStaffRating.js");
-
-      const summary = await getClientStaffRatingSummary(tid);
-      const ratings = await listClientStaffRatings(tid, 30);
-      const body = formatClientStaffRatingHistoryHtml(
-        ratings,
-        summary,
-        escapeHtmlStaffRating
+      const { buildStaffClientReviewsPageUrl } = await import(
+        "../crm/clientStaffRating.js"
       );
+      const url = buildStaffClientReviewsPageUrl(tid);
+      if (!url) {
+        await answerManagerCallbackQuery(ctx, "Ссылка недоступна", {
+          show_alert: true,
+        });
+        return;
+      }
 
       await answerManagerCallbackQuery(ctx);
-      await ctx.reply(body, {
-        parse_mode: "HTML",
-        disable_web_page_preview: true,
-      });
+      await ctx.reply(
+        `⭐ <b>История отзывов</b>\n\nОткройте удобную страницу:\n${url}`,
+        {
+          parse_mode: "HTML",
+          disable_web_page_preview: false,
+          reply_markup: {
+            inline_keyboard: [[{ text: "Открыть отзывы", url }]],
+          },
+        }
+      );
     } catch (error) {
       console.error("mgr_client_reviews error:", error);
-      await answerManagerCallbackQuery(ctx, "Не удалось загрузить отзывы", {
+      await answerManagerCallbackQuery(ctx, "Не удалось открыть отзывы", {
         show_alert: true,
       });
     }

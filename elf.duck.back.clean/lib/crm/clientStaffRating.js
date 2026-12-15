@@ -1,3 +1,4 @@
+import crypto from "crypto";
 import ClientStaffRating from "../../models/ClientStaffRating.js";
 import Order from "../../models/Order.js";
 
@@ -7,6 +8,59 @@ function esc(value) {
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;");
+}
+
+function staffReviewsSigningSecret() {
+  return String(
+    process.env.STAFF_REVIEWS_URL_SECRET ||
+      process.env.ADMIN_API_TOKEN ||
+      process.env.BOT_TOKEN ||
+      "elfduck-staff-reviews"
+  ).trim();
+}
+
+function signStaffReviewsPayload(tid, exp) {
+  return crypto
+    .createHmac("sha256", staffReviewsSigningSecret())
+    .update(`${tid}.${exp}`)
+    .digest("hex")
+    .slice(0, 32);
+}
+
+/** Signed shop URL for manager review history page. */
+export function buildStaffClientReviewsPageUrl(userTelegramId) {
+  const tid = String(userTelegramId || "").trim();
+  if (!tid) return "";
+  const base = String(
+    process.env.WEBAPP_URL || process.env.APP_URL || ""
+  )
+    .trim()
+    .replace(/\/+$/, "");
+  if (!base) return "";
+  const exp = String(Date.now() + 30 * 24 * 60 * 60 * 1000);
+  const sig = signStaffReviewsPayload(tid, exp);
+  const q = new URLSearchParams({ tid, exp, sig });
+  return `${base}/staff-client-reviews?${q.toString()}`;
+}
+
+export function verifyStaffClientReviewsAccess({ tid, exp, sig } = {}) {
+  const safeTid = String(tid || "").trim();
+  const safeExp = String(exp || "").trim();
+  const safeSig = String(sig || "").trim().toLowerCase();
+  if (!safeTid || !safeExp || !safeSig) {
+    return { ok: false, error: "MISSING_PARAMS" };
+  }
+  const expMs = Number(safeExp);
+  if (!Number.isFinite(expMs) || expMs < Date.now()) {
+    return { ok: false, error: "EXPIRED" };
+  }
+  const expected = signStaffReviewsPayload(safeTid, safeExp).toLowerCase();
+  const a = Buffer.from(expected);
+  const b = Buffer.from(safeSig);
+  if (a.length !== b.length || !crypto.timingSafeEqual(a, b)) {
+    return { ok: false, error: "BAD_SIGNATURE" };
+  }
+  return { ok: true, tid: safeTid };
 }
 
 function formatRuDate(date) {
@@ -75,7 +129,18 @@ export async function listClientStaffRatings(userTelegramId, limit = 40) {
 }
 
 /**
- * Компактная цитата для карточки нового заказа (#15.5).
+ * Компактный суффикс рейтинга рядом с клиентом (#15.5).
+ * Пример: ` ⭐ 4.0/5`
+ */
+export function formatClientStaffRatingBesideClient(summary) {
+  const total = Number(summary?.total || 0);
+  if (total <= 0 || summary?.score == null) return "";
+  const score = Number(summary.score).toFixed(1);
+  return ` ⭐ ${score}/5`;
+}
+
+/**
+ * @deprecated rating is shown beside client; kept for older call sites.
  */
 export function formatClientStaffRatingQuoteHtml(summary, escapeHtmlFn = esc) {
   const e = escapeHtmlFn || esc;

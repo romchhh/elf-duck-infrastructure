@@ -1,0 +1,134 @@
+.staffReviewsPage {
+  min-height: 100dvh;
+  padding: 20px 16px 40px;
+  box-sizing: border-box;
+  background:
+    radial-gradient(80% 50% at 50% 0%, rgba(120, 80, 220, 0.28), transparent 60%),
+    #0b0b10;
+  color: #f4f2ff;
+  font-family: Unbounded-Regular, Muller, system-ui, sans-serif;
+}
+
+.staffReviewsHeader {
+  margin-bottom: 18px;
+}
+
+.staffReviewsEyebrow {
+  margin: 0 0 6px;
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: rgba(210, 195, 255, 0.7);
+}
+
+.staffReviewsTitle {
+  margin: 0;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+.staffReviewsClient {
+  margin: 8px 0 0;
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.78);
+}
+
+.staffReviewsStatus {
+  margin: 24px 0;
+  color: rgba(255, 255, 255, 0.7);
+}
+
+.staffReviewsStatus.is-error {
+  color: #ff8e8e;
+}
+
+.staffReviewsSummary {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 14px 16px;
+  border-radius: 16px;
+  border: 1px solid rgba(180, 150, 255, 0.28);
+  background: rgba(40, 28, 70, 0.55);
+  margin-bottom: 16px;
+}
+
+.staffReviewsScore {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 28px;
+  color: #d4b3ff;
+  text-shadow: 0 0 12px rgba(170, 120, 255, 0.45);
+}
+
+.staffReviewsStats {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 10px;
+  justify-content: flex-end;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.staffReviewsList {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.staffReviewsEmpty {
+  margin: 8px 0;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.staffReviewsCard {
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 16, 28, 0.92);
+}
+
+.staffReviewsCard.is-good {
+  border-color: rgba(80, 200, 130, 0.35);
+}
+
+.staffReviewsCard.is-bad {
+  border-color: rgba(255, 110, 110, 0.35);
+}
+
+.staffReviewsCardTop {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  align-items: baseline;
+  margin-bottom: 8px;
+}
+
+.staffReviewsMark {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 13px;
+}
+
+.staffReviewsCardTop time {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+  white-space: nowrap;
+}
+
+.staffReviewsMeta {
+  margin: 0 0 4px;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.72);
+}
+
+.staffReviewsComment {
+  margin: 10px 0 0;
+  padding: 10px 12px;
+  border-radius: 10px;
+  background: rgba(255, 255, 255, 0.06);
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.9);
+  white-space: pre-wrap;
+}
