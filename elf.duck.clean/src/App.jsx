@@ -143,7 +143,8 @@ const App = () => {
               <Route path="/" element={<MainPage />} />
               <Route path="/product/:productKey" element={<ProductPage />} />
               <Route path="/referral" element={<ReferralPage />} />
-              <Route path="/cart" element={<CartPage />} />
+              {/* One CartPage instance for /cart and /cart/delivery — avoid remount state loss */}
+              <Route path="/cart/*" element={<CartPage />} />
               <Route path="/orders" element={<OrdersPage />} />
               <Route
                 path="/checkout/payment/:orderId"

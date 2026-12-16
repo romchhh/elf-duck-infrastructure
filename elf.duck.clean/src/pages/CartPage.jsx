@@ -200,6 +200,10 @@ const CartPage = () => {
     : null;
 
   const isOrderDetailsMode = !!orderFromState;
+  /** Окрема сторінка «Данные доставки» (/cart/delivery). */
+  const isDeliveryStep =
+    !isOrderDetailsMode &&
+    /\/cart\/delivery\/?$/.test(String(location.pathname || ""));
 
 
   const orderDetailsCashbackAppliedZl = Number(orderFromState?.payment?.cashbackAppliedZl || 0);
@@ -2011,6 +2015,30 @@ useEffect(() => {
       }
     })();
   }, [sessionTelegramId, userLoading, isGuestBrowser, isOrderDetailsMode]);
+
+  // Empty cart on delivery step → back to cart
+  useEffect(() => {
+    if (!isDeliveryStep || !cartHydrated) return;
+    if (cartItems.length > 0) return;
+    navigate(appPath("/cart"), { replace: true });
+  }, [isDeliveryStep, cartHydrated, cartItems.length, navigate]);
+
+  // Delivery step: once, open fulfillment picker if nothing usable (esp. pickup without point)
+  const deliveryFulfillmentBootRef = useRef(false);
+  useEffect(() => {
+    if (!isDeliveryStep) {
+      deliveryFulfillmentBootRef.current = false;
+      return;
+    }
+    if (!cartHydrated || deliveryFulfillmentBootRef.current) return;
+    deliveryFulfillmentBootRef.current = true;
+    if (
+      !deliveryType ||
+      (deliveryType === "pickup" && !checkoutPickupPointId)
+    ) {
+      setIsFulfillmentEditorOpen(true);
+    }
+  }, [isDeliveryStep, cartHydrated, deliveryType, checkoutPickupPointId]);
 
   // #13/#14: restore delivery draft after «В КАТАЛОГ» (session backup)
   useEffect(() => {
@@ -4864,12 +4892,14 @@ if (pointBlob.includes("srodmiescie")) {
               <span className="sectionCartText">
                 {isOrderDetailsMode
                   ? t("Детали заказа", "Szczegóły zamówienia")
-                  : t("Корзина", "Koszyk")}
+                  : isDeliveryStep
+                    ? t("Данные доставки", "Dane dostawy")
+                    : t("Корзина", "Koszyk")}
               </span>
               <span className="sectionCartLine" />
             </div>
 
-              {showReferralFirstOrderDiscountHeader ? (
+              {!isDeliveryStep && showReferralFirstOrderDiscountHeader ? (
                 <button
                   type="button"
                   className={`cartDiscountHeader ${isReferralFirstOrderDiscountApplied ? "applied" : "pending"}`}
@@ -4899,7 +4929,7 @@ if (pointBlob.includes("srodmiescie")) {
                 </button>
               ) : null}
 
-              {!isOrderDetailsMode && !cartHydrated && !isGuestBrowser && renderItems.length === 0 ? (
+              {isDeliveryStep ? null : !isOrderDetailsMode && !cartHydrated && !isGuestBrowser && renderItems.length === 0 ? (
                 <div className="loadingSpinner">
                   <div className="loadingRing" />
                 </div>
@@ -5297,6 +5327,17 @@ if (pointBlob.includes("srodmiescie")) {
                   >
                     {t("ВЕРНУТЬСЯ НАЗАД", "WRÓĆ DO HISTORII ZAMÓWIEŃ")}
                   </button>
+                ) : isDeliveryStep ? (
+                  <button
+                    type="button"
+                    className="cartContinueLink"
+                    onClick={() => {
+                      haptic.light();
+                      navigate(appPath("/cart"));
+                    }}
+                  >
+                    {t("← НАЗАД В КОРЗИНУ", "← WRÓĆ DO KOSZYKA")}
+                  </button>
                 ) : (
                   <button
                     type="button"
@@ -5603,7 +5644,8 @@ if (pointBlob.includes("srodmiescie")) {
                   )
                   ) : (
                   <>
-                  {/* Smart Cena under Continue — then delivery data (#13–15) */}
+                  {/* Cart step: Smart Cena. Delivery step: fulfillment form. */}
+                  {!isDeliveryStep ? (
                   <div className="cartInfoBlock">
                     <div className="cartInfoSection">
                       <div className="cartInfoSectionTitle">
@@ -5775,7 +5817,10 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     </div>
                   </div>
+                  ) : null}
 
+                  {isDeliveryStep ? (
+                  <>
                   <div className="checkoutBlock">
 
                     {isFulfillmentEditorOpen ? (
@@ -5942,6 +5987,48 @@ if (pointBlob.includes("srodmiescie")) {
                       {t("Данные доставки", "Dane dostawy")}
                       <span className="sectionCartLine" />
                     </div>
+                    ) : null}
+
+                    {/* Pickup summary — classic card (not --flat); same as before page split */}
+                    {deliveryType === "pickup" && !isFulfillmentEditorOpen ? (
+                      <div
+                        className={`pickupCheckoutCard ${getCheckoutCardClass(
+                          { deliveryType: "pickup" },
+                          selectedPickupPoint
+                        )}`}
+                      >
+                        <div className="pickupCheckoutLeft">
+                          <div className="pickupCheckoutHeader">
+                            {t("САМОВЫВОЗ", "ODBIÓR OSOBISTY")}
+                          </div>
+                          <div className="pickupCheckoutSelect">
+                            {pickupLabel}
+                          </div>
+                          {selectedPickupPoint &&
+                          !isPointAcceptingOrders(selectedPickupPoint) ? (
+                            <p className="cartFulfillmentHint">
+                              {labelWithScheduleClosed(
+                                t(
+                                  "Точка сейчас не принимает заказы",
+                                  "Punkt obecnie nie przyjmuje zamówień"
+                                )
+                              )}
+                            </p>
+                          ) : null}
+                        </div>
+                        <img
+                          className="pickupCheckoutDuck"
+                          src={
+                            getCheckoutDuck(
+                              { deliveryType: "pickup" },
+                              selectedPickupPoint
+                            ) || duckUrlOrImport
+                          }
+                          alt=""
+                          loading="eager"
+                          fetchpriority="high"
+                        />
+                      </div>
                     ) : null}
 
                     {/* Guest contacts only for courier delivery (InPost has its own fields; pickup — none) */}
@@ -6873,6 +6960,8 @@ if (pointBlob.includes("srodmiescie")) {
                       "Zmień sposób odbioru"
                     )}
                   </button>
+                  </>
+                  ) : null}
 
                   </>
                 )}
@@ -6889,6 +6978,12 @@ if (pointBlob.includes("srodmiescie")) {
                       haptic.heavy();
 
                       if (orderSubmitting) return;
+
+                      // Cart step → separate delivery page
+                      if (!isDeliveryStep) {
+                        navigate(appPath("/cart/delivery"));
+                        return;
+                      }
 
                       if (
                         deliveryType === "delivery" &&
