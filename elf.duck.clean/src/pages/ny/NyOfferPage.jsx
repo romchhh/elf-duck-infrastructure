@@ -26,7 +26,7 @@ import {
 import "../ProductPage.css";
 import "../../styles/NyOfferPage.css";
 
-const NY_ACCENT_RGB = "196, 154, 60";
+const NY_ACCENT_RGB = "132, 108, 255";
 
 function showAlert(text) {
   try {
@@ -63,15 +63,17 @@ function emptyPick() {
 function SelectTrigger({
   open,
   icon,
+  thumb,
   barStyle,
   text,
   onClick,
   disabled = false,
 }) {
+  const thumbUrl = String(thumb || "").trim();
   return (
     <button
       type="button"
-      className={`checkoutSelect ${open ? "open" : ""} ${
+      className={`checkoutSelect nyStepSelect ${open ? "open" : ""} ${
         disabled ? "nyStepSelectDisabled" : ""
       }`}
       disabled={disabled}
@@ -83,6 +85,17 @@ function SelectTrigger({
       <div className="checkoutSelectLeft">
         {barStyle ? (
           <span className="checkoutSelectFlavorBar" style={barStyle} />
+        ) : thumbUrl ? (
+          <img
+            className="nyOfferSelectThumb"
+            src={thumbUrl}
+            alt=""
+            loading="lazy"
+            decoding="async"
+            onError={(event) => {
+              event.currentTarget.style.display = "none";
+            }}
+          />
         ) : (
           <img
             className="checkoutSelectIcon"
@@ -127,8 +140,17 @@ function OptionList({ items, selectedKey, onSelect, emptyLabel }) {
             <div className="flavorLeft">
               {item.barStyle ? (
                 <span className="flavorBar" style={item.barStyle} />
-              ) : item.thumb ? (
-                <img className="nyOfferOptionThumb" src={item.thumb} alt="" />
+              ) : String(item.thumb || "").trim() ? (
+                <img
+                  className="nyOfferOptionThumb"
+                  src={String(item.thumb).trim()}
+                  alt=""
+                  loading="lazy"
+                  decoding="async"
+                  onError={(event) => {
+                    event.currentTarget.style.display = "none";
+                  }}
+                />
               ) : null}
               <span className="flavorLabel">{item.label}</span>
             </div>
@@ -583,6 +605,7 @@ export default function NyOfferPage() {
         <SelectTrigger
           open={openSelect === openModelKey}
           disabled={locked}
+          thumb={product ? getProductHeroUrl(product) : ""}
           text={
             product
               ? productTitle(product)
@@ -722,6 +745,9 @@ export default function NyOfferPage() {
                   >
                     <SelectTrigger
                       open={openSelect === "pod"}
+                      thumb={
+                        podProduct ? getProductHeroUrl(podProduct) : ""
+                      }
                       text={
                         selectedBundle?.title ||
                         t("Модель пода", "Model poda")
@@ -794,6 +820,9 @@ export default function NyOfferPage() {
                   >
                     <SelectTrigger
                       open={openSelect === "liquid"}
+                      thumb={
+                        liquidProduct ? getProductHeroUrl(liquidProduct) : ""
+                      }
                       text={
                         productTitle(liquidProduct) ||
                         t("Модель жидкости", "Model liquidu")

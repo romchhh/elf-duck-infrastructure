@@ -945,6 +945,28 @@ body {
   letter-spacing: 0.02em;
 }
 
+/* POD+liquid: «от 110» вниз і по центру — лише ця картка */
+.productCard--nyOffer[data-product-key="ny-offer-pod-liquid"] .productTop {
+  top: 10px;
+  bottom: 12px;
+  left: 10px;
+  right: 10px;
+  justify-content: flex-start;
+  align-items: stretch;
+}
+
+.productCard--nyOffer[data-product-key="ny-offer-pod-liquid"] .priceBadge,
+.productCard--nyOffer[data-product-key="ny-offer-pod-liquid"] .priceBadge--nyOffer {
+  position: absolute;
+  left: 50%;
+  bottom: 0;
+  top: auto;
+  right: auto;
+  transform: translateX(-50%);
+  z-index: 6;
+  margin: 0;
+}
+
 .productCard--nyOffer .cardImageFull,
 .productCard--nyOffer .cardImageFull--baked {
   transform: scale(1.02);
