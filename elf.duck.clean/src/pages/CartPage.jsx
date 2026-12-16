@@ -6264,13 +6264,7 @@ if (pointBlob.includes("srodmiescie")) {
                     {isDeliveryStep &&
                       deliveryType === "delivery" &&
                       deliveryMethod === "courier" && (
-                      <div
-                          className={`pickupCheckoutCard pickupCheckoutCard--flat ${getCheckoutCardClass(
-                            { deliveryType, deliveryMethod },
-                            pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}`}
-                      >
-                        <div className="deliveryFlatInner">
+                      <div className="deliveryFormStack">
                           <DeliveryPromoBanners variant="courier" />
 
                           <div className="deliveryFlatFields">
@@ -6500,7 +6494,6 @@ if (pointBlob.includes("srodmiescie")) {
                               </div>
                             );
                           })()}
-                        </div>
                       </div>
                     )}
 
@@ -6508,10 +6501,9 @@ if (pointBlob.includes("srodmiescie")) {
                       deliveryType === "delivery" &&
                       (deliveryMethod === "inpost" || deliveryMethod === "dpd") && (
                       <div
-                          className={`pickupCheckoutCard pickupCheckoutCard--flat ${getCheckoutCardClass(
-                            { deliveryType, deliveryMethod: "inpost" },
-                            pickupPoints.find((p) => String(p._id) === String(checkoutPickupPointId || "")) || null
-                          )}${isInpostCountryOpen ? " is-dropdown-open" : ""}`}
+                        className={`deliveryFormStack${
+                          isInpostCountryOpen ? " is-dropdown-open" : ""
+                        }`}
                         onClick={(e) => {
                           if (
                             isInpostCountryOpen &&
@@ -6521,7 +6513,6 @@ if (pointBlob.includes("srodmiescie")) {
                           }
                         }}
                       >
-                        <div className="deliveryFlatInner">
                           <DeliveryPromoBanners variant="inpost" />
 
                           <div className="deliveryFlatFields">
@@ -6889,8 +6880,7 @@ if (pointBlob.includes("srodmiescie")) {
                                 </div>
                               )}
                           </div>
-                        </div>
-                    </div>
+                      </div>
                     )}
 
                     {/* ===== Комментарий к заказу ===== */}

@@ -12,6 +12,7 @@ export function duckEggMode() {
   if (flag === "off" || flag === "0" || flag === "false") return "off";
   if (flag === "always" || flag === "1" || flag === "true") return "always";
   if (flag === "random") return "random";
-  if (isTestAppMode()) return "always";
+  // Тест і прод: утка з бонусами вимкнена, поки не ввімкнуть через VITE_DUCK_EGG.
+  if (isTestAppMode()) return "off";
   return "off";
 }

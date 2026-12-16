@@ -3,12 +3,16 @@
   flex-direction: column;
   gap: 10px;
   width: 100%;
-  margin: 0 0 12px;
+  margin: 0;
   box-sizing: border-box;
 }
 
 .deliveryPromoBanners--inForm {
-  margin: 0 0 14px;
+  margin: 0;
+}
+
+.deliveryFormStack > .deliveryPromoBanners {
+  margin: 0;
 }
 
 .deliveryPromoBanner {

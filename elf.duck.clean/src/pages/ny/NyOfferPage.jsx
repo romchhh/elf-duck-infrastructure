@@ -4,8 +4,10 @@ import AppPageChrome from "../../components/AppPageChrome.jsx";
 import { API_URL } from "../../api.js";
 import { getCart, saveCart } from "../../cartApi";
 import { fetchProductsCached } from "../../utils/productsApiCache";
+import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { haptic } from "../../utils/haptics";
 import { t } from "../../utils/i18n";
+import zlotyIcon from "../../assets/zlotyIcon.webp";
 import cardPod from "../../assets/ny/card-pod.png";
 import card111 from "../../assets/ny/card-111.png";
 import {
@@ -27,6 +29,52 @@ function showAlert(text) {
 
 function flavorLabelOf(flavor) {
   return String(flavor?.label || flavor?.flavorKey || "").trim();
+}
+
+function productTitle(product) {
+  return [product?.title1, product?.title2].filter(Boolean).join(" ").trim();
+}
+
+function flavorGradient(flavor) {
+  const a = String(flavor?.gradient?.[0] || "").trim() || "#4a5568";
+  const b = String(flavor?.gradient?.[1] || "").trim() || a;
+  return `linear-gradient(180deg, ${a} 0%, ${b} 100%)`;
+}
+
+function FlavorPickList({ flavors, selectedKey, onSelect, emptyLabel }) {
+  const list = Array.isArray(flavors) ? flavors : [];
+  if (!list.length) {
+    return <p className="nyOfferEmpty">{emptyLabel}</p>;
+  }
+  return (
+    <div className="nyFlavorList">
+      {list.map((flavor) => {
+        const key = String(flavor?.flavorKey || "");
+        const active = key === selectedKey;
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`nyFlavorRow${active ? " is-active" : ""}`}
+            onClick={() => {
+              haptic.light();
+              onSelect(key);
+            }}
+          >
+            <span
+              className="nyFlavorSwatch"
+              style={{ background: flavorGradient(flavor) }}
+              aria-hidden="true"
+            />
+            <span className="nyFlavorName">{flavorLabelOf(flavor)}</span>
+            <span className="nyFlavorMark">
+              {active ? t("выбран", "wybrano") : t("выбрать", "wybierz")}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
 }
 
 export default function NyOfferPage() {
@@ -72,22 +120,30 @@ export default function NyOfferPage() {
 
   const liquids = useMemo(
     () =>
-      products.filter(
-        (product) =>
-          String(product?.categoryKey || "").trim().toLowerCase() === "liquids"
-      ),
+      products
+        .filter(
+          (product) =>
+            String(product?.categoryKey || "").trim().toLowerCase() ===
+            "liquids"
+        )
+        .sort(
+          (a, b) =>
+            Number(a?.sortOrder || 0) - Number(b?.sortOrder || 0) ||
+            productTitle(a).localeCompare(productTitle(b))
+        ),
     [products]
   );
 
   const models = useMemo(
-    () =>
-      NY_111_PRODUCT_KEYS.map((key) => byKey.get(key)).filter(Boolean),
+    () => NY_111_PRODUCT_KEYS.map((key) => byKey.get(key)).filter(Boolean),
     [byKey]
   );
 
   const podProduct = byKey.get(podKey) || null;
   const liquidProduct = byKey.get(liquidKey) || null;
   const modelProduct = byKey.get(modelKey) || null;
+  const selectedBundle =
+    NY_POD_BUNDLES.find((row) => row.productKey === podKey) || null;
 
   useEffect(() => {
     const flavors = Array.isArray(podProduct?.flavors) ? podProduct.flavors : [];
@@ -103,7 +159,9 @@ export default function NyOfferPage() {
   }, [liquids, liquidKey]);
 
   useEffect(() => {
-    const flavors = Array.isArray(liquidProduct?.flavors) ? liquidProduct.flavors : [];
+    const flavors = Array.isArray(liquidProduct?.flavors)
+      ? liquidProduct.flavors
+      : [];
     if (!flavors.some((flavor) => flavor?.flavorKey === liquidFlavorKey)) {
       setLiquidFlavorKey(String(flavors[0]?.flavorKey || ""));
     }
@@ -116,7 +174,9 @@ export default function NyOfferPage() {
   }, [models, modelKey]);
 
   useEffect(() => {
-    const flavors = Array.isArray(modelProduct?.flavors) ? modelProduct.flavors : [];
+    const flavors = Array.isArray(modelProduct?.flavors)
+      ? modelProduct.flavors
+      : [];
     if (!flavors.some((flavor) => flavor?.flavorKey === modelFlavorKey)) {
       setModelFlavorKey(String(flavors[0]?.flavorKey || ""));
     }
@@ -164,10 +224,7 @@ export default function NyOfferPage() {
     );
     if (!bundle || !podProduct || !podFlavor || !liquidProduct || !liquidFlavor) {
       showAlert(
-        t(
-          "Выберите под и вкус жидкости",
-          "Wybierz poda i smak liquidu"
-        )
+        t("Выберите под и вкус жидкости", "Wybierz poda i smak liquidu")
       );
       return;
     }
@@ -182,7 +239,9 @@ export default function NyOfferPage() {
         offerKey: NY_OFFER_POD,
         bundleGroupId,
         flavorLabel: flavorLabelOf(podFlavor),
-        gradient: Array.isArray(podFlavor.gradient) ? podFlavor.gradient.slice(0, 2) : [],
+        gradient: Array.isArray(podFlavor.gradient)
+          ? podFlavor.gradient.slice(0, 2)
+          : [],
       },
       {
         productKey: liquidProduct.productKey,
@@ -218,7 +277,9 @@ export default function NyOfferPage() {
         baseUnitPrice: Number(modelProduct.price || 0),
         offerKey: NY_OFFER_111,
         flavorLabel: flavorLabelOf(flavor),
-        gradient: Array.isArray(flavor.gradient) ? flavor.gradient.slice(0, 2) : [],
+        gradient: Array.isArray(flavor.gradient)
+          ? flavor.gradient.slice(0, 2)
+          : [],
       },
     ]);
   };
@@ -237,11 +298,7 @@ export default function NyOfferPage() {
           {t("Вернуться назад", "Wróć")}
         </button>
 
-        <img
-          className="nyOfferHero"
-          src={isPod ? cardPod : card111}
-          alt=""
-        />
+        <img className="nyOfferHero" src={isPod ? cardPod : card111} alt="" />
 
         <p className="nyOfferRules">
           {t(
@@ -251,74 +308,153 @@ export default function NyOfferPage() {
         </p>
 
         {loading ? (
-          <p className="nyOfferRules">{t("Загружаем каталог…", "Ładujemy katalog…")}</p>
+          <p className="nyOfferRules">
+            {t("Загружаем каталог…", "Ładujemy katalog…")}
+          </p>
         ) : isPod ? (
           <>
             <h1 className="nyOfferTitle">
               {t("POD + любая жидкость", "POD + dowolny liquid")}
             </h1>
-            <div className="nyOfferOptions">
-              {NY_POD_BUNDLES.map((row) => {
-                const exists = Boolean(byKey.get(row.productKey));
-                return (
-                  <button
-                    key={row.productKey}
-                    type="button"
-                    className={`nyOfferOption${podKey === row.productKey ? " is-active" : ""}`}
-                    disabled={!exists}
-                    onClick={() => {
-                      haptic.light();
-                      setPodKey(row.productKey);
-                    }}
-                  >
-                    <span>{row.title}</span>
-                    <b>{row.priceZl} zł</b>
-                  </button>
-                );
-              })}
-            </div>
 
-            <label className="nyOfferField">
-              <span>{t("Цвет пода", "Kolor poda")}</span>
-              <select
-                value={podFlavorKey}
-                onChange={(event) => setPodFlavorKey(event.target.value)}
-              >
-                {(podProduct?.flavors || []).map((flavor) => (
-                  <option key={flavor.flavorKey} value={flavor.flavorKey}>
-                    {flavorLabelOf(flavor)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <section className="nyOfferSection">
+              <h2 className="nyOfferSectionTitle">
+                {t("Выбери POD", "Wybierz POD")}
+              </h2>
+              <div className="nyPodGrid">
+                {NY_POD_BUNDLES.map((row) => {
+                  const product = byKey.get(row.productKey);
+                  const exists = Boolean(product);
+                  const photo = product ? getProductHeroUrl(product) : "";
+                  const active = podKey === row.productKey;
+                  return (
+                    <button
+                      key={row.productKey}
+                      type="button"
+                      className={`nyPodCard${active ? " is-active" : ""}`}
+                      disabled={!exists}
+                      onClick={() => {
+                        haptic.light();
+                        setPodKey(row.productKey);
+                      }}
+                    >
+                      <span className="nyPodCardMedia">
+                        {photo ? (
+                          <img src={photo} alt="" loading="lazy" />
+                        ) : (
+                          <span className="nyPodCardFallback">{row.title}</span>
+                        )}
+                      </span>
+                      <span className="nyPodCardMeta">
+                        <span className="nyPodCardName">{row.title}</span>
+                        <span className="nyPodCardPrice">
+                          {row.priceZl}
+                          <img src={zlotyIcon} alt="" />
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
-            <label className="nyOfferField">
-              <span>{t("Жидкость", "Liquid")}</span>
-              <select
-                value={liquidKey}
-                onChange={(event) => setLiquidKey(event.target.value)}
-              >
-                {liquids.map((product) => (
-                  <option key={product.productKey} value={product.productKey}>
-                    {[product.title1, product.title2].filter(Boolean).join(" ")}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <section className="nyOfferSection">
+              <h2 className="nyOfferSectionTitle">
+                {t("Цвет пода", "Kolor poda")}
+              </h2>
+              <div className="nyColorRow">
+                {(podProduct?.flavors || []).map((flavor) => {
+                  const key = String(flavor?.flavorKey || "");
+                  const active = key === podFlavorKey;
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`nyColorChip${active ? " is-active" : ""}`}
+                      onClick={() => {
+                        haptic.light();
+                        setPodFlavorKey(key);
+                      }}
+                    >
+                      <span
+                        className="nyColorDot"
+                        style={{ background: flavorGradient(flavor) }}
+                        aria-hidden="true"
+                      />
+                      <span>{flavorLabelOf(flavor)}</span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
 
-            <label className="nyOfferField">
-              <span>{t("Вкус жидкости", "Smak liquidu")}</span>
-              <select
-                value={liquidFlavorKey}
-                onChange={(event) => setLiquidFlavorKey(event.target.value)}
-              >
-                {(liquidProduct?.flavors || []).map((flavor) => (
-                  <option key={flavor.flavorKey} value={flavor.flavorKey}>
-                    {flavorLabelOf(flavor)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <section className="nyOfferSection">
+              <h2 className="nyOfferSectionTitle">
+                {t("Жидкость", "Liquid")}
+              </h2>
+              <div className="nyLiquidTrack">
+                {liquids.map((product) => {
+                  const key = String(product.productKey || "");
+                  const active = key === liquidKey;
+                  const photo = getProductHeroUrl(product);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`nyLiquidCard${active ? " is-active" : ""}`}
+                      onClick={() => {
+                        haptic.light();
+                        setLiquidKey(key);
+                      }}
+                    >
+                      <span className="nyLiquidCardMedia">
+                        {photo ? (
+                          <img src={photo} alt="" loading="lazy" />
+                        ) : null}
+                      </span>
+                      <span className="nyLiquidCardName">
+                        {product.title1}
+                        {product.title2 ? (
+                          <>
+                            <br />
+                            {product.title2}
+                          </>
+                        ) : null}
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="nyOfferSection">
+              <h2 className="nyOfferSectionTitle">
+                {t("Вкус жидкости", "Smak liquidu")}
+              </h2>
+              <FlavorPickList
+                flavors={liquidProduct?.flavors}
+                selectedKey={liquidFlavorKey}
+                onSelect={setLiquidFlavorKey}
+                emptyLabel={t(
+                  "Сначала выбери жидкость",
+                  "Najpierw wybierz liquid"
+                )}
+              />
+            </section>
+
+            {selectedBundle ? (
+              <div className="nyOfferSummary">
+                <span>
+                  {selectedBundle.title}
+                  {" + "}
+                  {productTitle(liquidProduct) || t("жидкость", "liquid")}
+                </span>
+                <b>
+                  {selectedBundle.priceZl}
+                  <img src={zlotyIcon} alt="" />
+                </b>
+              </div>
+            ) : null}
 
             <button
               type="button"
@@ -338,38 +474,58 @@ export default function NyOfferPage() {
                 "Modele można łączyć. Na każde 3 sztuki najtańsza jest gratis."
               )}
             </p>
-            <div className="nyOfferOptions">
-              {models.map((product) => (
-                <button
-                  key={product.productKey}
-                  type="button"
-                  className={`nyOfferOption${modelKey === product.productKey ? " is-active" : ""}`}
-                  onClick={() => {
-                    haptic.light();
-                    setModelKey(product.productKey);
-                  }}
-                >
-                  <span>
-                    {[product.title1, product.title2].filter(Boolean).join(" ")}
-                  </span>
-                  <b>{Number(product.price || 0)} zł</b>
-                </button>
-              ))}
-            </div>
 
-            <label className="nyOfferField">
-              <span>{t("Вкус", "Smak")}</span>
-              <select
-                value={modelFlavorKey}
-                onChange={(event) => setModelFlavorKey(event.target.value)}
-              >
-                {(modelProduct?.flavors || []).map((flavor) => (
-                  <option key={flavor.flavorKey} value={flavor.flavorKey}>
-                    {flavorLabelOf(flavor)}
-                  </option>
-                ))}
-              </select>
-            </label>
+            <section className="nyOfferSection">
+              <h2 className="nyOfferSectionTitle">
+                {t("Модель", "Model")}
+              </h2>
+              <div className="nyModelTrack">
+                {models.map((product) => {
+                  const key = String(product.productKey || "");
+                  const active = key === modelKey;
+                  const photo = getProductHeroUrl(product);
+                  return (
+                    <button
+                      key={key}
+                      type="button"
+                      className={`nyModelCard${active ? " is-active" : ""}`}
+                      onClick={() => {
+                        haptic.light();
+                        setModelKey(key);
+                      }}
+                    >
+                      <span className="nyModelCardMedia">
+                        {photo ? (
+                          <img src={photo} alt="" loading="lazy" />
+                        ) : null}
+                      </span>
+                      <span className="nyModelCardMeta">
+                        <span className="nyModelCardName">
+                          {productTitle(product)}
+                        </span>
+                        <span className="nyModelCardPrice">
+                          {Number(product.price || 0)}
+                          <img src={zlotyIcon} alt="" />
+                        </span>
+                      </span>
+                    </button>
+                  );
+                })}
+              </div>
+            </section>
+
+            <section className="nyOfferSection">
+              <h2 className="nyOfferSectionTitle">{t("Вкус", "Smak")}</h2>
+              <FlavorPickList
+                flavors={modelProduct?.flavors}
+                selectedKey={modelFlavorKey}
+                onSelect={setModelFlavorKey}
+                emptyLabel={t(
+                  "Сначала выбери модель",
+                  "Najpierw wybierz model"
+                )}
+              />
+            </section>
 
             <div className="nyOfferQty">
               <button
