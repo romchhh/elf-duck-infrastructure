@@ -166,17 +166,20 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const compactDuck = isCompactCatalogDuck(product);
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
+  const isNyOfferCard = Boolean(product?.nyOffer);
   const christmasFrame =
-    newYearDecor && !product?.nyOffer ? getChristmasCardFrame(cardIndex) : null;
+    newYearDecor && !isNyOfferCard ? getChristmasCardFrame(cardIndex) : null;
   const hasNewBadge = Boolean(product.newBadge);
+  const priceText = String(product.priceLabel || product.price || "").trim();
+  const showPriceCoin = !isNyOfferCard || product.nyOfferKind === "pod";
 
   return (
     <div
       className={`productCard${compactDuck ? " productCard--compactDuck" : ""}${
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
       }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
-        newYearDecor ? " productCard--ny" : ""
-      }`}
+        isNyOfferCard ? " productCard--nyOffer" : ""
+      }${newYearDecor ? " productCard--ny" : ""}`}
       data-product-key={String(product?.productKey || "").trim()}
       onPointerDown={() => {
         preloadImage?.(getProductHeroUrl(product));
@@ -188,6 +191,8 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
       {!promoOnlyCard ? <div className="cardBg" /> : null}
 
       <CatalogCardMedia item={product} eager={eager} />
+
+      {isNyOfferCard ? <div className="nyOfferCardShade" aria-hidden="true" /> : null}
 
       {christmasFrame ? (
         <>
@@ -220,9 +225,11 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
           )}
         </div>
 
-        <div className="priceBadge">
-          <span className="priceValue">{product.price}</span>
-          <img src={zlotyIcon} className="priceCoin" alt="" />
+        <div className={`priceBadge${isNyOfferCard ? " priceBadge--nyOffer" : ""}`}>
+          <span className="priceValue">{priceText}</span>
+          {showPriceCoin ? (
+            <img src={zlotyIcon} className="priceCoin" alt="" />
+          ) : null}
         </div>
       </div>
 

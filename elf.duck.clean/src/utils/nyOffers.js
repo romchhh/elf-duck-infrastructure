@@ -1,6 +1,7 @@
 import cardPod from "../assets/ny/card-pod.png";
 import card111 from "../assets/ny/card-111.png";
 import { isTestAppMode } from "./appMode.js";
+import { getCurrentLanguage } from "./i18n.js";
 
 /** Окремі офери. Прибрати цей модуль і виклики — акція зникає з тестового бота. */
 export const NY_OFFER_POD = "ny-pod-liquid";
@@ -65,31 +66,36 @@ export function orderHasNyOffer(orderOrItems) {
 
 export function buildNyOfferCatalogCards() {
   if (!isTestAppMode()) return [];
+  const isPl = getCurrentLanguage() === "pl";
   return [
     {
       productKey: NY_CARD_POD,
-      title1: "POD + ЖИДКОСТЬ",
-      title2: "НОВОГОДНЯЯ АКЦИЯ",
-      titleModal: "POD + ЛЮБАЯ ЖИДКОСТЬ",
+      title1: isPl ? "POD + LIQUID" : "POD + ЖИДКОСТЬ",
+      title2: isPl ? "OFERTA ŚWIĄTECZNA" : "НОВОГОДНЯЯ АКЦИЯ",
+      titleModal: isPl ? "POD + dowolny liquid" : "POD + любая жидкость",
       price: 110,
+      priceLabel: isPl ? "od 110" : "от 110",
       cardBgUrl: cardPod,
       cardDuckUrl: "",
       flavors: [],
       sortOrder: -200,
       nyOffer: true,
+      nyOfferKind: "pod",
       active: true,
     },
     {
       productKey: NY_CARD_111,
       title1: "1+1=3",
-      title2: "НОВОГОДНЯЯ АКЦИЯ",
+      title2: isPl ? "OFERTA ŚWIĄTECZNA" : "НОВОГОДНЯЯ АКЦИЯ",
       titleModal: "1+1=3",
       price: 0,
+      priceLabel: "1+1=3",
       cardBgUrl: card111,
       cardDuckUrl: "",
       flavors: [],
       sortOrder: -190,
       nyOffer: true,
+      nyOfferKind: "111",
       active: true,
     },
   ];

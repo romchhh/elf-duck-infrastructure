@@ -142,15 +142,14 @@ const corsOptions = {
   ],
 
 allowedHeaders: [
-
   "Content-Type",
-
   "x-admin-token",
-
   "x-telegram-init-data",
-
   "x-crm-session",
-
+  "x-guest-session-id",
+  "x-dev-telegram-id",
+  "x-elf-shop",
+  "x-elf-duck-egg",
 ],
 };
 

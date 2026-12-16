@@ -863,9 +863,91 @@ body {
   color: #c41230;
 }
 
-.productCard--promoPhoto[data-product-key="ny-offer-pod-liquid"] .productTop,
-.productCard--promoPhoto[data-product-key="ny-offer-111"] .productTop {
-  display: none;
+.productCard--nyOffer {
+  isolation: isolate;
+}
+
+.productCard--nyOffer .nyOfferCardShade {
+  position: absolute;
+  inset: 0;
+  z-index: 2;
+  pointer-events: none;
+  border-radius: inherit;
+  background:
+    linear-gradient(
+      180deg,
+      rgba(0, 0, 0, 0.62) 0%,
+      rgba(0, 0, 0, 0.18) 42%,
+      rgba(0, 0, 0, 0.08) 70%,
+      rgba(0, 0, 0, 0.45) 100%
+    );
+}
+
+.productCard--nyOffer .productTop {
+  display: flex;
+  z-index: 6;
+  top: 10px;
+  left: 10px;
+  right: 10px;
+  width: auto;
+  gap: 8px;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.productCard--nyOffer .productTitle {
+  flex: 1 1 auto;
+  min-width: 0;
+  gap: 3px;
+}
+
+.productCard--nyOffer .productTitleLine {
+  color: #fff;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 11px;
+  line-height: 1.2;
+  letter-spacing: 0.02em;
+  text-transform: uppercase;
+  text-shadow:
+    0 1px 2px rgba(0, 0, 0, 0.7),
+    0 3px 12px rgba(0, 0, 0, 0.5);
+  -webkit-text-stroke: 0;
+}
+
+.productCard--nyOffer .productTitleLine:first-child {
+  font-size: 13px;
+  font-weight: 700;
+  letter-spacing: 0.01em;
+  text-transform: none;
+}
+
+.productCard--nyOffer .priceBadge,
+.productCard--nyOffer .priceBadge--nyOffer {
+  flex: 0 0 auto;
+  margin: 0;
+  padding: 5px 8px;
+  border-radius: 999px;
+  background: rgba(8, 8, 12, 0.72);
+  border: 1px solid rgba(255, 255, 255, 0.18);
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
+  backdrop-filter: blur(6px);
+  -webkit-backdrop-filter: blur(6px);
+}
+
+.productCard--nyOffer .priceBadge .priceValue {
+  color: #fff;
+  font-size: 12px;
+  white-space: nowrap;
+}
+
+.productCard--nyOffer[data-product-key="ny-offer-111"] .priceBadge .priceValue {
+  font-family: Unbounded-Medium, sans-serif;
+  letter-spacing: 0.02em;
+}
+
+.productCard--nyOffer .cardImageFull,
+.productCard--nyOffer .cardImageFull--baked {
+  transform: scale(1.02);
 }
 
 .cardImageLeft {
