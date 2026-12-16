@@ -27,7 +27,9 @@ import {
   merryGiftQtyOf,
 } from "../utils/merryOnePlusOne";
 import {
+  PRODUCT_CARD_ASSET_VERSION,
   resolveCartCardVisuals,
+  resolveLocalProductCardDuckUrl,
 } from "../lib/productImages";
 import {
   canAcceptOrdersToday,
@@ -2640,18 +2642,27 @@ const incQty = (key) => {
       cardBgUrl: (p?.cardBgUrl ?? snap?.cardBgUrl ?? "") || "",
       cardDuckUrl: (p?.cardDuckUrl ?? snap?.cardDuckUrl ?? "") || "",
       orderImgUrl: (p?.orderImgUrl ?? snap?.orderImgUrl ?? "") || "",
+      cardImageUrl,
       classCardDuck: p?.classCardDuck || snap?.classCardDuck || "",
     });
+
+    const localDuck = resolveLocalProductCardDuckUrl(pk) || "";
+    const cardDuckUrl =
+      String(visualBase.cardDuckUrl || "").trim() ||
+      String(localDuck || "").trim();
+    const orderImgUrl = String(visualBase.orderImgUrl || "").trim();
+    const useOrderHero =
+      Boolean(visualBase.useOrderHero) && Boolean(orderImgUrl) && !cardDuckUrl;
 
     return {
       product: p,
       title1,
       title2,
       cardBgUrl: String(visualBase.cardBgUrl || "").trim(),
-      cardDuckUrl: String(visualBase.cardDuckUrl || "").trim(),
+      cardDuckUrl,
       cardImageUrl,
-      orderImgUrl: String(visualBase.orderImgUrl || "").trim(),
-      useOrderHero: Boolean(visualBase.useOrderHero),
+      orderImgUrl,
+      useOrderHero,
       classCardDuck: visualBase.classCardDuck || p?.classCardDuck || "",
       newBadge: p?.newBadge || "",
       unitPrice,
@@ -4982,31 +4993,34 @@ if (pointBlob.includes("srodmiescie")) {
                                 decoding="async"
                               />
                             ) : null}
-                            {r.cardDuckUrl ? (
+                            {r.cardDuckUrl || group.productKey ? (
                               <img
                                 className="cartCardDuck"
                                 data-side={isRight ? "right" : "left"}
-                                src={r.cardDuckUrl}
+                                src={
+                                  r.cardDuckUrl ||
+                                  `/products/${String(group.productKey).trim()}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                }
                                 alt=""
                                 loading={priorityVisuals ? "eager" : "lazy"}
                                 fetchpriority={priorityVisuals ? "high" : "low"}
                                 decoding="async"
                                 onError={(e) => {
                                   const img = e.currentTarget;
-                                  if (img.dataset.mediaRetry === "1") return;
-                                  img.dataset.mediaRetry = "1";
                                   const pk = String(group.productKey || "").trim();
                                   const local = pk
-                                    ? `/products/${pk}-card.png?v=30`
+                                    ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
                                     : "";
-                                  // Prefer local PNG; else already-rewritten URL failed — stop.
                                   if (
                                     local &&
-                                    img.src.indexOf(`/products/${pk}-card.png`) ===
-                                      -1
+                                    img.dataset.mediaRetry !== "1" &&
+                                    img.src.indexOf(`/${pk}-card.png`) === -1
                                   ) {
+                                    img.dataset.mediaRetry = "1";
                                     img.src = local;
+                                    return;
                                   }
+                                  img.style.display = "none";
                                 }}
                               />
                             ) : null}
