@@ -86,8 +86,12 @@ export function buildNyOfferCatalogCards() {
     {
       productKey: NY_CARD_111,
       title1: "1+1=3",
-      title2: isPl ? "OFERTA ŚWIĄTECZNA" : "НОВОГОДНЯЯ АКЦИЯ",
-      titleModal: "1+1=3",
+      title2: isPl
+        ? "2 urządzenia + prezent"
+        : "2 устройства + подарок",
+      titleModal: isPl
+        ? "Kup 2 — trzecie w prezencie"
+        : "Купи 2 — третье в подарок",
       price: 0,
       priceLabel: "1+1=3",
       cardBgUrl: card111,
@@ -162,14 +166,66 @@ export function applyClientNyOffers(items) {
     priceUnits(liquid, liquidCatalog, liquidPay);
   }
 
+  const handled111 = new Set();
+  const trioGroupIds = new Set();
+  list.forEach((it) => {
+    if (String(it?.offerKey || "") !== NY_OFFER_111) return;
+    if (!it?.nyGift) return;
+    const groupId = String(it?.bundleGroupId || "").trim();
+    if (groupId) trioGroupIds.add(groupId);
+  });
+
+  for (const groupId of trioGroupIds) {
+    const indexes = [];
+    list.forEach((it, index) => {
+      if (String(it?.offerKey || "") !== NY_OFFER_111) return;
+      if (String(it?.bundleGroupId || "").trim() !== groupId) return;
+      indexes.push(index);
+    });
+    for (const index of indexes) {
+      const it = list[index];
+      if (!ONE_PLUS_KEYS.has(String(it?.productKey || "").trim())) continue;
+      const price = Number(it?.baseUnitPrice || it?.unitPrice || 0);
+      it.unitPrice = price;
+      it.baseUnitPrice = price;
+      it.giftQty = 0;
+      clearReferral(it);
+    }
+    const giftIndexes = indexes.filter((index) => Boolean(list[index]?.nyGift));
+    const paidIndexes = indexes.filter((index) => !list[index]?.nyGift);
+    const paidUnits = paidIndexes.reduce(
+      (sum, index) => sum + Math.max(0, Number(list[index]?.qty || 0)),
+      0
+    );
+    const giftUnits = giftIndexes.reduce(
+      (sum, index) => sum + Math.max(0, Number(list[index]?.qty || 0)),
+      0
+    );
+    if (giftIndexes.length >= 1 && paidUnits >= 2 && giftUnits >= 1) {
+      let freeLeft = Math.floor((paidUnits + giftUnits) / 3);
+      for (const index of giftIndexes) {
+        if (freeLeft <= 0) break;
+        const qty = Math.max(0, Number(list[index]?.qty || 0));
+        const take = Math.min(qty, freeLeft);
+        list[index].giftQty = take;
+        freeLeft -= take;
+      }
+      for (const index of indexes) handled111.add(index);
+      continue;
+    }
+    for (const index of indexes) list[index].nyGift = false;
+  }
+
   const units = [];
   list.forEach((it, index) => {
+    if (handled111.has(index)) return;
     if (String(it?.offerKey || "") !== NY_OFFER_111) return;
     if (!ONE_PLUS_KEYS.has(String(it?.productKey || "").trim())) return;
     const price = Number(it?.baseUnitPrice || it?.unitPrice || 0);
     it.unitPrice = price;
     it.baseUnitPrice = price;
     it.giftQty = 0;
+    it.nyGift = false;
     clearReferral(it);
     const qty = Math.max(0, Number(it?.qty || 0));
     for (let n = 0; n < qty; n += 1) units.push({ index, price });

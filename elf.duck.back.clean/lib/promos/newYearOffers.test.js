@@ -329,6 +329,34 @@ assert.equal(referredPlain.unitPrice, 72, "10% лише на звичайний 
 assert.equal(orderHasNyOffer(asOrder(pipeline(podPair("oxva-pod", "vozol")))), true);
 assert.equal(orderHasNyOffer(asOrder(foreign)), false);
 
+const chosenGift = onePlus([
+  {
+    productKey: "elf-duck-d3-25k",
+    qty: 1,
+    bundleGroupId: "trio-1",
+    nyGift: false,
+  },
+  {
+    productKey: "merry-mi-blade-30k",
+    qty: 1,
+    bundleGroupId: "trio-1",
+    nyGift: false,
+  },
+  {
+    productKey: "elf-duck-trio-40k",
+    qty: 1,
+    bundleGroupId: "trio-1",
+    nyGift: true,
+  },
+]);
+const chosenFree = chosenGift.find((row) => row.giftQty > 0);
+assert.equal(
+  chosenFree.productKey,
+  "elf-duck-trio-40k",
+  "подарунок — обрана модель, не найдешевша"
+);
+assert.equal(charge(chosenGift), 60 + 55, "платять два обрані пристрої");
+
 const cartSource = fs.readFileSync(new URL("../../routes/api/cart.js", import.meta.url), "utf8");
 const ordersSource = fs.readFileSync(new URL("../../routes/api/orders.js", import.meta.url), "utf8");
 assert.match(cartSource, /x-elf-shop/);

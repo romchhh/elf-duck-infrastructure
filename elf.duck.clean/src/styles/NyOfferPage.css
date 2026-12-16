@@ -1,15 +1,32 @@
-/* Offer page reuses ProductPage / MainPage checkout sheet classes.
-   Only tiny offer-specific helpers live here. */
+/* Offer wizard: product-sheet DNA + stepped NY flow from mockups */
 
 .nyOfferSheet {
   --accent-color: 196, 154, 60;
+  --ny-step-line: rgba(182, 158, 255, 0.55);
+  --ny-step-glow: rgba(182, 158, 255, 0.28);
+  padding-bottom: calc(88px + env(safe-area-inset-bottom, 0px));
+}
+
+.nyOfferContent {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  width: 100%;
+}
+
+.nyOfferHeroCard {
+  width: 100%;
 }
 
 .nyOfferHeroImg {
-  object-fit: contain;
+  object-fit: cover;
   object-position: center center;
   background: rgba(0, 0, 0, 0.35);
-  max-height: 260px;
+  max-height: 220px;
+}
+
+.nyOfferHeroBody {
+  gap: 10px;
 }
 
 .nyOfferRulesText {
@@ -17,7 +34,7 @@
   font-family: Unbounded-Regular, Muller, sans-serif;
   font-size: 12px;
   line-height: 1.45;
-  color: rgba(255, 255, 255, 0.62);
+  color: rgba(255, 255, 255, 0.64);
   text-align: left;
 }
 
@@ -37,4 +54,187 @@
 .nyOfferSheet .flavorAction.selected {
   background: rgba(82, 255, 70, 0.2);
   color: #f0f0f0;
+}
+
+.nyStepSelectDisabled {
+  opacity: 0.45;
+  cursor: default;
+}
+
+.nyStepCard {
+  position: relative;
+  width: min(99%, 520px);
+  margin: 0 auto;
+  box-sizing: border-box;
+  border-radius: 18px;
+  border: 1px solid var(--ny-step-line);
+  background: rgba(0, 0, 0, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(182, 158, 255, 0.08),
+    0 0 22px var(--ny-step-glow);
+  padding: 14px 14px 14px;
+  overflow: hidden;
+}
+
+.nyStepCard.is-locked {
+  opacity: 0.55;
+  box-shadow: none;
+  border-color: rgba(255, 255, 255, 0.16);
+}
+
+.nyStepCard.is-done {
+  border-color: rgba(82, 255, 70, 0.45);
+  box-shadow:
+    0 0 0 1px rgba(82, 255, 70, 0.12),
+    0 0 18px rgba(82, 255, 70, 0.12);
+}
+
+.nyStepCard.is-gift {
+  padding-bottom: 18px;
+}
+
+.nyStepCardHead {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+}
+
+.nyStepNum {
+  flex: 0 0 auto;
+  width: 28px;
+  height: 28px;
+  border-radius: 50%;
+  display: grid;
+  place-items: center;
+  background: linear-gradient(180deg, #f0c35a 0%, #c49a3c 100%);
+  color: #1a1408;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 13px;
+  line-height: 1;
+  box-shadow: 0 4px 12px rgba(196, 154, 60, 0.35);
+}
+
+.nyStepCard.is-locked .nyStepNum {
+  background: rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.7);
+  box-shadow: none;
+}
+
+.nyStepCopy {
+  flex: 1 1 auto;
+  min-width: 0;
+}
+
+.nyStepTitle {
+  margin: 0;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 14px;
+  line-height: 1.25;
+  color: #fff;
+}
+
+.nyStepSub {
+  margin: 4px 0 0;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.nyStepLock {
+  flex: 0 0 auto;
+  width: 22px;
+  height: 22px;
+  margin-top: 3px;
+  border-radius: 6px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background:
+    linear-gradient(180deg, rgba(255, 255, 255, 0.12), rgba(255, 255, 255, 0.04));
+  position: relative;
+}
+
+.nyStepLock::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 5px;
+  width: 8px;
+  height: 7px;
+  margin-left: -4px;
+  border: 1.5px solid rgba(255, 255, 255, 0.75);
+  border-bottom: 0;
+  border-radius: 6px 6px 0 0;
+  box-sizing: border-box;
+}
+
+.nyStepLock::after {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: 10px;
+  width: 12px;
+  height: 9px;
+  margin-left: -6px;
+  border-radius: 3px;
+  background: rgba(255, 255, 255, 0.78);
+}
+
+.nyStepCardBody {
+  margin-top: 12px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.nyStepGiftArt {
+  position: absolute;
+  right: 8px;
+  bottom: 6px;
+  width: 54px;
+  height: auto;
+  pointer-events: none;
+  opacity: 0.95;
+  filter: drop-shadow(0 6px 12px rgba(0, 0, 0, 0.35));
+}
+
+.nyOfferCtaWrap {
+  position: sticky;
+  bottom: 0;
+  z-index: 5;
+  margin: 4px auto 0;
+  width: min(99%, 520px);
+  padding: 10px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0) 0%,
+    rgba(0, 0, 0, 0.72) 28%,
+    rgba(0, 0, 0, 0.92) 100%
+  );
+}
+
+.nyOfferCta {
+  width: 100%;
+  height: 48px;
+  border: none;
+  border-radius: 16px;
+  background: rgba(120, 120, 120, 0.35);
+  color: rgba(255, 255, 255, 0.28);
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 14px;
+  text-transform: uppercase;
+  cursor: not-allowed;
+}
+
+.nyOfferCta.active {
+  cursor: pointer;
+  color: #fff;
+  background: linear-gradient(180deg, #f0c35a 0%, #c49a3c 55%, #a67f2e 100%);
+  box-shadow:
+    0 0 0 1px rgba(255, 220, 140, 0.28),
+    0 10px 24px rgba(196, 154, 60, 0.35);
+  text-shadow: 0 1px 1px rgba(0, 0, 0, 0.28);
+}
+
+.nyOfferCta.active:active {
+  transform: scale(0.98);
 }

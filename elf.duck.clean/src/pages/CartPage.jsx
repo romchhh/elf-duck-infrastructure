@@ -482,7 +482,9 @@ const CartPage = () => {
 
   // stable key for cart item (used in availability + synced reservation accounting)
   const cartItemKey = (it) =>
-    `${it?.productKey}__${it?.flavorKey}__${it?.offerKey || ""}__${it?.bundleGroupId || ""}`;
+    `${it?.productKey}__${it?.flavorKey}__${it?.offerKey || ""}__${it?.bundleGroupId || ""}__${
+      it?.nyGift ? "g" : "p"
+    }`;
 
   const cartLineGroupKey = (it) => {
     const pk = String(it?.productKey || "").trim() || "_";
@@ -530,6 +532,7 @@ const CartPage = () => {
         flavorLabel: String(it?.flavorLabel || ""),
         offerKey: String(it?.offerKey || ""),
         bundleGroupId: String(it?.bundleGroupId || ""),
+        nyGift: Boolean(it?.nyGift),
       }))
       .sort((a, b) => {
         const ak = `${a.productKey}__${a.flavorKey}`;
@@ -2390,7 +2393,10 @@ const incQty = (key) => {
       return prev;
     }
 
-    const bundleId = String(it.bundleGroupId || "").trim();
+    const bundleId =
+      String(it.offerKey || "").trim() === "ny-pod-liquid"
+        ? String(it.bundleGroupId || "").trim()
+        : "";
     const bundleSiblings = bundleId
       ? prev.filter((row) => String(row.bundleGroupId || "").trim() === bundleId)
       : [it];
@@ -2456,7 +2462,10 @@ const incQty = (key) => {
       const currentQty = Math.max(1, Number(it.qty || 1));
       if (currentQty <= 1) return prev;
       const nextQty = currentQty - 1;
-      const bundleId = String(it.bundleGroupId || "").trim();
+      const bundleId =
+        String(it.offerKey || "").trim() === "ny-pod-liquid"
+          ? String(it.bundleGroupId || "").trim()
+          : "";
 
       return applyCartPromos(
         prev.map((x) => {

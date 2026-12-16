@@ -307,9 +307,10 @@ app.put("/cart", async (req, res) => {
         gradient: Array.isArray(it.gradient) ? it.gradient.slice(0, 2) : [],
         offerKey,
         bundleGroupId:
-          offerKey === "ny-pod-liquid"
+          offerKey === "ny-pod-liquid" || offerKey === "ny-111"
             ? String(it.bundleGroupId || "").trim().slice(0, 80)
             : "",
+        nyGift: offerKey === "ny-111" && Boolean(it.nyGift),
         };
       })
       .filter((it) => it.productKey && it.flavorKey);

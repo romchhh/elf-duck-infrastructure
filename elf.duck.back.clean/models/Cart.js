@@ -24,8 +24,10 @@ const cartItemSchema = new mongoose.Schema(
     gradient: { type: [String], default: [] }, // ["#..", "#.."]
     /** ny-pod-liquid | ny-111. Порожнє — звичайна позиція. */
     offerKey: { type: String, default: "" },
-    /** Спільний id комплекта POD + рідина. */
+    /** Спільний id комплекта POD+рідина або трійки 1+1=3. */
     bundleGroupId: { type: String, default: "" },
+    /** 1+1=3: користувач обрав цю позицію як подарунок у трійці. */
+    nyGift: { type: Boolean, default: false },
   },
   { _id: false }
 );
