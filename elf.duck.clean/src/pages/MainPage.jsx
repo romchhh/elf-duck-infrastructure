@@ -44,6 +44,7 @@ import {
   isFlavorListedOnAssortmentForContext,
 } from "../utils/stockByContext";
 import { API_URL } from "../api.js";
+import { resolveCartOpenPath } from "../utils/appBackNavigation";
 
 
 import { flushSync } from "react-dom";
@@ -2315,7 +2316,7 @@ setPendingCart({
 haptic.heavy();
 preloadProductVisuals(activeProduct);
 closeCheckout();
-navigate("/cart");
+navigate(resolveCartOpenPath());
       } finally {
         setAddToCartSubmitting(false);
       }
@@ -3661,7 +3662,7 @@ navigate("/cart");
                           onClick={() => {
                             haptic.light();
                             closeMenu();
-                            navigate("/cart");
+                            navigate(resolveCartOpenPath());
                           }}
                         >
                           {t("открыть", "otwórz")}

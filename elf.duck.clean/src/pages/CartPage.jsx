@@ -48,6 +48,10 @@ import {
   resolveDpdDeliveryFeeZl,
 } from "../utils/dpdDelivery";
 import { appPath } from "../utils/appMode";
+import {
+  clearCheckoutReturnPath,
+  setCheckoutReturnPath,
+} from "../utils/appBackNavigation";
 import { orderNeedsArrivalConfirm } from "../utils/orderArrivalConfirm.js";
 import {
   checkoutPaymentPath,
@@ -1409,11 +1413,13 @@ const selectedPickupPoint = checkoutPickupPointId
     } catch {
       /* ignore quota / private mode */
     }
+    setCheckoutReturnPath("/cart/delivery");
     navigate(appPath("/"), {
       state: {
         openCatalogView: "all",
         scrollToCatalog: true,
         keepCourierCheckoutDraft: true,
+        returnTo: "/cart/delivery",
       },
     });
   };
@@ -2020,6 +2026,7 @@ useEffect(() => {
   useEffect(() => {
     if (!isDeliveryStep || !cartHydrated) return;
     if (cartItems.length > 0) return;
+    clearCheckoutReturnPath();
     navigate(appPath("/cart"), { replace: true });
   }, [isDeliveryStep, cartHydrated, cartItems.length, navigate]);
 
@@ -2027,8 +2034,14 @@ useEffect(() => {
   useEffect(() => {
     if (!isDeliveryStep || !cartHydrated) return;
     if (deliveryType !== "pickup") return;
+    clearCheckoutReturnPath();
     navigate(appPath("/cart"), { replace: true });
   }, [isDeliveryStep, cartHydrated, deliveryType, navigate]);
+
+  // Remember delivery step so «корзина» / add-to-cart can resume checkout
+  useEffect(() => {
+    if (isDeliveryStep) setCheckoutReturnPath("/cart/delivery");
+  }, [isDeliveryStep]);
 
   // Delivery step: once, open fulfillment picker if method not chosen yet
   const deliveryFulfillmentBootRef = useRef(false);
@@ -5338,7 +5351,8 @@ if (pointBlob.includes("srodmiescie")) {
                     className="cartContinueLink"
                     onClick={() => {
                       haptic.light();
-                      navigate(appPath("/cart"));
+                      clearCheckoutReturnPath();
+                      navigate(appPath("/cart"), { replace: true });
                     }}
                   >
                     {t("← НАЗАД В КОРЗИНУ", "← WRÓĆ DO KOSZYKA")}
@@ -7593,6 +7607,8 @@ if (pointBlob.includes("srodmiescie")) {
                           setCartItems([]);
                           await saveCart(null, [], null, null, null, true);
                         }
+
+                        clearCheckoutReturnPath();
 
                         const createdId = String(createdOrder?._id || "").trim();
                         if (!createdId) {

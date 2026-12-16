@@ -13,6 +13,8 @@ import {
   readTelegramStartParam,
   staffClientReviewsPathFromStartParam,
 } from "./utils/staffClientReviewsStart.js";
+import { resolveAppBackNavigation } from "./utils/appBackNavigation.js";
+import { appPath } from "./utils/appMode.js";
 
 const ReferralPage = React.lazy(() => import("./pages/ReferralPage"));
 const ManagersPage = React.lazy(() => import("./pages/ManagersPage"));
@@ -107,11 +109,17 @@ const App = () => {
     const bb = tg?.BackButton;
     if (!bb) return;
 
-    const isHome = location.pathname === "/";
+    const path = String(location.pathname || "/").replace(/\/+$/, "") || "/";
+    const isHome = path === "/" || path === "/test";
 
     const handleBack = () => {
+      const target = resolveAppBackNavigation(location.pathname);
+      if (target?.path) {
+        navigate(target.path, { replace: !!target.replace });
+        return;
+      }
       if (window.history.length > 1) navigate(-1);
-      else navigate("/");
+      else navigate(appPath("/"));
     };
 
     if (!isHome) {

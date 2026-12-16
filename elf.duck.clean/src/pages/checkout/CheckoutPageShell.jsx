@@ -1,7 +1,8 @@
-import { useNavigate } from "react-router-dom";
+import { useNavigate, useLocation } from "react-router-dom";
 import { haptic } from "../../utils/haptics";
 import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
+import { resolveAppBackNavigation } from "../../utils/appBackNavigation.js";
 import AppPageChrome from "../../components/AppPageChrome.jsx";
 import "../../components/AppPageChrome.css";
 import "./CheckoutPages.css";
@@ -14,11 +15,17 @@ export default function CheckoutPageShell({
   footer = true,
 }) {
   const navigate = useNavigate();
+  const location = useLocation();
 
   const handleBack = () => {
     haptic.light();
     if (typeof onBack === "function") {
       onBack();
+      return;
+    }
+    const target = resolveAppBackNavigation(location.pathname);
+    if (target?.path) {
+      navigate(target.path, { replace: !!target.replace });
       return;
     }
     if (window.history.length > 1) navigate(-1);

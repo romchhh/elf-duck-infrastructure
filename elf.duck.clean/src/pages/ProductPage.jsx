@@ -15,6 +15,10 @@ import "./ProductPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { haptic } from "../utils/haptics";
+import {
+  resolveAppBackNavigation,
+  resolveCartOpenPath,
+} from "../utils/appBackNavigation";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import { preloadImage, preloadImages } from "../utils/preloadImage";
 import { scheduleWriteProductVisualCache } from "../utils/visualCache";
@@ -2041,6 +2045,11 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
 
   const closeCheckout = () => {
     haptic.light();
+    const target = resolveAppBackNavigation(location.pathname);
+    if (target?.path) {
+      navigate(target.path, { replace: !!target.replace });
+      return;
+    }
     if (window.history.length > 1) navigate(-1);
     else navigate("/");
   };
@@ -2330,7 +2339,7 @@ setPendingCart({
 
 haptic.heavy();
 preloadProductVisuals(activeProduct);
-navigate("/cart", { replace: true });
+navigate(resolveCartOpenPath(), { replace: true });
       } finally {
         setAddToCartSubmitting(false);
       }
