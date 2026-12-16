@@ -5964,48 +5964,6 @@ if (pointBlob.includes("srodmiescie")) {
                     {/* Courier / InPost switcher — only in delivery mode (TZ #12) */}
                     {deliveryType === "delivery" && hasAvailableDelivery && (
                       <>
-                        <DeliveryPromoBanners
-                          showCourier={showCourierDeliveryBtn}
-                          showInpost={showInpostDeliveryBtn}
-                          courierActive={deliveryMethod === "courier"}
-                          inpostActive={deliveryMethod === "inpost"}
-                          courierDisabled={!hasAvailableCourier}
-                          inpostDisabled={!hasAvailableInpost}
-                          onSelectCourier={() => {
-                            if (!hasAvailableCourier) return;
-                            if (isAddressEditing || isSavingAddressRef.current) return;
-                            const ok = trySwitchCheckout({
-                              nextType: "delivery",
-                              nextMethod: "courier",
-                              nextPickupPointId: null,
-                              targetLabel: "Доставка — Курьер",
-                            });
-                            if (ok) setInpostStep(1);
-                          }}
-                          onSelectInpost={() => {
-                            if (!hasAvailableInpost) return;
-                            if (isAddressEditing || isSavingAddressRef.current) return;
-                            const ok = trySwitchCheckout({
-                              nextType: "delivery",
-                              nextMethod: "inpost",
-                              nextPickupPointId: null,
-                              targetLabel: "Доставка — InPost",
-                            });
-                            if (ok) {
-                              setInpostStep(1);
-                              setInpostService("locker");
-                              if (normalizedSavedInpost) {
-                                const soft = buildInpostSoftFillFromSaved(
-                                  normalizedSavedInpost,
-                                  deliveryCountry || "PL"
-                                );
-                                setInpostForm((prev) =>
-                                  mergeInpostSoftFill(prev, soft)
-                                );
-                              }
-                            }
-                          }}
-                        />
                         <div className="deliveryMethodButtons">
                           {showCourierDeliveryBtn && (
                             <button
@@ -6100,6 +6058,7 @@ if (pointBlob.includes("srodmiescie")) {
                           )}`}
                       >
                         <div className="deliveryFlatInner">
+                          <DeliveryPromoBanners variant="courier" />
                           <header className="deliveryFlatHead">
                             <div className="pickupCheckoutHeader">
                               {t("ДОСТАВКА ПО ВАРШАВЕ", "DOSTAWA PO WARSZAWIE")}
@@ -6360,6 +6319,7 @@ if (pointBlob.includes("srodmiescie")) {
                         }}
                       >
                         <div className="deliveryFlatInner">
+                          <DeliveryPromoBanners variant="inpost" />
                           <header className="deliveryFlatHead">
                             <div className="pickupCheckoutHeader">
                               {t("ДОСТАВКА", "DOSTAWA")}

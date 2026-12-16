@@ -7,6 +7,10 @@
   box-sizing: border-box;
 }
 
+.deliveryPromoBanners--inForm {
+  margin: 0 0 14px;
+}
+
 .deliveryPromoBanner {
   position: relative;
   display: block;
@@ -17,26 +21,12 @@
   border-radius: 18px;
   overflow: hidden;
   background: #111;
-  cursor: pointer;
-  -webkit-tap-highlight-color: transparent;
-  appearance: none;
   text-align: left;
-  transition: transform 0.12s ease, border-color 0.12s ease, box-shadow 0.12s ease;
 }
 
-.deliveryPromoBanner:active:not(:disabled) {
-  transform: scale(0.985);
-}
-
-.deliveryPromoBanner.is-active {
-  border-color: rgba(168, 85, 247, 0.85);
-  box-shadow: 0 0 0 1px rgba(168, 85, 247, 0.35);
-}
-
-.deliveryPromoBanner.is-disabled,
-.deliveryPromoBanner:disabled {
-  opacity: 0.48;
-  cursor: not-allowed;
+.deliveryPromoBanner--static {
+  pointer-events: none;
+  user-select: none;
 }
 
 .deliveryPromoBannerImg {
