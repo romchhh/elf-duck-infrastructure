@@ -79,7 +79,6 @@ import { useGiveawayPublic } from "../hooks/useGiveawayPublic.js";
 import categoriesIcon from "../assets/categoriesIcon.webp";
 import allItemsIcon from "../assets/allItemsIcon.webp";    
   
-import buyIcon from "../assets/buyIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
 
 import deliveryIcon from "../assets/deliveryIcon.webp";
@@ -125,7 +124,6 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   product,
   eager = false,
   zlotyIcon,
-  buyIcon,
   preloadImage,
   onOpenProduct,
   newYearDecor = false,
@@ -135,6 +133,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
   const christmasFrame = newYearDecor ? getChristmasCardFrame(cardIndex) : null;
+  const hasNewBadge = Boolean(product.newBadge);
 
   return (
     <div
@@ -144,6 +143,9 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         newYearDecor ? " productCard--ny" : ""
       }`}
       data-product-key={String(product?.productKey || "").trim()}
+      onPointerDown={() => {
+        preloadImage?.(getProductHeroUrl(product));
+      }}
       onClick={() => {
         onOpenProduct(product);
       }}
@@ -189,27 +191,13 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         </div>
       </div>
 
-      <div className={resolveProductActionsClass(product)}>
-        {product.newBadge ? (
+      {hasNewBadge ? (
+        <div className={resolveProductActionsClass(product)}>
           <div className={product.classNewBadge || "actionBadge"}>
             {product.newBadge}
           </div>
-        ) : null}
-
-        <button
-          className="actionButton cart"
-          onPointerDown={() => {
-            preloadImage(getProductHeroUrl(product));
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onOpenProduct(product);
-          }}
-        >
-          <img src={buyIcon} alt="" />
-        </button>
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 });
@@ -2060,49 +2048,6 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
   // helper: stable id for flavor (works for both old and new backend)
   const getFlavorId = (f) => String(f?._id || f?.flavorKey || f?.id || "");
 
-
-const [headerPingFlags, setHeaderPingFlags] = useState({
-  cart: false,
-});
-
-
-const refreshHeaderPingFlags = async () => {
-  const telegramId = getEffectiveTelegramId();
-
-  let hasCartPing = false;
-
-  try {
-    const cartData = await getCart().catch(() => null);
-    const cartItems = Array.isArray(cartData?.items) ? cartData.items : [];
-
-    hasCartPing = Array.isArray(cartItems) && cartItems.length > 0;
-  } catch {
-    hasCartPing = false;
-  }
-
-  setHeaderPingFlags({
-    cart: hasCartPing,
-  });
-};
-
-useEffect(() => {
-  refreshHeaderPingFlags();
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [user?.telegramId]);
-
-useEffect(() => {
-  const onStorage = () => {
-    refreshHeaderPingFlags();
-  };
-
-  window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-}, [user?.telegramId]);
-
-const headerPingConfig = headerPingFlags.cart
-  ? { icon: buyIcon, className: "cart" }
-  : null;
 
   const addCurrentOrderToCart = async () => {
     if (addToCartSubmitting) return;

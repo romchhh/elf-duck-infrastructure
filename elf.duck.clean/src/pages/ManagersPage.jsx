@@ -30,6 +30,7 @@ import {
   MERRY_MI_NEW_CATALOG_SEARCH,
 } from "../utils/homeBanners";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
+import { useCartCountBadge } from "../hooks/useCartCountBadge";
 import pickupIcon from "../assets/pickupIcon.webp";
 import deliveryIcon from "../assets/deliveryIcon.webp";
 import managerTgIcon from "../assets/managerTgIcon.webp";
@@ -56,6 +57,7 @@ const API_URL =
 
 const ManagersPage = () => {
   const navigate = useNavigate();
+  const headerCartCount = useCartCountBadge();
   const { user, userLoading, initials, displayName, displayUsername } = useUser();
 
   const [pickupPoints, setPickupPoints] = useState([]);
@@ -614,6 +616,11 @@ const ManagersPage = () => {
                     </div>
 
                 <div className="sideMenuCard">
+                {headerCartCount > 0 ? (
+                  <span className="sideMenuCartBadge" aria-hidden>
+                    {headerCartCount > 99 ? "99+" : headerCartCount}
+                  </span>
+                ) : null}
                 <span className="sideMenuCardAccent" />
 
                 {/* персонаж */}
@@ -759,14 +766,22 @@ const ManagersPage = () => {
     <div className="Managers_Window">
         <div className="headerContainer">
           <div className="headerLeft">
+            <div className="headerMenuWrap">
             <img
                 className="menuIcon"
                 src={menuIcon}
+                alt=""
                 onClick={() => {
                     haptic.heavy();
                     openMenu();
                 }}
             />
+            {headerCartCount > 0 ? (
+              <span className="headerCartBadge" aria-hidden>
+                {headerCartCount > 99 ? "99+" : headerCartCount}
+              </span>
+            ) : null}
+            </div>
             <BrandLogo alt="" onClick={() => navigate("/")} />
           </div>
 

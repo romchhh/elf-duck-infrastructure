@@ -1433,6 +1433,11 @@ body {
   display: flex;
   flex-direction: column;
   gap: 14px;
+  width: 100%;
+  max-width: 52%;
+  margin-left: auto;
+  padding-right: 2px;
+  box-sizing: border-box;
 }
 
 .cartCardTitle {
@@ -1601,6 +1606,26 @@ body {
   justify-content: center;
   font-weight: 600;
   color: #000;
+}
+
+.cartQty--totalOnly {
+  margin-left: auto;
+}
+
+.cartQtyTotalOnly {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-height: 32px;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.22);
+  background: rgba(255, 255, 255, 0.1);
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 14px;
+  line-height: 1.2;
+  color: #fff;
+  white-space: nowrap;
 }
 
 .cartFlavorPill {
@@ -2169,7 +2194,7 @@ body {
 .cartSmartPanelStar {
   color: #c9a8ff;
   font-size: 13px;
-  text-shadow: 0 0 10px rgba(170, 120, 255, 0.9);
+  text-shadow: none;
 }
 
 .cartSmartPanelSub {
@@ -2370,14 +2395,14 @@ body {
   text-align: left;
 }
 
-/* TZ #11 mock: amount only — bright purple, no pill chrome */
+/* Amount accent — bright purple, без неонового glow */
 .cartSmartFoot b,
 .cartSmartSaveAmount,
 .courierFreeDeliveryAmount {
   color: #c9a0ff;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-weight: 600;
-  text-shadow: 0 0 10px rgba(170, 120, 255, 0.75);
+  text-shadow: none;
   white-space: nowrap;
 }
 
@@ -2849,35 +2874,16 @@ body {
   justify-content: center;
 }
 
-/* Hide generic flat BG; courier / InPost restore manager art below */
-.pickupCheckoutCard--flat::before {
+/* Flat delivery cards: high-res DeliveryPromoBanners replace old low-res manager BG */
+.pickupCheckoutCard--flat::before,
+.pickupCheckoutCard--flat.managerCheckoutCourier::before,
+.pickupCheckoutCard--flat.managerCheckoutInPost::before {
   display: none;
 }
 
-.pickupCheckoutCard--flat.managerCheckoutCourier::before,
-.pickupCheckoutCard--flat.managerCheckoutInPost::before {
-  display: block;
-  opacity: 0.5;
-  background-size: cover;
-  background-position: center center;
-  z-index: 0;
-}
-
-/* Readability scrim over bright BG art */
 .pickupCheckoutCard--flat.managerCheckoutCourier::after,
 .pickupCheckoutCard--flat.managerCheckoutInPost::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgba(10, 8, 22, 0.52) 0%,
-    rgba(10, 8, 22, 0.68) 55%,
-    rgba(8, 6, 18, 0.8) 100%
-  );
-  z-index: 1;
-  pointer-events: none;
+  display: none;
 }
 
 /* Centered content column inside flat delivery cards */
@@ -3167,6 +3173,7 @@ button.deliveryFlatSelect {
 .pickupCheckoutCard--flat .inpostCountryBlock {
   position: relative;
   z-index: 6;
+  margin-bottom: 22px;
 }
 
 .pickupCheckoutCard--flat .inpostCountryBlock.open {
@@ -3734,37 +3741,38 @@ button.deliveryFlatSelect {
 }
 
 .pickupCheckoutDeliveryFeeLabel {
-  font-family: Unbounded-Light;
-  font-size: 10px;
+  font-family: Unbounded-Regular;
+  font-size: 12px;
   line-height: 1.25;
-  color: rgba(255,255,255,1);
+  color: rgba(255,255,255,0.95);
   text-align: left;
-  max-width: 140px;
+  max-width: 160px;
   margin-left: 4px;
 }
 
 .pickupCheckoutDeliveryFeePill {
   display: inline-flex;
   align-items: center;
-  gap: 6px;
-  min-height: 28px;
-  padding: 0 12px;
+  gap: 7px;
+  min-height: 34px;
+  padding: 0 14px;
   border-radius: 16px;
   background: rgba(255,255,255,0.92);
   color: #000;
   font-family: Unbounded-Medium;
-  font-size: 12px;
+  font-size: 15px;
 }
 
 .pickupCheckoutDeliveryFeeValue {
-  font-family: Unbounded-Medium;
-  font-size: 12px;
+  font-family: Unbounded-Bold, Unbounded-Medium, sans-serif;
+  font-size: 15px;
+  letter-spacing: 0.01em;
   color: #000;
 }
 
 .pickupCheckoutDeliveryFeeValue.is-free {
   color: #3ecf7a;
-  text-shadow: 0 0 8px rgba(62, 207, 122, 0.45);
+  text-shadow: none;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutDeliveryFeePill {
@@ -3775,7 +3783,7 @@ button.deliveryFlatSelect {
 
 .pickupCheckoutCard--flat .pickupCheckoutDeliveryFeeValue {
   color: #fff;
-  font-size: 13px;
+  font-size: 16px;
 }
 
 .pickupCheckoutCard--flat .pickupCheckoutDeliveryFeeRow {

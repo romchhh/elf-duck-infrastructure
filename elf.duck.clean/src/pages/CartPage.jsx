@@ -99,6 +99,7 @@ import pragaManagerDuckIMG from "../assets/pragaManagerDuck.webp";
 
 import { getCart, saveCart, buildGuestConfirmPayload } from "../cartApi";
 import { buildApiHeaders } from "../utils/shoppingSession";
+import { sumCartItemQty } from "../utils/cartItemCount";
 import {
   getGuestProfile,
   saveGuestProfile,
@@ -1138,6 +1139,11 @@ const CartPage = () => {
     );
     return applyMerryOnePlusOne(repricedItems);
   }, [cartItems, productsByKey]);
+
+  const headerCartCount = useMemo(
+    () => sumCartItemQty(cartItems),
+    [cartItems]
+  );
 
   const orderDetailsPickupPoint = orderFromState?.pickupPointId
     ? (pickupPoints || []).find(
@@ -4618,6 +4624,11 @@ if (pointBlob.includes("srodmiescie")) {
                     </div>
 
                 <div className="sideMenuCard">
+                  {headerCartCount > 0 ? (
+                    <span className="sideMenuCartBadge" aria-hidden>
+                      {headerCartCount > 99 ? "99+" : headerCartCount}
+                    </span>
+                  ) : null}
                   <span className="sideMenuCardAccent" />
                   <img src={bucketDuckIMG} className="sideMenuCardDuck" alt="" />
 
@@ -4773,15 +4784,22 @@ if (pointBlob.includes("srodmiescie")) {
             }`}
           >
             <div className="CartHeaderLeft">
-              <img
-                className="CartMenuIcon"
-                src={menuIcon}
-                alt=""
-                onClick={() => {
-                  haptic.heavy();
-                  openMenu();
-                }}
-              />
+              <div className="headerMenuWrap">
+                <img
+                  className="CartMenuIcon"
+                  src={menuIcon}
+                  alt=""
+                  onClick={() => {
+                    haptic.heavy();
+                    openMenu();
+                  }}
+                />
+                {headerCartCount > 0 ? (
+                  <span className="headerCartBadge" aria-hidden>
+                    {headerCartCount > 99 ? "99+" : headerCartCount}
+                  </span>
+                ) : null}
+              </div>
               <BrandLogo
                 className="CartLogo"
                 alt="ELF DUCK"
@@ -5053,32 +5071,42 @@ if (pointBlob.includes("srodmiescie")) {
                               ) : null}
                             </div>
 
-                            <div className="cartQty">
+                            <div
+                              className={`cartQty${
+                                multi && !isOrderDetailsMode ? " cartQty--totalOnly" : ""
+                              }`}
+                            >
                               {!isOrderDetailsMode ? (
-                                <>
-                                  <button
-                                    type="button"
-                                    className="cartQtyBtn"
-                                    onClick={() => decQty(decTargetKey)}
-                                    aria-label="Минус"
-                                  >
-                                    −
-                                  </button>
+                                multi ? (
+                                  <div className="cartQtyTotalOnly">
+                                    {displayQty}&nbsp;{t("шт.", "szt.")}
+                                  </div>
+                                ) : (
+                                  <>
+                                    <button
+                                      type="button"
+                                      className="cartQtyBtn"
+                                      onClick={() => decQty(decTargetKey)}
+                                      aria-label="Минус"
+                                    >
+                                      −
+                                    </button>
 
-                                  <div className="cartQtyValue">{displayQty}</div>
+                                    <div className="cartQtyValue">{displayQty}</div>
 
-                                  <button
-                                    type="button"
-                                    className="cartQtyBtn"
-                                    onClick={(e) => {
-                                      e.preventDefault();
-                                      e.stopPropagation();
-                                      incQty(primaryKey);
-                                    }}
-                                  >
-                                    +
-                                  </button>
-                                </>
+                                    <button
+                                      type="button"
+                                      className="cartQtyBtn"
+                                      onClick={(e) => {
+                                        e.preventDefault();
+                                        e.stopPropagation();
+                                        incQty(primaryKey);
+                                      }}
+                                    >
+                                      +
+                                    </button>
+                                  </>
+                                )
                               ) : (
                                 <>
                                   <div className="cartQtyLabel">

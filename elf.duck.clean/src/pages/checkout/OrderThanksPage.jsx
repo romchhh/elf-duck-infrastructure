@@ -4,9 +4,16 @@ import { haptic } from "../../utils/haptics";
 import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import { API_URL } from "../../api.js";
-import duckConfirmedHero from "../../assets/checkout/duck-confirmed.webp";
+import managerDuckIMG from "../../assets/managerDuckIMG.webp";
+import courierManagerDuck from "../../assets/courierManagerDuck.webp";
+import inpostManagerDuck from "../../assets/inpostManagerDuck.webp";
+import mokotowManagerDuckIMG from "../../assets/mokotowManagerDuck.webp";
+import wolaManagerDuckIMG from "../../assets/wolaManagerDuck.webp";
+import srodmiescieManagerDuckIMG from "../../assets/srodmiescieManagerDuck.webp";
+import pragaManagerDuckIMG from "../../assets/pragaManagerDuck.webp";
 import googlePinIcon from "../../assets/googlePinIcon.webp";
 import telegramIcon from "../../assets/telegramIcon.webp";
+import supportIcon from "../../assets/supportIcon.webp";
 import zlotyIcon from "../../assets/zlotyIcon.webp";
 import {
   enrichProductVisuals,
@@ -34,6 +41,50 @@ const normalizePointKey = (value) =>
     .trim()
     .toLowerCase()
     .replace(/,+$/, "");
+
+function showTgAlert(text) {
+  try {
+    const tg = window?.Telegram?.WebApp;
+    if (tg?.showAlert) return tg.showAlert(text);
+  } catch {
+    /* fall through */
+  }
+  alert(text);
+}
+
+function resolveThanksManagerDuck(order, pickupPoint) {
+  const deliveryType = normalizePointKey(order?.deliveryType);
+  const deliveryMethod = normalizePointKey(order?.deliveryMethod);
+  const pointBlob = normalizePointKey(
+    [
+      pickupPoint?.key,
+      pickupPoint?.address,
+      pickupPoint?.title,
+      pickupPoint?.name,
+      pickupPoint?.label,
+      order?.pickupPointKey,
+    ]
+      .filter(Boolean)
+      .join(" | ")
+  );
+
+  if (deliveryType === "delivery" && deliveryMethod === "courier") {
+    return courierManagerDuck;
+  }
+  if (deliveryType === "delivery" && deliveryMethod === "inpost") {
+    return inpostManagerDuck;
+  }
+  if (pointBlob.includes("mokotow") || pointBlob.includes("mokot")) {
+    return mokotowManagerDuckIMG;
+  }
+  if (pointBlob.includes("wola")) return wolaManagerDuckIMG;
+  if (pointBlob.includes("srodmiescie") || pointBlob.includes("r-dmie")) {
+    return srodmiescieManagerDuckIMG;
+  }
+  if (pointBlob.includes("praga")) return pragaManagerDuckIMG;
+
+  return managerDuckIMG;
+}
 
 function openExternal(url) {
   const safe = String(url || "").trim();
@@ -354,7 +405,7 @@ export default function OrderThanksPage() {
 
   if (loading) {
     return (
-      <CheckoutPageShell showBack={false} onBack={goHome}>
+      <CheckoutPageShell showBack={false} onBack={goHome} footer={false}>
         <div className="checkoutPageLoading">
           {t("Загрузка…", "Ładowanie…")}
         </div>
@@ -364,7 +415,7 @@ export default function OrderThanksPage() {
 
   if (!thanksOrder || error) {
     return (
-      <CheckoutPageShell showBack={false} onBack={goHome}>
+      <CheckoutPageShell showBack={false} onBack={goHome} footer={false}>
         <div className="checkoutPageError">
           <p>{t("Заказ не найден", "Nie znaleziono zamówienia")}</p>
           <button type="button" className="checkoutPageErrorBtn" onClick={goHome}>
@@ -437,35 +488,31 @@ export default function OrderThanksPage() {
       ""
   ).trim();
 
+  const managerDuckSrc = resolveThanksManagerDuck(thanksOrder, pickupPoint);
+
   return (
-    <CheckoutPageShell showBack={false} onBack={goHome}>
+    <CheckoutPageShell showBack={false} onBack={goHome} footer={false}>
       <div className="checkoutContent checkoutContentStack orderThanksContent">
-        <div className="orderThanksStatus">
-          <div className="orderThanksCheck" aria-hidden>
-            <svg width="28" height="28" viewBox="0 0 24 24" fill="none">
-              <path
-                d="M5 12.5l4.2 4.2L19 7.5"
-                stroke="#fff"
-                strokeWidth="2.6"
-                strokeLinecap="round"
-                strokeLinejoin="round"
-              />
-            </svg>
-          </div>
-          <h2 className="orderThanksTitle">
-            {t(
-              "Спасибо! Заказ подтверждён",
-              "Dziękujemy! Zamówienie potwierdzone"
-            )}
-          </h2>
+        <div className="checkoutSectionTitle-pay paymentSectionTitle orderThanksPageTitle">
+          <span className="checkoutSectionLine" />
+          <span className="checkoutSectionText">
+            {t("Заказ подтверждён", "Zamówienie potwierdzone")}
+          </span>
+          <span className="checkoutSectionLine" />
         </div>
 
-        <div className="nyCheckoutHero orderThanksHero">
+        <div className="orderThanksManagerBanner">
           <img
-            src={duckConfirmedHero}
-            className="orderThanksDuck"
+            src={managerDuckSrc}
+            className="orderThanksManagerDuck"
             alt=""
           />
+          <p className="orderThanksManagerText">
+            {t(
+              "Спасибо за заказ! Уже готовим его для тебя!",
+              "Dzięki za zamówienie! Już je dla Ciebie przygotowujemy!"
+            )}
+          </p>
         </div>
 
         <div className="orderThanksMetaCard">
@@ -475,40 +522,43 @@ export default function OrderThanksPage() {
 
           <div className="orderThanksMetaRow">
             <span className="orderThanksMetaLeft">
+              <button
+                type="button"
+                className="orderThanksIconBtn orderThanksIconBtn--lead"
+                aria-label={t("Скопировать номер заказа", "Kopiuj numer zamówienia")}
+                onClick={() => {
+                  const no = String(thanksOrder?.orderNo || "").trim();
+                  if (!no) return;
+                  navigator.clipboard?.writeText?.(no);
+                  haptic.light();
+                  showTgAlert(
+                    t("Номер заказа скопирован", "Numer zamówienia skopiowany")
+                  );
+                }}
+              >
+                <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                  <rect
+                    x="8"
+                    y="8"
+                    width="11"
+                    height="11"
+                    rx="2"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                  />
+                  <path
+                    d="M6 16V6a2 2 0 0 1 2-2h10"
+                    stroke="currentColor"
+                    strokeWidth="1.7"
+                    strokeLinecap="round"
+                  />
+                </svg>
+              </button>
               <span>
                 {t("Номер заказа", "Numer zamówienia")} #
                 {thanksOrder?.orderNo || "—"}
               </span>
             </span>
-            <button
-              type="button"
-              className="orderThanksIconBtn"
-              aria-label={t("Скопировать", "Kopiuj")}
-              onClick={() => {
-                const no = String(thanksOrder?.orderNo || "").trim();
-                if (!no) return;
-                navigator.clipboard?.writeText?.(no);
-                haptic.light();
-              }}
-            >
-              <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
-                <rect
-                  x="8"
-                  y="8"
-                  width="11"
-                  height="11"
-                  rx="2"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                />
-                <path
-                  d="M6 16V6a2 2 0 0 1 2-2h10"
-                  stroke="currentColor"
-                  strokeWidth="1.7"
-                  strokeLinecap="round"
-                />
-              </svg>
-            </button>
           </div>
 
           {isPickup && pickupTitle ? (
@@ -518,6 +568,16 @@ export default function OrderThanksPage() {
               onClick={openPickupMap}
             >
               <span className="orderThanksMetaLeft">
+                <span className="orderThanksMetaIcon" aria-hidden>
+                  <svg width="16" height="16" viewBox="0 0 24 24" fill="none">
+                    <path
+                      d="M4 10.5 12 5l8 5.5V19a1.5 1.5 0 0 1-1.5 1.5H15v-6h-6v6H5.5A1.5 1.5 0 0 1 4 19v-8.5Z"
+                      stroke="currentColor"
+                      strokeWidth="1.7"
+                      strokeLinejoin="round"
+                    />
+                  </svg>
+                </span>
                 <span>
                   {t("Точка самовывоза", "Punkt odbioru")} {pickupTitle}
                 </span>
@@ -592,11 +652,9 @@ export default function OrderThanksPage() {
                     />
                   </svg>
                 </span>
-                <span>
-                  {t("Время прибытия", "Godzina przybycia")}{" "}
-                  {thanksOrder.arrivalTime}
-                </span>
+                <span>{t("Время прибытия", "Godzina przybycia")}</span>
               </span>
+              <span className="orderThanksTimePill">{thanksOrder.arrivalTime}</span>
             </div>
           ) : null}
 
@@ -621,10 +679,9 @@ export default function OrderThanksPage() {
                     />
                   </svg>
                 </span>
-                <span>
-                  {t("Время доставки", "Godzina dostawy")} {deliveryTimeWindow}
-                </span>
+                <span>{t("Время доставки", "Godzina dostawy")}</span>
               </span>
+              <span className="orderThanksTimePill">{deliveryTimeWindow}</span>
             </div>
           ) : null}
 
@@ -635,6 +692,11 @@ export default function OrderThanksPage() {
               onClick={openManagerChat}
             >
               <span className="orderThanksMetaLeft">
+                <img
+                  src={supportIcon}
+                  className="orderThanksMetaIcon"
+                  alt=""
+                />
                 <span>{t("Связаться с менеджером", "Napisz do menedżera")}</span>
               </span>
               <img
@@ -692,9 +754,7 @@ export default function OrderThanksPage() {
             }}
           >
             <span className="orderThanksTotalLeft">
-              <span className="orderThanksTotalCaret" aria-hidden>
-                ▾
-              </span>
+              <span className="checkoutSelectCaret orderThanksTotalCaret" aria-hidden />
               {t("Итого к оплате:", "Razem do zapłaty:")}
             </span>
             <span className="orderThanksTotalPill">

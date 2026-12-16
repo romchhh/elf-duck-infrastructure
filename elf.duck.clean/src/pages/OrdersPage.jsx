@@ -39,6 +39,7 @@ import {
   MERRY_MI_NEW_CATALOG_SEARCH,
 } from "../utils/homeBanners";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
+import { useCartCountBadge } from "../hooks/useCartCountBadge";
 import { appPath } from "../utils/appMode";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
 import { useGiveawayPublic } from "../hooks/useGiveawayPublic.js";
@@ -121,6 +122,7 @@ const OrdersPage = () => {
         displayUsername,
     } = useUser();
     const navigate = useNavigate();
+    const headerCartCount = useCartCountBadge();
 
     const location = useLocation();
     const debugTgid = new URLSearchParams(location.search).get("tgid");
@@ -478,8 +480,12 @@ useEffect(() => {
     );
 
 
+    const CASHBACK_MIN_ORDER_TOTAL_ZL = 40;
     const canUseCashback =
-        maxAvailableCashbackZl > 0 && payableAfterPromoZl > 0 && !cashbackFullyPaid;
+        maxAvailableCashbackZl > 0 &&
+        payableAfterPromoZl > 0 &&
+        !cashbackFullyPaid &&
+        activeOrderTotal >= CASHBACK_MIN_ORDER_TOTAL_ZL;
     const canFullyPayWithCashback =
         maxCashbackApplicableZl >= payableAfterPromoZl &&
         payableAfterPromoZl > 0 &&
@@ -2835,6 +2841,11 @@ useEffect(() => {
                     </div>
 
                     <div className="sideMenuCard">
+                    {headerCartCount > 0 ? (
+                      <span className="sideMenuCartBadge" aria-hidden>
+                        {headerCartCount > 99 ? "99+" : headerCartCount}
+                      </span>
+                    ) : null}
                     <span className="sideMenuCardAccent" />
 
                     {/* персонаж */}
@@ -2973,14 +2984,22 @@ useEffect(() => {
                     <div className="OrdersPageContainer">
                         <div className={`headerContainer reveal delay-1 ${mounted ? "visible" : ""}`}>
                         <div className="headerLeft">
+                            <div className="headerMenuWrap">
                             <img
                             className="menuIcon"
                             src={menuIcon}
+                            alt=""
                             onClick={() => {
                                 haptic.heavy();
                                 openMenu();
                             }}
                             />
+                            {headerCartCount > 0 ? (
+                              <span className="headerCartBadge" aria-hidden>
+                                {headerCartCount > 99 ? "99+" : headerCartCount}
+                              </span>
+                            ) : null}
+                            </div>
                             <BrandLogo
                             alt="ELF DUCK"
                             onClick={() => {

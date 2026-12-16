@@ -49,6 +49,7 @@ import { API_URL } from "../api.js";
 import { flushSync } from "react-dom";
 
 import { getCart, saveCart } from "../cartApi";
+import { sumCartItemQty } from "../utils/cartItemCount.js";
 import { getPersonalizedTelegramId } from "../utils/telegramSession";
 import { buildApiHeaders } from "../utils/shoppingSession";
 import { setPendingCart } from "../pendingCart";
@@ -150,7 +151,6 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   product,
   eager = false,
   zlotyIcon,
-  buyIcon,
   preloadImage,
   onOpenProduct,
   newYearDecor = false,
@@ -160,6 +160,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
   const christmasFrame = newYearDecor ? getChristmasCardFrame(cardIndex) : null;
+  const hasNewBadge = Boolean(product.newBadge);
 
   return (
     <div
@@ -169,6 +170,9 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         newYearDecor ? " productCard--ny" : ""
       }`}
       data-product-key={String(product?.productKey || "").trim()}
+      onPointerDown={() => {
+        preloadImage?.(getProductHeroUrl(product));
+      }}
       onClick={() => {
         onOpenProduct(product);
       }}
@@ -214,27 +218,13 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         </div>
       </div>
 
-      <div className={resolveProductActionsClass(product)}>
-        {product.newBadge ? (
+      {hasNewBadge ? (
+        <div className={resolveProductActionsClass(product)}>
           <div className={product.classNewBadge || "actionBadge"}>
             {product.newBadge}
           </div>
-        ) : null}
-
-        <button
-          className="actionButton cart"
-          onPointerDown={() => {
-            preloadImage(getProductHeroUrl(product));
-          }}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onOpenProduct(product);
-          }}
-        >
-          <img src={buyIcon} alt="" />
-        </button>
-      </div>
+        </div>
+      ) : null}
     </div>
   );
 });
@@ -2013,48 +2003,35 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
   const getFlavorId = (f) => String(f?._id || f?.flavorKey || f?.id || "");
 
 
-const [headerPingFlags, setHeaderPingFlags] = useState({
-  cart: false,
-});
+const [headerCartCount, setHeaderCartCount] = useState(0);
 
-
-const refreshHeaderPingFlags = async () => {
-  const telegramId = getEffectiveTelegramId();
-
-  let hasCartPing = false;
-
+const refreshHeaderCartCount = async () => {
   try {
     const cartData = await getCart().catch(() => null);
     const cartItems = Array.isArray(cartData?.items) ? cartData.items : [];
-
-    hasCartPing = Array.isArray(cartItems) && cartItems.length > 0;
+    setHeaderCartCount(sumCartItemQty(cartItems));
   } catch {
-    hasCartPing = false;
+    setHeaderCartCount(0);
   }
-
-  setHeaderPingFlags({
-    cart: hasCartPing,
-  });
 };
 
 useEffect(() => {
-  refreshHeaderPingFlags();
+  refreshHeaderCartCount();
   // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [user?.telegramId]);
 
 useEffect(() => {
-  const onStorage = () => {
-    refreshHeaderPingFlags();
+  const onCartChange = () => {
+    refreshHeaderCartCount();
   };
-
-  window.addEventListener("storage", onStorage);
-  return () => window.removeEventListener("storage", onStorage);
+  window.addEventListener("storage", onCartChange);
+  window.addEventListener("elf-cart-updated", onCartChange);
+  return () => {
+    window.removeEventListener("storage", onCartChange);
+    window.removeEventListener("elf-cart-updated", onCartChange);
+  };
   // eslint-disable-next-line react-hooks/exhaustive-deps
 }, [user?.telegramId]);
-
-const headerPingConfig = headerPingFlags.cart
-  ? { icon: buyIcon, className: "cart" }
-  : null;
 
   const addCurrentOrderToCart = async () => {
     if (addToCartSubmitting) return;
@@ -3658,6 +3635,11 @@ navigate("/cart");
                     </div>
 
                   <div className="sideMenuCard">
+                    {headerCartCount > 0 ? (
+                      <span className="sideMenuCartBadge" aria-hidden>
+                        {headerCartCount > 99 ? "99+" : headerCartCount}
+                      </span>
+                    ) : null}
                     <span className="sideMenuCardAccent" />
 
                     {/* персонаж */}
@@ -3804,14 +3786,22 @@ navigate("/cart");
 
           <div className={`headerContainer reveal delay-1 ${mounted ? "visible" : ""}`}>
             <div className="headerLeft">
-              <img
-                className="menuIcon"
-                src={menuIcon}
-                onClick={() => {
-                  haptic.heavy();
-                  openMenu();
-                }}
-              />
+              <div className="headerMenuWrap">
+                <img
+                  className="menuIcon"
+                  src={menuIcon}
+                  alt=""
+                  onClick={() => {
+                    haptic.heavy();
+                    openMenu();
+                  }}
+                />
+                {headerCartCount > 0 ? (
+                  <span className="headerCartBadge" aria-hidden>
+                    {headerCartCount > 99 ? "99+" : headerCartCount}
+                  </span>
+                ) : null}
+              </div>
               <div
                 className={`logoWrap${newYearDecorActive ? " logoWrap--ny" : ""}`}
                 onClick={() => {
@@ -3820,19 +3810,6 @@ navigate("/cart");
                 }}
               >
                 <BrandLogo />
-
-              {headerPingConfig && (
-                <div className={`headerLogoPing ${headerPingConfig.className}`}>
-                  <div className="headerLogoPingGlow" />
-                  <div className="headerLogoPingCore">
-                    <img
-                      className="headerLogoPingIcon"
-                      src={headerPingConfig.icon}
-                      alt=""
-                    />
-                  </div>
-                </div>
-              )}
               </div>
             </div>
 
@@ -4361,7 +4338,6 @@ navigate("/cart");
                     product={product}
                     eager={idx < 4}
                     zlotyIcon={zlotyIcon}
-                    buyIcon={buyIcon}
                     preloadImage={preloadImage}
                     onOpenProduct={openProductCheckout}
                     newYearDecor={newYearDecorActive}

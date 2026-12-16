@@ -255,6 +255,7 @@ export default function ArrivalCheckoutPage() {
       <CheckoutPageShell
         title={t("Время прибытия", "Godzina przybycia")}
         onBack={goBack}
+        footer={false}
       >
         <div className="checkoutPageLoading">
           {t("Загрузка…", "Ładowanie…")}
@@ -268,6 +269,7 @@ export default function ArrivalCheckoutPage() {
       <CheckoutPageShell
         title={t("Время прибытия", "Godzina przybycia")}
         onBack={goBack}
+        footer={false}
       >
         <div className="checkoutPageError">
           <p>{t("Заказ не найден", "Nie znaleziono zamówienia")}</p>
@@ -287,8 +289,9 @@ export default function ArrivalCheckoutPage() {
     <CheckoutPageShell
       title={t("Время прибытия", "Godzina przybycia")}
       onBack={goBack}
+      footer={false}
     >
-      <div className="checkoutContent checkoutContentStack">
+      <div className="checkoutContent checkoutContentStack arrivalCheckoutStack">
         <div className="nyCheckoutHero arrivalHeroCard">
           <div className="nyCheckoutHeroCopy">
             <div className="nyCheckoutHeroTitle">

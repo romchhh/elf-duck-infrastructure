@@ -39,6 +39,7 @@ import {
   t,
 
 } from "../utils/i18n";
+import { useCartCountBadge } from "../hooks/useCartCountBadge";
 
 const API_URL = String(
 
@@ -48,6 +49,7 @@ const API_URL = String(
 
 export default function PromoPage() {
   const navigate = useNavigate();
+  const headerCartCount = useCartCountBadge();
   const { user, setUser } = useUser();
 
     const [liveCashbackBalance, setLiveCashbackBalance] = useState(
@@ -419,6 +421,11 @@ export default function PromoPage() {
                     </div>
 
                     <div className="sideMenuCard">
+                        {headerCartCount > 0 ? (
+                          <span className="sideMenuCartBadge" aria-hidden>
+                            {headerCartCount > 99 ? "99+" : headerCartCount}
+                          </span>
+                        ) : null}
                         <span className="sideMenuCardAccent" />
 
                         <img
@@ -560,11 +567,18 @@ export default function PromoPage() {
               onClick={openMenu}
               aria-label="Открыть меню"
             >
+              <div className="headerMenuWrap">
               <img
                 src={menuIcon}
                 className="ReferralMenuIcon"
                 alt=""
               />
+              {headerCartCount > 0 ? (
+                <span className="headerCartBadge" aria-hidden>
+                  {headerCartCount > 99 ? "99+" : headerCartCount}
+                </span>
+              ) : null}
+              </div>
             </button>
 
             <button

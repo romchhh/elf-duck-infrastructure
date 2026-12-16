@@ -1617,6 +1617,7 @@ app.post("/orders/:id/apply-cashback", async (req, res) => {
     user.cashbackLedger = Array.isArray(user.cashbackLedger) ? user.cashbackLedger : [];
 
     const CASHBACK_ORDER_SHARE_LIMIT = 0.4;
+    const CASHBACK_MIN_ORDER_TOTAL_ZL = 40;
     const orderTotalZl = Number(order.totalZl || 0);
     const promoDiscountZl = Math.max(0, Number(order.payment?.promoDiscountZl || 0));
     const payableAfterPromoZl = Number(Math.max(0, orderTotalZl - promoDiscountZl).toFixed(2));
@@ -1627,6 +1628,14 @@ app.post("/orders/:id/apply-cashback", async (req, res) => {
     const maxApplicableCashbackZl = Number(
       Math.min(maxAvailableCashbackZl, maxByOrderShareZl, payableAfterPromoZl).toFixed(2)
     );
+
+    if (orderTotalZl < CASHBACK_MIN_ORDER_TOTAL_ZL) {
+      return res.status(400).json({
+        ok: false,
+        error: "CASHBACK_ORDER_BELOW_MIN",
+        minOrderTotalZl: CASHBACK_MIN_ORDER_TOTAL_ZL,
+      });
+    }
 
     if (maxAvailableCashbackZl <= 0) {
       return res.status(400).json({ ok: false, error: "NO_CASHBACK_BALANCE" });

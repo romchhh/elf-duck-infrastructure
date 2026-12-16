@@ -9,6 +9,14 @@ import { buildApiHeaders } from "./utils/shoppingSession";
 import { applyMerryOnePlusOne } from "./utils/merryOnePlusOne";
 import { API_URL } from "./api.js";
 
+function notifyCartUpdated() {
+  try {
+    window.dispatchEvent(new Event("elf-cart-updated"));
+  } catch {
+    /* ignore */
+  }
+}
+
 function normalizeInpostData(raw) {
   const d = raw && typeof raw === "object" ? raw : {};
   return {
@@ -130,6 +138,7 @@ export async function saveCart(
       cart.checkoutPickupPointId = checkoutPickupPointId;
     }
     mergeGuestCartPatch(cart);
+    notifyCartUpdated();
     return { ok: true, cart };
   }
 
@@ -162,6 +171,7 @@ export async function saveCart(
     throw err;
   }
 
+  notifyCartUpdated();
   return data;
 }
 
@@ -179,6 +189,7 @@ export function buildGuestConfirmPayload(cart, guestContact) {
 export async function clearShoppingCartAfterOrder() {
   if (isGuestShopping()) {
     clearGuestCart();
+    notifyCartUpdated();
     return;
   }
 }

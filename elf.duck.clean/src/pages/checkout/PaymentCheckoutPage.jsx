@@ -47,6 +47,8 @@ import {
 } from "./checkoutPaths.js";
 
 const PROMO_MIN_ORDER_TOTAL_ZL = 50;
+/** Мінімальна сума замовлення для списання кэшбэку. */
+const CASHBACK_MIN_ORDER_TOTAL_ZL = 40;
 
 const normalizePickupVisualKey = (value) =>
   String(value || "")
@@ -248,8 +250,13 @@ export default function PaymentCheckoutPage() {
     Math.max(0, PROMO_MIN_ORDER_TOTAL_ZL - activeOrderTotal)
   );
 
+  const cashbackMeetsMinOrderTotal =
+    activeOrderTotal >= CASHBACK_MIN_ORDER_TOTAL_ZL;
   const canUseCashback =
-    maxAvailableCashbackZl > 0 && payableAfterPromoZl > 0 && !cashbackFullyPaid;
+    maxAvailableCashbackZl > 0 &&
+    payableAfterPromoZl > 0 &&
+    !cashbackFullyPaid &&
+    cashbackMeetsMinOrderTotal;
   const canFullyPayWithCashback =
     maxCashbackApplicableZl >= payableAfterPromoZl &&
     payableAfterPromoZl > 0 &&
@@ -317,6 +324,10 @@ export default function PaymentCheckoutPage() {
       t(
         "4. Списать можно до 40% суммы заказа",
         "4. Można wykorzystać do 40% wartości zamówienia"
+      ),
+      t(
+        "5. Списание доступно при заказе от 40 zł",
+        "5. Wykorzystanie dostępne od zamówienia 40 zł"
       ),
     ].join("\n");
     showTgAlert(text);
@@ -1017,6 +1028,7 @@ export default function PaymentCheckoutPage() {
       <CheckoutPageShell
         title={t("Способ оплаты", "Sposób płatności")}
         onBack={goOrders}
+        footer={false}
       >
         <div className="checkoutPageLoading">
           {t("Загрузка…", "Ładowanie…")}
@@ -1030,6 +1042,7 @@ export default function PaymentCheckoutPage() {
       <CheckoutPageShell
         title={t("Способ оплаты", "Sposób płatności")}
         onBack={goOrders}
+        footer={false}
       >
         <div className="checkoutPageError">
           <p>{t("Заказ не найден", "Nie znaleziono zamówienia")}</p>
@@ -1045,6 +1058,7 @@ export default function PaymentCheckoutPage() {
     <CheckoutPageShell
       title={t("Способ оплаты", "Sposób płatności")}
       onBack={goOrders}
+      footer={false}
     >
       <div
         className="paymentCheckoutPageInner"
@@ -1666,7 +1680,21 @@ export default function PaymentCheckoutPage() {
 
                             haptic.heavy();
 
-                            showTgAlert(t("У вас пока нет кэшбека", "Brak cashbacku"));
+                            if (
+                              maxAvailableCashbackZl > 0 &&
+                              !cashbackMeetsMinOrderTotal
+                            ) {
+                              showTgAlert(
+                                t(
+                                  "Списание кэшбека доступно при заказе от 40 zł",
+                                  "Wykorzystanie cashbacku jest dostępne od zamówienia 40 zł"
+                                )
+                              );
+                            } else {
+                              showTgAlert(
+                                t("У вас пока нет кэшбека", "Brak cashbacku")
+                              );
+                            }
 
                             return;
 

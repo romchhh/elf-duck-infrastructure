@@ -21,6 +21,8 @@ import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
 import managerDuckIMG from "../assets/managerDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp";
+import { getCart } from "../cartApi";
+import { sumCartItemQty } from "../utils/cartItemCount.js";
 import "../styles/sideMenuLanguage.css";
 import "../styles/MainPage.css";
 
@@ -73,8 +75,35 @@ export default function AppPageChrome({
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isMenuClosing, setIsMenuClosing] = useState(false);
   const [languageMenuOpen, setLanguageMenuOpen] = useState(false);
+  const [headerCartCount, setHeaderCartCount] = useState(0);
   const language = getCurrentLanguage();
   const newYearDecorActive = isNewYearDecorActive();
+
+  const refreshHeaderCartCount = async () => {
+    try {
+      const cartData = await getCart().catch(() => null);
+      const cartItems = Array.isArray(cartData?.items) ? cartData.items : [];
+      setHeaderCartCount(sumCartItemQty(cartItems));
+    } catch {
+      setHeaderCartCount(0);
+    }
+  };
+
+  useEffect(() => {
+    refreshHeaderCartCount();
+  }, [user?.telegramId]);
+
+  useEffect(() => {
+    const onCartChange = () => {
+      refreshHeaderCartCount();
+    };
+    window.addEventListener("storage", onCartChange);
+    window.addEventListener("elf-cart-updated", onCartChange);
+    return () => {
+      window.removeEventListener("storage", onCartChange);
+      window.removeEventListener("elf-cart-updated", onCartChange);
+    };
+  }, [user?.telegramId]);
 
   const openMenu = () => {
     if (menuVisible) return;
@@ -242,6 +271,11 @@ export default function AppPageChrome({
                 </div>
 
                 <div className="sideMenuCard">
+                  {headerCartCount > 0 ? (
+                    <span className="sideMenuCartBadge" aria-hidden>
+                      {headerCartCount > 99 ? "99+" : headerCartCount}
+                    </span>
+                  ) : null}
                   <span className="sideMenuCardAccent" />
                   <img src={bucketDuckIMG} className="sideMenuCardDuck" alt="" />
                   <div className="sideMenuCardContent">
@@ -354,15 +388,22 @@ export default function AppPageChrome({
       <div className="Main_Window appPageChromeWindow">
         <div className="headerContainer">
           <div className="headerLeft">
-            <img
-              className="menuIcon"
-              src={menuIcon}
-              alt=""
-              onClick={() => {
-                haptic.heavy();
-                openMenu();
-              }}
-            />
+            <div className="headerMenuWrap">
+              <img
+                className="menuIcon"
+                src={menuIcon}
+                alt=""
+                onClick={() => {
+                  haptic.heavy();
+                  openMenu();
+                }}
+              />
+              {headerCartCount > 0 ? (
+                <span className="headerCartBadge" aria-hidden>
+                  {headerCartCount > 99 ? "99+" : headerCartCount}
+                </span>
+              ) : null}
+            </div>
             <div
               className={`logoWrap${newYearDecorActive ? " logoWrap--ny" : ""}`}
               onClick={() => {

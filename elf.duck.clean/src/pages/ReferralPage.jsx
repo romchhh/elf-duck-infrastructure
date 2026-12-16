@@ -2,6 +2,7 @@ import React, { useState, useEffect, useRef, useMemo, useCallback } from "react"
 import Lottie from "lottie-react";
 import "../styles/ReferralPage.css";
 import "../styles/sideMenuLanguage.css";
+import "../styles/MainPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate } from "react-router-dom";
 import { haptic } from "../utils/haptics";
@@ -17,6 +18,7 @@ import {
 
 } from "../utils/i18n";
 import { apiFetch } from "../api";
+import { useCartCountBadge } from "../hooks/useCartCountBadge";
 
 import menuIcon from "../assets/menuIcon.webp";
 import BrandLogo from "../components/BrandLogo.jsx";
@@ -61,6 +63,7 @@ const ReferralPage = () => {
     /* ================= GENERAL ================= */
 
     const navigate = useNavigate();
+    const headerCartCount = useCartCountBadge();
     const { user, setUser, userLoading, isGuestBrowser, initials, displayName, displayUsername } = useUser();
     const [avatarLoaded, setAvatarLoaded] = useState(false);
     const [mounted, setMounted] = useState(false);
@@ -912,6 +915,11 @@ const claimReferralReward = async (targetGroup = null) => {
                     </div>
 
                             <div className="sideMenuCard">
+                                {headerCartCount > 0 ? (
+                                  <span className="sideMenuCartBadge" aria-hidden>
+                                    {headerCartCount > 99 ? "99+" : headerCartCount}
+                                  </span>
+                                ) : null}
                                 <span className="sideMenuCardAccent" />
 
                                 {/* персонаж */}
@@ -1057,14 +1065,22 @@ const claimReferralReward = async (targetGroup = null) => {
             
                     <div className={`ReferralHeaderContainer reveal delay-1 ${mounted ? "visible" : ""}`}>
                         <div className="ReferralHeaderLeft">
+                          <div className="headerMenuWrap">
                           <img
                             className="ReferralMenuIcon"
                             src={menuIcon}
+                            alt=""
                             onClick={() => {
                               haptic.heavy();
                               openMenu();
                             }}
                           />
+                          {headerCartCount > 0 ? (
+                            <span className="headerCartBadge" aria-hidden>
+                              {headerCartCount > 99 ? "99+" : headerCartCount}
+                            </span>
+                          ) : null}
+                          </div>
                         <BrandLogo
                             className="ReferralLogo"
                             alt="ELF DUCK"

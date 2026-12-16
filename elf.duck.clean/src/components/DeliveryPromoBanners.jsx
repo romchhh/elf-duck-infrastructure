@@ -1,10 +1,10 @@
 import React from "react";
-import { getCurrentLanguage, t } from "../utils/i18n";
+import { getCurrentLanguage } from "../utils/i18n";
 import courierWarsawBanner from "../assets/delivery/courierWarsawBanner.webp";
 import inpostPolandBanner from "../assets/delivery/inpostPolandBanner.webp";
 import "../styles/DeliveryPromoBanners.css";
 
-/** Фіолетовий map-pin з макета (іконка, не emoji). */
+/** Фіолетовий map-pin з макета (іконка + glow, не emoji). */
 function MapPin({ className = "" }) {
   return (
     <svg
@@ -24,52 +24,80 @@ function MapPin({ className = "" }) {
           y2="40"
           gradientUnits="userSpaceOnUse"
         >
-          <stop stopColor="#D28BFF" />
-          <stop offset="0.55" stopColor="#B34BFF" />
-          <stop offset="1" stopColor="#7A1FD4" />
+          <stop stopColor="#E0A0FF" />
+          <stop offset="0.45" stopColor="#C45EFF" />
+          <stop offset="1" stopColor="#8B2AE0" />
         </linearGradient>
       </defs>
       <path
         fill="url(#deliveryPromoPinGrad)"
         d="M16 0C7.7 0 1 6.7 1 15c0 10.6 12.2 23.4 13.5 24.7a2 2 0 0 0 2.9 0C18.8 38.4 31 25.6 31 15 31 6.7 24.3 0 16 0z"
       />
-      <circle cx="16" cy="14.5" r="6.2" fill="#1A0B24" />
-      <circle cx="16" cy="14.5" r="3.4" fill="#F3E7FF" opacity="0.35" />
+      <circle cx="16" cy="14.5" r="6.2" fill="#16081f" />
+      <circle cx="16" cy="13.2" r="2.2" fill="#F7ECFF" opacity="0.4" />
     </svg>
   );
 }
 
+/**
+ * Макет 1:1 (Frame 171):
+ * КУРЬЕРСКАЯ
+ * ДОСТАВКА ПО
+ * [pin] ВАРШАВЕ
+ */
 function CourierWarsawCopy() {
   const isPl = getCurrentLanguage() === "pl";
+
+  if (isPl) {
+    return (
+      <div className="deliveryPromoBannerCopy">
+        <span className="deliveryPromoBannerLine">DOSTAWA</span>
+        <span className="deliveryPromoBannerLine">KURIERSKA</span>
+        <span className="deliveryPromoBannerLine deliveryPromoBannerLine--pin">
+          <span>PO</span>
+          <MapPin className="deliveryPromoBannerPin" />
+          <span>WARSZAWIE</span>
+        </span>
+      </div>
+    );
+  }
+
   return (
     <div className="deliveryPromoBannerCopy">
-      <span className="deliveryPromoBannerLine">
-        {t("КУРЬЕРСКАЯ", "DOSTAWA")}
-      </span>
-      <span className="deliveryPromoBannerLine">
-        {t("ДОСТАВКА ПО", "KURIERSKA")}
-      </span>
+      <span className="deliveryPromoBannerLine">КУРЬЕРСКАЯ</span>
+      <span className="deliveryPromoBannerLine">ДОСТАВКА ПО</span>
       <span className="deliveryPromoBannerLine deliveryPromoBannerLine--pin">
-        {isPl ? <span>PO</span> : null}
         <MapPin className="deliveryPromoBannerPin" />
-        <span>{t("ВАРШАВЕ", "WARSZAWIE")}</span>
+        <span>ВАРШАВЕ</span>
       </span>
     </div>
   );
 }
 
+/**
+ * Макет 1:1 (Frame 172):
+ * ДОСТАВКА
+ * ПО ПОЛЬШЕ
+ * И ЗА ГРАНИЦУ
+ */
 function InpostPolandCopy() {
+  const isPl = getCurrentLanguage() === "pl";
+
+  if (isPl) {
+    return (
+      <div className="deliveryPromoBannerCopy">
+        <span className="deliveryPromoBannerLine">DOSTAWA</span>
+        <span className="deliveryPromoBannerLine">PO POLSCE</span>
+        <span className="deliveryPromoBannerLine">I ZA GRANICĘ</span>
+      </div>
+    );
+  }
+
   return (
     <div className="deliveryPromoBannerCopy">
-      <span className="deliveryPromoBannerLine">
-        {t("ДОСТАВКА", "DOSTAWA")}
-      </span>
-      <span className="deliveryPromoBannerLine">
-        {t("ПО ПОЛЬШЕ", "PO POLSCE")}
-      </span>
-      <span className="deliveryPromoBannerLine">
-        {t("И ЗА ГРАНИЦУ", "I ZA GRANICĘ")}
-      </span>
+      <span className="deliveryPromoBannerLine">ДОСТАВКА</span>
+      <span className="deliveryPromoBannerLine">ПО ПОЛЬШЕ</span>
+      <span className="deliveryPromoBannerLine">И ЗА ГРАНИЦУ</span>
     </div>
   );
 }
