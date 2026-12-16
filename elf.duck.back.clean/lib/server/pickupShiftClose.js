@@ -1,6 +1,6 @@
 /**
- * Самовывоз:
- *  - за ~10 хв до кінця зміни — лише нагадування закрити відкриті чеки;
+ * Самовывоз / курʼєр:
+ *  - за ~10 хв до кінця зміни — нагадування закрити відкриті чеки / відмітити доставки;
  *  - «СТАТИСТИКА ДНЯ» йде в час закриття (:00) через daily stats cron.
  *  - якщо всі чеки закриті раніше (менеджер) — рання відправка лишається.
  */
@@ -101,6 +101,22 @@ export function isPickupShiftOrder(order) {
   return SUBMITTED_PAYMENT_STATUSES.has(paymentStatus);
 }
 
+/** Курʼєрські замовлення дня, які мають потрапити в звіт після «Доставлен». */
+export function isCourierShiftOrder(order) {
+  const deliveryType = String(order?.deliveryType || "").trim().toLowerCase();
+  const deliveryMethod = String(order?.deliveryMethod || "").trim().toLowerCase();
+  if (deliveryType !== "delivery" || deliveryMethod !== "courier") return false;
+
+  const status = String(order?.status || "").trim().toLowerCase();
+  if (!status || SKIP_SHIFT_STATUSES.has(status)) return false;
+  if (DONE_STATUSES.has(status) || OPEN_SHIFT_STATUSES.has(status)) return true;
+  if (status === "shipped") return true;
+  if (managerMessageIdOf(order) > 0) return true;
+
+  const paymentStatus = String(order?.payment?.status || "").trim().toLowerCase();
+  return SUBMITTED_PAYMENT_STATUSES.has(paymentStatus);
+}
+
 export async function countPickupShiftOrders(point, dayKey, dateLike = new Date()) {
   const bounds =
     dayKey === getWarsawDayKey(dateLike)
@@ -127,6 +143,48 @@ export async function countPickupShiftOrders(point, dayKey, dateLike = new Date(
   ).lean();
 
   const counted = orders.filter(isPickupShiftOrder);
+  const total = counted.length;
+  const done = counted.filter((o) =>
+    DONE_STATUSES.has(String(o?.status || "").trim().toLowerCase())
+  ).length;
+
+  return {
+    total,
+    done,
+    pending: Math.max(0, total - done),
+    skipped: orders.length - counted.length,
+    dayKey: bounds.dayKey,
+  };
+}
+
+export async function countCourierShiftOrders(point, dayKey, dateLike = new Date()) {
+  const bounds =
+    dayKey === getWarsawDayKey(dateLike)
+      ? getWarsawCalendarDayBounds(dateLike)
+      : (() => {
+          const [y, m, d] = dayKey.split("-").map(Number);
+          const start = warsawLocalToUtc({ year: y, month: m, day: d });
+          return { start, end: addDays(start, 1), dayKey };
+        })();
+
+  const orders = await Order.find(
+    {
+      deliveryType: "delivery",
+      deliveryMethod: "courier",
+      createdAt: { $gte: bounds.start, $lt: bounds.end },
+      status: { $nin: Array.from(SKIP_SHIFT_STATUSES) },
+    },
+    {
+      status: 1,
+      deliveryType: 1,
+      deliveryMethod: 1,
+      managerMessageId: 1,
+      "payment.status": 1,
+      "payment.managerMessageId": 1,
+    }
+  ).lean();
+
+  const counted = orders.filter(isCourierShiftOrder);
   const total = counted.length;
   const done = counted.filter((o) =>
     DONE_STATUSES.has(String(o?.status || "").trim().toLowerCase())
@@ -348,7 +406,10 @@ export async function processDueTelegramDailyStats(now = new Date()) {
   }
 }
 
-async function sendShiftCloseReminder(point, { total, done, shiftEnd }) {
+async function sendShiftCloseReminder(
+  point,
+  { total, done, shiftEnd, kind = "pickup" }
+) {
   const chatId = String(point?.notificationChatId || "").trim();
   if (!chatId || !bot?.telegram) {
     return { ok: false, reason: "NO_CHAT" };
@@ -356,13 +417,22 @@ async function sendShiftCloseReminder(point, { total, done, shiftEnd }) {
 
   const title = String(point?.title || point?.address || point?.key || "Точка").trim();
   const closeLabel = String(shiftEnd || "").trim();
+  const isCourier = kind === "courier";
 
   const text = [
-    `📋 <b>Завершение смены — ${title}</b>`,
-    closeLabel ? `Закрытие точки: <b>${closeLabel}</b>` : ``,
+    isCourier
+      ? `📋 <b>Завершение смены — доставка</b>`
+      : `📋 <b>Завершение смены — ${title}</b>`,
+    closeLabel
+      ? isCourier
+        ? `Закрытие отчёта: <b>${closeLabel}</b>`
+        : `Закрытие точки: <b>${closeLabel}</b>`
+      : ``,
     ``,
     `<b>${done}/${total}</b> заказов завершены.`,
-    `Для полного завершения дня закройте все завязки.`,
+    isCourier
+      ? `Отметьте все доставки кнопкой «Заказ доставлен», иначе последний заказ не попадёт в отчёт.`
+      : `Для полного завершения дня закройте все завязки.`,
   ]
     .filter((line, idx, arr) => !(line === "" && arr[idx - 1] === ""))
     .join("\n");
@@ -390,23 +460,32 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
       address: 1,
       notificationChatId: 1,
       statsChatId: 1,
+      statsSendTime: 1,
       scheduleByDate: 1,
+      workEnd: 1,
+      closeTime: 1,
+      workingHours: 1,
+      schedule: 1,
     }
   ).lean();
 
   for (const point of points) {
     const pointKey = normalizePointKey(point?.key);
-    if (pointKey === "delivery" || pointKey === "delivery-2") {
+    // InPost: без нагадування «закрити чеки» (звіт по shipped).
+    if (pointKey === "delivery-2") {
       continue;
     }
 
-    const shiftEnd = getPointShiftEndTime(point, now);
+    const isCourierPoint = pointKey === "delivery";
+    const shiftEnd = isCourierPoint
+      ? getPointStatsSendTime(point, now)
+      : getPointShiftEndTime(point, now);
     if (!shiftEnd) continue;
 
     const endMinutes = parseWarsawTimeToMinutes(shiftEnd);
     if (endMinutes === null) continue;
 
-    // Раніше: з моменту закриття (20:00). Треба: за 5–10 хв до кінця зміни.
+    // За 5–10 хв до кінця зміни / закриття звіту.
     const windowStart = Math.max(0, endMinutes - SHIFT_CLOSE_REMINDER_LEAD_MINUTES);
     const windowEnd = endMinutes + SHIFT_CLOSE_REMINDER_CATCHUP_MINUTES;
     if (nowMinutes < windowStart || nowMinutes >= windowEnd) {
@@ -418,8 +497,9 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
       continue;
     }
 
-    const counts = await countPickupShiftOrders(point, dayKey, now);
-    // За 10 хв — лише прохання закрити відкриті чеки. Звіт іде в :00.
+    const counts = isCourierPoint
+      ? await countCourierShiftOrders(point, dayKey, now)
+      : await countPickupShiftOrders(point, dayKey, now);
     if (counts.total === 0 || counts.pending <= 0) {
       continue;
     }
@@ -427,10 +507,12 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
     console.log("[shiftClose] reminder counts", {
       pointKey,
       dayKey,
+      kind: isCourierPoint ? "courier" : "pickup",
       done: counts.done,
       total: counts.total,
       pending: counts.pending,
       skippedUnsubmitted: counts.skipped,
+      shiftEnd,
     });
 
     const claimed = await claimDailyStatsDispatch(reminderKey, {
@@ -447,6 +529,7 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
       await sendShiftCloseReminder(point, {
         ...counts,
         shiftEnd,
+        kind: isCourierPoint ? "courier" : "pickup",
         minutesBeforeClose: Math.max(0, endMinutes - nowMinutes),
       });
     } catch (e) {

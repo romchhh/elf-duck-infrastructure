@@ -1,11 +1,7 @@
 import React, { useState, useMemo, useEffect } from 'react';
-import {
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 
-import { Search, Star, Download } from 'lucide-react';
+import { Search, Download } from 'lucide-react';
 import DataTable from '@/components/shared/DataTable';
 import Badge from '@/components/shared/Badge';
 import Pagination from '@/components/shared/Pagination';
@@ -13,13 +9,11 @@ import KpiCard from '@/components/shared/KpiCard';
 import MetricGrid from '@/components/shared/MetricGrid';
 import { cn } from '@/lib/utils';
 import { crmFetch, CRM_API_URL } from '@/lib/crmFetch';
-import { setCrmSessionToken } from '@/lib/crmSession';
 import { TEGGER_URL } from '@/lib/navConfig';
 import { useTableSort } from '@/lib/tableSort';
 
 const statusFilters = [
   { key: 'all', label: 'Все' },
-  { key: 'favorites', label: 'Избранные' },
   { key: 'active', label: 'Активные' },
   { key: 'sleeping', label: 'Спящие' },
   { key: 'new', label: 'Новые' },
@@ -74,19 +68,12 @@ function Avatar({ name }) {
 }
 
 export default function Customers() {
-  const queryClient = useQueryClient();
-
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [page, setPage] = useState(1);
   const { sortKey, sortDirection, toggleSort, appendSortParams } =
     useTableSort();
-  const [authOpen, setAuthOpen] = useState(false);
-  const [authPassword, setAuthPassword] = useState('');
-  const [authError, setAuthError] = useState('');
-  const [authLoading, setAuthLoading] = useState(false);
-  const [pendingFavoriteRow, setPendingFavoriteRow] = useState(null);
   const [exportLoading, setExportLoading] = useState(false);
   const [exportError, setExportError] = useState('');
 
@@ -144,178 +131,6 @@ export default function Customers() {
       return result;
     },
   });
-
-  const patchFavoriteInCache = (telegramId, isFavorite) => {
-    queryClient.setQueriesData(
-      { queryKey: ['crm-customers'] },
-      (current) => {
-        if (!current || !Array.isArray(current.rows)) {
-          return current;
-        }
-
-        return {
-          ...current,
-          rows: current.rows.map((row) =>
-            String(row?.telegramId || '') === telegramId
-              ? { ...row, isFavorite }
-              : row
-          ),
-        };
-      }
-    );
-  };
-
-  const favoriteMutation = useMutation({
-    mutationFn: async ({ telegramId, isFavorite }) => {
-      const response = await crmFetch(
-        `/crm/customers/${encodeURIComponent(telegramId)}/favorite`,
-        {
-          method: 'PATCH',
-          body: JSON.stringify({ isFavorite }),
-        }
-      );
-
-      const result = await response.json().catch(() => ({}));
-
-      if (!response.ok || result?.ok === false) {
-        throw new Error(
-          result?.error || 'CUSTOMER_FAVORITE_UPDATE_FAILED'
-        );
-      }
-
-      return result;
-    },
-
-    onMutate: async ({ telegramId, isFavorite }) => {
-      await queryClient.cancelQueries({ queryKey: ['crm-customers'] });
-      patchFavoriteInCache(telegramId, isFavorite);
-    },
-
-    onSuccess: (result) => {
-      const telegramId = String(result?.telegramId || '').trim();
-      if (!telegramId) return;
-      patchFavoriteInCache(telegramId, result?.isFavorite === true);
-      queryClient.invalidateQueries({ queryKey: ['crm-customers'] });
-    },
-
-    onSettled: () => {
-      queryClient.invalidateQueries({ queryKey: ['crm-customers'] });
-    },
-
-    onError: (error, variables) => {
-      if (variables?.telegramId != null) {
-        patchFavoriteInCache(
-          variables.telegramId,
-          !variables.isFavorite
-        );
-      }
-
-      if (error?.message === 'UNAUTHORIZED') {
-        setPendingFavoriteRow(variables?.row || null);
-        setAuthError('');
-        setAuthOpen(true);
-      }
-    },
-  });
-
-  const toggleFavorite = (row) => {
-    const telegramId = String(row?.telegramId || '').trim();
-    if (!telegramId) return;
-
-    favoriteMutation.mutate({
-      telegramId,
-      isFavorite: !row.isFavorite,
-      row,
-    });
-  };
-
-const submitCrmAuth =
-  async (event) => {
-    event?.preventDefault?.();
-
-    if (
-      !authPassword ||
-      authLoading
-    ) {
-      return;
-    }
-
-    setAuthLoading(true);
-    setAuthError('');
-
-    try {
-      const response =
-        await fetch(
-          `${CRM_API_URL}/crm/auth/login`,
-          {
-            method: 'POST',
-            credentials:
-              'include',
-
-            headers: {
-              'Content-Type':
-                'application/json',
-            },
-
-            body:
-              JSON.stringify({
-                password:
-                  authPassword,
-              }),
-          }
-        );
-
-      const result =
-        await response
-          .json()
-          .catch(() => ({}));
-
-      if (
-        !response.ok ||
-        result?.ok === false
-      ) {
-        throw new Error(
-          result?.error ||
-            'AUTH_FAILED'
-        );
-      }
-
-      if (result?.sessionToken) {
-        setCrmSessionToken(result.sessionToken);
-      }
-
-      const row =
-        pendingFavoriteRow;
-
-      setAuthOpen(false);
-      setAuthPassword('');
-      setPendingFavoriteRow(
-        null
-      );
-
-      // Повторяем действие ★ после успешного входа.
-      if (row) {
-        const telegramId = String(row?.telegramId || '').trim();
-        if (telegramId) {
-          favoriteMutation.mutate({
-            telegramId,
-            // pending row is the pre-click snapshot
-            isFavorite: !row.isFavorite,
-            row,
-          });
-        }
-      }
-    } catch (error) {
-      setAuthError(
-        error?.message ===
-          'INVALID_CRM_PASSWORD'
-          ? 'Неверный пароль'
-          : 'Не удалось авторизоваться'
-      );
-    } finally {
-      setAuthLoading(false);
-    }
-  };
 
 const pageRows =
   Array.isArray(data?.rows)
@@ -463,28 +278,6 @@ const handleOpenInTegger = async () => {
       width: '28%',
       render: (r) => (
         <div className="flex items-center gap-2">
-          <button
-            type="button"
-            onClick={(event) => {
-              event.stopPropagation();
-              toggleFavorite(r);
-            }}
-            title={
-              r.isFavorite
-                ? 'Убрать из избранных'
-                : 'Добавить в избранные'
-            }
-            className={cn(
-              'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-all',
-              r.isFavorite
-                ? 'text-amber-400 hover:bg-amber-400/10'
-                : 'text-muted-2 hover:bg-amber-400/10 hover:text-amber-400'
-            )}
-          >
-            <Star
-              className={cn('h-4 w-4', r.isFavorite && 'fill-current')}
-            />
-          </button>
           <Avatar name={r.name} />
           <div>
             <div className="font-medium text-foreground">{r.name}</div>
@@ -644,19 +437,7 @@ const handleOpenInTegger = async () => {
         </div>
         <div className="space-y-2.5 p-1 md:hidden">
           {pageRows.map((r) => (
-            <CustomerMobileRow
-
-              key={r.id}
-
-              r={r}
-
-              onToggleFavorite={
-
-                toggleFavorite
-
-              }
-
-            />
+            <CustomerMobileRow key={r.id} r={r} />
           ))}
         </div>
         <Pagination
@@ -667,118 +448,15 @@ const handleOpenInTegger = async () => {
           onPageChange={setPage}
         />
       </div>
-      {authOpen && (
-  <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/70 p-4 backdrop-blur-sm">
-    <form
-      onSubmit={submitCrmAuth}
-      className="w-full max-w-sm rounded-2xl border border-border bg-[hsl(232_26%_7%)] p-5 shadow-2xl"
-    >
-      <div className="text-base font-semibold text-foreground">
-        Авторизация CRM
-      </div>
-
-      <div className="mt-1 text-[12px] text-muted-2">
-        Введите пароль, чтобы изменять избранных клиентов.
-      </div>
-
-      <input
-        autoFocus
-        type="password"
-        value={authPassword}
-        onChange={(e) =>
-          setAuthPassword(
-            e.target.value
-          )
-        }
-        placeholder="Пароль"
-        className="mt-4 h-10 w-full rounded-lg border border-border bg-[hsl(232_26%_6%)] px-3 text-[13px] text-foreground outline-none"
-      />
-
-      {authError && (
-        <div className="mt-2 text-[12px] text-red-400">
-          {authError}
-        </div>
-      )}
-
-      <div className="mt-4 flex justify-end gap-2">
-        <button
-          type="button"
-          onClick={() => {
-            setAuthOpen(false);
-            setAuthPassword('');
-            setAuthError('');
-            setPendingFavoriteRow(
-              null
-            );
-          }}
-          className="h-9 rounded-lg border border-border px-3 text-[12px]"
-        >
-          Отмена
-        </button>
-
-        <button
-          type="submit"
-          disabled={
-            authLoading ||
-            !authPassword
-          }
-          className="h-9 rounded-lg bg-[hsl(255_100%_68%)] px-4 text-[12px] font-semibold text-white disabled:opacity-50"
-        >
-          {authLoading
-            ? 'Вход…'
-            : 'Войти'}
-        </button>
-      </div>
-    </form>
-  </div>
-)}
     </div>
   );
 }
 
-function CustomerMobileRow({
-
-  r,
-
-  onToggleFavorite,
-
-}) {
+function CustomerMobileRow({ r }) {
   return (
     <div className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3.5">
       <div className="flex items-center gap-2">
-
-  <button
-    type="button"
-
-    onClick={() =>
-      onToggleFavorite(r)
-    }
-
-    title={
-      r.isFavorite
-        ? 'Убрать из избранных'
-        : 'Добавить в избранные'
-    }
-
-    className={cn(
-      'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-all',
-
-      r.isFavorite
-        ? 'text-amber-400'
-        : 'text-muted-2'
-    )}
-  >
-    <Star
-      className={cn(
-        'h-4 w-4',
-
-        r.isFavorite &&
-          'fill-current'
-      )}
-    />
-  </button>
-
-  <Avatar name={r.name} />
+        <Avatar name={r.name} />
         <div className="min-w-0 flex-1">
           <div className="truncate text-[13px] font-medium text-foreground">{r.name}</div>
           <div className="truncate text-[11px] text-muted-2">{r.handle}</div>

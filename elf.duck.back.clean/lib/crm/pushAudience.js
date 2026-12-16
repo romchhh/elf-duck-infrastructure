@@ -160,6 +160,21 @@ export async function buildPushAudiencePreview({
     .trim()
     .toLowerCase();
 
+  // CRM «Избранные» прибрано — стара аудиторія більше не резолвиться.
+  if (normalizedAudience === "favorites") {
+    return {
+      total: 0,
+      requestedUsernames: audienceTokens.length,
+      matchedUsernames: 0,
+      missingUsernames: audienceTokens,
+      sample: [],
+      telegramIds: [],
+      audienceIdsTruncated: false,
+      audienceIdCap: CRM_PUSH_AUDIENCE_ID_CAP,
+      languages: emptyLanguageStats(),
+    };
+  }
+
   const normalizedLanguages = new Set(
     (Array.isArray(languages) ? languages : [])
       .map((value) => normalizeAppLanguage(value))
