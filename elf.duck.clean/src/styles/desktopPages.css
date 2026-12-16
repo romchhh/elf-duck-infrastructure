@@ -1,6 +1,6 @@
 /**
  * Desktop layout for every route inside .desktopMainStage.
- * Fixes 100dvh shells, hides burger menus, grids for catalog/orders/favorites.
+ * Fixes 100dvh shells, hides burger menus, grids for catalog/orders.
  */
 
 html.layout-desktop .desktopMainStage .Main_Window {
@@ -230,28 +230,6 @@ html.layout-desktop .desktopMainStage .ordersList {
 @media (min-width: 1280px) {
   html.layout-desktop .desktopMainStage .ordersList {
     grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
-/* ——— Favorites ——— */
-html.layout-desktop .desktopMainStage .favoritesCardsGrid {
-  grid-template-columns: repeat(3, minmax(0, 1fr));
-  gap: 16px;
-  width: 94%;
-  max-width: 1120px;
-  margin-left: auto;
-  margin-right: auto;
-}
-
-@media (min-width: 1280px) {
-  html.layout-desktop .desktopMainStage .favoritesCardsGrid {
-    grid-template-columns: repeat(4, minmax(0, 1fr));
-  }
-}
-
-@media (min-width: 1440px) {
-  html.layout-desktop .desktopMainStage .favoritesCardsGrid {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
   }
 }
 

@@ -1,6 +1,5 @@
 const SESSION_KEY = "elfduck_guest_session_v1";
 const CART_KEY = "elfduck_guest_cart_v1";
-const FAVORITES_KEY = "elfduck_guest_favorites_v1";
 const PROFILE_KEY = "elfduck_guest_profile_v1";
 const ORDERS_KEY = "elfduck_guest_orders_v1";
 const SAVED_INPOST_KEY = "elfduck_saved_inpost_v1";
@@ -111,39 +110,6 @@ export function saveGuestCart(cart) {
 export function mergeGuestCartPatch(patch) {
   const current = loadGuestCart();
   return saveGuestCart({ ...current, ...(patch || {}) });
-}
-
-export function getGuestFavorites() {
-  try {
-    const raw = window.localStorage.getItem(FAVORITES_KEY);
-    const list = safeParse(raw, []);
-    return Array.isArray(list)
-      ? list.map((x) => String(x).trim()).filter(Boolean)
-      : [];
-  } catch {
-    return [];
-  }
-}
-
-export function setGuestFavorites(keys) {
-  const list = Array.isArray(keys)
-    ? keys.map((x) => String(x).trim()).filter(Boolean)
-    : [];
-  try {
-    window.localStorage.setItem(FAVORITES_KEY, JSON.stringify(list));
-  } catch {
-    /* ignore */
-  }
-  return list;
-}
-
-export function toggleGuestFavorite(productKey) {
-  const key = String(productKey || "").trim();
-  if (!key) return getGuestFavorites();
-  const set = new Set(getGuestFavorites());
-  if (set.has(key)) set.delete(key);
-  else set.add(key);
-  return setGuestFavorites(Array.from(set));
 }
 
 export function getGuestProfile() {

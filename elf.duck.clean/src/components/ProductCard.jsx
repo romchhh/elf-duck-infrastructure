@@ -1,13 +1,10 @@
 import React, { useState } from "react";
-import likedIcon from "../assets/likedIcon.webp";
 import buyIcon from "../assets/buyIcon.webp";
 import { t } from "../utils/i18n";
 import { getBakedCardImageUrl, hasBakedCardImage } from "../lib/cardMedia.js";
 
 const ProductCard = React.memo(function ProductCard({
   product,
-  isFavorite,
-  onToggleFavorite,
   onOpenCheckout,
 }) {
   const [bakedFailed, setBakedFailed] = useState(false);
@@ -50,18 +47,6 @@ const ProductCard = React.memo(function ProductCard({
         </div>
 
         <div className={`productCardActions ${product.classActions || ""}`}>
-          <button
-            type="button"
-            className="productFavoriteBtn"
-            onClick={(e) => {
-              e.stopPropagation();
-              onToggleFavorite(product);
-            }}
-          >
-            <img src={likedIcon} alt="" />
-            {isFavorite ? t("СОХРАНЕНО", "ZAPISANE") : t("СОХРАНИТЬ", "ZAPISZ")}
-          </button>
-
           <button
             type="button"
             className="productBuyBtn"

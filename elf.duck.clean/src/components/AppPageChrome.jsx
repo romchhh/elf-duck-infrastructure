@@ -21,7 +21,6 @@ import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
 import managerDuckIMG from "../assets/managerDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp";
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
 import "../styles/sideMenuLanguage.css";
 import "../styles/MainPage.css";
 
@@ -256,28 +255,6 @@ export default function AppPageChrome({
                         onClick={() => {
                           haptic.light();
                           go("/cart");
-                        }}
-                      >
-                        {t("открыть", "otwórz")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="sideSavedCard">
-                  <span className="sideSavedCardAccent" />
-                  <img src={savedDuckIMG} className="sideSavedCardDuck" alt="" />
-                  <div className="sideSavedCardContent">
-                    <div className="sideSavedCardInfo">
-                      <div className="sideSavedCardTitle">
-                        {t("ИЗБРАННОЕ", "ULUBIONE")}
-                      </div>
-                      <button
-                        type="button"
-                        className="sideSavedCardAction"
-                        onClick={() => {
-                          haptic.light();
-                          go("/favorites");
                         }}
                       >
                         {t("открыть", "otwórz")}

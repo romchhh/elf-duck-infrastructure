@@ -48,10 +48,6 @@ import { flushSync } from "react-dom";
 import { getCart, saveCart } from "../cartApi";
 import { getPersonalizedTelegramId } from "../utils/telegramSession";
 import { buildApiHeaders } from "../utils/shoppingSession";
-import {
-  getGuestFavorites,
-  toggleGuestFavorite,
-} from "../utils/guestLocalStore";
 import { setPendingCart } from "../pendingCart";
 import { applyMerryOnePlusOne } from "../utils/merryOnePlusOne";
 import {
@@ -83,7 +79,6 @@ import { useGiveawayPublic } from "../hooks/useGiveawayPublic.js";
 import categoriesIcon from "../assets/categoriesIcon.webp";
 import allItemsIcon from "../assets/allItemsIcon.webp";    
   
-import likedIcon from "../assets/likedIcon.webp";
 import buyIcon from "../assets/buyIcon.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
 
@@ -131,11 +126,8 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   eager = false,
   zlotyIcon,
   buyIcon,
-  likedIcon,
   preloadImage,
-  isFavorite,
   onOpenProduct,
-  onToggleFavorite,
   newYearDecor = false,
   cardIndex = 0,
 }) {
@@ -217,18 +209,6 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         >
           <img src={buyIcon} alt="" />
         </button>
-
-        <button
-          type="button"
-          className={`actionButton fav ${isFavorite ? "active" : ""}`}
-          onClick={(e) => {
-            e.preventDefault();
-            e.stopPropagation();
-            onToggleFavorite(product);
-          }}
-        >
-          <img src={likedIcon} alt="" />
-        </button>
       </div>
     </div>
   );
@@ -264,57 +244,6 @@ const ProductPage = () => {
   }, []);
 
   const getEffectiveTelegramId = () => telegramId || getPersonalizedTelegramId(user);
-
-  const isFavoriteProduct = (product) => {
-    const key = String(product?.productKey || "").trim();
-    if (!key) return false;
-    return favoriteProductKeys.includes(key);
-  };
-
-  const loadFavorites = async () => {
-    if (isGuestBrowser) {
-      setFavoriteProductKeys(getGuestFavorites());
-      lastFavoritesTelegramIdRef.current = "guest";
-      return;
-    }
-
-    const telegramId = getEffectiveTelegramId();
-
-    if (!telegramId) {
-      setFavoriteProductKeys([]);
-      lastFavoritesTelegramIdRef.current = "";
-      return;
-    }
-
-    if (loadFavoritesInFlightRef.current) return;
-    if (lastFavoritesTelegramIdRef.current === telegramId && favoriteProductKeys.length > 0) return;
-
-    loadFavoritesInFlightRef.current = true;
-
-    try {
-      setFavoritesLoading(true);
-
-      const r = await fetch(`${API_URL}/favorites`, {
-        headers: {
-          "x-telegram-init-data": window?.Telegram?.WebApp?.initData || "",
-        },
-      });
-
-      const data = await r.json().catch(() => ({}));
-
-      const list = Array.isArray(data?.favoriteProductKeys)
-        ? data.favoriteProductKeys.map((x) => String(x))
-        : [];
-
-      setFavoriteProductKeys(list);
-      lastFavoritesTelegramIdRef.current = telegramId;
-    } catch (e) {
-      console.error("favorites load failed", e);
-    } finally {
-      loadFavoritesInFlightRef.current = false;
-      setFavoritesLoading(false);
-    }
-  };
 
   const [showPostAddOverlay, setShowPostAddOverlay] = useState(false); // КЭШБЕК
   const [postAddLeaving, setPostAddLeaving] = useState(false);
@@ -396,62 +325,7 @@ const ProductPage = () => {
   const [categoriesLoading, setCategoriesLoading] = useState(true);
   const [catalogReady, setCatalogReady] = useState(false);
 
-  const [favoriteProductKeys, setFavoriteProductKeys] = useState([]);
-  const [favoritesLoading, setFavoritesLoading] = useState(false);
-  const loadFavoritesInFlightRef = useRef(false);
-  const lastFavoritesTelegramIdRef = useRef("");
   const loadCartSummaryInFlightRef = useRef(false);
-
-  const toggleFavoriteProduct = useCallback(
-    async (product) => {
-      const productKey = String(product?.productKey || "").trim();
-      if (!productKey) return;
-
-      if (isGuestBrowser) {
-        try {
-          haptic.light();
-          setFavoriteProductKeys(toggleGuestFavorite(productKey));
-        } catch (e) {
-          console.error("toggleFavoriteProduct guest error", e);
-        }
-        return;
-      }
-
-      const effectiveTelegramId =
-        telegramId || getPersonalizedTelegramId(user);
-      if (!effectiveTelegramId) return;
-
-      try {
-        haptic.light();
-
-        const r = await fetch(`${API_URL}/favorites/toggle`, {
-          method: "POST",
-          headers: {
-            "Content-Type": "application/json",
-            "x-telegram-init-data": window?.Telegram?.WebApp?.initData || "",
-          },
-          body: JSON.stringify({
-            productKey,
-          }),
-        });
-
-        const data = await r.json().catch(() => ({}));
-
-        if (!r.ok || data?.ok === false) {
-          throw new Error(data?.error || "Не удалось обновить избранное");
-        }
-
-        const list = Array.isArray(data?.favoriteProductKeys)
-          ? data.favoriteProductKeys.map((x) => String(x))
-          : [];
-
-        setFavoriteProductKeys(list);
-      } catch (e) {
-        console.error("toggleFavoriteProduct error", e);
-      }
-    },
-    [isGuestBrowser, telegramId, user]
-  );
 
   // ================= PRODUCTS FROM API =================
   const cachedProductsBoot = peekProductsCached(API_URL, { active: "1" });
@@ -1778,17 +1652,6 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
       resetCheckoutSheetDrag();
     }
   }, [isCheckoutOpen]);
-
-  useEffect(() => {
-    if (userLoading) return;
-
-    const t = setTimeout(() => {
-      loadFavorites();
-    }, 250);
-
-    return () => clearTimeout(t);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [user?.telegramId, userLoading, isGuestBrowser]);
 
   /* ================= BANNER DOTS SECTION ================= */
 

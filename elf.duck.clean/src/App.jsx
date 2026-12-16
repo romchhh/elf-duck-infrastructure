@@ -1,4 +1,4 @@
-import { Routes, Route, useLocation, useNavigate } from "react-router-dom";
+import { Routes, Route, Navigate, useLocation, useNavigate } from "react-router-dom";
 import React, { useEffect, Suspense } from "react";
 import MainPage from "./pages/MainPage";
 import CartPage from "./pages/CartPage";
@@ -15,7 +15,6 @@ import {
 } from "./utils/staffClientReviewsStart.js";
 
 const ReferralPage = React.lazy(() => import("./pages/ReferralPage"));
-const FavoritePage = React.lazy(() => import("./pages/FavoritePage"));
 const ManagersPage = React.lazy(() => import("./pages/ManagersPage"));
 const PromoPage = React.lazy(() => import("./pages/PromoPage"));
 const ServiceReviewPage = React.lazy(() => import("./pages/ServiceReviewPage"));
@@ -37,7 +36,6 @@ const ProductPage = React.lazy(() => import("./pages/ProductPage.jsx"));
 const LAZY_ROUTE_IMPORTERS = [
   () => import("./pages/ProductPage.jsx"),
   () => import("./pages/ReferralPage"),
-  () => import("./pages/FavoritePage"),
   () => import("./pages/ManagersPage"),
   () => import("./pages/PromoPage"),
   () => import("./pages/ServiceReviewPage"),
@@ -159,7 +157,7 @@ const App = () => {
                 path="/checkout/thanks/:orderId"
                 element={<OrderThanksPage />}
               />
-              <Route path="/favorites" element={<FavoritePage />} />
+              <Route path="/favorites" element={<Navigate to="/" replace />} />
               <Route path="/managers" element={<ManagersPage />} />
               <Route path="/promo" element={<PromoPage />} />
               <Route path="/service-review" element={<ServiceReviewPage />} />

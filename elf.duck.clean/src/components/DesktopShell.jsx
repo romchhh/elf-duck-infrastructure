@@ -6,7 +6,6 @@ import { haptic } from "../utils/haptics";
 import BrandLogo from "./BrandLogo.jsx";
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp";
 import managerDuckIMG from "../assets/managerDuckIMG.webp";
 import categoriesIcon from "../assets/categoriesIcon.webp";
@@ -21,7 +20,6 @@ const NAV = [
   { to: "/", labelRu: "Каталог", labelPl: "Katalog", icon: categoriesIcon, end: true },
   { to: "/cart", labelRu: "Корзина", labelPl: "Koszyk", icon: bucketDuckIMG },
   { to: "/orders", labelRu: "Заказы", labelPl: "Zamówienia", icon: historyDuckIMG },
-  { to: "/favorites", labelRu: "Избранное", labelPl: "Ulubione", icon: savedDuckIMG },
   { to: "/referral", labelRu: "Реферал", labelPl: "Polecenia", icon: refferalDucksIMG },
   { to: "/managers", labelRu: "Поддержка", labelPl: "Wsparcie", icon: managerDuckIMG },
 ];

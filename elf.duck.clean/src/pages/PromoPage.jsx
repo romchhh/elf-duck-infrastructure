@@ -23,7 +23,6 @@ import hideSideMenuIcon from "../assets/hideSideMenuIcon.webp";
 
 import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
 
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
 
@@ -441,36 +440,6 @@ export default function PromoPage() {
                                 haptic.light();
                                 closeMenu();
                                 navigate("/cart");
-                            }}
-                            >
-                            {t("открыть", "otwórz")}
-                            </button>
-                        </div>
-                        </div>
-                    </div>
-
-                    <div className="sideSavedCard">
-                        <span className="sideSavedCardAccent" />
-
-                        <img
-                        src={savedDuckIMG}
-                        className="sideSavedCardDuck"
-                        alt=""
-                        />
-
-                        <div className="sideSavedCardContent">
-                        <div className="sideSavedCardInfo">
-                            <div className="sideSavedCardTitle">
-                            {t("ИЗБРАННОЕ", "ULUBIONE")}
-                            </div>
-
-                            <button
-                            type="button"
-                            className="sideSavedCardAction"
-                            onClick={() => {
-                                haptic.light();
-                                closeMenu();
-                                navigate("/favorites");
                             }}
                             >
                             {t("открыть", "otwórz")}

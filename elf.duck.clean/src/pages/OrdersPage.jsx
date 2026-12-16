@@ -89,7 +89,6 @@ import managerDuckIMG from "../assets/managerDuckIMG.webp";
 import empyHistoryDuckIMG from "../assets/empyHistoryDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp"
 import supportDuckIMG from "../assets/supportDuckIMG.webp"
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
 
 import orderBG from "../assets/orderBG.webp";
 import srodmiescieManagerBG from "../assets/srodmiescieManagerBG.webp";
@@ -2861,38 +2860,6 @@ useEffect(() => {
                         }}
                         >
                             {t("открыть", "otwórz")}
-                        </button>
-
-                        </div>
-
-                    </div>
-                    </div>
-
-                    <div className="sideSavedCard">
-                    <span className="sideSavedCardAccent" />
-
-                    {/* персонаж */}
-                        <img
-                        src={savedDuckIMG}
-                        className="sideSavedCardDuck"
-                        alt=""
-                        />
-
-                    <div className="sideSavedCardContent">
-                        {/* текстовая часть */}
-                        <div className="sideSavedCardInfo">
-                        <div className="sideSavedCardTitle">
-                            {t("ИЗБРАННОЕ", "ULUBIONE")}
-                        </div>
-
-                        <button className="sideSavedCardAction"                          
-                          onClick={() => {
-                          haptic.light();
-                          closeMenu();
-                          navigate("/favorites");
-                        }}
-                        >
-                          {t("открыть", "otwórz")}
                         </button>
 
                         </div>

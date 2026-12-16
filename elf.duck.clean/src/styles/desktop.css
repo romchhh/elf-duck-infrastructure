@@ -414,13 +414,6 @@
     margin-left: 0;
   }
 
-  .desktopMainStage .favoritesCardsGrid {
-    width: 94%;
-    max-width: 1120px;
-    margin-left: auto;
-    margin-right: auto;
-  }
-
   .desktopMainStage .mainHomePageContainer,
   .desktopMainStage .mainCartPageContainer {
     max-width: 1280px;

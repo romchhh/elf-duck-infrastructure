@@ -63,7 +63,6 @@ import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
 import managerDuckIMG from "../assets/managerDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp";
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
 import sideMenuBackIcon from "../assets/sideMenuBackIcon.webp";
 import hideSideMenuIcon from "../assets/hideSideMenuIcon.webp"
 import supportDuckIMG from "../assets/supportDuckIMG.webp";
@@ -4631,27 +4630,6 @@ if (pointBlob.includes("srodmiescie")) {
                           haptic.light();
                           closeMenu();
                           navigate("/cart");
-                        }}
-                      >
-                        {t("открыть", "otwórz")}
-                      </button>
-                    </div>
-                  </div>
-                </div>
-
-                <div className="sideSavedCard">
-                  <span className="sideSavedCardAccent" />
-                  <img src={savedDuckIMG} className="sideSavedCardDuck" alt="" />
-
-                  <div className="sideSavedCardContent">
-                    <div className="sideSavedCardInfo">
-                      <div className="sideSavedCardTitle">{t("ИЗБРАННОЕ", "ULUBIONE")}</div>
-                      <button
-                        className="sideSavedCardAction"
-                        onClick={() => {
-                          haptic.light();
-                          closeMenu();
-                          navigate("/favorites");
                         }}
                       >
                         {t("открыть", "otwórz")}

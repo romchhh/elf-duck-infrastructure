@@ -102,6 +102,11 @@ router.get(
             key: "leads",
             label: "Лиды (без покупок)",
           },
+          {
+            key: "favorites",
+            label:
+              "Избранные",
+          },
         ],
 
         statuses: [

@@ -39,7 +39,6 @@ import bucketDuckIMG from "../assets/bucketDuckIMG.webp";
 import historyDuckIMG from "../assets/historyDuckIMG.webp";
 import refferalDucksIMG from "../assets/refferalDucksIMG.webp"
 import supportDuckIMG from "../assets/supportDuckIMG.webp"
-import savedDuckIMG from "../assets/savedDuckIMG.webp";
 import ComplaintSheet from "../components/ComplaintSheet.jsx";
 import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
 import NewYearGarland from "../components/NewYearGarland.jsx";
@@ -643,37 +642,6 @@ const ManagersPage = () => {
                   </button>
 
                   </div>
-
-                </div>
-                </div>
-
-                <div className="sideSavedCard">
-                <span className="sideSavedCardAccent" />
-
-                {/* персонаж */}
-                    <img
-                    src={savedDuckIMG}
-                    className="sideSavedCardDuck"
-                    alt=""
-                    />
-
-                <div className="sideSavedCardContent">
-                    {/* текстовая часть */}
-                    <div className="sideSavedCardInfo">
-                    <div className="sideSavedCardTitle">
-                        {t("ИЗБРАННОЕ", "ULUBIONE")}
-                    </div>
-
-                    <button className="sideSavedCardAction"                          
-                        onClick={() => {
-                        haptic.light();
-                        closeMenu();
-                        navigate("/favorites");
-                    }}
-                    >
-                        {t("открыть", "otwórz")}
-                    </button>
-                    </div>
 
                 </div>
                 </div>

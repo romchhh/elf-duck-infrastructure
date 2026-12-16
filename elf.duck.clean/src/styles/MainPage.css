@@ -3097,7 +3097,6 @@ body {
 .sideHistoryCard,
 .sideRefferalCard,
 .sideSupportCard,
-.sideSavedCard,
 .balanceCard {
   flex-shrink: 0;
 }
@@ -3416,124 +3415,6 @@ body {
   transform: scale(0.96);
   opacity: 0.9;
 }
-
-/* ================= SIDE SAVED CARD ================= */
-
-.sideSavedCard {
-  position: relative;
-  border-radius: 14px;
-  padding: 16px;
-  margin-top: 18px;
-  overflow: hidden;
-
-  /* 1 слой — базовый */
-  background: rgba(40, 35, 57, 0.8);
-
-  /* inner shadow */
-  box-shadow:
-    inset 0 4px 4px rgba(0, 0, 0, 0.25),
-    0 12px 30px rgba(0, 0, 0, 0.35);
-
-  isolation: isolate;
-}
-
-/* 2 слой — мягкий фиолетовый градиент */
-.sideSavedCard::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    -165deg,
-    rgba(40, 35, 57, 1) 0%,
-    rgba(86, 76, 122, .8) 49%,
-    rgba(40, 35, 57, 1) 100%
-  );
-
-  box-shadow:
-    inset 0 4px 4px rgba(0, 0, 0, 0.25),
-    0 12px 30px rgba(0, 0, 0, 0.35);
-  
-  z-index: 0;   
-  pointer-events: none;
-}
-
-.sideSavedCardContent {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 16px;
-
-  z-index: 1; 
-}
-
-/* утка */
-.sideSavedCardDuck {
-  height: 100%;
-  width: auto;
-  margin-right: 6px;
-
-  position: absolute;
-  right: 0;
-  bottom: 0;
-
-  z-index: 1;
-  pointer-events: none;
-}
-
-.sideSavedCardInfo {
-  display: flex;
-  flex-direction: column;
-  align-items: flex-start;
-  gap: 18px;
-  flex: 1;
-}
-
-.sideSavedCardTitle {
-  position: relative;
-  font-size: 16px;
-  font-family: Unbounded-Medium;
-  color: #fff;
-
-  margin-right: -3px;
-}
-
-/* фиолетовый индикатор справа */
-.sideSavedCardAccent {
-  position: absolute;
-  left: 0;
-  top: 25%;
-  transform: translateY(-43%);
-  width: 2px;
-  height: 23px;
-  border-radius: 10px 0px 0px 10px;
-  background: #A186FF;
-
-  z-index: 1;
-}
-
-.sideSavedCardAction {
-  align-self: flex-start;
-  padding: 5px 20px;
-  border-radius: 8px;
-
-  background: #8875C9;
-  color: #fff;
-  font-family: Unbounded-Regular;
-  font-size: 12px;
-
-  box-shadow: 0 4px 4px rgba(0, 0, 0, 0.25);
-
-  border: none;
-  cursor: pointer;
-
-  transition: transform 0.15s ease, opacity 0.15s ease;
-}
-
-.sideSavedCardAction:active {
-  transform: scale(0.96);
-  opacity: 0.9;
-}
-
 
 /* ================= SIDE HISTORY CARD ================= */
 
