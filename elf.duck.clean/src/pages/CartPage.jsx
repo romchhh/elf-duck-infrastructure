@@ -2023,7 +2023,14 @@ useEffect(() => {
     navigate(appPath("/cart"), { replace: true });
   }, [isDeliveryStep, cartHydrated, cartItems.length, navigate]);
 
-  // Delivery step: once, open fulfillment picker if nothing usable (esp. pickup without point)
+  // Pickup never uses «Данные доставки» — confirm stays on /cart
+  useEffect(() => {
+    if (!isDeliveryStep || !cartHydrated) return;
+    if (deliveryType !== "pickup") return;
+    navigate(appPath("/cart"), { replace: true });
+  }, [isDeliveryStep, cartHydrated, deliveryType, navigate]);
+
+  // Delivery step: once, open fulfillment picker if method not chosen yet
   const deliveryFulfillmentBootRef = useRef(false);
   useEffect(() => {
     if (!isDeliveryStep) {
@@ -2031,14 +2038,12 @@ useEffect(() => {
       return;
     }
     if (!cartHydrated || deliveryFulfillmentBootRef.current) return;
+    if (deliveryType === "pickup") return;
     deliveryFulfillmentBootRef.current = true;
-    if (
-      !deliveryType ||
-      (deliveryType === "pickup" && !checkoutPickupPointId)
-    ) {
+    if (!deliveryType) {
       setIsFulfillmentEditorOpen(true);
     }
-  }, [isDeliveryStep, cartHydrated, deliveryType, checkoutPickupPointId]);
+  }, [isDeliveryStep, cartHydrated, deliveryType]);
 
   // #13/#14: restore delivery draft after «В КАТАЛОГ» (session backup)
   useEffect(() => {
@@ -6979,8 +6984,8 @@ if (pointBlob.includes("srodmiescie")) {
 
                       if (orderSubmitting) return;
 
-                      // Cart step → separate delivery page
-                      if (!isDeliveryStep) {
+                      // Cart step → delivery page only for courier/InPost (pickup confirms here)
+                      if (!isDeliveryStep && deliveryType !== "pickup") {
                         navigate(appPath("/cart/delivery"));
                         return;
                       }
