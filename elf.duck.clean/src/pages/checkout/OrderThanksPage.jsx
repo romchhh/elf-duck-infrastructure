@@ -4,13 +4,7 @@ import { haptic } from "../../utils/haptics";
 import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import { API_URL } from "../../api.js";
-import managerDuckIMG from "../../assets/managerDuckIMG.webp";
-import courierManagerDuck from "../../assets/courierManagerDuck.webp";
-import inpostManagerDuck from "../../assets/inpostManagerDuck.webp";
-import mokotowManagerDuckIMG from "../../assets/mokotowManagerDuck.webp";
-import wolaManagerDuckIMG from "../../assets/wolaManagerDuck.webp";
-import srodmiescieManagerDuckIMG from "../../assets/srodmiescieManagerDuck.webp";
-import pragaManagerDuckIMG from "../../assets/pragaManagerDuck.webp";
+import duckConfirmedHero from "../../assets/checkout/duck-confirmed.webp";
 import googlePinIcon from "../../assets/googlePinIcon.webp";
 import telegramIcon from "../../assets/telegramIcon.webp";
 import supportIcon from "../../assets/supportIcon.webp";
@@ -50,40 +44,6 @@ function showTgAlert(text) {
     /* fall through */
   }
   alert(text);
-}
-
-function resolveThanksManagerDuck(order, pickupPoint) {
-  const deliveryType = normalizePointKey(order?.deliveryType);
-  const deliveryMethod = normalizePointKey(order?.deliveryMethod);
-  const pointBlob = normalizePointKey(
-    [
-      pickupPoint?.key,
-      pickupPoint?.address,
-      pickupPoint?.title,
-      pickupPoint?.name,
-      pickupPoint?.label,
-      order?.pickupPointKey,
-    ]
-      .filter(Boolean)
-      .join(" | ")
-  );
-
-  if (deliveryType === "delivery" && deliveryMethod === "courier") {
-    return courierManagerDuck;
-  }
-  if (deliveryType === "delivery" && deliveryMethod === "inpost") {
-    return inpostManagerDuck;
-  }
-  if (pointBlob.includes("mokotow") || pointBlob.includes("mokot")) {
-    return mokotowManagerDuckIMG;
-  }
-  if (pointBlob.includes("wola")) return wolaManagerDuckIMG;
-  if (pointBlob.includes("srodmiescie") || pointBlob.includes("r-dmie")) {
-    return srodmiescieManagerDuckIMG;
-  }
-  if (pointBlob.includes("praga")) return pragaManagerDuckIMG;
-
-  return managerDuckIMG;
 }
 
 function openExternal(url) {
@@ -488,8 +448,6 @@ export default function OrderThanksPage() {
       ""
   ).trim();
 
-  const managerDuckSrc = resolveThanksManagerDuck(thanksOrder, pickupPoint);
-
   return (
     <CheckoutPageShell showBack={false} onBack={goHome} footer={false}>
       <div className="checkoutContent checkoutContentStack orderThanksContent">
@@ -501,18 +459,27 @@ export default function OrderThanksPage() {
           <span className="checkoutSectionLine" />
         </div>
 
-        <div className="orderThanksManagerBanner">
+        {/* TZ #6: title + banner with duck-with-bag (designer banners later) */}
+        <div className="nyCheckoutHero orderThanksHero">
+          <div className="nyCheckoutHeroCopy orderThanksHeroCopy">
+            <div className="nyCheckoutHeroTitle">
+              {t(
+                "Спасибо за заказ!",
+                "Dzięki za zamówienie!"
+              )}
+            </div>
+            <div className="nyCheckoutHeroSub">
+              {t(
+                "Уже готовим его для тебя!",
+                "Już je dla Ciebie przygotowujemy!"
+              )}
+            </div>
+          </div>
           <img
-            src={managerDuckSrc}
-            className="orderThanksManagerDuck"
+            src={duckConfirmedHero}
+            className="orderThanksDuck"
             alt=""
           />
-          <p className="orderThanksManagerText">
-            {t(
-              "Спасибо за заказ! Уже готовим его для тебя!",
-              "Dzięki za zamówienie! Już je dla Ciebie przygotowujemy!"
-            )}
-          </p>
         </div>
 
         <div className="orderThanksMetaCard">
