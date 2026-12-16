@@ -78,7 +78,13 @@ import {
   isMerryOnePlusOneBanner,
   isReferralBanner,
   MERRY_MI_NEW_CATALOG_SEARCH,
+  nyOfferRouteFromBanner,
 } from "../utils/homeBanners";
+import {
+  isNyOfferCardKey,
+  nyOfferPath,
+  prependNyOfferCards,
+} from "../utils/nyOffers.js";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
 import FlavorRestockNotifyModal from "../components/FlavorRestockNotifyModal.jsx";
@@ -160,7 +166,8 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const compactDuck = isCompactCatalogDuck(product);
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
-  const christmasFrame = newYearDecor ? getChristmasCardFrame(cardIndex) : null;
+  const christmasFrame =
+    newYearDecor && !product?.nyOffer ? getChristmasCardFrame(cardIndex) : null;
   const hasNewBadge = Boolean(product.newBadge);
 
   return (
@@ -886,7 +893,7 @@ const MainPage = () => {
       try {
         prodList = await productsPromise;
         if (!alive) return;
-        setProducts(prodList);
+        setProducts(prependNyOfferCards(prodList));
         scheduleWriteProductVisualCache(prodList);
         warmCatalogImageCache(prodList);
         prodOk = true;
@@ -1678,6 +1685,11 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
     (product) => {
       const key = String(product?.productKey || "").trim();
       if (!key) return;
+      if (isNyOfferCardKey(key)) {
+        haptic.heavy();
+        navigate(nyOfferPath(key));
+        return;
+      }
       haptic.heavy();
       warmProductHero(product);
       saveCatalogPageState({
@@ -2220,7 +2232,8 @@ useEffect(() => {
         };
       });
 
-      const keyOf = (it) => `${it.productKey}__${it.flavorKey}`;
+      const keyOf = (it) =>
+        `${it.productKey}__${it.flavorKey}__${it.offerKey || ""}__${it.bundleGroupId || ""}`;
       const map = new Map(existing.map((it) => [keyOf(it), { ...it }]));
 
       for (const ni of newItems) {
@@ -3636,11 +3649,6 @@ navigate(resolveCartOpenPath());
                     </div>
 
                   <div className="sideMenuCard">
-                    {headerCartCount > 0 ? (
-                      <span className="sideMenuCartBadge" aria-hidden>
-                        {headerCartCount > 99 ? "99+" : headerCartCount}
-                      </span>
-                    ) : null}
                     <span className="sideMenuCardAccent" />
 
                     {/* персонаж */}
@@ -3666,6 +3674,11 @@ navigate(resolveCartOpenPath());
                           }}
                         >
                           {t("открыть", "otwórz")}
+                          {headerCartCount > 0 ? (
+                            <span className="sideMenuCartBadge" aria-hidden>
+                              {headerCartCount > 99 ? "99+" : headerCartCount}
+                            </span>
+                          ) : null}
                         </button>
                       </div>
                     </div>
@@ -4039,6 +4052,12 @@ navigate(resolveCartOpenPath());
 
                       if (isReferralBanner(bannerSources[i])) {
                         navigate("/referral");
+                        return;
+                      }
+
+                      const nyRoute = nyOfferRouteFromBanner(bannerSources[i]);
+                      if (nyRoute) {
+                        navigate(nyRoute);
                         return;
                       }
 

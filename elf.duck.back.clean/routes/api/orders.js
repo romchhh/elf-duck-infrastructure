@@ -20,6 +20,7 @@ import {
   assertUserMayUsePickupPoint,
   isElfduckTestPoint,
 } from "../../lib/pickup/testPoint.js";
+import { orderHasNyOffer } from "../../lib/promos/newYearOffers.js";
 
 async function refundAndRejectClosedOrder(order, res) {
   const status = String(order?.status || "").trim().toLowerCase();
@@ -542,12 +543,17 @@ app.post("/orders/confirm", async (req, res) => {
       const unitPrice = Number(it.unitPrice || 0);
       const flavorLabel = String(it.flavorLabel || "");
       const gradient = Array.isArray(it.gradient) ? it.gradient.slice(0, 2) : [];
+      const offerKeyRaw = String(it?.offerKey || "").trim();
+      const offerKey =
+        offerKeyRaw === "ny-pod-liquid" || offerKeyRaw === "ny-111"
+          ? offerKeyRaw
+          : "";
 
       const prod = prodByKey.get(pk);
       if (!prod?._id) continue; // если товар не найден — пропускаем
 
       let originalBaseUnitPrice = Number(it?.baseUnitPrice || 0);
-      if (isSalePromoProduct(prod)) {
+      if (!offerKey && isSalePromoProduct(prod)) {
         const salePrice = Number(prod?.price || unitPrice || 0);
         const listPrice = Number(prod?.listPriceZl || 0);
         if (listPrice > salePrice) {
@@ -557,17 +563,25 @@ app.post("/orders/confirm", async (req, res) => {
         }
       }
 
-      const referralFirstOrderDiscountPerItem = Number(it?.referralFirstOrderDiscountPerItem || 0);
-      const referralFirstOrderDiscountTotalZl = Number(it?.referralFirstOrderDiscountTotalZl || 0);
+      const referralFirstOrderDiscountPerItem = offerKey
+        ? 0
+        : Number(it?.referralFirstOrderDiscountPerItem || 0);
+      const referralFirstOrderDiscountTotalZl = offerKey
+        ? 0
+        : Number(it?.referralFirstOrderDiscountTotalZl || 0);
 
-      const smartDiscountPerItem = Number(
-        Math.max(0, originalBaseUnitPrice - unitPrice - referralFirstOrderDiscountPerItem).toFixed(2)
-      );
+      const smartDiscountPerItem = offerKey
+        ? 0
+        : Number(
+            Math.max(0, originalBaseUnitPrice - unitPrice - referralFirstOrderDiscountPerItem).toFixed(2)
+          );
 
       const paidQty = Math.max(0, qty - giftQty);
-      const smartDiscountTotalZl = Number(
-        Math.max(0, smartDiscountPerItem * paidQty).toFixed(2)
-      );
+      const smartDiscountTotalZl = offerKey
+        ? 0
+        : Number(
+            Math.max(0, smartDiscountPerItem * paidQty).toFixed(2)
+          );
 
       const baseUnitPrice = Number(prod?.price || unitPrice || 0);
 
@@ -586,18 +600,22 @@ app.post("/orders/confirm", async (req, res) => {
         byProduct.set(pk, row);
       }
 
-      const prev = row.flavorsMap.get(fk);
+      const flavorMapKey = `${fk}@@${offerKey}`;
+      const prev = row.flavorsMap.get(flavorMapKey);
       if (!prev) {
-        row.flavorsMap.set(fk, {
+        row.flavorsMap.set(flavorMapKey, {
           flavorKey: fk,
           qty,
           giftQty,
           unitPrice,
           baseUnitPrice: Number(originalBaseUnitPrice || baseUnitPrice || unitPrice || 0),
-          salePromo: isSalePromoProduct(prod),
+          salePromo: offerKey ? false : isSalePromoProduct(prod),
+          offerKey,
           smartDiscountPerItem,
           smartDiscountTotalZl,
-          referralFirstOrderDiscountPercent: Number(it?.referralFirstOrderDiscountPercent || 0),
+          referralFirstOrderDiscountPercent: offerKey
+            ? 0
+            : Number(it?.referralFirstOrderDiscountPercent || 0),
           referralFirstOrderDiscountPerItem,
           referralFirstOrderDiscountTotalZl,
           flavorLabel,
@@ -606,7 +624,8 @@ app.post("/orders/confirm", async (req, res) => {
       } else {
         prev.qty += qty;
         prev.giftQty = Number(prev.giftQty || 0) + giftQty;
-        if (unitPrice) prev.unitPrice = unitPrice;
+        if (offerKey || unitPrice) prev.unitPrice = unitPrice;
+        if (offerKey) prev.offerKey = offerKey;
         if (baseUnitPrice) prev.baseUnitPrice = Number(originalBaseUnitPrice || baseUnitPrice || unitPrice || 0);
 
         prev.smartDiscountPerItem = Number(smartDiscountPerItem || prev.smartDiscountPerItem || 0);
@@ -614,7 +633,9 @@ app.post("/orders/confirm", async (req, res) => {
           (Number(prev.smartDiscountTotalZl || 0) + Number(smartDiscountTotalZl || 0)).toFixed(2)
         );
 
-        prev.referralFirstOrderDiscountPercent = Number(it?.referralFirstOrderDiscountPercent || prev.referralFirstOrderDiscountPercent || 0);
+        prev.referralFirstOrderDiscountPercent = offerKey
+          ? 0
+          : Number(it?.referralFirstOrderDiscountPercent || prev.referralFirstOrderDiscountPercent || 0);
         prev.referralFirstOrderDiscountPerItem = Number(referralFirstOrderDiscountPerItem || prev.referralFirstOrderDiscountPerItem || 0);
         prev.referralFirstOrderDiscountTotalZl = Number(
           (Number(prev.referralFirstOrderDiscountTotalZl || 0) + Number(referralFirstOrderDiscountTotalZl || 0)).toFixed(2)
@@ -1593,6 +1614,14 @@ app.post("/orders/:id/apply-cashback", async (req, res) => {
 
     if (await refundAndRejectClosedOrder(order, res)) return;
 
+    if (orderHasNyOffer(order)) {
+      return res.status(400).json({
+        ok: false,
+        error: "NY_OFFER_NO_CASHBACK",
+        message: "Для новогодней акции списание кэшбэка недоступно.",
+      });
+    }
+
     if (
       String(order.payment?.status || "") === "checking" ||
       String(order.payment?.status || "") === "paid"
@@ -1778,6 +1807,14 @@ app.post("/orders/:id/apply-promo-code", async (req, res) => {
     }
 
     if (await refundAndRejectClosedOrder(order, res)) return;
+
+    if (orderHasNyOffer(order)) {
+      return res.status(400).json({
+        ok: false,
+        error: "NY_OFFER_NO_PROMO",
+        message: "Для новогодней акции промокод недоступен.",
+      });
+    }
 
     if (
       String(order.payment?.status || "") === "checking" ||

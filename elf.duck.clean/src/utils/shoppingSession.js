@@ -1,5 +1,6 @@
 import { getDevTelegramIdFromBrowser, isInsideTelegramMiniApp } from "./telegramSession";
 import { getOrCreateGuestSessionId } from "./guestLocalStore";
+import { isTestAppMode } from "./appMode.js";
 
 /** Browser visitor without Telegram initData (and without dev ?tgid= override). */
 export function isGuestShopping() {
@@ -29,6 +30,7 @@ export function buildApiHeaders(extra = {}) {
       ? { "x-dev-telegram-id": String(devTelegramId) }
       : {}),
     ...getGuestAuthHeaders(),
+    ...(isTestAppMode() ? { "x-elf-shop": "test" } : {}),
     ...extra,
   };
 }

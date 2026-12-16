@@ -207,6 +207,15 @@ export function applyReferralFirstOrderDiscountToCartItems(items = [], percent =
   const factor = (100 - safePercent) / 100;
 
   const nextItems = (Array.isArray(items) ? items : []).map((it) => {
+    const offerKey = String(it?.offerKey || "").trim();
+    if (offerKey === "ny-pod-liquid" || offerKey === "ny-111") {
+      return {
+        ...it,
+        referralFirstOrderDiscountPercent: 0,
+        referralFirstOrderDiscountPerItem: 0,
+        referralFirstOrderDiscountTotalZl: 0,
+      };
+    }
     const oldUnitPrice = Number(it?.unitPrice || 0);
     const newUnitPrice = Number((oldUnitPrice * factor).toFixed(2));
     const qty = Math.max(1, Number(it?.qty || 1));

@@ -271,11 +271,6 @@ export default function AppPageChrome({
                 </div>
 
                 <div className="sideMenuCard">
-                  {headerCartCount > 0 ? (
-                    <span className="sideMenuCartBadge" aria-hidden>
-                      {headerCartCount > 99 ? "99+" : headerCartCount}
-                    </span>
-                  ) : null}
                   <span className="sideMenuCardAccent" />
                   <img src={bucketDuckIMG} className="sideMenuCardDuck" alt="" />
                   <div className="sideMenuCardContent">
@@ -292,6 +287,11 @@ export default function AppPageChrome({
                         }}
                       >
                         {t("открыть", "otwórz")}
+                        {headerCartCount > 0 ? (
+                          <span className="sideMenuCartBadge" aria-hidden>
+                            {headerCartCount > 99 ? "99+" : headerCartCount}
+                          </span>
+                        ) : null}
                       </button>
                     </div>
                   </div>

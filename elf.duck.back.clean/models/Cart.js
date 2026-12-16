@@ -22,6 +22,10 @@ const cartItemSchema = new mongoose.Schema(
     // UI helpers (optional)
     flavorLabel: { type: String, default: "" },
     gradient: { type: [String], default: [] }, // ["#..", "#.."]
+    /** ny-pod-liquid | ny-111. Порожнє — звичайна позиція. */
+    offerKey: { type: String, default: "" },
+    /** Спільний id комплекта POD + рідина. */
+    bundleGroupId: { type: String, default: "" },
   },
   { _id: false }
 );

@@ -113,7 +113,6 @@ body {
   bottom: 0;
   color: white;
   z-index: 1001;
-  animation: fade-in 0.3s forwards;
   overflow: hidden; 
   display: flex;
 }
@@ -158,29 +157,13 @@ body {
   align-items: stretch;
 }
 
-.reveal {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
+.reveal,
+.reveal.visible,
 .catalogContent.reveal {
-  transform: none;
-}
-
-.reveal.visible {
   opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.45s ease-out,
-    transform 0.45s ease-out;
+  transform: none;
+  transition: none;
 }
-
-/* задержки */
-.reveal.delay-1 { transition-delay: 0.05s; }
-.reveal.delay-2 { transition-delay: 0.1s; }
-.reveal.delay-3 { transition-delay: 0.15s; }
-.reveal.delay-4 { transition-delay: 0.2s; }
-.reveal.delay-5 { transition-delay: 0.25s; }
 
 .scrollReferralContent {
   flex: 1 1 auto;
@@ -834,7 +817,9 @@ body {
 
 .sideMenuCardAction {
   align-self: flex-end;
-  padding: 5px 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px 5px 16px;
   border-radius: 8px;
 
   background: #8875C9;

@@ -770,13 +770,15 @@ export default function OrderThanksPage() {
           ) : null}
         </div>
 
-        <button
-          type="button"
-          className="checkoutFlowCta nyCheckoutPrimaryBtn"
-          onClick={goHome}
-        >
-          {t("НА ГЛАВНУЮ", "NA GŁÓWNĄ")}
-        </button>
+        <div className="checkoutCtaDock">
+          <button
+            type="button"
+            className="checkoutFlowCta nyCheckoutPrimaryBtn"
+            onClick={goHome}
+          >
+            {t("НА ГЛАВНУЮ", "NA GŁÓWNĄ")}
+          </button>
+        </div>
       </div>
     </CheckoutPageShell>
   );

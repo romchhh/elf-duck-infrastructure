@@ -34,6 +34,7 @@ const OrderThanksPage = React.lazy(() =>
   import("./pages/checkout/OrderThanksPage.jsx")
 );
 const ProductPage = React.lazy(() => import("./pages/ProductPage.jsx"));
+const NyOfferPage = React.lazy(() => import("./pages/ny/NyOfferPage.jsx"));
 
 const LAZY_ROUTE_IMPORTERS = [
   () => import("./pages/ProductPage.jsx"),
@@ -150,6 +151,7 @@ const App = () => {
             <Routes location={displayLocation}>
               <Route path="/" element={<MainPage />} />
               <Route path="/product/:productKey" element={<ProductPage />} />
+              <Route path="/ny-offer/:offerKey" element={<NyOfferPage />} />
               <Route path="/referral" element={<ReferralPage />} />
               {/* One CartPage instance for /cart and /cart/delivery — avoid remount state loss */}
               <Route path="/cart/*" element={<CartPage />} />

@@ -56,6 +56,8 @@ export function catalogGridCellSide(gridIndex, columns = 2) {
 
 /** Акційні Merry Mi — завжди перший ряд каталогу (ліва / права клітинка). */
 export const CATALOG_PIN_TOP_PRODUCT_KEYS = [
+  "ny-offer-pod-liquid",
+  "ny-offer-111",
   "merry-mi",
   "merry-mi-blade-30k",
 ];

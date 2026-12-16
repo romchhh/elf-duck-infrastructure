@@ -256,7 +256,12 @@ export const productVisualByKey = {
 /** Каталог: одне готове promo-фото на всю картку (без утки, без затемнення 50%). */
 export function isPromoOnlyCatalogCard(product) {
   const productKey = String(product?.productKey || "").trim();
-  if (productKey === "merry-mi" || productKey === "merry-mi-blade-30k") {
+  if (
+    productKey === "merry-mi" ||
+    productKey === "merry-mi-blade-30k" ||
+    productKey === "ny-offer-pod-liquid" ||
+    productKey === "ny-offer-111"
+  ) {
     return true;
   }
   const duck = String(product?.cardDuckUrl || "").trim();

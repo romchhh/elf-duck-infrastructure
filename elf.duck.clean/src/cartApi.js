@@ -7,6 +7,7 @@ import {
 } from "./utils/guestLocalStore";
 import { buildApiHeaders } from "./utils/shoppingSession";
 import { applyMerryOnePlusOne } from "./utils/merryOnePlusOne";
+import { applyClientNyOffers } from "./utils/nyOffers.js";
 import { API_URL } from "./api.js";
 
 function notifyCartUpdated() {
@@ -37,7 +38,9 @@ function buildLocalCartFromSave(
 ) {
   const current = loadGuestCart();
   return mergeGuestCartPatch({
-    items: applyMerryOnePlusOne(Array.isArray(items) ? items : []),
+    items: applyClientNyOffers(
+      applyMerryOnePlusOne(Array.isArray(items) ? items : [])
+    ),
     checkoutPickupPointId:
       checkoutPickupPointId !== undefined
         ? checkoutPickupPointId
@@ -84,7 +87,9 @@ function buildLocalCartFromSave(
 export async function getCart() {
   if (isGuestShopping()) {
     const cart = loadGuestCart();
-    const items = applyMerryOnePlusOne(Array.isArray(cart?.items) ? cart.items : []);
+    const items = applyClientNyOffers(
+      applyMerryOnePlusOne(Array.isArray(cart?.items) ? cart.items : [])
+    );
     if (
       JSON.stringify(items.map((it) => it.giftQty || 0)) !==
       JSON.stringify((cart?.items || []).map((it) => it.giftQty || 0))

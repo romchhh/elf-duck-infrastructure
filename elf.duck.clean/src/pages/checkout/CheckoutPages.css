@@ -13,6 +13,24 @@
 
 .checkoutPageScrollInner {
   width: 100%;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  min-height: 0;
+}
+
+.App.appPageChrome .checkoutPageScrollInner > .paymentCheckoutPageInner {
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+  width: 100%;
+}
+
+.App.appPageChrome .checkoutPageScrollInner > .checkoutContent.checkoutContentStack,
+.App.appPageChrome .paymentCheckoutPageInner > .checkoutContent.checkoutContentStack {
+  flex: 1 0 auto !important;
+  min-height: auto !important;
+  height: auto !important;
 }
 
 /* #5 same plaque as .sheetBackButton */

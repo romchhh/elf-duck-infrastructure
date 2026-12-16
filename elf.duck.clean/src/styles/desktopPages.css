@@ -96,7 +96,7 @@ html.layout-desktop .desktopMainStage .catalogContent {
 html.layout-desktop .desktopMainStage .categoriesGrid.initial-enter > * {
   opacity: 1;
   transform: none;
-  animation: cardSlideUpIn 520ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
+  animation: none;
 }
 
 html.layout-desktop .desktopMainStage .headerContainer,

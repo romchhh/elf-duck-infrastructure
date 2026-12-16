@@ -161,7 +161,6 @@ body {
   bottom: 0;
   color: white;
   z-index: 1001;
-  animation: fade-in 0.3s forwards;
   overflow: hidden; 
   display: flex;
 }
@@ -199,60 +198,25 @@ body {
   align-items: stretch;
 }
 
-.reveal {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
+/* No per-block slide — route fade is the only page transition */
+.reveal,
+.reveal.visible,
 .catalogContent.reveal {
-  transform: none;
-}
-
-.reveal.visible {
   opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.45s ease-out,
-    transform 0.45s ease-out;
+  transform: none;
+  transition: none;
 }
-
-/* задержки */
-.reveal.delay-1 { transition-delay: 0.05s; }
-.reveal.delay-2 { transition-delay: 0.1s; }
-.reveal.delay-3 { transition-delay: 0.15s; }
-.reveal.delay-4 { transition-delay: 0.2s; }
-.reveal.delay-5 { transition-delay: 0.25s; }
-.reveal.delay-6 { transition-delay: 0.3s; }
 
 .categoriesGrid {
-  /* No default animation — initial load uses .initial-enter > * (cardSlideUpIn),
-     catalog switches are instant (Apple-style key-based swap). */
-  will-change: opacity, transform;
+  /* Catalog switches stay instant — no staggered card slide */
 }
 
-.categoriesGrid.initial-enter {
+.categoriesGrid.initial-enter,
+.categoriesGrid.initial-enter > * {
+  opacity: 1;
+  transform: none;
   animation: none;
 }
-
-.categoriesGrid.initial-enter > * {
-  opacity: 0;
-  transform: translate3d(0, 28px, 0);
-  animation: cardSlideUpIn 520ms cubic-bezier(0.22, 0.61, 0.36, 1) forwards;
-  will-change: opacity, transform;
-}
-
-@keyframes cardSlideUpIn {
-  from { opacity: 0; transform: translate3d(0, 28px, 0); }
-  to   { opacity: 1; transform: translate3d(0, 0, 0); }
-}
-
-.categoriesGrid.initial-enter > *:nth-child(1) { animation-delay: 40ms; }
-.categoriesGrid.initial-enter > *:nth-child(2) { animation-delay: 90ms; }
-.categoriesGrid.initial-enter > *:nth-child(3) { animation-delay: 140ms; }
-.categoriesGrid.initial-enter > *:nth-child(4) { animation-delay: 190ms; }
-.categoriesGrid.initial-enter > *:nth-child(5) { animation-delay: 230ms; }
-.categoriesGrid.initial-enter > *:nth-child(6) { animation-delay: 270ms; }
-.categoriesGrid.initial-enter > *:nth-child(n+7) { animation-delay: 300ms; }
 
 /* ================= HIDE SCROLLBAR (KEEP SCROLL) ================= */
 
@@ -329,20 +293,24 @@ body {
 .headerCartBadge {
   position: absolute;
   top: -5px;
-  right: -7px;
-  min-width: 18px;
-  height: 18px;
-  padding: 0 5px;
+  right: -6px;
+  min-width: 16px;
+  height: 16px;
+  padding: 0 4px;
   border-radius: 999px;
-  background: #e80000;
-  color: #fff;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: linear-gradient(180deg, #fff6d0 0%, #f6c445 46%, #e3a516 100%);
+  color: #2a1c08;
   font-family: Unbounded-Medium, Muller, sans-serif;
-  font-size: 10px;
-  line-height: 18px;
+  font-size: 9px;
+  line-height: 1;
+  letter-spacing: -0.03em;
   text-align: center;
   box-shadow:
-    0 0 0 2px rgba(0, 0, 0, 0.35),
-    0 4px 10px rgba(0, 0, 0, 0.28);
+    inset 0 1px 0 rgba(255, 255, 255, 0.75),
+    0 0 0 2px #0b0b0b;
   pointer-events: none;
   z-index: 3;
 }
@@ -351,24 +319,25 @@ body {
   position: relative;
 }
 
-/* Над уткою зліва — не перекриває «КОРЗИНА» справа */
+/* Лічильник сидить у кнопці «открыть», як монета — не стікер на качці */
 .sideMenuCartBadge {
-  position: absolute;
-  top: 10px;
-  left: 12px;
-  right: auto;
-  z-index: 4;
-  min-width: 20px;
-  height: 20px;
-  padding: 0 6px;
+  position: static;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  vertical-align: -2px;
+  margin-left: 8px;
+  min-width: 18px;
+  height: 18px;
+  padding: 0 5px;
   border-radius: 999px;
-  background: #e80000;
-  color: #fff;
+  background: linear-gradient(180deg, #fff6d0 0%, #f6c445 46%, #e3a516 100%);
+  color: #2a1c08;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 10px;
-  line-height: 20px;
-  text-align: center;
-  box-shadow: 0 0 0 2px rgba(255, 255, 255, 0.14);
+  line-height: 1;
+  letter-spacing: -0.03em;
+  box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.72);
   pointer-events: none;
 }
 
@@ -892,6 +861,11 @@ body {
 .productCard--promoPhoto[data-product-key="merry-mi-blade-30k"] .productTitle,
 .productCard--promoPhoto[data-product-key="merry-mi-blade-30k"] .productTitleLine {
   color: #c41230;
+}
+
+.productCard--promoPhoto[data-product-key="ny-offer-pod-liquid"] .productTop,
+.productCard--promoPhoto[data-product-key="ny-offer-111"] .productTop {
+  display: none;
 }
 
 .cardImageLeft {
@@ -1835,13 +1809,6 @@ body {
   will-change: transform;
 }
 
-/* Soft ambient Lottie — bag-targeted coins are the primary FX */
-.heroDiscountFX--soft {
-  opacity: 0.35;
-  mix-blend-mode: screen;
-  z-index: 1;
-}
-
 .heroPostAddCoins {
   position: absolute;
   inset: 0;
@@ -1850,42 +1817,50 @@ body {
   overflow: hidden;
 }
 
-/* Coins fall into the open pouch (right side of banner art) */
+/*
+ * Coins = same zł assets as the old Lottie rain.
+ * Fall straight into the open purple bag (≈71% x / 42% y on banner art).
+ * No ambient Lottie background.
+ */
 .heroPostAddCoinFall {
   --i: 0;
+  --spread: 0px;
+  --spin0: 0deg;
+  --spin1: 0deg;
+  /* Bag mouth — cashbackBanner duck pouch */
+  --bag-x: 71%;
+  --bag-y: 42%;
   position: absolute;
-  left: calc(46% + (var(--i) * 3.6%));
-  top: -16%;
-  width: clamp(18px, 7.2vw, 28px);
+  left: var(--bag-x);
+  top: var(--bag-y);
+  width: clamp(22px, 8vw, 34px);
   height: auto;
   object-fit: contain;
   opacity: 0;
   z-index: 2;
-  filter: drop-shadow(0 2px 4px rgba(0, 0, 0, 0.35));
-  animation: heroPostAddCoinIntoBag 1.2s cubic-bezier(0.33, 0.12, 0.2, 1) both;
-  animation-delay: calc(var(--i) * 0.12s);
-  will-change: top, left, transform, opacity;
+  transform: translate3d(calc(-50% + var(--spread)), -240%, 0)
+    rotate(var(--spin0)) scale(0.78);
+  filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
+  animation: heroPostAddCoinIntoBag 1.05s cubic-bezier(0.28, 0.7, 0.22, 1) both;
+  animation-delay: calc(var(--i) * 0.08s);
+  will-change: transform, opacity;
 }
 
 @keyframes heroPostAddCoinIntoBag {
   0% {
     opacity: 0;
-    top: -16%;
-    left: calc(46% + (var(--i) * 3.6%));
-    transform: rotate(-22deg) scale(0.72);
+    transform: translate3d(calc(-50% + var(--spread)), -240%, 0)
+      rotate(var(--spin0)) scale(0.78);
   }
-  14% {
+  10% {
     opacity: 1;
   }
-  72% {
+  78% {
     opacity: 1;
   }
   100% {
     opacity: 0;
-    /* Bag mouth ≈ right-center of opaque banner */
-    top: 56%;
-    left: calc(70% + (var(--i) * 0.6%));
-    transform: rotate(38deg) scale(0.5);
+    transform: translate3d(-50%, -18%, 0) rotate(var(--spin1)) scale(0.32);
   }
 }
 
@@ -3449,7 +3424,9 @@ body {
 
 .sideMenuCardAction {
   align-self: flex-end;
-  padding: 5px 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px 5px 16px;
   border-radius: 8px;
 
   background: #8875C9;

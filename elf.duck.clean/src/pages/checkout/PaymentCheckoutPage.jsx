@@ -25,6 +25,7 @@ import {
   orderClosedKindFromError,
 } from "../../utils/orderClosedFeedback.js";
 import { resolveZabkaMapsUrl } from "../../utils/blikCheckoutHints.js";
+import { orderHasNyOffer } from "../../utils/nyOffers.js";
 import zlotyIcon from "../../assets/zlotyIcon.webp";
 import uahIcon from "../../assets/uahIcon.webp";
 import tetherIcon from "../../assets/tetherIcon.webp";
@@ -234,8 +235,10 @@ export default function PaymentCheckoutPage() {
       cashbackRemainingToPayZl <= 0 &&
       (cashbackAppliedZl > 0 || promoDiscountZl > 0));
 
+  const nyOfferLock = orderHasNyOffer(activePaymentOrder);
   const promoMeetsMinOrderTotal = activeOrderTotal >= PROMO_MIN_ORDER_TOTAL_ZL;
   const promoMinOrderBlocked =
+    !nyOfferLock &&
     !promoCodeApplied &&
     !cashbackFullyPaid &&
     activeOrderTotal > 0 &&
@@ -253,6 +256,7 @@ export default function PaymentCheckoutPage() {
   const cashbackMeetsMinOrderTotal =
     activeOrderTotal >= CASHBACK_MIN_ORDER_TOTAL_ZL;
   const canUseCashback =
+    !nyOfferLock &&
     maxAvailableCashbackZl > 0 &&
     payableAfterPromoZl > 0 &&
     !cashbackFullyPaid &&
@@ -536,7 +540,7 @@ export default function PaymentCheckoutPage() {
             }
           : paymentMethod === "cash"
             ? {
-                accent: "160, 160, 160",
+                accent: "74, 168, 224",
                 title: t("ОПЛАТА\nНАЛИЧНЫЕ", "PŁATNOŚĆ\nGOTÓWKĄ"),
                 subtitle: t(
                   "Оплатите заказ наличными при получении",
@@ -1455,6 +1459,14 @@ export default function PaymentCheckoutPage() {
                     </div>
                     )}
 
+                    {nyOfferLock ? (
+                        <p className="paymentNyOfferLock">
+                            {t(
+                                "Новогодняя акция: кэшбэк и промокод недоступны",
+                                "Akcja noworoczna: cashback i kod promocyjny niedostępne"
+                            )}
+                        </p>
+                    ) : null}
                     <div className="paymentPromoBlock">
                         <button
                             type="button"
@@ -1468,6 +1480,7 @@ export default function PaymentCheckoutPage() {
                                     : ""
                             }`}
                             disabled={
+                                nyOfferLock ||
                                 Boolean(promoCodeApplied && promoDiscountZl > 0) ||
                                 cashbackFullyPaid
                             }
@@ -1866,6 +1879,7 @@ export default function PaymentCheckoutPage() {
                       </div>
                     )} */}
 
+                    <div className="checkoutCtaDock">
                     <button
                         type="button"
                         className={`checkoutFlowCta paymentConfirmBtn pressableScale ${((paymentDetailsVisible || shouldAllowDirectCashbackConfirm) || paymentMethod === "cash") ? "active" : ""}`.trim()}
@@ -1886,6 +1900,7 @@ export default function PaymentCheckoutPage() {
                         ? t("ОТПРАВКА...", "WYSYŁANIE...")
                         : t("ПОДТВЕРДИТЬ ОПЛАТУ →", "POTWIERDŹ PŁATNOŚĆ →")}
                     </button>
+                    </div>
                 </div>
 
       </div>

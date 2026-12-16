@@ -17,6 +17,8 @@ const orderItemFlavorSchema = new mongoose.Schema(
     referralFirstOrderDiscountTotalZl: { type: Number, default: 0, min: 0 },
     flavorLabel: { type: String, default: "" },
     gradient: { type: [String], default: [] },
+    /** ny-pod-liquid | ny-111 */
+    offerKey: { type: String, default: "" },
   },
   { _id: false }
 );

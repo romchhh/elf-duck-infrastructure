@@ -28,6 +28,7 @@ import {
   isMerryOnePlusOneBanner,
   isReferralBanner,
   MERRY_MI_NEW_CATALOG_SEARCH,
+  nyOfferRouteFromBanner,
 } from "../utils/homeBanners";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import { useCartCountBadge } from "../hooks/useCartCountBadge";
@@ -616,11 +617,6 @@ const ManagersPage = () => {
                     </div>
 
                 <div className="sideMenuCard">
-                {headerCartCount > 0 ? (
-                  <span className="sideMenuCartBadge" aria-hidden>
-                    {headerCartCount > 99 ? "99+" : headerCartCount}
-                  </span>
-                ) : null}
                 <span className="sideMenuCardAccent" />
 
                 {/* персонаж */}
@@ -646,6 +642,11 @@ const ManagersPage = () => {
                   }}
                   >
                       {t("открыть", "otwórz")}
+                      {headerCartCount > 0 ? (
+                        <span className="sideMenuCartBadge" aria-hidden>
+                          {headerCartCount > 99 ? "99+" : headerCartCount}
+                        </span>
+                      ) : null}
                   </button>
 
                   </div>
@@ -829,6 +830,12 @@ const ManagersPage = () => {
 
                     if (isReferralBanner(bannerSources[i])) {
                       navigate("/referral");
+                      return;
+                    }
+
+                    const nyRoute = nyOfferRouteFromBanner(bannerSources[i]);
+                    if (nyRoute) {
+                      navigate(nyRoute);
                       return;
                     }
 

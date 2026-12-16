@@ -915,11 +915,6 @@ const claimReferralReward = async (targetGroup = null) => {
                     </div>
 
                             <div className="sideMenuCard">
-                                {headerCartCount > 0 ? (
-                                  <span className="sideMenuCartBadge" aria-hidden>
-                                    {headerCartCount > 99 ? "99+" : headerCartCount}
-                                  </span>
-                                ) : null}
                                 <span className="sideMenuCardAccent" />
 
                                 {/* персонаж */}
@@ -945,6 +940,11 @@ const claimReferralReward = async (targetGroup = null) => {
                                         }}
                                         >
                                         {t("открыть", "otwórz")}
+                                        {headerCartCount > 0 ? (
+                                          <span className="sideMenuCartBadge" aria-hidden>
+                                            {headerCartCount > 99 ? "99+" : headerCartCount}
+                                          </span>
+                                        ) : null}
                                     </button>
                                 </div>
 

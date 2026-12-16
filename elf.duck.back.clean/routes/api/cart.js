@@ -278,9 +278,19 @@ app.put("/cart", async (req, res) => {
 
     const forceCheckoutSelection = !!b.forceCheckoutSelection;
 
+    const nyOffersEnabled = String(req.get("x-elf-shop") || "") === "test";
+    const rawOfferKey = (it) => {
+      const key = String(it?.offerKey || "").trim();
+      if (!nyOffersEnabled) return "";
+      if (key !== "ny-pod-liquid" && key !== "ny-111") return "";
+      return key;
+    };
+
     // минимальная нормализация
     const cleanItemsBase = items
-      .map((it) => ({
+      .map((it) => {
+        const offerKey = rawOfferKey(it);
+        return {
         productKey: String(it.productKey || "").trim(),
         flavorKey: String(it.flavorKey || "").trim(),
         qty: Math.max(1, Number(it.qty || 1)),
@@ -295,7 +305,13 @@ app.put("/cart", async (req, res) => {
         // для UI вкуса
         flavorLabel: String(it.flavorLabel || ""),
         gradient: Array.isArray(it.gradient) ? it.gradient.slice(0, 2) : [],
-      }))
+        offerKey,
+        bundleGroupId:
+          offerKey === "ny-pod-liquid"
+            ? String(it.bundleGroupId || "").trim().slice(0, 80)
+            : "",
+        };
+      })
       .filter((it) => it.productKey && it.flavorKey);
 
     const pricingProductKeys = Array.from(
@@ -342,17 +358,22 @@ app.put("/cart", async (req, res) => {
       }
     }
 
+  const { applyNewYearOffers, normalizeNyOfferTags } = await import(
+    "../../lib/promos/newYearOffers.js"
+  );
+  const taggedItems = normalizeNyOfferTags(cleanItemsBase, pricingProducts);
   const smartPricingSettings = await loadSmartPricingSettings();
   const { repricedItems: smartPricedItemsRaw, smartPricingMeta } =
     repriceCartItemsWithSmartPricing(
-      cleanItemsBase,
+      taggedItems,
       pricingProducts,
       smartPricingSettings
     );
   const { applyMerryOnePlusOne } = await import(
     "../../lib/promos/merryOnePlusOne.js"
   );
-  const smartPricedItems = applyMerryOnePlusOne(smartPricedItemsRaw);
+  const nyPricedItems = applyNewYearOffers(smartPricedItemsRaw, pricingProducts);
+  const smartPricedItems = applyMerryOnePlusOne(nyPricedItems);
 
   const referralFirstOrderDiscountEligibility =
     await getIsReferralFirstOrderDiscountEligible(telegramId, smartPricedItems);

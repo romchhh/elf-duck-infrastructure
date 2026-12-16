@@ -25,6 +25,7 @@ import {
   lineChargeZl,
   merryGiftSheetsDiscountZl,
 } from "../../promos/merryOnePlusOne.js";
+import { nyOfferSheetsDiscountZl } from "../../promos/newYearOffers.js";
 import BroadcastCampaign from "../../../models/BroadcastCampaign.js";
 import crmRouter from "../../../routes/crm.js";
 import {
@@ -1125,6 +1126,10 @@ export function getOrderSmartDiscountTotalZl(order) {
         return (
           orderSum +
           flavors.reduce((flavorSum, flavor) => {
+            const offerKey = String(flavor?.offerKey || "").trim();
+            if (offerKey === "ny-pod-liquid" || offerKey === "ny-111") {
+              return flavorSum;
+            }
             const explicitSmartDiscount = Number(flavor?.smartDiscountTotalZl || 0);
             if (explicitSmartDiscount > 0) {
               return flavorSum + explicitSmartDiscount;
@@ -1167,6 +1172,10 @@ export function getOrderSalePromoDiscountTotalZl(order) {
         return (
           orderSum +
           flavors.reduce((flavorSum, flavor) => {
+            const offerKey = String(flavor?.offerKey || "").trim();
+            if (offerKey === "ny-pod-liquid" || offerKey === "ny-111") {
+              return flavorSum;
+            }
             if (!isSalePromoFlavorForItem(item, flavor)) return flavorSum;
 
             const qty = Math.max(1, Number(flavor?.qty || 1));
@@ -1213,7 +1222,8 @@ export function getOrderSheetsDiscountTotalZl(order) {
   const referral = Number(order?.payment?.referralFirstOrderDiscountTotalZl || 0);
   const promoCode = Math.max(0, Number(order?.payment?.promoDiscountZl || 0));
   const salePromo = getOrderSalePromoDiscountTotalZl(order);
-  return Number((cashback + referral + promoCode + salePromo).toFixed(2));
+  const nyBundle = nyOfferSheetsDiscountZl(order);
+  return Number((cashback + referral + promoCode + salePromo + nyBundle).toFixed(2));
 }
 
 const KASA_PLN_SANITY_RATIO = 1.15;

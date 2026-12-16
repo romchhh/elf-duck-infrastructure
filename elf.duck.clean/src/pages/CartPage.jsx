@@ -26,6 +26,11 @@ import {
   lineChargeZl,
   merryGiftQtyOf,
 } from "../utils/merryOnePlusOne";
+import { applyClientNyOffers } from "../utils/nyOffers.js";
+
+function applyCartPromos(items) {
+  return applyClientNyOffers(applyMerryOnePlusOne(items));
+}
 import {
   PRODUCT_CARD_ASSET_VERSION,
   resolveCartCardVisuals,
@@ -476,7 +481,15 @@ const CartPage = () => {
   };
 
   // stable key for cart item (used in availability + synced reservation accounting)
-  const cartItemKey = (it) => `${it?.productKey}__${it?.flavorKey}`;
+  const cartItemKey = (it) =>
+    `${it?.productKey}__${it?.flavorKey}__${it?.offerKey || ""}__${it?.bundleGroupId || ""}`;
+
+  const cartLineGroupKey = (it) => {
+    const pk = String(it?.productKey || "").trim() || "_";
+    const offer = String(it?.offerKey || "").trim();
+    if (!offer) return pk;
+    return `${pk}@@${offer}@@${String(it?.bundleGroupId || "").trim() || "x"}`;
+  };
 
   // qty, которые УЖЕ сохранены на бэке (и уже сидят в reservedQty)
   const syncedCartQtyRef = useRef(new Map());
@@ -515,6 +528,8 @@ const CartPage = () => {
         giftQty: Math.max(0, Number(it?.giftQty || 0)),
         unitPrice: Number(it?.unitPrice || 0),
         flavorLabel: String(it?.flavorLabel || ""),
+        offerKey: String(it?.offerKey || ""),
+        bundleGroupId: String(it?.bundleGroupId || ""),
       }))
       .sort((a, b) => {
         const ak = `${a.productKey}__${a.flavorKey}`;
@@ -1147,7 +1162,7 @@ const CartPage = () => {
       cartItems,
       products
     );
-    return applyMerryOnePlusOne(repricedItems);
+    return applyCartPromos(repricedItems);
   }, [cartItems, productsByKey]);
 
   const headerCartCount = useMemo(
@@ -1721,7 +1736,7 @@ useEffect(() => {
       (async () => {
         const pending = peekPendingCart();
         const seededItems = Array.isArray(pending?.items)
-          ? applyMerryOnePlusOne(pending.items)
+          ? applyCartPromos(pending.items)
           : null;
         if (seededItems) {
           setCartItems(seededItems);
@@ -1742,7 +1757,7 @@ useEffect(() => {
               ? cartResponse.cart
               : cartResponse;
 
-          const loadedItems = applyMerryOnePlusOne(
+          const loadedItems = applyCartPromos(
             Array.isArray(cart?.items) ? cart.items : []
           );
           setCartItems(loadedItems);
@@ -1863,7 +1878,7 @@ useEffect(() => {
       // module buffer. Seed the UI instantly so there's no empty-cart flash.
       const pending = peekPendingCart();
       const seededItems = Array.isArray(pending?.items)
-        ? applyMerryOnePlusOne(pending.items)
+        ? applyCartPromos(pending.items)
         : null;
       if (seededItems) {
         setCartItems(seededItems);
@@ -1972,7 +1987,7 @@ useEffect(() => {
           }
         }
 
-        const loadedItems = applyMerryOnePlusOne(
+        const loadedItems = applyCartPromos(
           Array.isArray(cart?.items) ? cart.items : []
         );
         setCartItems(loadedItems);
@@ -2202,7 +2217,7 @@ useEffect(() => {
             setCourierPricingStatus("idle");
           }
 
-          const savedItems = applyMerryOnePlusOne(
+          const savedItems = applyCartPromos(
             Array.isArray(savedCart?.items) ? savedCart.items : itemsSnapshot
           );
 
@@ -2375,7 +2390,13 @@ const incQty = (key) => {
       return prev;
     }
 
-    const maxForMe = getMaxQtyForMe(it, contextId);
+    const bundleId = String(it.bundleGroupId || "").trim();
+    const bundleSiblings = bundleId
+      ? prev.filter((row) => String(row.bundleGroupId || "").trim() === bundleId)
+      : [it];
+    const maxForMe = Math.min(
+      ...bundleSiblings.map((row) => Number(getMaxQtyForMe(row, contextId)))
+    );
 
     if (!Number.isFinite(maxForMe) || nextQty > maxForMe) {
       const r = resolveProduct(it);
@@ -2413,8 +2434,16 @@ const incQty = (key) => {
       return prev;
     }
 
-    return applyMerryOnePlusOne(
-      prev.map((x) => (cartItemKey(x) === key ? { ...x, qty: nextQty } : x))
+    return applyCartPromos(
+      prev.map((x) => {
+        if (
+          bundleId &&
+          String(x.bundleGroupId || "").trim() === bundleId
+        ) {
+          return { ...x, qty: nextQty };
+        }
+        return cartItemKey(x) === key ? { ...x, qty: nextQty } : x;
+      })
     );
   });
 };
@@ -2426,11 +2455,16 @@ const incQty = (key) => {
 
       const currentQty = Math.max(1, Number(it.qty || 1));
       if (currentQty <= 1) return prev;
+      const nextQty = currentQty - 1;
+      const bundleId = String(it.bundleGroupId || "").trim();
 
-      return applyMerryOnePlusOne(
-        prev.map((x) =>
-          cartItemKey(x) === key ? { ...x, qty: currentQty - 1 } : x
-        )
+      return applyCartPromos(
+        prev.map((x) => {
+          if (bundleId && String(x.bundleGroupId || "").trim() === bundleId) {
+            return { ...x, qty: nextQty };
+          }
+          return cartItemKey(x) === key ? { ...x, qty: nextQty } : x;
+        })
       );
     });
   };
@@ -2456,14 +2490,14 @@ const incQty = (key) => {
     const telegramId = String(user?.telegramId || "").trim();
     if (!telegramId) {
       setCartItems((prev) =>
-        applyMerryOnePlusOne(
+        applyCartPromos(
           prev.filter((it) => cartItemKey(it) !== safeKey)
         )
       );
       return;
     }
 
-    const nextItems = applyMerryOnePlusOne(
+    const nextItems = applyCartPromos(
       cartItems.filter((it) => cartItemKey(it) !== safeKey)
     );
 
@@ -2592,10 +2626,16 @@ const incQty = (key) => {
     if (!pk) return;
 
     const telegramId = String(user?.telegramId || "").trim();
-    const filterGroup = (arr) =>
-      applyMerryOnePlusOne(
-        (arr || []).filter((it) => String(it?.productKey || "").trim() !== pk)
+    const filterGroup = (arr) => {
+      const sample = (arr || []).find((it) => cartLineGroupKey(it) === pk);
+      const bundle = String(sample?.bundleGroupId || "").trim();
+      return applyCartPromos(
+        (arr || []).filter((it) => {
+          if (bundle && String(it?.bundleGroupId || "").trim() === bundle) return false;
+          return cartLineGroupKey(it) !== pk;
+        })
       );
+    };
 
     setExpandedCartProductKeys((prev) => {
       const next = new Set(prev);
@@ -3118,7 +3158,7 @@ const commitCourierAddress = (rawValue) => {
             const savedDeliveryType = savedCart?.checkoutDeliveryType || null;
             const savedDeliveryMethod =
               savedCart?.checkoutDeliveryMethod || null;
-            const savedItems = applyMerryOnePlusOne(
+            const savedItems = applyCartPromos(
               Array.isArray(savedCart?.items) ? savedCart.items : cartItems
             );
 
@@ -4392,7 +4432,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
     const order = [];
     const map = new Map();
     for (const item of renderItems || []) {
-      const pk = String(item?.productKey || "").trim() || "_";
+      const pk = cartLineGroupKey(item);
       if (!map.has(pk)) {
         map.set(pk, []);
         order.push(pk);
@@ -4681,11 +4721,6 @@ if (pointBlob.includes("srodmiescie")) {
                     </div>
 
                 <div className="sideMenuCard">
-                  {headerCartCount > 0 ? (
-                    <span className="sideMenuCartBadge" aria-hidden>
-                      {headerCartCount > 99 ? "99+" : headerCartCount}
-                    </span>
-                  ) : null}
                   <span className="sideMenuCardAccent" />
                   <img src={bucketDuckIMG} className="sideMenuCardDuck" alt="" />
 
@@ -4702,6 +4737,11 @@ if (pointBlob.includes("srodmiescie")) {
                         }}
                       >
                         {t("открыть", "otwórz")}
+                        {headerCartCount > 0 ? (
+                          <span className="sideMenuCartBadge" aria-hidden>
+                            {headerCartCount > 99 ? "99+" : headerCartCount}
+                          </span>
+                        ) : null}
                       </button>
                     </div>
                   </div>
@@ -4901,6 +4941,21 @@ if (pointBlob.includes("srodmiescie")) {
 
           <div className="scrollCartContent" ref={checkoutScrollRef}>
 
+            {isDeliveryStep && !isOrderDetailsMode ? (
+              <button
+                type="button"
+                className="sheetBackButton"
+                onClick={() => {
+                  haptic.light();
+                  clearCheckoutReturnPath();
+                  navigate(appPath("/cart"), { replace: true });
+                }}
+              >
+                <span className="sheetBackIcon" aria-hidden="true" />
+                <span>{t("Вернуться назад", "Wróć")}</span>
+              </button>
+            ) : null}
+
             <div
               className={`sectionCartTitle reveal delay-3 ${
                 mounted ? "visible" : ""
@@ -5094,6 +5149,15 @@ if (pointBlob.includes("srodmiescie")) {
                                     {r.title2}
                                   </>
                                 ) : null}
+                                {item.offerKey === "ny-pod-liquid" ? (
+                                  <div className="cartOfferTag">
+                                    {t("Новогодний комплект", "Zestaw noworoczny")}
+                                  </div>
+                                ) : item.offerKey === "ny-111" ? (
+                                  <div className="cartOfferTag">
+                                    {t("Акция 1+1=3", "Akcja 1+1=3")}
+                                  </div>
+                                ) : null}
                               </div>
                             </div>
 
@@ -5102,7 +5166,7 @@ if (pointBlob.includes("srodmiescie")) {
                                 type="button"
                                 className="cartTrashBtn"
                                 onClick={() =>
-                                  multi
+                                  item.bundleGroupId || multi
                                     ? removeProductGroup(group.productKey)
                                     : removeItem(cartItemKey(item))
                                 }
@@ -5345,20 +5409,7 @@ if (pointBlob.includes("srodmiescie")) {
                   >
                     {t("ВЕРНУТЬСЯ НАЗАД", "WRÓĆ DO HISTORII ZAMÓWIEŃ")}
                   </button>
-                ) : isDeliveryStep ? (
-                  <button
-                    type="button"
-                    className="sheetBackButton"
-                    onClick={() => {
-                      haptic.light();
-                      clearCheckoutReturnPath();
-                      navigate(appPath("/cart"), { replace: true });
-                    }}
-                  >
-                    <span className="sheetBackIcon" aria-hidden="true" />
-                    <span>{t("Вернуться назад", "Wróć")}</span>
-                  </button>
-                ) : (
+                ) : isDeliveryStep ? null : (
                   <button
                     type="button"
                     className="cartContinueLink"
@@ -5664,7 +5715,7 @@ if (pointBlob.includes("srodmiescie")) {
                   )
                   ) : (
                   <>
-                  {/* Cart step: Smart Cena. Delivery step: fulfillment form. */}
+                  {/* Cart step: Smart Cena + спосіб отримання. Delivery step adds the address fields. */}
                   {!isDeliveryStep ? (
                   <div className="cartInfoBlock">
                     <div className="cartInfoSection">
@@ -5839,11 +5890,10 @@ if (pointBlob.includes("srodmiescie")) {
                   </div>
                   ) : null}
 
-                  {isDeliveryStep ? (
                   <>
                   <div className="checkoutBlock">
 
-                    {isFulfillmentEditorOpen ? (
+                    {isDeliveryStep && isFulfillmentEditorOpen ? (
                       <div
                         className="cartFulfillmentEditor"
                         ref={fulfillmentEditorRef}
@@ -6004,7 +6054,9 @@ if (pointBlob.includes("srodmiescie")) {
                     {/* Page already has «Данные доставки» title — no second strip here */}
 
                     {/* Pickup summary — classic card (not --flat); same as before page split */}
-                    {deliveryType === "pickup" && !isFulfillmentEditorOpen ? (
+                    {isDeliveryStep &&
+                      deliveryType === "pickup" &&
+                      !isFulfillmentEditorOpen ? (
                       <div
                         className={`pickupCheckoutCard ${getCheckoutCardClass(
                           { deliveryType: "pickup" },
@@ -6046,7 +6098,8 @@ if (pointBlob.includes("srodmiescie")) {
                     ) : null}
 
                     {/* Guest contacts only for courier delivery (InPost has its own fields; pickup — none) */}
-                    {isGuestBrowser &&
+                    {isDeliveryStep &&
+                      isGuestBrowser &&
                       deliveryType === "delivery" &&
                       deliveryMethod === "courier" && (
                         <div className="cartInfoBlock guestContactBlock">
@@ -6105,7 +6158,9 @@ if (pointBlob.includes("srodmiescie")) {
                       )}
 
                     {/* Courier / InPost switcher — only in delivery mode (TZ #12) */}
-                    {deliveryType === "delivery" && hasAvailableDelivery && (
+                    {isDeliveryStep &&
+                      deliveryType === "delivery" &&
+                      hasAvailableDelivery && (
                       <>
                         <div className="deliveryMethodButtons">
                           {showCourierDeliveryBtn && (
@@ -6193,7 +6248,22 @@ if (pointBlob.includes("srodmiescie")) {
                       </>
                     )}
 
-                    {deliveryType === "delivery" && deliveryMethod === "courier" && (
+                    {isDeliveryStep && !isFulfillmentEditorOpen ? (
+                      <button
+                        type="button"
+                        className="cartChangeFulfillmentBtn"
+                        onClick={openFulfillmentEditor}
+                      >
+                        {t(
+                          "Изменить способ получения",
+                          "Zmień sposób odbioru"
+                        )}
+                      </button>
+                    ) : null}
+
+                    {isDeliveryStep &&
+                      deliveryType === "delivery" &&
+                      deliveryMethod === "courier" && (
                       <div
                           className={`pickupCheckoutCard pickupCheckoutCard--flat ${getCheckoutCardClass(
                             { deliveryType, deliveryMethod },
@@ -6202,17 +6272,6 @@ if (pointBlob.includes("srodmiescie")) {
                       >
                         <div className="deliveryFlatInner">
                           <DeliveryPromoBanners variant="courier" />
-                          <header className="deliveryFlatHead">
-                            <div className="pickupCheckoutHeader">
-                              {t("ДОСТАВКА ПО ВАРШАВЕ", "DOSTAWA PO WARSZAWIE")}
-                            </div>
-                            <p className="pickupCheckoutSubhead">
-                              {t(
-                                "Укажи адрес и время доставки",
-                                "Podaj adres i czas dostawy"
-                              )}
-                            </p>
-                          </header>
 
                           <div className="deliveryFlatFields">
                             <label className="deliveryFlatField" htmlFor="courier-address-input">
@@ -6445,7 +6504,8 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     )}
 
-                    {deliveryType === "delivery" &&
+                    {isDeliveryStep &&
+                      deliveryType === "delivery" &&
                       (deliveryMethod === "inpost" || deliveryMethod === "dpd") && (
                       <div
                           className={`pickupCheckoutCard pickupCheckoutCard--flat ${getCheckoutCardClass(
@@ -6463,17 +6523,6 @@ if (pointBlob.includes("srodmiescie")) {
                       >
                         <div className="deliveryFlatInner">
                           <DeliveryPromoBanners variant="inpost" />
-                          <header className="deliveryFlatHead">
-                            <div className="pickupCheckoutHeader">
-                              {t("ДОСТАВКА", "DOSTAWA")}
-                            </div>
-                            <p className="pickupCheckoutSubhead">
-                              {t(
-                                "Выбери способ получения заказа",
-                                "Wybierz sposób odbioru zamówienia"
-                              )}
-                            </p>
-                          </header>
 
                           <div className="deliveryFlatFields">
                             <div
@@ -6880,7 +6929,7 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     )} */}
 
-                    {shouldShowOrderCommentBlock && (
+                    {isDeliveryStep && shouldShowOrderCommentBlock && (
                       <div className="orderCommentSection reveal delay-4 visible">
                         <div className="sectionCartTitle orderCommentTitle">
                           <div className="sectionCartLine" />
@@ -6962,24 +7011,57 @@ if (pointBlob.includes("srodmiescie")) {
                     )}
 
                   </div>
-
-
-                  <button
-                    type="button"
-                    className="cartChangeFulfillmentBtn"
-                    onClick={openFulfillmentEditor}
-                  >
-                    {t(
-                      "Изменить способ получения",
-                      "Zmień sposób odbioru"
-                    )}
-                  </button>
                   </>
-                  ) : null}
 
                   </>
                 )}
-                {!isOrderDetailsMode && (
+
+                        </div>
+                        )}
+
+                        <div className={`footerBar reveal delay-6 ${mounted ? "visible" : ""}`}>
+                          <div
+                            className="footerLeft"
+                            onClick={() => {
+                              haptic.light();
+
+                              const channelUrl = "https://t.me/elfduck_channel";
+                              const tg = window.Telegram?.WebApp;
+
+                              try {
+                                if (tg?.openLink) {
+                                  tg.openLink(channelUrl);
+                                  return;
+                                }
+
+                                if (tg?.openTelegramLink) {
+                                  tg.openTelegramLink(channelUrl);
+                                  return;
+                                }
+                              } catch (e) {
+                                console.error("Failed to open Telegram channel:", e);
+                              }
+
+                              window.open(channelUrl, "_blank", "noopener,noreferrer");
+                            }}
+                          >
+                            <span>{t("ELF DUCK", "ELF DUCK")}</span>
+                            <img src={telegramIcon} alt="" />
+                          </div>
+
+                          <div
+                            className="footerRight"
+                            onClick={() => {
+                              haptic.light();
+                              navigate("/managers");
+                            }}
+                          >
+                            <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
+                            <img src={supportIcon} alt="" />
+                          </div>
+                        </div>
+                        <NewYearFooterDecor />
+                {!isOrderDetailsMode && cartItems.length > 0 ? (
                   <div className="cartConfirmDock">
                   <button
                     type="button"
@@ -7649,53 +7731,7 @@ if (pointBlob.includes("srodmiescie")) {
                             : t("ПОДТВЕРДИТЬ ЗАКАЗ →", "POTWIERDŹ ZAMÓWIENIE →")}
                         </button>
                   </div>
-                        )}
-
-                        </div>
-                        )}
-
-                        <div className={`footerBar reveal delay-6 ${mounted ? "visible" : ""}`}>
-                          <div
-                            className="footerLeft"
-                            onClick={() => {
-                              haptic.light();
-
-                              const channelUrl = "https://t.me/elfduck_channel";
-                              const tg = window.Telegram?.WebApp;
-
-                              try {
-                                if (tg?.openLink) {
-                                  tg.openLink(channelUrl);
-                                  return;
-                                }
-
-                                if (tg?.openTelegramLink) {
-                                  tg.openTelegramLink(channelUrl);
-                                  return;
-                                }
-                              } catch (e) {
-                                console.error("Failed to open Telegram channel:", e);
-                              }
-
-                              window.open(channelUrl, "_blank", "noopener,noreferrer");
-                            }}
-                          >
-                            <span>{t("ELF DUCK", "ELF DUCK")}</span>
-                            <img src={telegramIcon} alt="" />
-                          </div>
-
-                          <div
-                            className="footerRight"
-                            onClick={() => {
-                              haptic.light();
-                              navigate("/managers");
-                            }}
-                          >
-                            <span>{t("Поддержка 24/7", "Wsparcie 24/7")}</span>
-                            <img src={supportIcon} alt="" />
-                          </div>
-                        </div>
-                        <NewYearFooterDecor />
+                        ) : null}
           </div>
                       </div>
                     </div>

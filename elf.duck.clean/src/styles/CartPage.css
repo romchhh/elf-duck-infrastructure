@@ -113,7 +113,6 @@ body {
   bottom: 0;
   color: white;
   z-index: 1001;
-  animation: fade-in 0.3s forwards;
   overflow: hidden; 
   display: flex;
 }
@@ -162,29 +161,13 @@ body {
   position: static;
 }
 
-.reveal {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
+.reveal,
+.reveal.visible,
 .catalogContent.reveal {
-  transform: none;
-}
-
-.reveal.visible {
   opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.45s ease-out,
-    transform 0.45s ease-out;
+  transform: none;
+  transition: none;
 }
-
-/* задержки */
-.reveal.delay-1 { transition-delay: 0.05s; }
-.reveal.delay-2 { transition-delay: 0.1s; }
-.reveal.delay-3 { transition-delay: 0.15s; }
-.reveal.delay-4 { transition-delay: 0.2s; }
-.reveal.delay-5 { transition-delay: 0.25s; }
 
 .scrollReferralContent {
   height: calc(100dvh - 66px); /* высота хедера */
@@ -848,7 +831,9 @@ body {
 
 .sideMenuCardAction {
   align-self: flex-end;
-  padding: 5px 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px 5px 16px;
   border-radius: 8px;
 
   background: #8875C9;
@@ -1439,6 +1424,14 @@ body {
   white-space: normal;
 }
 
+.cartOfferTag {
+  margin-top: 4px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 10px;
+  letter-spacing: 0.02em;
+  color: rgba(110, 196, 242, 0.95);
+}
+
 .cartCardMidRow {
   display: flex;
   justify-content: space-between;
@@ -1970,6 +1963,7 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
+  flex: 1 0 auto;
   gap: 10px;
   position: relative;
   z-index: 1;
@@ -2577,10 +2571,11 @@ body {
   box-sizing: border-box;
   display: flex;
   justify-content: center;
-  /* Horizontal inset so button glow isn't clipped into a square by overflow-x:hidden */
-  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
-  margin-top: 4px;
-  background: transparent;
+  flex-shrink: 0;
+  /* Same bottom edge as .checkoutCtaDock */
+  padding: 14px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  margin-top: 0;
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, #000 42%);
   pointer-events: none;
 }
 
@@ -2696,6 +2691,10 @@ body {
 }
 
 /* ================= CHECKOUT BLOCK (inside Cart page) ================= */
+
+.checkoutBlock:empty {
+  display: none;
+}
 
 .checkoutBlock {
   width: 100%;

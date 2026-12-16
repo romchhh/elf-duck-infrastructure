@@ -1,4 +1,5 @@
-import React, { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import React, { useLayoutEffect, useMemo, useRef, useState } from "react";
+import { flushSync } from "react-dom";
 import { useLocation, UNSAFE_LocationContext } from "react-router-dom";
 import "./AppNavTransition.css";
 
@@ -13,18 +14,35 @@ const SCROLL_SELECTORS = [
   "[data-app-scroll]",
 ].join(", ");
 
-const EXIT_MS = 200;
-const ENTER_MS = 380;
-
 function locKey(loc) {
   return `${loc?.pathname || ""}${loc?.search || ""}`;
 }
 
+/** Cart and delivery share one mounted screen so the step change does not fade the shell. */
+export function screenKey(pathname = "/") {
+  const path = String(pathname || "/").replace(/\/+$/, "") || "/";
+  if (path === "/cart" || path.startsWith("/cart/")) return "/cart";
+  return path;
+}
+
+function prefersReducedMotion() {
+  try {
+    return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+  } catch {
+    return false;
+  }
+}
+
+function canCrossfade() {
+  return (
+    !prefersReducedMotion() &&
+    typeof document !== "undefined" &&
+    typeof document.startViewTransition === "function"
+  );
+}
+
 function resetScrollContainers() {
   try {
-    window.scrollTo(0, 0);
-    document.documentElement.scrollTop = 0;
-    document.body.scrollTop = 0;
     document.querySelectorAll(SCROLL_SELECTORS).forEach((el) => {
       try {
         el.scrollTop = 0;
@@ -33,131 +51,85 @@ function resetScrollContainers() {
   } catch (_) {}
 }
 
-function setBusy(on) {
-  try {
-    document.documentElement.classList.toggle("app-nav-busy", on);
-  } catch (_) {}
+if (typeof document !== "undefined" && canCrossfade()) {
+  document.documentElement.classList.add("app-nav-vt");
 }
 
 /**
- * Defers the visible route until the outgoing page has faded out.
- * Fixes the main-page banner/hero flash caused by swapping DOM too early.
- *
- * children: (displayLocation) => ReactNode
+ * Page changes crossfade.
+ * Browsers with View Transitions snapshot the old screen and fade to the new one.
+ * Everyone else gets the same fade from CSS when the screen key changes.
+ * /cart <-> /cart/delivery updates in place.
  */
 export default function AppNavTransition({ children }) {
   const location = useLocation();
-  const [displayLocation, setDisplayLocation] = useState(location);
-  /** idle | exit | enter */
-  const [phase, setPhase] = useState("idle");
-  const [enterActive, setEnterActive] = useState(true);
+  const [shown, setShown] = useState(location);
 
+  const shownRef = useRef(shown);
   const pendingRef = useRef(location);
-  const displayRef = useRef(displayLocation);
-  const phaseRef = useRef(phase);
-  const timersRef = useRef([]);
+  const lockRef = useRef(false);
+  const kickRef = useRef(() => {});
 
+  shownRef.current = shown;
   pendingRef.current = location;
-  displayRef.current = displayLocation;
-  phaseRef.current = phase;
 
-  const clearTimers = () => {
-    timersRef.current.forEach((id) => window.clearTimeout(id));
-    timersRef.current = [];
-  };
+  kickRef.current = () => {
+    const next = pendingRef.current;
+    if (!next || locKey(next) === locKey(shownRef.current)) return;
 
-  const schedule = (fn, ms) => {
-    const id = window.setTimeout(fn, ms);
-    timersRef.current.push(id);
-    return id;
-  };
+    const sameScreen =
+      screenKey(next.pathname) === screenKey(shownRef.current.pathname);
 
-  // Real URL changed → fade out whatever is still on screen first.
-  useLayoutEffect(() => {
-    if (locKey(location) === locKey(displayLocation)) return;
-    const p = phaseRef.current;
-    if (p === "idle" || p === "enter") {
-      // idle: start exit. enter: interrupt bloom and exit current screen.
-      setBusy(true);
-      setPhase("exit");
-      setEnterActive(false);
-    }
-    // phase === "exit": keep fading; pendingRef already tracks the latest URL.
-  }, [location, displayLocation]);
-
-  // Exit done → swap to the latest pending route, then fade in.
-  useEffect(() => {
-    if (phase !== "exit") return undefined;
-
-    const t = schedule(() => {
-      const next = pendingRef.current;
-      setDisplayLocation(next);
-      resetScrollContainers();
-      setPhase("enter");
-      setEnterActive(false);
-
-      // Next frames: apply enter transition from the held state.
-      requestAnimationFrame(() => {
-        requestAnimationFrame(() => {
-          if (phaseRef.current !== "enter") return;
-          setEnterActive(true);
-        });
+    const commit = () => {
+      const latest = pendingRef.current;
+      if (!latest || locKey(latest) === locKey(shownRef.current)) return;
+      const screenChanged =
+        screenKey(latest.pathname) !== screenKey(shownRef.current.pathname);
+      flushSync(() => {
+        setShown(latest);
       });
-    }, EXIT_MS);
-
-    return () => window.clearTimeout(t);
-  }, [phase]);
-
-  // Enter done → idle (or chain another exit if user navigated again).
-  useEffect(() => {
-    if (phase !== "enter") return undefined;
-
-    const t = schedule(() => {
-      const pending = pendingRef.current;
-      const shown = displayRef.current;
-      if (locKey(pending) !== locKey(shown)) {
-        setPhase("exit");
-        setEnterActive(false);
-        return;
-      }
-      setPhase("idle");
-      setBusy(false);
-    }, ENTER_MS + 40);
-
-    return () => window.clearTimeout(t);
-  }, [phase]);
-
-  useEffect(() => {
-    return () => {
-      clearTimers();
-      setBusy(false);
+      if (screenChanged) resetScrollContainers();
     };
-  }, []);
+
+    if (sameScreen || !canCrossfade()) {
+      commit();
+      return;
+    }
+
+    if (lockRef.current) return;
+
+    lockRef.current = true;
+    try {
+      const transition = document.startViewTransition(() => {
+        commit();
+      });
+      transition.finished.finally(() => {
+        lockRef.current = false;
+        kickRef.current();
+      });
+    } catch {
+      lockRef.current = false;
+      commit();
+    }
+  };
+
+  useLayoutEffect(() => {
+    kickRef.current();
+  }, [location]);
 
   const locationContext = useMemo(
     () => ({
-      location: displayLocation,
-      // Keep pages thinking this is a normal navigation.
+      location: shown,
       navigationType: "PUSH",
     }),
-    [displayLocation]
+    [shown]
   );
 
-  const paneClass = [
-    "appRoutePane",
-    phase === "exit" ? "appRoutePane--exit" : "",
-    phase === "enter" ? "appRoutePane--enter" : "",
-    phase === "enter" && enterActive ? "appRoutePane--enterActive" : "",
-  ]
-    .filter(Boolean)
-    .join(" ");
-
-  const content =
-    typeof children === "function" ? children(displayLocation) : children;
+  const content = typeof children === "function" ? children(shown) : children;
 
   return (
     <div className="appNavRoot">
-      <div className={paneClass}>
+      <div key={screenKey(shown.pathname)} className="appRoutePane">
         <UNSAFE_LocationContext.Provider value={locationContext}>
           {content}
         </UNSAFE_LocationContext.Provider>

@@ -64,7 +64,8 @@
   overscroll-behavior-y: none;
   -webkit-overflow-scrolling: touch;
   touch-action: pan-y;
-  display: block !important;
+  display: flex !important;
+  flex-direction: column;
   box-sizing: border-box;
 }
 
@@ -75,6 +76,13 @@
   width: 100%;
   height: auto;
   overflow: visible;
+  flex: 1 0 auto;
+  display: flex;
+  flex-direction: column;
+}
+
+.App.appPageChrome.checkoutApp .appPageChromeScrollBody {
+  padding-bottom: 0;
 }
 
 /* Nested stacks already sit inside the 12px chrome gutter — no second inset */

@@ -2,7 +2,12 @@ import referralBannerRu from "../assets/referralBanner.webp";
 import referralBannerPl from "../assets/referralBannerPl.webp";
 import merryOnePlusOneBannerRu from "../assets/merryOnePlusOneBannerRu.png";
 import merryOnePlusOneBannerPl from "../assets/merryOnePlusOneBannerPl.png";
+import nyPodBannerRu from "../assets/ny/banner-pod-ru.png";
+import nyPodBannerPl from "../assets/ny/banner-pod-pl.png";
+import nyOnePlusBannerRu from "../assets/ny/banner-111-ru.png";
+import nyOnePlusBannerPl from "../assets/ny/banner-111-pl.png";
 import { getCurrentLanguage } from "./i18n";
+import { isTestAppMode } from "./appMode.js";
 
 function warsawDayKey(date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -25,6 +30,10 @@ export function isMerryOnePlusOneBannerActive(date = new Date()) {
 export function getHomeBanners(language = getCurrentLanguage()) {
   const isPl = language === "pl";
   const banners = [];
+  if (isTestAppMode()) {
+    banners.push(isPl ? nyPodBannerPl : nyPodBannerRu);
+    banners.push(isPl ? nyOnePlusBannerPl : nyOnePlusBannerRu);
+  }
   if (isMerryOnePlusOneBannerActive()) {
     banners.push(isPl ? merryOnePlusOneBannerPl : merryOnePlusOneBannerRu);
   }
@@ -34,12 +43,29 @@ export function getHomeBanners(language = getCurrentLanguage()) {
 
 /** Усі варіанти картинок каруселі (для Cache API / preload). */
 export function getAllHomeBannerAssetUrls() {
-  return [
+  const urls = [
     merryOnePlusOneBannerRu,
     merryOnePlusOneBannerPl,
     referralBannerRu,
     referralBannerPl,
   ];
+  if (isTestAppMode()) {
+    urls.unshift(
+      nyPodBannerRu,
+      nyPodBannerPl,
+      nyOnePlusBannerRu,
+      nyOnePlusBannerPl
+    );
+  }
+  return urls;
+}
+
+export function nyOfferRouteFromBanner(src) {
+  if (src === nyPodBannerRu || src === nyPodBannerPl) return "/ny-offer/pod-liquid";
+  if (src === nyOnePlusBannerRu || src === nyOnePlusBannerPl) {
+    return "/ny-offer/one-plus-one";
+  }
+  return "";
 }
 
 export function isMerryOnePlusOneBanner(src) {

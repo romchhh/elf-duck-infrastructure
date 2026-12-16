@@ -353,7 +353,13 @@ export function repriceCartItemsWithSmartPricing(
     (products || []).map((p) => [String(p?.productKey || "").trim(), p])
   );
 
+  const isNyOfferLine = (it) => {
+    const key = String(it?.offerKey || "").trim();
+    return key === "ny-pod-liquid" || key === "ny-111";
+  };
+
   const liquidUnitsQty = (items || []).reduce((sum, it) => {
+    if (isNyOfferLine(it)) return sum;
     const product = prodByKey.get(String(it?.productKey || "").trim());
     if (!isLiquidSmartPriceProduct(product)) return sum;
     if (isSalePromoProduct(product)) return sum;
@@ -361,6 +367,7 @@ export function repriceCartItemsWithSmartPricing(
   }, 0);
 
   const disposableUnitsQty = (items || []).reduce((sum, it) => {
+    if (isNyOfferLine(it)) return sum;
     const product = prodByKey.get(String(it?.productKey || "").trim());
     if (!isDisposableSmartPriceProduct(product)) return sum;
     if (isSalePromoProduct(product)) return sum;
@@ -368,6 +375,7 @@ export function repriceCartItemsWithSmartPricing(
   }, 0);
 
   const cartridgeUnitsQty = (items || []).reduce((sum, it) => {
+    if (isNyOfferLine(it)) return sum;
     const product = prodByKey.get(String(it?.productKey || "").trim());
     if (!isCartridgeSmartPriceProduct(product)) return sum;
     if (isSalePromoProduct(product)) return sum;
@@ -390,6 +398,17 @@ export function repriceCartItemsWithSmartPricing(
   const repricedItems = (items || []).map((it) => {
     const product = prodByKey.get(String(it?.productKey || "").trim());
     const fallbackBasePrice = Number(product?.price || it?.unitPrice || 0);
+
+    if (isNyOfferLine(it)) {
+      return {
+        ...it,
+        baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
+        unitPrice: Number(fallbackBasePrice.toFixed(2)),
+        referralFirstOrderDiscountPercent: 0,
+        referralFirstOrderDiscountPerItem: 0,
+        referralFirstOrderDiscountTotalZl: 0,
+      };
+    }
 
     if (isSalePromoProduct(product)) {
       const salePrice = Number(fallbackBasePrice.toFixed(2));

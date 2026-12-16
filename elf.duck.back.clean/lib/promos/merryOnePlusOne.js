@@ -62,10 +62,15 @@ export function merryGiftSheetsDiscountZl(rows) {
 /**
  * @param {Array<{productKey:string, unitPrice?:number, qty?:number, giftQty?:number}>} items
  */
+function keepsNyGift(row) {
+  const key = String(row?.offerKey || "").trim();
+  return key === "ny-pod-liquid" || key === "ny-111";
+}
+
 export function applyMerryOnePlusOne(items, date = new Date()) {
   const list = (Array.isArray(items) ? items : []).map((it) => ({
     ...it,
-    giftQty: 0,
+    giftQty: keepsNyGift(it) ? Math.max(0, Number(it?.giftQty || 0)) : 0,
   }));
 
   if (!isMerryOnePlusOneActive(date)) return list;
@@ -74,6 +79,7 @@ export function applyMerryOnePlusOne(items, date = new Date()) {
   const groups = new Map();
 
   list.forEach((it, index) => {
+    if (keepsNyGift(it)) return;
     const pk = String(it?.productKey || "").trim().toLowerCase();
     if (!eligible.has(pk)) return;
     if (!groups.has(pk)) groups.set(pk, []);

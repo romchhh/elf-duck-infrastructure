@@ -356,23 +356,25 @@ export default function ArrivalCheckoutPage() {
           </span>
         </div>
 
-        <button
-          type="button"
-          className="checkoutFlowCta arrivalConfirmSubmit nyCheckoutPrimaryBtn"
-          disabled={
-            arrivalConfirmSubmitting ||
-            !arrivalConfirmTime ||
-            !arrivalConfirmTimeOptions.length
-          }
-          onClick={() => {
-            haptic.medium();
-            submitPickupArrivalConfirm();
-          }}
-        >
-          {arrivalConfirmSubmitting
-            ? t("Отправка…", "Wysyłanie…")
-            : t("ПОДТВЕРДИТЬ ВРЕМЯ →", "POTWIERDŹ GODZINĘ →")}
-        </button>
+        <div className="checkoutCtaDock">
+          <button
+            type="button"
+            className="checkoutFlowCta arrivalConfirmSubmit nyCheckoutPrimaryBtn"
+            disabled={
+              arrivalConfirmSubmitting ||
+              !arrivalConfirmTime ||
+              !arrivalConfirmTimeOptions.length
+            }
+            onClick={() => {
+              haptic.medium();
+              submitPickupArrivalConfirm();
+            }}
+          >
+            {arrivalConfirmSubmitting
+              ? t("Отправка…", "Wysyłanie…")
+              : t("ПОДТВЕРДИТЬ ВРЕМЯ →", "POTWIERDŹ GODZINĘ →")}
+          </button>
+        </div>
       </div>
 
       {orderClosedDialog ? (

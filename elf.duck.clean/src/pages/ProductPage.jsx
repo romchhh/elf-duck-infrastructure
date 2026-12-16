@@ -9,7 +9,6 @@ import React, {
   startTransition,
 } from "react";
 import { isAndroidPlatform } from "../utils/platformPerf.js";
-import Lottie from "lottie-react";
 import "../styles/MainPage.css";
 import "./ProductPage.css";
 import { useUser } from "../UserContext";
@@ -76,6 +75,11 @@ import {
   isReferralBanner,
   MERRY_MI_NEW_CATALOG_SEARCH,
 } from "../utils/homeBanners";
+import {
+  isNyOfferCardKey,
+  nyOfferPath,
+  prependNyOfferCards,
+} from "../utils/nyOffers.js";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
 import FlavorRestockNotifyModal from "../components/FlavorRestockNotifyModal.jsx";
@@ -87,7 +91,8 @@ import zlotyIcon from "../assets/zlotyIcon.webp";
 
 import deliveryIcon from "../assets/deliveryIcon.webp";
 import pickupIcon from "../assets/pickupIcon.webp";
-import coinIcon from "../assets/coinIcon.webp";
+import fxCoinZl from "../assets/fxCoinZl.webp";
+import fxCoinLev from "../assets/fxCoinLev.webp";
 import cashbackBanner from "../assets/cashbackBanner.webp";
 import trashIcon from "../assets/trashIcon.webp";
 
@@ -99,7 +104,6 @@ import editIcon from "../assets/editIcon.webp";
 import saveIcon from "../assets/saveIcon.webp";
 import doneIcon from "../assets/doneIcon.webp";
 
-import moneyAnimation from "../assets/moneyAnimation.json";
 
 import {
   getCurrentLanguage,
@@ -136,7 +140,8 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const compactDuck = isCompactCatalogDuck(product);
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
-  const christmasFrame = newYearDecor ? getChristmasCardFrame(cardIndex) : null;
+  const christmasFrame =
+    newYearDecor && !product?.nyOffer ? getChristmasCardFrame(cardIndex) : null;
   const hasNewBadge = Boolean(product.newBadge);
 
   return (
@@ -248,7 +253,6 @@ const ProductPage = () => {
   const postAddRafRef = useRef(0);
   const postAddLeaveTimerRef = useRef(null);
   const [fxRunId, setFxRunId] = useState(0);
-  const cashbackLottieRef = useRef(null);
   const [lastShownCashbackPercent, setLastShownCashbackPercent] = useState(0);
   const [baseCartTotalForCashback, setBaseCartTotalForCashback] = useState(0);
   const modalCartQtyRef = useRef(0);
@@ -266,6 +270,12 @@ const ProductPage = () => {
 
   const openProductCheckout = useCallback(
     (product) => {
+      const key = String(product?.productKey || "").trim();
+      if (isNyOfferCardKey(key)) {
+        haptic.heavy();
+        navigate(nyOfferPath(key));
+        return;
+      }
       haptic.heavy();
       setActiveProduct(product);
       setFlavorTasteFilters({ sweet: false, sour: false });
@@ -872,7 +882,7 @@ const ProductPage = () => {
       try {
         prodList = await productsPromise;
         if (!alive) return;
-        setProducts(prodList);
+        setProducts(prependNyOfferCards(prodList));
         scheduleWriteProductVisualCache(prodList);
         warmCatalogImageCache(prodList);
         prodOk = true;
@@ -1388,15 +1398,8 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
   };
 
   const startPostAddFxOnce = () => {
-    // restart GIF (key) and show it
     setShowPostAddFx(true);
     setFxRunId((v) => v + 1);
-    requestAnimationFrame(() => {
-      try {
-        cashbackLottieRef.current?.stop?.();
-        cashbackLottieRef.current?.goToAndPlay?.(0, true);
-      } catch {}
-    });
     // start audio from user gesture
     try {
       const a = cashbackAudioRef.current;
@@ -2244,7 +2247,8 @@ const [addToCartSubmitting, setAddToCartSubmitting] = useState(false);
         };
       });
 
-      const keyOf = (it) => `${it.productKey}__${it.flavorKey}`;
+      const keyOf = (it) =>
+        `${it.productKey}__${it.flavorKey}__${it.offerKey || ""}__${it.bundleGroupId || ""}`;
       const map = new Map(existing.map((it) => [keyOf(it), { ...it }]));
 
       for (const ni of newItems) {
@@ -3612,35 +3616,30 @@ navigate(resolveCartOpenPath(), { replace: true });
                               />
                             </div>
 
-                            {showPostAddFx && (
-                              <>
-                                <div key={fxRunId} className="heroPostAddCoins" aria-hidden>
-                                  {[0, 1, 2, 3, 4, 5, 6].map((i) => (
+                            {showPostAddFx ? (
+                              <div key={fxRunId} className="heroPostAddCoins" aria-hidden>
+                                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
+                                  const spread = ((i % 4) - 1.5) * 10;
+                                  const spin0 = i % 2 === 0 ? -12 : 10;
+                                  const spin1 = i % 2 === 0 ? 16 : -14;
+                                  return (
                                     <img
                                       key={`${fxRunId}-${i}`}
                                       className="heroPostAddCoinFall"
-                                      src={coinIcon}
+                                      src={i % 2 === 0 ? fxCoinZl : fxCoinLev}
                                       alt=""
-                                      style={{ "--i": i }}
+                                      style={{
+                                        "--i": i,
+                                        "--spread": `${spread}px`,
+                                        "--spin0": `${spin0}deg`,
+                                        "--spin1": `${spin1}deg`,
+                                      }}
                                       draggable={false}
                                     />
-                                  ))}
-                                </div>
-                                <div className="heroDiscountFX heroDiscountFX--soft">
-                                  <Lottie
-                                    lottieRef={cashbackLottieRef}
-                                    animationData={moneyAnimation}
-                                    loop={false}
-                                    autoplay={true}
-                                    style={{ width: "100%", height: "100%" }}
-                                    rendererSettings={{
-                                      preserveAspectRatio: "xMidYMid slice",
-                                      progressiveLoad: true,
-                                    }}
-                                  />
-                                </div>
-                              </>
-                            )}
+                                  );
+                                })}
+                              </div>
+                            ) : null}
 
                             {/* Copy is baked into cashbackBanner art — no HTML text overlay */}
                             <div

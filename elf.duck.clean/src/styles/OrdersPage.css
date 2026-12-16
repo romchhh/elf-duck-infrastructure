@@ -138,7 +138,6 @@ body {
   bottom: 0;
   color: white;
   z-index: 1;
-  animation: fade-in 0.3s forwards;
   overflow: hidden;
   display: flex;
 }
@@ -183,29 +182,13 @@ body {
   flex-shrink: 0;
 }
 
-.reveal {
-  opacity: 0;
-  transform: translateY(14px);
-}
-
+.reveal,
+.reveal.visible,
 .catalogContent.reveal {
-  transform: none;
-}
-
-.reveal.visible {
   opacity: 1;
-  transform: translateY(0);
-  transition:
-    opacity 0.45s ease-out,
-    transform 0.45s ease-out;
+  transform: none;
+  transition: none;
 }
-
-/* задержки */
-.reveal.delay-1 { transition-delay: 0.05s; }
-.reveal.delay-2 { transition-delay: 0.1s; }
-.reveal.delay-3 { transition-delay: 0.15s; }
-.reveal.delay-4 { transition-delay: 0.2s; }
-.reveal.delay-5 { transition-delay: 0.25s; }
 
 /* ================= HIDE SCROLLBAR (KEEP SCROLL) ================= */
 
@@ -614,7 +597,9 @@ body {
 
 .sideMenuCardAction {
   align-self: flex-end;
-  padding: 5px 20px;
+  display: inline-flex;
+  align-items: center;
+  padding: 5px 12px 5px 16px;
   border-radius: 8px;
 
   background: #8875C9;
@@ -1609,7 +1594,7 @@ body {
 }
 
 .paymentCheckoutHero.theme-cash {
-  --accent-color: 160, 160, 160;
+  --accent-color: 74, 168, 224;
 }
 
 .paymentHeroGlow {
@@ -1784,8 +1769,8 @@ body {
 }
 
 .paymentHintText {
-  font-family: Unbounded-Regular, Muller, sans-serif;
-  font-size: 12.5px;
+  font-family: Unbounded-Light;
+  font-size: 11px;
   line-height: 1.35;
   color: rgba(255,255,255,0.82);
   text-align: center;
@@ -2018,8 +2003,9 @@ body {
   margin: 0;
   box-sizing: border-box;
   /* Horizontal gutter comes from .appPageChromeScrollBody (12px = main) */
-  padding: 0 0 16px;
+  padding: 0;
   overflow: visible;
+  flex: 1 0 auto !important;
 }
 
 .checkoutContentStack > * {
@@ -2464,6 +2450,15 @@ button.paymentCashbackField {
   box-sizing: border-box;
 }
 
+.paymentNyOfferLock {
+  margin: 8px 0 4px;
+  font-family: Unbounded-Light, sans-serif;
+  font-size: 11px;
+  line-height: 1.35;
+  color: rgba(255, 255, 255, 0.72);
+  text-align: center;
+}
+
 .paymentPromoField {
   margin-top: 0;
   cursor: pointer;
@@ -2688,6 +2683,12 @@ button.paymentCashbackField {
 .paymentPrimaryBtn.active {
   background: rgba(var(--accent-color, 137, 117, 201), 0.88);
   color: #fff;
+}
+
+.paymentCheckoutPageInner:has(.paymentCheckoutHero.theme-cash) .paymentConfirmBtn {
+  background: linear-gradient(90deg, #6ec4f2 0%, #2f93d6 100%) !important;
+  color: #fff !important;
+  box-shadow: 0 8px 20px rgba(47, 147, 214, 0.35);
 }
 
 .paymentPrimaryBtn:disabled {
@@ -3532,6 +3533,24 @@ width:100%;
   color: #151515;
   font-family: Unbounded-Medium, sans-serif;
   font-size: 15px;
+}
+
+/* Confirm buttons share one bottom edge */
+.checkoutCtaDock {
+  position: sticky;
+  bottom: 0;
+  z-index: 40;
+  width: 100%;
+  box-sizing: border-box;
+  margin-top: auto;
+  flex-shrink: 0;
+  padding: 14px 0 calc(10px + env(safe-area-inset-bottom, 0px));
+  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, #000 42%);
+  pointer-events: none;
+}
+
+.checkoutCtaDock > * {
+  pointer-events: auto;
 }
 
 /* #10 Unified checkout CTAs — base = «Подтвердить время» style */

@@ -37,7 +37,9 @@ import {
   isMerryOnePlusOneBanner,
   isReferralBanner,
   MERRY_MI_NEW_CATALOG_SEARCH,
+  nyOfferRouteFromBanner,
 } from "../utils/homeBanners";
+import { orderHasNyOffer } from "../utils/nyOffers.js";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import { useCartCountBadge } from "../hooks/useCartCountBadge";
 import { appPath } from "../utils/appMode";
@@ -460,8 +462,10 @@ useEffect(() => {
         Boolean(activePaymentOrder?.payment?.cashbackFullyPaid) ||
         (activeOrderTotal > 0 && cashbackRemainingToPayZl <= 0 && (cashbackAppliedZl > 0 || promoDiscountZl > 0));
 
+    const nyOfferLock = orderHasNyOffer(activePaymentOrder);
     const promoMeetsMinOrderTotal = activeOrderTotal >= PROMO_MIN_ORDER_TOTAL_ZL;
     const promoMinOrderBlocked =
+        !nyOfferLock &&
         !promoCodeApplied &&
         !cashbackFullyPaid &&
         activeOrderTotal > 0 &&
@@ -482,6 +486,7 @@ useEffect(() => {
 
     const CASHBACK_MIN_ORDER_TOTAL_ZL = 40;
     const canUseCashback =
+        !nyOfferLock &&
         maxAvailableCashbackZl > 0 &&
         payableAfterPromoZl > 0 &&
         !cashbackFullyPaid &&
@@ -1336,7 +1341,7 @@ useEffect(() => {
         }
         : paymentMethod === "cash"
         ? {
-            accent: "160, 160, 160",
+            accent: "74, 168, 224",
             title: t("ОПЛАТА\nНАЛИЧНЫЕ", "PŁATNOŚĆ\nGOTÓWKĄ"),
             subtitle: t(
                 "Оплатите заказ наличными при получении",
@@ -2066,11 +2071,18 @@ useEffect(() => {
                                     ? fl.snapshot.gradient.slice(0, 2)
                                     : baseGradient;
 
+                            const offerKey = String(fl?.offerKey || "").trim();
                             return {
                                 productKey,
                                 flavorKey,
                                 qty,
                                 unitPrice,
+                                baseUnitPrice: Number(fl?.baseUnitPrice || unitPrice || 0),
+                                offerKey,
+                                bundleGroupId:
+                                    offerKey === "ny-pod-liquid"
+                                        ? `ny-repeat-${String(order?._id || "")}`
+                                        : "",
                                 flavorLabel,
                                 gradient,
                             };
@@ -2135,7 +2147,7 @@ useEffect(() => {
         : (order?.arrivalTime ?? currentCart?.arrivalTime ?? null);
 
     const keyOf = (it) =>
-        `${String(it?.productKey || "").trim()}__${String(it?.flavorKey || "").trim()}`;
+        `${String(it?.productKey || "").trim()}__${String(it?.flavorKey || "").trim()}__${String(it?.offerKey || "").trim()}__${String(it?.bundleGroupId || "").trim()}`;
 
     const mergedMap = new Map(existingItems.map((it) => [keyOf(it), { ...it }]));
 
@@ -2841,11 +2853,6 @@ useEffect(() => {
                     </div>
 
                     <div className="sideMenuCard">
-                    {headerCartCount > 0 ? (
-                      <span className="sideMenuCartBadge" aria-hidden>
-                        {headerCartCount > 99 ? "99+" : headerCartCount}
-                      </span>
-                    ) : null}
                     <span className="sideMenuCardAccent" />
 
                     {/* персонаж */}
@@ -2871,6 +2878,11 @@ useEffect(() => {
                         }}
                         >
                             {t("открыть", "otwórz")}
+                            {headerCartCount > 0 ? (
+                              <span className="sideMenuCartBadge" aria-hidden>
+                                {headerCartCount > 99 ? "99+" : headerCartCount}
+                              </span>
+                            ) : null}
                         </button>
 
                         </div>
@@ -3063,6 +3075,12 @@ useEffect(() => {
 
                                     if (isReferralBanner(bannerSources[i])) {
                                         navigate("/referral");
+                                        return;
+                                    }
+
+                                    const nyRoute = nyOfferRouteFromBanner(bannerSources[i]);
+                                    if (nyRoute) {
+                                        navigate(nyRoute);
                                         return;
                                     }
 
