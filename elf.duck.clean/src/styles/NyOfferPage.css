@@ -52,23 +52,28 @@
 
 .nyOfferSelectThumb,
 .nyOfferOptionThumb {
-  width: 44px;
-  height: 44px;
-  border-radius: 10px;
+  width: 56px;
+  height: 56px;
+  border-radius: 0;
   object-fit: contain;
   object-position: center;
   flex-shrink: 0;
-  background: #fff;
-  box-shadow: inset 0 0 0 1px rgba(255, 255, 255, 0.2);
+  background: transparent;
+  box-shadow: none;
 }
 
 .nyOfferSheet .nyStepSelect {
-  height: 48px;
-  padding-left: 10px;
+  height: 56px;
+  padding-left: 8px;
 }
 
 .nyOfferSheet .nyStepSelect .checkoutSelectLeft {
-  gap: 12px;
+  gap: 10px;
+}
+
+.nyOfferSheet .flavorItem {
+  padding-top: 8px;
+  padding-bottom: 8px;
 }
 
 .nyOfferSheet .flavorItem .flavorLeft {
