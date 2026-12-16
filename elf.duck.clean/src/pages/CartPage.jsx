@@ -5348,14 +5348,15 @@ if (pointBlob.includes("srodmiescie")) {
                 ) : isDeliveryStep ? (
                   <button
                     type="button"
-                    className="cartContinueLink"
+                    className="sheetBackButton"
                     onClick={() => {
                       haptic.light();
                       clearCheckoutReturnPath();
                       navigate(appPath("/cart"), { replace: true });
                     }}
                   >
-                    {t("← НАЗАД В КОРЗИНУ", "← WRÓĆ DO KOSZYKA")}
+                    <span className="sheetBackIcon" aria-hidden="true" />
+                    <span>{t("Вернуться назад", "Wróć")}</span>
                   </button>
                 ) : (
                   <button
@@ -6000,13 +6001,7 @@ if (pointBlob.includes("srodmiescie")) {
                       </div>
                     ) : null}
 
-                    {deliveryType === "delivery" ? (
-                    <div className="checkoutTitle">
-                      <span className="sectionCartLine" />
-                      {t("Данные доставки", "Dane dostawy")}
-                      <span className="sectionCartLine" />
-                    </div>
-                    ) : null}
+                    {/* Page already has «Данные доставки» title — no second strip here */}
 
                     {/* Pickup summary — classic card (not --flat); same as before page split */}
                     {deliveryType === "pickup" && !isFulfillmentEditorOpen ? (
