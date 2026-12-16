@@ -9,8 +9,18 @@ import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { haptic } from "../../utils/haptics";
 import { getCurrentLanguage, t } from "../../utils/i18n";
+import { buildApiHeaders } from "../../utils/shoppingSession";
+import {
+  canAcceptOrdersToday,
+  getPointScheduleUiState,
+  isPickupPointKey,
+  SCHEDULE_CLOSED_MARK,
+  labelWithScheduleClosed,
+} from "../../utils/pickupSchedule";
 import categoriesIcon from "../../assets/categoriesIcon.webp";
 import zlotyIcon from "../../assets/zlotyIcon.webp";
+import pickupIcon from "../../assets/pickupIcon.webp";
+import deliveryIcon from "../../assets/deliveryIcon.webp";
 import giftSticker from "../../assets/newyear/sticker-gift.webp";
 import nyPodBannerRu from "../../assets/ny/banner-pod-ru.png";
 import nyPodBannerPl from "../../assets/ny/banner-pod-pl.png";
@@ -25,6 +35,12 @@ import {
 } from "../../utils/nyOffers.js";
 import "../ProductPage.css";
 import "../../styles/NyOfferPage.css";
+
+function normKey(v) {
+  return String(v || "")
+    .trim()
+    .replace(/,+$/, "");
+}
 
 const NY_ACCENT_RGB = "132, 108, 255";
 
@@ -221,6 +237,17 @@ export default function NyOfferPage() {
   const [slot2, setSlot2] = useState(emptyPick);
   const [slotGift, setSlotGift] = useState(emptyPick);
 
+  const [pickupPoints, setPickupPoints] = useState([]);
+  const [deliveryType, setDeliveryType] = useState("pickup");
+  const [deliveryMethod, setDeliveryMethod] = useState("courier");
+  const [pickupPoint, setPickupPoint] = useState(null);
+  const [checkoutLocked, setCheckoutLocked] = useState(false);
+  const [isPickupOpen, setIsPickupOpen] = useState(false);
+  const scheduleNow = useMemo(() => new Date(), []);
+
+  const isPointAcceptingOrders = (point) =>
+    Boolean(canAcceptOrdersToday(point, scheduleNow).ok);
+
   useEffect(() => {
     let alive = true;
     fetchProductsCached(API_URL, { active: "1" })
@@ -238,6 +265,72 @@ export default function NyOfferPage() {
       alive = false;
     };
   }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const r = await fetch(`${API_URL}/pickup-points`, {
+          headers: buildApiHeaders(),
+        });
+        const data = await r.json().catch(() => ({}));
+        if (!alive) return;
+        const list = Array.isArray(data) ? data : data?.pickupPoints || [];
+        setPickupPoints(list);
+      } catch (_) {
+        if (alive) setPickupPoints([]);
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    let alive = true;
+    (async () => {
+      try {
+        const cart = await getCart().catch(() => null);
+        if (!alive || !cart) return;
+        const hasItems = Array.isArray(cart.items) && cart.items.length > 0;
+        if (!hasItems) return;
+        const lockedType =
+          cart.checkoutDeliveryType ||
+          (cart.checkoutPickupPointId ? "pickup" : "delivery");
+        setDeliveryType(lockedType === "delivery" ? "delivery" : "pickup");
+        if (lockedType === "delivery") {
+          setDeliveryMethod(
+            cart.checkoutDeliveryMethod === "inpost" ? "inpost" : "courier"
+          );
+        }
+        setCheckoutLocked(true);
+      } catch (_) {
+        /* ignore */
+      }
+    })();
+    return () => {
+      alive = false;
+    };
+  }, []);
+
+  useEffect(() => {
+    if (!checkoutLocked) return;
+    if (deliveryType !== "pickup") return;
+    if (pickupPoint || !pickupPoints.length) return;
+    (async () => {
+      try {
+        const cart = await getCart().catch(() => null);
+        const lockedId = String(cart?.checkoutPickupPointId || "").trim();
+        if (!lockedId) return;
+        const found = pickupPoints.find(
+          (point) => String(point?._id || "") === lockedId
+        );
+        if (found) setPickupPoint(found);
+      } catch (_) {
+        /* ignore */
+      }
+    })();
+  }, [checkoutLocked, deliveryType, pickupPoint, pickupPoints]);
 
   const byKey = useMemo(() => {
     const map = new Map();
@@ -342,14 +435,69 @@ export default function NyOfferPage() {
       (flavor) => flavor?.flavorKey === slot.flavorKey
     ) || null;
 
+  const visiblePickupPoints = pickupPoints.filter(
+    (point) => point?.isActive !== false && isPickupPointKey(point)
+  );
+  const showPickupTab = visiblePickupPoints.length > 0;
+  const showDeliveryTab = pickupPoints.some((point) => {
+    const key = normKey(point?.key);
+    return (
+      (key === "delivery" || key === "delivery-2") && point?.isActive !== false
+    );
+  });
+  const hasAvailableCourier = pickupPoints.some(
+    (point) =>
+      normKey(point?.key) === "delivery" &&
+      point?.isActive !== false &&
+      isPointAcceptingOrders(point)
+  );
+  const hasAvailableInpost = pickupPoints.some(
+    (point) =>
+      normKey(point?.key) === "delivery-2" &&
+      point?.isActive !== false &&
+      isPointAcceptingOrders(point)
+  );
+  const hasAvailablePickup = visiblePickupPoints.some((point) =>
+    isPointAcceptingOrders(point)
+  );
+  const hasAvailableDelivery = hasAvailableCourier || hasAvailableInpost;
+
+  useEffect(() => {
+    if (!hasAvailableDelivery && hasAvailablePickup) {
+      setDeliveryType("pickup");
+      return;
+    }
+    if (!hasAvailablePickup && hasAvailableDelivery) {
+      setDeliveryType("delivery");
+    }
+  }, [hasAvailableDelivery, hasAvailablePickup]);
+
+  useEffect(() => {
+    if (deliveryType !== "delivery") return;
+    if (!hasAvailableCourier && hasAvailableInpost) {
+      setDeliveryMethod("inpost");
+      return;
+    }
+    if (!hasAvailableInpost && hasAvailableCourier) {
+      setDeliveryMethod("courier");
+    }
+  }, [deliveryType, hasAvailableCourier, hasAvailableInpost]);
+
+  const checkoutReady =
+    deliveryType === "pickup"
+      ? Boolean(pickupPoint?._id)
+      : deliveryType === "delivery" &&
+        (deliveryMethod === "courier" || deliveryMethod === "inpost");
+
   const step1Done = Boolean(podKey && podFlavorKey);
   const step2Done = Boolean(liquidKey && liquidFlavorKey);
-  const canAddPod = step1Done && step2Done && Boolean(selectedBundle);
+  const canAddPod =
+    step1Done && step2Done && Boolean(selectedBundle) && checkoutReady;
 
   const device1Done = Boolean(slot1.productKey && slot1.flavorKey);
   const device2Done = Boolean(slot2.productKey && slot2.flavorKey);
   const giftDone = Boolean(slotGift.productKey && slotGift.flavorKey);
-  const canAdd111 = device1Done && device2Done && giftDone;
+  const canAdd111 = device1Done && device2Done && giftDone && checkoutReady;
 
   const price111 = useMemo(() => {
     if (!device1Done || !device2Done) return 0;
@@ -401,10 +549,59 @@ export default function NyOfferPage() {
 
   const addToCart = async (lines, snapshotsByKey = {}) => {
     if (saving) return;
+    if (!checkoutReady) {
+      showAlert(
+        deliveryType === "pickup"
+          ? t(
+              "Сначала выберите точку самовывоза",
+              "Najpierw wybierz punkt odbioru"
+            )
+          : t(
+              "Сначала выберите способ доставки",
+              "Najpierw wybierz sposób dostawy"
+            )
+      );
+      return;
+    }
     setSaving(true);
     try {
       const cart = await getCart().catch(() => ({ items: [] }));
       const existing = Array.isArray(cart?.items) ? cart.items : [];
+      const hasExistingItems = existing.length > 0;
+
+      if (hasExistingItems) {
+        const lockedType =
+          cart?.checkoutDeliveryType ||
+          (cart?.checkoutPickupPointId ? "pickup" : "delivery");
+        const lockedMethod = cart?.checkoutDeliveryMethod || "courier";
+        const lockedPickupId = cart?.checkoutPickupPointId
+          ? String(cart.checkoutPickupPointId)
+          : null;
+        const currentPickupId = pickupPoint?._id
+          ? String(pickupPoint._id)
+          : null;
+        const typeChanged = deliveryType !== lockedType;
+        const methodChanged =
+          deliveryType === "delivery" &&
+          lockedType === "delivery" &&
+          deliveryMethod !== lockedMethod;
+        const pickupChanged =
+          deliveryType === "pickup" &&
+          lockedType === "pickup" &&
+          currentPickupId !== lockedPickupId;
+        if (typeChanged || methodChanged || pickupChanged) {
+          haptic.heavy();
+          showAlert(
+            t(
+              "Для этой корзины уже выбран способ получения. Измените его в корзине или завершите текущий заказ.",
+              "Dla tego koszyka sposób odbioru został już wybrany. Zmień go w koszyku albo zakończ bieżące zamówienie."
+            )
+          );
+          setSaving(false);
+          return;
+        }
+      }
+
       const map = new Map(existing.map((it) => [cartLineKey(it), { ...it }]));
 
       for (const line of lines) {
@@ -417,21 +614,32 @@ export default function NyOfferPage() {
         return snap ? { ...item, __snapshot: snap } : item;
       });
 
-      const checkoutPickupPointId = cart?.checkoutPickupPointId ?? null;
-      const checkoutDeliveryType = cart?.checkoutDeliveryType ?? null;
-      const checkoutDeliveryMethod = cart?.checkoutDeliveryMethod ?? null;
+      const cartPickupPointId = cart?.checkoutPickupPointId || null;
+      const nextCheckoutDeliveryType = hasExistingItems
+        ? cart?.checkoutDeliveryType ||
+          (cartPickupPointId ? "pickup" : "delivery")
+        : deliveryType;
+      const nextCheckoutDeliveryMethod = hasExistingItems
+        ? cart?.checkoutDeliveryMethod || "courier"
+        : deliveryType === "delivery"
+          ? deliveryMethod
+          : null;
+      const nextCheckoutPickupPointId =
+        nextCheckoutDeliveryType === "pickup"
+          ? cartPickupPointId || pickupPoint?._id || null
+          : null;
       const courierAddress = cart?.courierAddress || "";
       const inpostData = cart?.inpostData || null;
       const arrivalTime = cart?.arrivalTime || "";
       const deliveryTimeWindow = cart?.deliveryTimeWindow || "";
-      const forceCheckoutSelection = existing.length === 0;
+      const forceCheckoutSelection = !hasExistingItems;
 
       const savePromise = saveCart(
         null,
         withSnapshots,
-        checkoutPickupPointId,
-        checkoutDeliveryType,
-        checkoutDeliveryMethod,
+        nextCheckoutPickupPointId,
+        nextCheckoutDeliveryType,
+        nextCheckoutDeliveryMethod,
         forceCheckoutSelection,
         {
           courierAddress,
@@ -462,9 +670,9 @@ export default function NyOfferPage() {
       setPendingCart({
         items: withSnapshots,
         savePromise,
-        checkoutPickupPointId,
-        checkoutDeliveryType,
-        checkoutDeliveryMethod,
+        checkoutPickupPointId: nextCheckoutPickupPointId,
+        checkoutDeliveryType: nextCheckoutDeliveryType,
+        checkoutDeliveryMethod: nextCheckoutDeliveryMethod,
         courierAddress,
         inpostData,
         arrivalTime,
@@ -729,6 +937,209 @@ export default function NyOfferPage() {
                         )}
                   </p>
                 </div>
+              </div>
+
+              <div className="nyOfferCheckoutBlock">
+                <div className="checkoutDeliveryButtons">
+                  {showPickupTab ? (
+                    <button
+                      type="button"
+                      className={`deliveryButton ${
+                        deliveryType === "pickup" ? "primary" : ""
+                      } ${!hasAvailablePickup ? "scheduleDimmed" : ""}`}
+                      disabled={checkoutLocked && deliveryType !== "pickup"}
+                      onClick={() => {
+                        if (checkoutLocked && deliveryType !== "pickup") return;
+                        haptic.light();
+                        setDeliveryType("pickup");
+                        setIsPickupOpen(false);
+                      }}
+                    >
+                      <img src={pickupIcon} alt="" />
+                      <span>{t("Самовывоз", "Odbiór osobisty")}</span>
+                    </button>
+                  ) : null}
+                  {showDeliveryTab ? (
+                    <button
+                      type="button"
+                      className={`deliveryButton ${
+                        deliveryType === "delivery" ? "primary" : ""
+                      } ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
+                      disabled={checkoutLocked && deliveryType !== "delivery"}
+                      onClick={() => {
+                        if (checkoutLocked && deliveryType !== "delivery")
+                          return;
+                        haptic.light();
+                        setDeliveryType("delivery");
+                        setIsPickupOpen(false);
+                      }}
+                    >
+                      <img src={deliveryIcon} alt="" />
+                      <span>{t("Доставка", "Dostawa")}</span>
+                    </button>
+                  ) : null}
+                </div>
+
+                {deliveryType === "delivery" ? (
+                  <div className="deliveryMethodButtons">
+                    {pickupPoints.some(
+                      (point) =>
+                        normKey(point?.key) === "delivery" &&
+                        point?.isActive !== false
+                    ) ? (
+                      <button
+                        type="button"
+                        className={`deliveryMethodBtn-2 ${
+                          deliveryMethod === "courier" ? "active" : ""
+                        } ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
+                        disabled={
+                          !hasAvailableCourier ||
+                          (checkoutLocked && deliveryMethod !== "courier")
+                        }
+                        onClick={() => {
+                          if (!hasAvailableCourier) return;
+                          if (checkoutLocked && deliveryMethod !== "courier")
+                            return;
+                          haptic.light();
+                          setDeliveryMethod("courier");
+                        }}
+                      >
+                        <span className="deliveryMethodText">
+                          {hasAvailableCourier
+                            ? t("Курьер", "Kurier")
+                            : labelWithScheduleClosed(t("Курьер", "Kurier"))}
+                        </span>
+                      </button>
+                    ) : null}
+                    {pickupPoints.some(
+                      (point) =>
+                        normKey(point?.key) === "delivery-2" &&
+                        point?.isActive !== false
+                    ) ? (
+                      <button
+                        type="button"
+                        className={`deliveryMethodBtn-2 ${
+                          deliveryMethod === "inpost" ? "active" : ""
+                        } ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
+                        disabled={
+                          !hasAvailableInpost ||
+                          (checkoutLocked && deliveryMethod !== "inpost")
+                        }
+                        onClick={() => {
+                          if (!hasAvailableInpost) return;
+                          if (checkoutLocked && deliveryMethod !== "inpost")
+                            return;
+                          haptic.light();
+                          setDeliveryMethod("inpost");
+                        }}
+                      >
+                        <span className="deliveryMethodText">
+                          {hasAvailableInpost
+                            ? "InPost"
+                            : labelWithScheduleClosed("InPost")}
+                        </span>
+                      </button>
+                    ) : null}
+                  </div>
+                ) : null}
+
+                {deliveryType === "pickup" ? (
+                  <>
+                    <button
+                      type="button"
+                      className={`checkoutSelect pickup ${
+                        isPickupOpen ? "open" : ""
+                      }`}
+                      disabled={checkoutLocked}
+                      onClick={() => {
+                        if (checkoutLocked) return;
+                        haptic.light();
+                        setIsPickupOpen((v) => !v);
+                        setOpenSelect("");
+                      }}
+                    >
+                      <div className="checkoutSelectLeft">
+                        <img
+                          className="checkoutSelectIcon"
+                          src={pickupIcon}
+                          alt=""
+                        />
+                        <span className="checkoutSelectText">
+                          {pickupPoint
+                            ? pickupPoint.address ||
+                              t("Без адреса", "Bez adresu")
+                            : t(
+                                "Выбрать точку самовывоза",
+                                "Wybierz punkt odbioru"
+                              )}
+                        </span>
+                      </div>
+                      <span
+                        className={`checkoutSelectCaret ${
+                          isPickupOpen ? "up" : ""
+                        }`}
+                      />
+                    </button>
+
+                    {isPickupOpen && !checkoutLocked ? (
+                      <div className="pickupDropdown">
+                        {visiblePickupPoints.map((point) => {
+                          const ui = getPointScheduleUiState(point, scheduleNow);
+                          const available = ui.selectable;
+                          const label =
+                            point.address || t("Без адреса", "Bez adresu");
+                          const isSelected =
+                            pickupPoint &&
+                            String(pickupPoint._id) === String(point._id);
+                          const closedHint =
+                            !available &&
+                            (ui.closedLabelRu || ui.closedLabelPl)
+                              ? t(
+                                  ui.closedLabelRu || "",
+                                  ui.closedLabelPl || ""
+                                )
+                              : "";
+                          return (
+                            <div
+                              key={point._id}
+                              className={`pickupItem ${
+                                !available ? "disabled scheduleClosed" : ""
+                              } ${isSelected ? "selected" : ""}`}
+                              onClick={() => {
+                                if (!available) return;
+                                haptic.light();
+                                setPickupPoint(point);
+                                setIsPickupOpen(false);
+                              }}
+                            >
+                              <div className="pickupLabelWrap">
+                                <span className="pickupLabel">{label}</span>
+                                {!available && closedHint ? (
+                                  <span className="pickupScheduleHint">
+                                    {closedHint}
+                                  </span>
+                                ) : null}
+                              </div>
+                              <button
+                                type="button"
+                                className={`pickupAction ${
+                                  !available ? "disabled" : ""
+                                } ${isSelected ? "selected" : ""}`}
+                                disabled={!available}
+                              >
+                                {!available
+                                  ? SCHEDULE_CLOSED_MARK
+                                  : isSelected
+                                    ? t("выбран", "wybrano")
+                                    : t("выбрать", "wybierz")}
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    ) : null}
+                  </>
+                ) : null}
               </div>
 
               {isPod ? (
