@@ -351,7 +351,14 @@ export async function processDueTelegramDailyStats(now = new Date()) {
   for (const point of points) {
     const todaySend = getPointStatsSendTime(point, now);
     const todaySendMinutes = parseWarsawTimeToMinutes(todaySend || "");
-    if (todaySend && todaySendMinutes != null && nowMinutes >= todaySendMinutes) {
+    // 00:00 = звіт за день іде вже наступної доби (як учорашній catchup),
+    // інакше «сьогодні» було б due всю добу з півночі.
+    if (
+      todaySend &&
+      todaySendMinutes != null &&
+      todaySendMinutes > 0 &&
+      nowMinutes >= todaySendMinutes
+    ) {
       due.push({ point, dayKey: todayKey, sendTime: todaySend });
     }
 
@@ -485,28 +492,46 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
     const endMinutes = parseWarsawTimeToMinutes(shiftEnd);
     if (endMinutes === null) continue;
 
-    // За 5–10 хв до кінця зміни / закриття звіту.
-    const windowStart = Math.max(0, endMinutes - SHIFT_CLOSE_REMINDER_LEAD_MINUTES);
-    const windowEnd = endMinutes + SHIFT_CLOSE_REMINDER_CATCHUP_MINUTES;
-    if (nowMinutes < windowStart || nowMinutes >= windowEnd) {
+    // 00:00 = кінець доби: нагадування 23:50–00:00 і догін 00:00–00:05.
+    const closesAtMidnight = endMinutes === 0;
+    let inReminderWindow = false;
+    let reminderDayKey = dayKey;
+    if (closesAtMidnight) {
+      const preCloseStart = 24 * 60 - SHIFT_CLOSE_REMINDER_LEAD_MINUTES;
+      if (nowMinutes >= preCloseStart) {
+        inReminderWindow = true;
+        reminderDayKey = dayKey;
+      } else if (nowMinutes < SHIFT_CLOSE_REMINDER_CATCHUP_MINUTES) {
+        inReminderWindow = true;
+        reminderDayKey = previousWarsawDayKey(now);
+      }
+    } else {
+      const windowStart = Math.max(
+        0,
+        endMinutes - SHIFT_CLOSE_REMINDER_LEAD_MINUTES
+      );
+      const windowEnd = endMinutes + SHIFT_CLOSE_REMINDER_CATCHUP_MINUTES;
+      inReminderWindow = nowMinutes >= windowStart && nowMinutes < windowEnd;
+    }
+    if (!inReminderWindow) {
       continue;
     }
 
-    const reminderKey = `shift_close_reminder:${String(point._id)}:${dayKey}`;
+    const reminderKey = `shift_close_reminder:${String(point._id)}:${reminderDayKey}`;
     if (await isDailyStatsDispatchRecorded(reminderKey)) {
       continue;
     }
 
     const counts = isCourierPoint
-      ? await countCourierShiftOrders(point, dayKey, now)
-      : await countPickupShiftOrders(point, dayKey, now);
+      ? await countCourierShiftOrders(point, reminderDayKey, now)
+      : await countPickupShiftOrders(point, reminderDayKey, now);
     if (counts.total === 0 || counts.pending <= 0) {
       continue;
     }
 
     console.log("[shiftClose] reminder counts", {
       pointKey,
-      dayKey,
+      dayKey: reminderDayKey,
       kind: isCourierPoint ? "courier" : "pickup",
       done: counts.done,
       total: counts.total,
@@ -517,7 +542,7 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
 
     const claimed = await claimDailyStatsDispatch(reminderKey, {
       kind: "shift_close_reminder",
-      dayKey,
+      dayKey: reminderDayKey,
       pointKey,
       shiftEnd,
       leadMinutes: SHIFT_CLOSE_REMINDER_LEAD_MINUTES,
@@ -526,11 +551,16 @@ export async function processPickupShiftCloseReminders(now = new Date()) {
     if (!claimed) continue;
 
     try {
+      const minutesBeforeClose = closesAtMidnight
+        ? nowMinutes >= 24 * 60 - SHIFT_CLOSE_REMINDER_LEAD_MINUTES
+          ? 24 * 60 - nowMinutes
+          : 0
+        : Math.max(0, endMinutes - nowMinutes);
       await sendShiftCloseReminder(point, {
         ...counts,
         shiftEnd,
         kind: isCourierPoint ? "courier" : "pickup",
-        minutesBeforeClose: Math.max(0, endMinutes - nowMinutes),
+        minutesBeforeClose,
       });
     } catch (e) {
       await releaseDailyStatsDispatch(reminderKey);

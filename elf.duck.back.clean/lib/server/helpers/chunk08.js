@@ -1071,15 +1071,11 @@ export function getPointStatsSendTime(point, dateLike = new Date()) {
     .replace(/,+$/, "");
 
   /*
-   * Курʼєр: звіт рівно в час закриття зміни (графік), без +1 год після.
-   * statsSendTime — лише якщо графіка на день немає.
+   * Курʼєр: звіт / закриття зміни завжди о 00:00 (Варшава),
+   * незалежно від openTo у графіку (раніше підтягувало 22:00).
    */
   if (pointKey === "delivery") {
-    const scheduleEndCourier = getScheduleEndHHMM(rawSchedule);
-    if (scheduleEndCourier) return scheduleEndCourier;
-    const explicit = normalizeStatsClockHHMM(point?.statsSendTime || "");
-    if (explicit) return explicit;
-    return "23:00";
+    return "00:00";
   }
 
   // Самовывіз / InPost: звіт у час закриття графіка (:00), не за 10 хв і не в statsSendTime.
