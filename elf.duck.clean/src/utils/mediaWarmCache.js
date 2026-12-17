@@ -1,6 +1,8 @@
 import cardPodPl from "../assets/ny/card-pod-pl.png";
 import cardPodRu from "../assets/ny/card-pod-ru.png";
 import card111 from "../assets/ny/card-111.png";
+import cartPodLiquid from "../assets/ny/cart-pod-liquid.png";
+import cart111 from "../assets/ny/cart-111.png";
 import {
   LOCAL_ORDER_HERO_FILES,
   LOCAL_ORDER_ASSET_VERSION,
@@ -60,6 +62,8 @@ export function getCriticalShopMediaUrls() {
     cardPodPl,
     cardPodRu,
     card111,
+    cartPodLiquid,
+    cart111,
   ];
 
   for (const key of LOCAL_CARD_PRODUCT_KEYS) {

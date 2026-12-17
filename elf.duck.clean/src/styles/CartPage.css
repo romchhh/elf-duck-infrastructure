@@ -1433,18 +1433,21 @@ body {
   color: rgba(110, 196, 242, 0.95);
 }
 
-.cartCard--nyBundle.cartCard--orderHero .cartCardInner::after {
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.42) 0%,
-    rgba(0, 0, 0, 0.18) 42%,
-    rgba(0, 0, 0, 0.5) 100%
-  );
+/* NY офери в кошику — як звичайні товари: PNG зліва, контент справа. */
+.cartCard--nyBundle .cartCardInner {
+  padding: 16px 16px 16px 128px;
+  min-height: 148px;
 }
 
-.cartCard--nyBundle .cartCardNyBanner {
-  object-fit: cover;
-  object-position: center top;
+.cartCard--nyBundle .cartCardDuck.cartCardNyThumb,
+.cartCard--nyBundle.cartCard--grouped .cartCardDuck.cartCardNyThumb {
+  left: 2px;
+  bottom: 0;
+  height: calc(100% - 4px);
+  max-width: 46%;
+  width: auto;
+  object-fit: contain;
+  object-position: left bottom;
 }
 
 .cartNyBundleList {
@@ -1514,6 +1517,7 @@ body {
   flex-direction: column;
   align-items: flex-start;
   gap: 6px;
+  flex: 1 1 auto;
   min-width: 0;
   margin-left: 5px;
 }
@@ -1522,6 +1526,7 @@ body {
   display: inline-flex;
   align-items: center;
   max-width: 100%;
+  box-sizing: border-box;
   padding: 4px 11px;
   border-radius: 999px;
   background: linear-gradient(135deg, #ffe566 0%, #ffc400 100%);
@@ -1533,6 +1538,18 @@ body {
   letter-spacing: 0.02em;
   white-space: nowrap;
   box-shadow: 0 2px 8px rgba(0, 0, 0, 0.28);
+}
+
+/* Довгий текст оферу має вміщатися в жовтий блок, не вилізати. */
+.cartCard--nyBundle .cartGiftNote {
+  white-space: normal;
+  text-align: left;
+  line-height: 1.25;
+  font-size: 10px;
+  padding: 5px 10px;
+  border-radius: 12px;
+  max-width: 100%;
+  overflow-wrap: anywhere;
 }
 
 .cartCard--orderHero .cartGiftNote {

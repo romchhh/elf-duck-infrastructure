@@ -45,9 +45,8 @@ import {
   resolveCartCardVisuals,
   resolveLocalProductCardDuckUrl,
 } from "../lib/productImages";
-import nyBundleBannerPodPl from "../assets/ny/card-pod-pl.png";
-import nyBundleBannerPodRu from "../assets/ny/card-pod-ru.png";
-import nyBundleBanner111 from "../assets/ny/card-111.png";
+import nyBundleCartPod from "../assets/ny/cart-pod-liquid.png";
+import nyBundleCart111 from "../assets/ny/cart-111.png";
 import {
   canAcceptOrdersToday,
   formatNextOpenLabel,
@@ -5115,10 +5114,8 @@ if (pointBlob.includes("srodmiescie")) {
                     : null;
                   const nyBannerSrc =
                     String(item?.offerKey || "") === NY_OFFER_POD
-                      ? language === "pl"
-                        ? nyBundleBannerPodPl
-                        : nyBundleBannerPodRu
-                      : nyBundleBanner111;
+                      ? nyBundleCartPod
+                      : nyBundleCart111;
                   const cardVisual = nyHeroVisual || r;
                   const cardIsRight =
                     !cardVisual.useOrderHero &&
@@ -5131,7 +5128,7 @@ if (pointBlob.includes("srodmiescie")) {
                     <div
                       key={group.productKey}
                       className={`cartCard ${cardIsRight && !isNyBundle ? "is-right" : ""} ${
-                        isNyBundle || r.useOrderHero
+                        !isNyBundle && r.useOrderHero
                           ? "cartCard--orderHero"
                           : ""
                       }${multi || isNyBundle ? " cartCard--grouped" : ""}${
@@ -5139,21 +5136,33 @@ if (pointBlob.includes("srodmiescie")) {
                           ? " cartCard--flavorsOpen"
                           : ""
                       }${isNyBundle ? " cartCard--nyBundle" : ""}`}
-                      data-side={cardIsRight ? "right" : "left"}
+                      data-side={cardIsRight && !isNyBundle ? "right" : "left"}
                     >
                       <div
                         className="cartCardInner"
-                        data-side={cardIsRight ? "right" : "left"}
+                        data-side={cardIsRight && !isNyBundle ? "right" : "left"}
                       >
                         {isNyBundle ? (
-                          <img
-                            className="cartCardOrderHero cartCardNyBanner"
-                            src={nyBannerSrc}
-                            alt=""
-                            loading={priorityVisuals ? "eager" : "lazy"}
-                            fetchpriority={priorityVisuals ? "high" : "low"}
-                            decoding="async"
-                          />
+                          <>
+                            {nyHeroVisual?.cardBgUrl ? (
+                              <img
+                                className="cartCardBg"
+                                src={nyHeroVisual.cardBgUrl}
+                                alt=""
+                                loading={priorityVisuals ? "eager" : "lazy"}
+                                fetchpriority={priorityVisuals ? "high" : "low"}
+                                decoding="async"
+                              />
+                            ) : null}
+                            <img
+                              className="cartCardDuck cartCardNyThumb"
+                              src={nyBannerSrc}
+                              alt=""
+                              loading={priorityVisuals ? "eager" : "lazy"}
+                              fetchpriority={priorityVisuals ? "high" : "low"}
+                              decoding="async"
+                            />
+                          </>
                         ) : r.useOrderHero && r.orderImgUrl ? (
                           <img
                             className="cartCardOrderHero"
