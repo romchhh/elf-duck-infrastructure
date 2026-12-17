@@ -48,6 +48,45 @@ function statusLabel(status) {
   return map[String(status || "")] || status || "—";
 }
 
+function statusTone(status) {
+  const key = String(status || "").trim().toLowerCase();
+  if (key === "completed" || key === "done") return "ok";
+  if (key === "shipped") return "ship";
+  if (key === "canceled" || key === "annulled" || key === "cancelled") {
+    return "bad";
+  }
+  if (key === "processing" || key === "assembled" || key === "created") {
+    return "wait";
+  }
+  return "neutral";
+}
+
+function formatMoneyZl(value) {
+  const n = Number(value);
+  if (!Number.isFinite(n)) return "—";
+  return `${new Intl.NumberFormat("ru-RU", {
+    minimumFractionDigits: n % 1 === 0 ? 0 : 2,
+    maximumFractionDigits: 2,
+  }).format(n)} zł`;
+}
+
+function formatDaysInBot(days, registeredAt) {
+  if (days == null || !Number.isFinite(Number(days))) {
+    return registeredAt ? formatDate(registeredAt) : "—";
+  }
+  const n = Math.max(0, Number(days));
+  if (n <= 0) return "сегодня";
+  if (n === 1) return "1 день";
+  const mod10 = n % 10;
+  const mod100 = n % 100;
+  let unit = "дней";
+  if (mod10 === 1 && mod100 !== 11) unit = "день";
+  else if (mod10 >= 2 && mod10 <= 4 && (mod100 < 12 || mod100 > 14)) {
+    unit = "дня";
+  }
+  return `${n} ${unit}`;
+}
+
 function readTelegramManagerProfile() {
   const u = window.Telegram?.WebApp?.initDataUnsafe?.user || {};
   return {
@@ -78,7 +117,7 @@ export default function StaffClientReviewsPage() {
   const [payload, setPayload] = useState(null);
 
   /** directory | card | orders */
-  const [tab, setTab] = useState(oid ? "card" : "directory");
+  const [tab, setTab] = useState("card");
 
   const [rating, setRating] = useState("");
   const [comment, setComment] = useState("");
@@ -180,9 +219,10 @@ export default function StaffClientReviewsPage() {
     if (tab === "directory") loadDirectory();
   }, [tab, loadDirectory]);
 
+  // Always land on the client card when tid changes (fixes 2nd-tap open).
   useEffect(() => {
-    setTab(oid ? "card" : "directory");
-  }, [oid, tid]);
+    setTab("card");
+  }, [tid, oid]);
 
   const summary = payload?.summary || null;
   const ratings = Array.isArray(payload?.ratings) ? payload.ratings : [];
@@ -576,16 +616,34 @@ export default function StaffClientReviewsPage() {
           <section className="staffReviewsSummary">
             <div className="staffReviewsScore">{scoreText}</div>
             <div className="staffReviewsStats">
-              <span>всего {Number(summary?.total || 0)}</span>
+              <span>отзывов {Number(summary?.total || 0)}</span>
               <span>👍 {Number(summary?.good || 0)}</span>
               <span>👎 {Number(summary?.bad || 0)}</span>
-              <span>
-                заказов {Number(profile?.stats?.completedOrders || 0)}
-              </span>
             </div>
           </section>
 
-          <section className="staffReviewsProfileGrid">
+          <section className="staffReviewsProfileGrid staffReviewsProfileGrid--dense">
+            <div>
+              <span className="staffReviewsProfileLabel">Сумма покупок</span>
+              <strong>{formatMoneyZl(profile?.stats?.totalSpentZl)}</strong>
+            </div>
+            <div>
+              <span className="staffReviewsProfileLabel">Завершённых</span>
+              <strong>{Number(profile?.stats?.completedOrders || 0)}</strong>
+            </div>
+            <div>
+              <span className="staffReviewsProfileLabel">Всего заказов</span>
+              <strong>{Number(profile?.stats?.ordersTotal || 0)}</strong>
+            </div>
+            <div>
+              <span className="staffReviewsProfileLabel">В боте</span>
+              <strong>
+                {formatDaysInBot(
+                  profile?.stats?.daysInBot,
+                  profile?.stats?.registeredAt || client?.registeredAt
+                )}
+              </strong>
+            </div>
             <div>
               <span className="staffReviewsProfileLabel">Первая покупка</span>
               <strong>{formatDate(profile?.stats?.firstPurchaseAt)}</strong>
@@ -594,7 +652,48 @@ export default function StaffClientReviewsPage() {
               <span className="staffReviewsProfileLabel">Последняя</span>
               <strong>{formatDate(profile?.stats?.lastPurchaseAt)}</strong>
             </div>
+            <div>
+              <span className="staffReviewsProfileLabel">Регистрация</span>
+              <strong>
+                {formatDate(profile?.stats?.registeredAt || client?.registeredAt)}
+              </strong>
+            </div>
+            <div>
+              <span className="staffReviewsProfileLabel">Telegram ID</span>
+              <strong className="staffReviewsMono">
+                {client?.telegramId || tid || "—"}
+              </strong>
+            </div>
           </section>
+
+          {(client?.username || client?.displayName || client?.language) && (
+            <section className="staffReviewsDetailsBlock">
+              <h2 className="staffReviewsListTitle">Профиль</h2>
+              <ul className="staffReviewsDetailsList">
+                {client?.displayName ? (
+                  <li>
+                    <span>Имя</span>
+                    <b>{client.displayName}</b>
+                  </li>
+                ) : null}
+                {client?.username ? (
+                  <li>
+                    <span>Username</span>
+                    <b>@{client.username}</b>
+                  </li>
+                ) : (
+                  <li>
+                    <span>Username</span>
+                    <b>не указан</b>
+                  </li>
+                )}
+                <li>
+                  <span>Язык</span>
+                  <b>{client?.language || "—"}</b>
+                </li>
+              </ul>
+            </section>
+          )}
 
           {Array.isArray(profile?.points) && profile.points.length > 0 ? (
             <section className="staffReviewsPoints">
@@ -768,25 +867,44 @@ export default function StaffClientReviewsPage() {
           {!Array.isArray(profile?.orders) || profile.orders.length === 0 ? (
             <p className="staffReviewsEmpty">История пуста.</p>
           ) : (
-            profile.orders.map((row) => (
-              <article
-                key={`${row.orderNo}-${row.date}`}
-                className={`staffReviewsCard ${row.finished ? "is-good" : ""}`}
-              >
-                <div className="staffReviewsCardTop">
-                  <span className="staffReviewsMark">
-                    {statusLabel(row.status)}
-                  </span>
-                  <time dateTime={row.date || undefined}>
-                    {formatWhen(row.date)}
-                  </time>
-                </div>
-                <p className="staffReviewsMeta">
-                  Заказ: <b>#{row.orderNo || "—"}</b>
-                </p>
-                <p className="staffReviewsMeta">Точка: {row.point || "—"}</p>
-              </article>
-            ))
+            profile.orders.map((row) => {
+              const tone = statusTone(row.status);
+              return (
+                <article
+                  key={`${row.orderNo}-${row.date}`}
+                  className={`staffReviewsCard staffOrderCard is-status-${tone}`}
+                >
+                  <div className="staffReviewsCardTop">
+                    <span
+                      className={`staffOrderStatusPill is-status-${tone}`}
+                    >
+                      {statusLabel(row.status)}
+                    </span>
+                    <time dateTime={row.date || undefined}>
+                      {formatWhen(row.date)}
+                    </time>
+                  </div>
+                  <div className="staffOrderRow">
+                    <p className="staffReviewsMeta">
+                      Заказ: <b>#{row.orderNo || "—"}</b>
+                    </p>
+                    <p className="staffOrderSum">{formatMoneyZl(row.totalZl)}</p>
+                  </div>
+                  <p className="staffReviewsMeta">
+                    Точка: {row.channel || row.point || "—"}
+                  </p>
+                  {row.completedAt ? (
+                    <p className="staffReviewsMeta">
+                      Завершён: {formatWhen(row.completedAt)}
+                    </p>
+                  ) : row.shippedAt ? (
+                    <p className="staffReviewsMeta">
+                      Отправлен: {formatWhen(row.shippedAt)}
+                    </p>
+                  ) : null}
+                </article>
+              );
+            })
           )}
         </section>
       ) : null}

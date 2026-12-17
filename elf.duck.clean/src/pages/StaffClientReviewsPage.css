@@ -317,6 +317,50 @@
   margin-bottom: 14px;
 }
 
+.staffReviewsProfileGrid--dense {
+  grid-template-columns: 1fr 1fr;
+}
+
+.staffReviewsMono {
+  font-variant-numeric: tabular-nums;
+  font-size: 12px;
+  word-break: break-all;
+}
+
+.staffReviewsDetailsBlock {
+  margin-bottom: 14px;
+  padding: 12px 14px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 16, 28, 0.85);
+}
+
+.staffReviewsDetailsList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staffReviewsDetailsList li {
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  font-size: 12px;
+}
+
+.staffReviewsDetailsList span {
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.staffReviewsDetailsList b {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-weight: 500;
+  text-align: right;
+}
+
 .staffReviewsProfileGrid > div {
   padding: 12px;
   border-radius: 14px;
@@ -571,4 +615,84 @@
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 14px;
   color: #d4b3ff;
+}
+
+.staffOrderCard.is-status-ok {
+  border-color: rgba(80, 200, 130, 0.4);
+  background: rgba(18, 42, 28, 0.88);
+}
+
+.staffOrderCard.is-status-ship {
+  border-color: rgba(90, 170, 255, 0.4);
+  background: rgba(18, 28, 48, 0.9);
+}
+
+.staffOrderCard.is-status-bad {
+  border-color: rgba(255, 110, 110, 0.4);
+  background: rgba(48, 18, 22, 0.9);
+}
+
+.staffOrderCard.is-status-wait {
+  border-color: rgba(255, 190, 90, 0.4);
+  background: rgba(48, 36, 14, 0.88);
+}
+
+.staffOrderStatusPill {
+  display: inline-flex;
+  align-items: center;
+  min-height: 24px;
+  padding: 0 10px;
+  border-radius: 999px;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  border: 1px solid transparent;
+}
+
+.staffOrderStatusPill.is-status-ok {
+  color: #9dffc0;
+  background: rgba(60, 160, 100, 0.28);
+  border-color: rgba(80, 200, 130, 0.45);
+}
+
+.staffOrderStatusPill.is-status-ship {
+  color: #a8d4ff;
+  background: rgba(50, 110, 190, 0.28);
+  border-color: rgba(90, 170, 255, 0.45);
+}
+
+.staffOrderStatusPill.is-status-bad {
+  color: #ffb0b0;
+  background: rgba(180, 50, 50, 0.28);
+  border-color: rgba(255, 110, 110, 0.45);
+}
+
+.staffOrderStatusPill.is-status-wait {
+  color: #ffd89a;
+  background: rgba(180, 120, 40, 0.28);
+  border-color: rgba(255, 190, 90, 0.45);
+}
+
+.staffOrderStatusPill.is-status-neutral {
+  color: rgba(255, 255, 255, 0.82);
+  background: rgba(255, 255, 255, 0.08);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+
+.staffOrderRow {
+  display: flex;
+  align-items: baseline;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.staffOrderRow .staffReviewsMeta {
+  margin-bottom: 4px;
+}
+
+.staffOrderSum {
+  margin: 0 0 4px;
+  flex-shrink: 0;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 14px;
+  color: #e8dcff;
 }

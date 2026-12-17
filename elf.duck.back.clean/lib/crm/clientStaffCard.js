@@ -189,6 +189,9 @@ export async function loadClientStaffCard(telegramIdRaw) {
       username: 1,
       firstName: 1,
       lastName: 1,
+      language: 1,
+      createdAt: 1,
+      updatedAt: 1,
     })
     .lean();
 
@@ -212,6 +215,7 @@ export async function loadClientStaffCard(telegramIdRaw) {
       .select({
         orderNo: 1,
         status: 1,
+        totalZl: 1,
         deliveryType: 1,
         deliveryMethod: 1,
         completedAt: 1,
@@ -230,11 +234,19 @@ export async function loadClientStaffCard(telegramIdRaw) {
   const pointsMap = new Map();
   const finished = [];
   let finishedCount = 0;
+  let totalSpentZl = 0;
+  let allOrdersTotalZl = 0;
   const history = orders.map((order) => {
     const pointTitle = purchasePointTitle(order) || "—";
     const finishedPurchase = isFinishedPurchase(order);
+    const totalZlRaw = Number(order.totalZl);
+    const totalZl = Number.isFinite(totalZlRaw)
+      ? Number(totalZlRaw.toFixed(2))
+      : null;
+    if (Number.isFinite(totalZl)) allOrdersTotalZl += totalZl;
     if (finishedPurchase) {
       finishedCount += 1;
+      if (Number.isFinite(totalZl)) totalSpentZl += totalZl;
       if (pointTitle !== "—") {
         pointsMap.set(pointTitle, (pointsMap.get(pointTitle) || 0) + 1);
       }
@@ -242,12 +254,27 @@ export async function loadClientStaffCard(telegramIdRaw) {
     const purchaseAt =
       order.completedAt || order.shippedAt || order.createdAt || null;
     if (finishedPurchase && purchaseAt) finished.push(purchaseAt);
+    const deliveryType = String(order.deliveryType || "").trim();
+    const deliveryMethod = String(order.deliveryMethod || "").trim();
+    let channel = pointTitle;
+    if (deliveryType === "delivery") {
+      if (deliveryMethod === "courier") channel = "Курьер";
+      else if (deliveryMethod === "inpost") channel = "InPost";
+      else if (deliveryMethod === "dpd") channel = "DPD";
+      else channel = "Доставка";
+    }
     return {
       orderNo: String(order.orderNo || ""),
       status: String(order.status || ""),
       date: order.createdAt || purchaseAt,
+      completedAt: order.completedAt || null,
+      shippedAt: order.shippedAt || null,
       point: pointTitle,
+      channel,
+      deliveryType,
+      deliveryMethod,
       finished: finishedPurchase,
+      totalZl,
     };
   });
 
@@ -271,6 +298,14 @@ export async function loadClientStaffCard(telegramIdRaw) {
   const goodCount = Number(summary?.good || 0);
   const badCount = Number(summary?.bad || 0);
   const hasHistory = finishedCount > 0;
+  const registeredAt = user.createdAt || null;
+  const registeredMs = registeredAt ? new Date(registeredAt).getTime() : NaN;
+  const daysInBot = Number.isFinite(registeredMs)
+    ? Math.max(
+        0,
+        Math.floor((Date.now() - registeredMs) / (24 * 60 * 60 * 1000))
+      )
+    : null;
 
   const pointOptions = [
     ...new Set(
@@ -294,6 +329,8 @@ export async function loadClientStaffCard(telegramIdRaw) {
       displayName,
       firstName: String(user.firstName || ""),
       lastName: String(user.lastName || ""),
+      language: String(user.language || ""),
+      registeredAt,
       handle: username ? `@${username}` : telegramId,
       label:
         (username ? `@${username}` : "") ||
@@ -301,9 +338,14 @@ export async function loadClientStaffCard(telegramIdRaw) {
         `ID ${telegramId}`,
     },
     stats: {
+      ordersTotal: history.length,
       completedOrders: finishedCount,
+      totalSpentZl: Number(totalSpentZl.toFixed(2)),
+      allOrdersTotalZl: Number(allOrdersTotalZl.toFixed(2)),
       firstPurchaseAt,
       lastPurchaseAt,
+      registeredAt,
+      daysInBot,
       staffRatingGood: goodCount,
       staffRatingBad: badCount,
       staffRatingTotal: Number(summary?.total || 0),
