@@ -87,6 +87,38 @@ function formatDaysInBot(days, registeredAt) {
   return `${n} ${unit}`;
 }
 
+function clientInitials(row) {
+  const name = String(row?.displayName || "").trim();
+  if (name) {
+    const parts = name.split(/\s+/).filter(Boolean);
+    return ((parts[0]?.[0] || "") + (parts[1]?.[0] || "")).toUpperCase() || "?";
+  }
+  const u = String(row?.username || "").trim();
+  if (u) return u.slice(0, 2).toUpperCase();
+  const id = String(row?.telegramId || "").trim();
+  return id.slice(-2) || "?";
+}
+
+function ClientAvatar({ photoUrl, label, size = "md" }) {
+  const src = String(photoUrl || "").trim();
+  if (src) {
+    return (
+      <img
+        src={src}
+        alt=""
+        className={`staffClientAvatar is-${size}`}
+        loading="lazy"
+        referrerPolicy="no-referrer"
+      />
+    );
+  }
+  return (
+    <span className={`staffClientAvatar is-fallback is-${size}`} aria-hidden>
+      {clientInitials(label)}
+    </span>
+  );
+}
+
 function readTelegramManagerProfile() {
   const u = window.Telegram?.WebApp?.initDataUnsafe?.user || {};
   return {
@@ -342,22 +374,29 @@ export default function StaffClientReviewsPage() {
               : "Карточка клиента"}
         </h1>
         {tab !== "directory" ? (
-          <>
-            <p className="staffReviewsClient">{clientLabel}</p>
-            {client?.username ? (
-              <p className="staffReviewsMetaLine">
-                @{client.username}
-                {client.displayName ? ` · ${client.displayName}` : ""}
-              </p>
-            ) : client?.displayName ? (
-              <p className="staffReviewsMetaLine">{client.displayName}</p>
-            ) : null}
-            {orderTarget?.orderNo ? (
-              <p className="staffReviewsOrder">
-                Заказ <b>#{orderTarget.orderNo}</b>
-              </p>
-            ) : null}
-          </>
+          <div className="staffReviewsClientHead">
+            <ClientAvatar
+              photoUrl={client?.photoUrl}
+              label={client || { telegramId: tid }}
+              size="lg"
+            />
+            <div className="staffReviewsClientText">
+              <p className="staffReviewsClient">{clientLabel}</p>
+              {client?.username ? (
+                <p className="staffReviewsMetaLine">
+                  @{client.username}
+                  {client.displayName ? ` · ${client.displayName}` : ""}
+                </p>
+              ) : client?.displayName ? (
+                <p className="staffReviewsMetaLine">{client.displayName}</p>
+              ) : null}
+              {orderTarget?.orderNo ? (
+                <p className="staffReviewsOrder">
+                  Заказ <b>#{orderTarget.orderNo}</b>
+                </p>
+              ) : null}
+            </div>
+          </div>
         ) : (
           <p className="staffReviewsMetaLine">
             Поиск, сортировка и проверка рекомендаций
@@ -517,6 +556,7 @@ export default function StaffClientReviewsPage() {
                           disabled={openingId === id}
                           onClick={() => openClientCard(id)}
                         >
+                          <ClientAvatar photoUrl={row.photoUrl} label={row} />
                           <span className="staffReviewsLookupMain">
                             <strong>
                               {row.displayName || row.handle || id}
@@ -578,6 +618,7 @@ export default function StaffClientReviewsPage() {
                             disabled={openingId === id}
                             onClick={() => openClientCard(id)}
                           >
+                            <ClientAvatar photoUrl={row.photoUrl} label={row} />
                             <span className="staffReviewsLookupMain">
                               <strong>
                                 {row.displayName || row.handle || id}

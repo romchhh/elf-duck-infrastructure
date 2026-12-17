@@ -81,7 +81,13 @@ export async function lookupClientsForStaffCheck(rawQuery) {
   }
 
   const users = await User.find({ $or: or })
-    .select({ telegramId: 1, username: 1, firstName: 1, lastName: 1 })
+    .select({
+      telegramId: 1,
+      username: 1,
+      firstName: 1,
+      lastName: 1,
+      photoUrl: 1,
+    })
     .limit(31)
     .lean();
 
@@ -126,23 +132,24 @@ export async function lookupClientsForStaffCheck(rawQuery) {
         .filter(Boolean)
         .join(" ")
         .trim();
-      const completedOrders = finishedCounts.get(telegramId) || 0;
-      return {
-        telegramId,
-        username,
-        displayName,
-        handle: username ? `@${username}` : telegramId,
-        completedOrders,
-        hasCompletedHistory: completedOrders > 0,
-      };
-    })
-    .sort((a, b) => {
-      const score = (row) => {
-        if (row.telegramId === q) return 0;
-        if (row.username.toLowerCase() === qLower) return 1;
-        if (row.displayName.toLowerCase() === qLower) return 2;
-        return 3;
-      };
+        const completedOrders = finishedCounts.get(telegramId) || 0;
+        return {
+          telegramId,
+          username,
+          displayName,
+          photoUrl: String(user.photoUrl || "").trim(),
+          handle: username ? `@${username}` : telegramId,
+          completedOrders,
+          hasCompletedHistory: completedOrders > 0,
+        };
+      })
+      .sort((a, b) => {
+        const score = (row) => {
+          if (row.telegramId === q) return 0;
+          if (row.username.toLowerCase() === qLower) return 1;
+          if (row.displayName.toLowerCase() === qLower) return 2;
+          return 3;
+        };
       const diff = score(a) - score(b);
       if (diff) return diff;
       return b.completedOrders - a.completedOrders;
@@ -189,6 +196,7 @@ export async function loadClientStaffCard(telegramIdRaw) {
       username: 1,
       firstName: 1,
       lastName: 1,
+      photoUrl: 1,
       language: 1,
       createdAt: 1,
       updatedAt: 1,
@@ -329,6 +337,7 @@ export async function loadClientStaffCard(telegramIdRaw) {
       displayName,
       firstName: String(user.firstName || ""),
       lastName: String(user.lastName || ""),
+      photoUrl: String(user.photoUrl || "").trim(),
       language: String(user.language || ""),
       registeredAt,
       handle: username ? `@${username}` : telegramId,
@@ -443,7 +452,13 @@ export async function listClientsWithStaffReviews({
 
   const users = ids.length
     ? await User.find({ telegramId: { $in: ids } })
-        .select({ telegramId: 1, username: 1, firstName: 1, lastName: 1 })
+        .select({
+          telegramId: 1,
+          username: 1,
+          firstName: 1,
+          lastName: 1,
+          photoUrl: 1,
+        })
         .lean()
     : [];
   const userById = new Map(
@@ -473,6 +488,7 @@ export async function listClientsWithStaffReviews({
       telegramId,
       username,
       displayName,
+      photoUrl: String(user.photoUrl || "").trim(),
       handle: username ? `@${username}` : telegramId,
       label: (username ? `@${username}` : "") || displayName || `ID ${telegramId}`,
       total,

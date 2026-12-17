@@ -24,6 +24,47 @@
   margin-bottom: 18px;
 }
 
+.staffReviewsClientHead {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-top: 10px;
+}
+
+.staffReviewsClientText {
+  min-width: 0;
+  flex: 1;
+}
+
+.staffClientAvatar {
+  flex-shrink: 0;
+  width: 40px;
+  height: 40px;
+  border-radius: 50%;
+  object-fit: cover;
+  background: rgba(255, 255, 255, 0.08);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+.staffClientAvatar.is-lg {
+  width: 56px;
+  height: 56px;
+}
+
+.staffClientAvatar.is-fallback {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  color: rgba(220, 205, 255, 0.95);
+  background: rgba(100, 70, 180, 0.35);
+}
+
+.staffClientAvatar.is-fallback.is-lg {
+  font-size: 16px;
+}
+
 .staffReviewsEyebrow {
   margin: 0 0 6px;
   font-size: 11px;
@@ -478,7 +519,7 @@
 .staffReviewsLookupRow {
   width: 100%;
   display: flex;
-  align-items: flex-start;
+  align-items: center;
   justify-content: space-between;
   gap: 12px;
   text-align: left;
@@ -488,6 +529,10 @@
   background: rgba(0, 0, 0, 0.28);
   color: #fff;
   cursor: pointer;
+}
+
+.staffReviewsLookupRow .staffClientAvatar {
+  align-self: center;
 }
 
 .staffReviewsLookupRow:disabled {
