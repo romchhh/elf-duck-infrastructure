@@ -1433,8 +1433,18 @@ body {
   color: rgba(110, 196, 242, 0.95);
 }
 
-.cartCard--nyBundle .cartCardDuck {
-  max-width: 46%;
+.cartCard--nyBundle.cartCard--orderHero .cartCardInner::after {
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.42) 0%,
+    rgba(0, 0, 0, 0.18) 42%,
+    rgba(0, 0, 0, 0.5) 100%
+  );
+}
+
+.cartCard--nyBundle .cartCardNyBanner {
+  object-fit: cover;
+  object-position: center top;
 }
 
 .cartNyBundleList {

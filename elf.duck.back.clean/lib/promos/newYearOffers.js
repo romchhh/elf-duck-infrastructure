@@ -305,6 +305,9 @@ export function nyOfferSheetsDiscountZl(order) {
 }
 
 export function orderHasNyOffer(orderOrItems) {
+  if (orderOrItems && !Array.isArray(orderOrItems) && orderOrItems.nyOffer) {
+    return true;
+  }
   const items = Array.isArray(orderOrItems)
     ? orderOrItems
     : orderOrItems?.items || [];

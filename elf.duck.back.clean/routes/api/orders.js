@@ -1112,6 +1112,7 @@ app.post("/orders/confirm", async (req, res) => {
           : 0,
 
       items: orderItems,
+      nyOffer: orderHasNyOffer(orderItems),
 
       payment: {
         status: "unpaid",

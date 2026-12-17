@@ -60,6 +60,9 @@ const orderSchema = new mongoose.Schema(
     /** Sandbox order (elfduck test): no stock / no global stats / no giveaway */
     isTestOrder: { type: Boolean, default: false, index: true },
 
+    /** Новорічний офер у складі — кэшбек і промокод недоступні */
+    nyOffer: { type: Boolean, default: false },
+
     // позиции заказа
     items: { 
       type: [orderItemSchema], 

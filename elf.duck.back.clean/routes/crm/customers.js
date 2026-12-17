@@ -8,7 +8,6 @@ import {
   CRM_FAVORITE_CUSTOMERS_COLLECTION,
   requireCrmPushAdmin,
   getPeriodRange,
-  getCompletedOrderMatch,
   mongoose,
   Order,
   User,
@@ -519,6 +518,177 @@ router.get("/customers/export", async (req, res) => {
   }
 });
 
+function escapeCustomerSearch(value) {
+  return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
+}
+
+function isFinishedPurchase(order) {
+  if (order?.isTestOrder) return false;
+  const status = String(order?.status || "");
+  if (status === "completed" || status === "done") return true;
+  const method = String(order?.deliveryMethod || "");
+  return (
+    order?.deliveryType === "delivery" &&
+    (method === "inpost" || method === "dpd") &&
+    status === "shipped"
+  );
+}
+
+function purchasePointTitle(order) {
+  const point = order?.pickupPointId;
+  const pickupTitle =
+    point && typeof point === "object"
+      ? String(point.title || point.key || "").trim()
+      : "";
+  if (pickupTitle) return pickupTitle;
+  if (order?.deliveryType === "delivery") {
+    if (order.deliveryMethod === "inpost") return "InPost";
+    if (order.deliveryMethod === "dpd") return "DPD";
+    if (order.deliveryMethod === "courier") return "Курьер";
+  }
+  return "";
+}
+
+/**
+ * Поиск клиента для проверки рекомендации.
+ * Не требует завершённых заказов и не отдаёт оплату / адрес.
+ */
+router.get("/customers/lookup", async (req, res) => {
+  try {
+    const q = String(req.query?.q || req.query?.search || "")
+      .trim()
+      .replace(/^@+/, "");
+
+    if (q.length < 2) {
+      return res.json({
+        ok: true,
+        status: "empty",
+        message: "Введите минимум 2 символа: @username, имя или Telegram ID.",
+        rows: [],
+      });
+    }
+
+    const escaped = escapeCustomerSearch(q);
+    const rx = new RegExp(escaped, "i");
+    const or = [
+      { username: rx },
+      { firstName: rx },
+      { lastName: rx },
+      { telegramId: rx },
+    ];
+
+    const nameParts = q.split(/\s+/).filter(Boolean);
+    if (nameParts.length >= 2) {
+      const first = new RegExp(escapeCustomerSearch(nameParts[0]), "i");
+      const rest = new RegExp(
+        escapeCustomerSearch(nameParts.slice(1).join(" ")),
+        "i"
+      );
+      or.push({ $and: [{ firstName: first }, { lastName: rest }] });
+      or.push({ $and: [{ firstName: rest }, { lastName: first }] });
+    }
+
+    const users = await User.find({ $or: or })
+      .select({ telegramId: 1, username: 1, firstName: 1, lastName: 1 })
+      .limit(31)
+      .lean();
+
+    const truncated = users.length > 30;
+    const pageUsers = truncated ? users.slice(0, 30) : users;
+    const ids = pageUsers
+      .map((user) => String(user?.telegramId || "").trim())
+      .filter(Boolean);
+
+    const finishedCounts = new Map();
+    if (ids.length) {
+      const grouped = await Order.aggregate([
+        {
+          $match: {
+            userTelegramId: { $in: ids },
+            isTestOrder: { $ne: true },
+            $or: [
+              { status: { $in: ["completed", "done"] } },
+              {
+                deliveryType: "delivery",
+                deliveryMethod: { $in: ["inpost", "dpd"] },
+                status: "shipped",
+              },
+            ],
+          },
+        },
+        { $group: { _id: "$userTelegramId", n: { $sum: 1 } } },
+      ]);
+      for (const row of grouped) {
+        finishedCounts.set(String(row._id || ""), Number(row.n || 0));
+      }
+    }
+
+    const qLower = q.toLowerCase();
+    const rows = pageUsers
+      .map((user) => {
+        const telegramId = String(user.telegramId || "").trim();
+        const username = String(user.username || "")
+          .trim()
+          .replace(/^@+/, "");
+        const displayName = [user.firstName, user.lastName]
+          .filter(Boolean)
+          .join(" ")
+          .trim();
+        const completedOrders = finishedCounts.get(telegramId) || 0;
+        return {
+          telegramId,
+          username,
+          displayName,
+          handle: username ? `@${username}` : telegramId,
+          completedOrders,
+          hasCompletedHistory: completedOrders > 0,
+        };
+      })
+      .sort((a, b) => {
+        const score = (row) => {
+          if (row.telegramId === q) return 0;
+          if (row.username.toLowerCase() === qLower) return 1;
+          if (row.displayName.toLowerCase() === qLower) return 2;
+          return 3;
+        };
+        const diff = score(a) - score(b);
+        if (diff) return diff;
+        return b.completedOrders - a.completedOrders;
+      });
+
+    const status =
+      rows.length === 0 ? "none" : rows.length === 1 ? "unique" : "ambiguous";
+
+    let message = "";
+    if (status === "none") {
+      message =
+        "Совпадений нет. Продолжите проверку вручную в общем чате.";
+    } else if (status === "ambiguous") {
+      message = truncated
+        ? "Слишком много совпадений. Уточните запрос или выберите клиента из списка. Если нужного человека нет — продолжите проверку вручную."
+        : "Несколько совпадений. Выберите клиента из списка. Если нужного человека нет — продолжите проверку вручную.";
+    } else if (!rows[0].hasCompletedHistory) {
+      message =
+        "Клиент найден, завершённых покупок нет. При сомнении продолжите проверку вручную.";
+    } else {
+      message = "Найден один клиент с историей завершённых покупок.";
+    }
+
+    return res.json({
+      ok: true,
+      status,
+      message,
+      rows,
+    });
+  } catch (error) {
+    console.error("GET /crm/customers/lookup error:", error);
+    return res.status(500).json({
+      ok: false,
+      error: "CUSTOMER_LOOKUP_FAILED",
+    });
+  }
+});
+
 /** Client history card for referral / manual checks (no payment or address). */
 router.get("/customers/:telegramId/card", async (req, res) => {
   try {
@@ -550,27 +720,24 @@ router.get("/customers/:telegramId/card", async (req, res) => {
       });
     }
 
-    const completedMatch = {
-      userTelegramId: telegramId,
-      ...getCompletedOrderMatch(),
-    };
-
-    const [completedOrders, staffRatings, customerReviews] = await Promise.all([
-      Order.find(completedMatch)
-        .sort({ completedAt: -1, shippedAt: -1, createdAt: -1 })
+    const [orders, staffRatings, customerReviews] = await Promise.all([
+      Order.find({
+        userTelegramId: telegramId,
+        isTestOrder: { $ne: true },
+      })
+        .sort({ createdAt: -1 })
+        .limit(100)
         .select({
           orderNo: 1,
           status: 1,
           deliveryType: 1,
           deliveryMethod: 1,
-          methodLabel: 1,
           completedAt: 1,
           shippedAt: 1,
           createdAt: 1,
           pickupPointId: 1,
-          totalZl: 1,
         })
-        .populate("pickupPointId", "title address key")
+        .populate("pickupPointId", "title key")
         .lean(),
       ClientStaffRating.find({ userTelegramId: telegramId })
         .sort({ createdAt: -1 })
@@ -600,36 +767,31 @@ router.get("/customers/:telegramId/card", async (req, res) => {
     ]);
 
     const pointsMap = new Map();
-    const history = completedOrders.map((order) => {
-      const point = order?.pickupPointId;
-      const pointTitle =
-        (point && typeof point === "object"
-          ? String(point.title || point.address || point.key || "").trim()
-          : "") ||
-        (order.deliveryType === "delivery"
-          ? order.deliveryMethod === "inpost"
-            ? "InPost"
-            : order.deliveryMethod === "dpd"
-              ? "DPD"
-              : "Курьер"
-          : "—");
-      if (pointTitle && pointTitle !== "—") {
-        pointsMap.set(pointTitle, (pointsMap.get(pointTitle) || 0) + 1);
+    const finished = [];
+    let finishedCount = 0;
+    const history = orders.map((order) => {
+      const pointTitle = purchasePointTitle(order) || "—";
+      const finishedPurchase = isFinishedPurchase(order);
+      if (finishedPurchase) {
+        finishedCount += 1;
+        if (pointTitle !== "—") {
+          pointsMap.set(pointTitle, (pointsMap.get(pointTitle) || 0) + 1);
+        }
       }
-      const when =
+      const purchaseAt =
         order.completedAt || order.shippedAt || order.createdAt || null;
+      if (finishedPurchase && purchaseAt) finished.push(purchaseAt);
       return {
         orderNo: String(order.orderNo || ""),
         status: String(order.status || ""),
-        date: when,
+        date: order.createdAt || purchaseAt,
         point: pointTitle,
-        deliveryType: String(order.deliveryType || ""),
-        deliveryMethod: String(order.deliveryMethod || ""),
+        finished: finishedPurchase,
       };
     });
 
-    const purchaseDates = history
-      .map((row) => (row.date ? new Date(row.date).getTime() : NaN))
+    const purchaseDates = finished
+      .map((value) => new Date(value).getTime())
       .filter((ms) => Number.isFinite(ms))
       .sort((a, b) => a - b);
 
@@ -649,7 +811,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
     const goodCount = staffRatings.filter((r) => r.rating === "good").length;
     const badCount = staffRatings.filter((r) => r.rating === "bad").length;
 
-    const hasHistory = completedOrders.length > 0;
+    const hasHistory = finishedCount > 0;
     const status = hasHistory ? "ok" : "no_history";
 
     return res.json({
@@ -657,7 +819,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
       status,
       message: hasHistory
         ? ""
-        : "Завершённых покупок нет. При неоднозначном совпадении продолжите проверку вручную.",
+        : "Завершённых покупок нет. Если совпадение вызывает сомнение, продолжите проверку вручную.",
       client: {
         telegramId,
         username,
@@ -665,7 +827,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
         handle: username ? `@${username}` : telegramId,
       },
       stats: {
-        completedOrders: completedOrders.length,
+        completedOrders: finishedCount,
         firstPurchaseAt,
         lastPurchaseAt,
         staffRatingGood: goodCount,

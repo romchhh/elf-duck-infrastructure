@@ -988,6 +988,16 @@ useEffect(() => {
             .trim()
             .toUpperCase();
 
+        if (orderHasNyOffer(activePaymentOrder)) {
+            showTgAlert(
+                t(
+                    "Для новогодней акции промокод недоступен",
+                    "Przy akcji noworocznej kod promocyjny jest niedostępny"
+                )
+            );
+            return;
+        }
+
         if (!code || paymentPromoSubmitting || isGuestBrowser || !activePaymentOrder?._id) {
             if (isGuestBrowser) {
                 showTgAlert(
@@ -1661,6 +1671,28 @@ useEffect(() => {
         if (!activePaymentOrder?._id) return;
         if (!telegramId) return;
         if (paymentSubmitting) return;
+        if (orderHasNyOffer(activePaymentOrder)) {
+            showTgAlert(
+                t(
+                    "Для новогодней акции кэшбэк недоступен",
+                    "Przy akcji noworocznej cashback jest niedostępny"
+                )
+            );
+            return;
+        }
+        if (
+            amount > 0 &&
+            String(activePaymentOrder?.payment?.promoCode || "").trim() &&
+            Number(activePaymentOrder?.payment?.promoDiscountZl || 0) > 0
+        ) {
+            showTgAlert(
+                t(
+                    "Кэшбэк и промокод нельзя использовать одновременно",
+                    "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+                )
+            );
+            return;
+        }
 
         try {
             setPaymentSubmitting(true);
@@ -1684,7 +1716,20 @@ useEffect(() => {
                 ) {
                     return false;
                 }
-                throw new Error(data?.error || t("Не удалось применить кэшбек", "Nie udało się zastosować cashbacku"));
+                const errorCode = String(data?.error || "");
+                throw new Error(
+                    errorCode === "CASHBACK_PROMO_MUTEX"
+                        ? t(
+                              "Кэшбэк и промокод нельзя использовать одновременно",
+                              "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+                          )
+                        : data?.message ||
+                              data?.error ||
+                              t(
+                                  "Не удалось применить кэшбек",
+                                  "Nie udało się zastosować cashbacku"
+                              )
+                );
             }
 
             const updatedOrder = data?.order || null;

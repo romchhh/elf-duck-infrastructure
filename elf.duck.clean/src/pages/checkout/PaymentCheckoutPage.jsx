@@ -653,6 +653,24 @@ export default function PaymentCheckoutPage() {
     if (!activePaymentOrder?._id) return;
     if (!telegramId) return;
     if (paymentSubmitting) return;
+    if (orderHasNyOffer(activePaymentOrder)) {
+      showTgAlert(
+        t(
+          "Для новогодней акции кэшбэк недоступен",
+          "Przy akcji noworocznej cashback jest niedostępny"
+        )
+      );
+      return false;
+    }
+    if (amount > 0 && promoCodeApplied && promoDiscountZl > 0) {
+      showTgAlert(
+        t(
+          "Кэшбэк и промокод нельзя использовать одновременно",
+          "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+        )
+      );
+      return false;
+    }
     try {
       setPaymentSubmitting(true);
       const r = await fetch(
@@ -671,9 +689,16 @@ export default function PaymentCheckoutPage() {
         if (handleOrderClosedApiResponse(data, activePaymentOrder)) {
           return false;
         }
+        const errorCode = String(data?.error || "");
         throw new Error(
-          data?.error ||
-            t("Не удалось применить кэшбек", "Nie udało się zastosować cashbacku")
+          errorCode === "CASHBACK_PROMO_MUTEX"
+            ? t(
+                "Кэшбэк и промокод нельзя использовать одновременно",
+                "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+              )
+            : data?.message ||
+                data?.error ||
+                t("Не удалось применить кэшбек", "Nie udało się zastosować cashbacku")
         );
       }
       const updatedOrder = data?.order || null;
@@ -772,6 +797,15 @@ export default function PaymentCheckoutPage() {
 
   const activatePaymentPromoCode = async () => {
     const code = String(paymentPromoCode || "").trim().toUpperCase();
+    if (orderHasNyOffer(activePaymentOrder)) {
+      showTgAlert(
+        t(
+          "Для новогодней акции промокод недоступен",
+          "Przy akcji noworocznej kod promocyjny jest niedostępny"
+        )
+      );
+      return;
+    }
     if (!code || paymentPromoSubmitting || isGuestBrowser || !activePaymentOrder?._id) {
       if (isGuestBrowser) {
         showTgAlert(
@@ -859,6 +893,11 @@ export default function PaymentCheckoutPage() {
                         "Лимит активаций промокода исчерпан.",
                         "Limit aktywacji kodu został wyczerpany."
                       )
+                    : errorCode === "NY_OFFER_NO_PROMO"
+                      ? t(
+                          "Для новогодней акции промокод недоступен.",
+                          "Przy akcji noworocznej kod promocyjny jest niedostępny."
+                        )
                     : errorCode === "PROMO_MIN_ORDER_TOTAL"
                       ? t(
                           `Промокод действует только для заказов от ${PROMO_MIN_ORDER_TOTAL_ZL} zł.`,
@@ -1493,7 +1532,8 @@ export default function PaymentCheckoutPage() {
                                 "Akcja noworoczna: cashback i kod promocyjny niedostępne"
                             )}
                         </p>
-                    ) : null}
+                    ) : (
+                    <>
                     <div className="paymentPromoBlock">
                         <button
                             type="button"
@@ -1789,6 +1829,8 @@ export default function PaymentCheckoutPage() {
                         ? t("ИСПОЛЬЗОВАТЬ КЭШБЕК", "UŻYJ CASHBACKU")
                         : t("У ВАС ПОКА НЕТ КЭШБЕКА ДЛЯ СКИДКИ", "NIE MASZ JESZCZE CASHBACKU NA ZNIŻKĘ")}
                     </button>
+                    </>
+                    )}
 
                     {paymentDetailsVisible && showPaymentRequisitesUi && (
                     <>

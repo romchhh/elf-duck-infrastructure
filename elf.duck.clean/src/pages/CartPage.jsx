@@ -45,6 +45,9 @@ import {
   resolveCartCardVisuals,
   resolveLocalProductCardDuckUrl,
 } from "../lib/productImages";
+import { getLocalOrderHeroUrl } from "../lib/productLocalMedia";
+import nyBundleBannerPod from "../assets/ny/card-pod.png";
+import nyBundleBanner111 from "../assets/ny/card-111.png";
 import {
   canAcceptOrdersToday,
   formatNextOpenLabel,
@@ -5110,6 +5113,10 @@ if (pointBlob.includes("srodmiescie")) {
                   const nyHeroVisual = nyHeroLine
                     ? resolveProduct(nyHeroLine)
                     : null;
+                  const nyBannerSrc =
+                    String(item?.offerKey || "") === NY_OFFER_POD
+                      ? nyBundleBannerPod
+                      : nyBundleBanner111;
                   const cardVisual = nyHeroVisual || r;
                   const cardIsRight =
                     !cardVisual.useOrderHero &&
@@ -5121,8 +5128,8 @@ if (pointBlob.includes("srodmiescie")) {
                   return (
                     <div
                       key={group.productKey}
-                      className={`cartCard ${cardIsRight ? "is-right" : ""} ${
-                        !isNyBundle && r.useOrderHero
+                      className={`cartCard ${cardIsRight && !isNyBundle ? "is-right" : ""} ${
+                        isNyBundle || r.useOrderHero
                           ? "cartCard--orderHero"
                           : ""
                       }${multi || isNyBundle ? " cartCard--grouped" : ""}${
@@ -5136,7 +5143,16 @@ if (pointBlob.includes("srodmiescie")) {
                         className="cartCardInner"
                         data-side={cardIsRight ? "right" : "left"}
                       >
-                        {!isNyBundle && r.useOrderHero && r.orderImgUrl ? (
+                        {isNyBundle ? (
+                          <img
+                            className="cartCardOrderHero cartCardNyBanner"
+                            src={nyBannerSrc}
+                            alt=""
+                            loading={priorityVisuals ? "eager" : "lazy"}
+                            fetchpriority={priorityVisuals ? "high" : "low"}
+                            decoding="async"
+                          />
+                        ) : r.useOrderHero && r.orderImgUrl ? (
                           <img
                             className="cartCardOrderHero"
                             src={r.orderImgUrl}
@@ -5439,9 +5455,10 @@ if (pointBlob.includes("srodmiescie")) {
                                   "";
                                 const pk = String(line?.productKey || "").trim();
                                 const thumb =
+                                  getLocalOrderHeroUrl(pk) ||
+                                  lr.orderImgUrl ||
                                   resolveLocalProductCardDuckUrl(pk) ||
                                   lr.cardDuckUrl ||
-                                  lr.orderImgUrl ||
                                   (pk
                                     ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
                                     : "");

@@ -8,6 +8,10 @@ const meta = {
   '/': { title: 'Дашборд', subtitle: 'Обзор бизнеса ElfDuck за период' },
   '/sales/orders': { title: 'Заказы', subtitle: 'Операционная таблица заказов' },
   '/sales/customers': { title: 'Клиенты', subtitle: 'База клиентов и сегментация' },
+  '/sales/reviews': {
+    title: 'Отзывы',
+    subtitle: 'Отзывы клиентов и проверка истории покупок',
+  },
   '/sales/leads': { title: 'Лиды', subtitle: 'Воронка продаж' },
   '/catalog': { title: 'Каталог', subtitle: 'Карточки товаров и категорий с превью' },
   '/marketing/partners': { title: 'Партнёры', subtitle: 'Партнёрская программа' },

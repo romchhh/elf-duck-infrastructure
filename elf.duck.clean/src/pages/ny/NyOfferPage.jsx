@@ -895,7 +895,7 @@ export default function NyOfferPage() {
           <div className="checkoutSectionTitle">
             <span className="checkoutSectionLine" />
             <span className="checkoutSectionText">
-              {t("Акция", "Oferta")}
+              {pageTitle}
             </span>
             <span className="checkoutSectionLine" />
           </div>

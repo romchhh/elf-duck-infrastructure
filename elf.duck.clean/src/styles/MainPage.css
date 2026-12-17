@@ -867,26 +867,17 @@ body {
   isolation: isolate;
 }
 
-/* Soft top veil only — keep banner art readable under the white price pill */
+/* Banner stays as the original art — no extra veil or title */
 .productCard--nyOffer .nyOfferCardShade {
-  position: absolute;
-  inset: 0;
-  z-index: 2;
-  pointer-events: none;
-  border-radius: inherit;
-  background: linear-gradient(
-    180deg,
-    rgba(0, 0, 0, 0.28) 0%,
-    rgba(0, 0, 0, 0.06) 28%,
-    transparent 55%
-  );
+  display: none;
 }
 
-/* NY offers: banner art has the copy — only a regular white price pill on top */
+/* NY offers: only a regular white price pill, centered on the same line */
 .productCard--nyOffer .productTop {
   display: flex;
+  flex-direction: row;
   z-index: 6;
-  top: 10px;
+  top: 12px;
   left: 10px;
   right: 10px;
   width: auto;

@@ -4,6 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 
 import PageHeader from '@/components/shared/PageHeader';
+import { CustomerCheckPanel } from '@/pages/CustomerCard';
 import MetricGrid from '@/components/shared/MetricGrid';
 import Pagination from '@/components/shared/Pagination';
 import { usePeriod } from '@/lib/PeriodContext';
@@ -166,8 +167,12 @@ export default function Reviews() {
     <div className="space-y-5">
       <PageHeader
         title="Отзывы"
-        subtitle="Все жалобы и отзывы, которые клиенты оставили из мини-аппа"
+        subtitle="Отзывы клиентов и проверка истории покупок"
       />
+
+      <section className="rounded-2xl border border-border bg-surface-card p-4">
+        <CustomerCheckPanel embedded />
+      </section>
 
       <MetricGrid items={metrics} />
 
@@ -182,12 +187,6 @@ export default function Reviews() {
           />
         </div>
         <div className="flex items-center gap-3">
-          <Link
-            to="/sales/customers"
-            className="text-[12px] text-muted-2 underline-offset-2 hover:text-foreground hover:underline"
-          >
-            Карточка клиента / поиск истории
-          </Link>
           <div className="text-[12px] text-muted-2">
             {isFetching
               ? 'Обновление…'

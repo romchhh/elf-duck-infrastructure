@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import { useNavigate, useParams, Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Search } from 'lucide-react';
@@ -46,13 +46,17 @@ function statusLabel(status) {
   return map[String(status || '')] || status || '—';
 }
 
-export default function CustomerCard() {
+export function CustomerCheckPanel({ embedded = false }) {
   const { telegramId: routeId } = useParams();
   const navigate = useNavigate();
   const [searchInput, setSearchInput] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
+  const [pickedId, setPickedId] = useState('');
+  const openedQueryRef = useRef('');
 
-  const telegramId = String(routeId || '').trim();
+  const telegramId = embedded
+    ? String(pickedId || '').trim()
+    : String(routeId || '').trim();
 
   const cardQuery = useQuery({
     queryKey: ['crm-customer-card', telegramId],
@@ -62,39 +66,57 @@ export default function CustomerCard() {
   });
 
   const searchResultsQuery = useQuery({
-    queryKey: ['crm-customer-card-search', searchQuery],
+    queryKey: ['crm-customer-lookup', searchQuery],
     enabled: searchQuery.length >= 2,
     queryFn: () =>
       crmFetchJson(
-        `/crm/customers?period=all&page=1&limit=20&search=${encodeURIComponent(
-          searchQuery
-        )}`
+        `/crm/customers/lookup?q=${encodeURIComponent(searchQuery)}`
       ),
   });
 
   const card = cardQuery.data;
+  const lookup = searchResultsQuery.data;
   const searchRows = useMemo(
-    () =>
-      Array.isArray(searchResultsQuery.data?.rows)
-        ? searchResultsQuery.data.rows
-        : [],
-    [searchResultsQuery.data]
+    () => (Array.isArray(lookup?.rows) ? lookup.rows : []),
+    [lookup]
   );
+
+  useEffect(() => {
+    if (lookup?.status !== 'unique') return;
+    const id = String(lookup.rows?.[0]?.telegramId || '').trim();
+    if (!id || openedQueryRef.current === searchQuery) return;
+    openedQueryRef.current = searchQuery;
+    if (embedded) setPickedId(id);
+    else navigate(`/sales/customers/${encodeURIComponent(id)}`);
+  }, [lookup, searchQuery, embedded, navigate]);
 
   const runSearch = (event) => {
     event?.preventDefault?.();
     const next = String(searchInput || '')
       .trim()
       .replace(/^@+/, '');
+    openedQueryRef.current = '';
     setSearchQuery(next);
   };
 
   return (
     <div className="space-y-5">
-      <PageHeader
-        title="Карточка клиента"
-        description="Проверка истории покупок и отзывов для рекомендаций"
-      />
+      {embedded ? (
+        <div>
+          <h2 className="text-[16px] font-semibold text-foreground">
+            Проверка клиента
+          </h2>
+          <p className="mt-1 text-[12px] text-muted-2">
+            Поиск по @username, имени или Telegram ID. История за весь период,
+            без платёжных данных и адреса.
+          </p>
+        </div>
+      ) : (
+        <PageHeader
+          title="Карточка клиента"
+          subtitle="Проверка истории покупок и отзывов для рекомендаций"
+        />
+      )}
 
       <form
         onSubmit={runSearch}
@@ -115,14 +137,16 @@ export default function CustomerCard() {
         >
           Найти
         </button>
-        <button
-          type="button"
-          onClick={() => navigate('/sales/customers')}
-          className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-[13px] text-muted-2 hover:text-foreground"
-        >
-          <ArrowLeft className="h-3.5 w-3.5" />
-          К списку
-        </button>
+        {embedded ? null : (
+          <button
+            type="button"
+            onClick={() => navigate('/sales/customers')}
+            className="inline-flex h-10 shrink-0 items-center gap-2 rounded-lg border border-border px-3 text-[13px] text-muted-2 hover:text-foreground"
+          >
+            <ArrowLeft className="h-3.5 w-3.5" />
+            К списку
+          </button>
+        )}
       </form>
 
       {searchQuery ? (
@@ -130,25 +154,42 @@ export default function CustomerCard() {
           <div className="mb-2 text-[12px] text-muted-2">
             Результаты поиска «{searchQuery}»
           </div>
+          {searchQuery.length < 2 ? (
+            <div className="text-[13px] text-amber-300/90">
+              Введите минимум 2 символа.
+            </div>
+          ) : searchResultsQuery.isError ? (
+            <div className="text-[13px] text-amber-300/90">
+              {searchResultsQuery.error?.message || 'Не удалось выполнить поиск.'}
+            </div>
+          ) : lookup?.message ? (
+            <div
+              className={
+                lookup.status === 'unique' && searchRows[0]?.hasCompletedHistory
+                  ? 'mb-2 text-[13px] text-emerald-300/90'
+                  : 'mb-2 text-[13px] text-amber-300/90'
+              }
+            >
+              {lookup.message}
+            </div>
+          ) : null}
           {searchResultsQuery.isFetching ? (
             <div className="text-[13px] text-muted-2">Ищем…</div>
-          ) : searchRows.length === 0 ? (
-            <div className="text-[13px] text-amber-300/90">
-              Совпадений нет. Продолжите проверку вручную в общем чате.
-            </div>
-          ) : (
+          ) : searchRows.length === 0 ? null : (
             <ul className="divide-y divide-border">
               {searchRows.map((row) => {
                 const id = String(row.telegramId || row.id || '').trim();
-                const name = String(row.name || '').trim();
+                const name = String(row.displayName || row.name || '').trim();
                 const username = String(row.username || '').trim();
                 return (
                   <li key={id}>
                     <button
                       type="button"
                       onClick={() => {
-                        setSearchQuery('');
-                        setSearchInput('');
+                        if (embedded) {
+                          setPickedId(id);
+                          return;
+                        }
                         navigate(`/sales/customers/${encodeURIComponent(id)}`);
                       }}
                       className="flex w-full items-start justify-between gap-3 px-1 py-2.5 text-left hover:bg-white/[0.03]"
@@ -162,8 +203,10 @@ export default function CustomerCard() {
                           ID {id}
                         </div>
                       </div>
-                      <span className="shrink-0 text-[11px] text-muted-2">
-                        {Number(row.purchases || 0)} пок.
+                      <span className="shrink-0 text-right text-[11px] text-muted-2">
+                        {row.hasCompletedHistory
+                          ? `${Number(row.completedOrders || 0)} заверш.`
+                          : 'нет покупок'}
                       </span>
                     </button>
                   </li>
@@ -183,9 +226,9 @@ export default function CustomerCard() {
         <div className="rounded-2xl surface-card p-4 text-[13px] text-muted-2">
           Загрузка карточки…
         </div>
-      ) : cardQuery.isError || card?.ok === false ? (
+      ) : cardQuery.isError ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-100">
-          {card?.message ||
+          {cardQuery.error?.message ||
             'Клиент не найден. Продолжите проверку вручную в общем чате.'}
         </div>
       ) : (
@@ -301,7 +344,7 @@ export default function CustomerCard() {
           <div className="grid gap-4 lg:grid-cols-2">
             <div className="rounded-2xl surface-card p-4">
               <div className="mb-2 text-[13px] font-semibold">
-                Оценки менеджеров
+                Отзывы менеджеров
               </div>
               {Array.isArray(card.staffRatings) && card.staffRatings.length > 0 ? (
                 <ul className="space-y-3">
@@ -391,4 +434,8 @@ export default function CustomerCard() {
       </div>
     </div>
   );
+}
+
+export default function CustomerCard() {
+  return <CustomerCheckPanel />;
 }
