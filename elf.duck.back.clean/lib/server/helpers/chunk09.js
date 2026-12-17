@@ -344,6 +344,8 @@ export function isStatsSheetDisposable(row = {}) {
   return isStatsSheetDisposableByTitle(title);
 }
 
+const MERRY_LIQUID_FULL_PRICE_KEYS = new Set(["merry-mi"]);
+
 const MERRY_PROMO_SHEET_PRODUCT_KEYS = new Set([
   "merry-mi",
   "merry-mi-blade-30k",
@@ -359,9 +361,13 @@ function statsSheetOrderDate(order) {
   );
 }
 
-/** 1+1=3: Merry Mi не в smart-сходинці — у таблиці завжди колонка «1 шт.» за каталожною ціною. */
+/**
+ * Merry Mi у таблиці не в smart-сходинці (2шт=50), бо в магазині завжди 55 zł.
+ * Жижа merry-mi — завжди «1 шт.»; 30K blade — лише поки активний 1+1.
+ */
 export function isStatsSheetMerryPromoFullPrice(order, row) {
   const pk = String(row?.productKey || "").trim().toLowerCase();
+  if (MERRY_LIQUID_FULL_PRICE_KEYS.has(pk)) return true;
   if (!MERRY_PROMO_SHEET_PRODUCT_KEYS.has(pk)) return false;
   return isMerryOnePlusOneActive(statsSheetOrderDate(order));
 }
