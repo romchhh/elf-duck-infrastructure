@@ -30,7 +30,7 @@ function signStaffReviewsPayload(tid, exp, oid = "") {
     .slice(0, 32);
 }
 
-function buildStaffClientReviewsAccessParts(userTelegramId, { orderId } = {}) {
+export function buildStaffClientReviewsAccessParts(userTelegramId, { orderId } = {}) {
   const tid = String(userTelegramId || "").trim();
   if (!tid) return null;
   const oid = String(orderId || "").trim();

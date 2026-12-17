@@ -242,3 +242,322 @@
   font-size: 14px;
   color: rgba(255, 255, 255, 0.85);
 }
+
+.staffReviewsListCount {
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.staffReviewsMetaLine {
+  margin: 4px 0 0;
+  font-size: 12px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.staffReviewsTabs {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 8px;
+  margin-bottom: 14px;
+}
+
+.staffReviewsTab {
+  min-height: 40px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.7);
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.staffReviewsTab.is-active {
+  border-color: rgba(180, 150, 255, 0.55);
+  background: rgba(100, 70, 200, 0.28);
+  color: #fff;
+}
+
+.staffReviewsBanner {
+  margin: 0 0 12px;
+  padding: 10px 12px;
+  border-radius: 12px;
+  font-size: 12px;
+  line-height: 1.4;
+}
+
+.staffReviewsBanner.is-warn {
+  border: 1px solid rgba(255, 180, 80, 0.35);
+  background: rgba(120, 70, 20, 0.35);
+  color: #ffd9a8;
+}
+
+.staffReviewsBanner.is-ok {
+  border: 1px solid rgba(80, 200, 130, 0.35);
+  background: rgba(20, 60, 40, 0.4);
+  color: #b6ffd0;
+}
+
+.staffReviewsProfileGrid {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 10px;
+  margin-bottom: 14px;
+}
+
+.staffReviewsProfileGrid > div {
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(18, 16, 28, 0.85);
+}
+
+.staffReviewsProfileLabel {
+  display: block;
+  margin-bottom: 4px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.5);
+}
+
+.staffReviewsProfileGrid strong {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.staffReviewsPoints {
+  margin-bottom: 14px;
+}
+
+.staffReviewsPointChips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.staffReviewsPointChips.is-filter {
+  margin-bottom: 12px;
+}
+
+.staffReviewsChip {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  min-height: 34px;
+  padding: 0 12px;
+  border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  background: rgba(255, 255, 255, 0.05);
+  color: rgba(255, 255, 255, 0.82);
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.staffReviewsChip span {
+  color: rgba(255, 255, 255, 0.45);
+}
+
+.staffReviewsChip.is-active {
+  border-color: rgba(180, 150, 255, 0.55);
+  background: rgba(100, 70, 200, 0.3);
+  color: #fff;
+}
+
+.staffReviewsFilterBar,
+.staffReviewsSearchForm {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 12px;
+}
+
+.staffReviewsSearchInput {
+  flex: 1;
+  min-width: 0;
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  padding: 0 12px;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 13px;
+}
+
+.staffReviewsSearchBtn {
+  flex-shrink: 0;
+  min-height: 42px;
+  padding: 0 14px;
+  border-radius: 12px;
+  border: 1px solid rgba(180, 150, 255, 0.35);
+  background: rgba(100, 70, 200, 0.35);
+  color: #fff;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+}
+
+.staffReviewsSearchBtn.is-ghost {
+  border-color: rgba(255, 255, 255, 0.16);
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.75);
+}
+
+.staffReviewsSearch {
+  margin-bottom: 16px;
+  padding: 14px;
+  border-radius: 16px;
+  border: 1px solid rgba(180, 150, 255, 0.22);
+  background: rgba(28, 22, 48, 0.55);
+}
+
+.staffReviewsLookupList {
+  list-style: none;
+  margin: 0;
+  padding: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+
+.staffReviewsLookupRow {
+  width: 100%;
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+  text-align: left;
+  padding: 12px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(0, 0, 0, 0.28);
+  color: #fff;
+  cursor: pointer;
+}
+
+.staffReviewsLookupRow:disabled {
+  opacity: 0.6;
+  cursor: wait;
+}
+
+.staffReviewsLookupMain {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+}
+
+.staffReviewsLookupMain strong {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 13px;
+  font-weight: 500;
+}
+
+.staffReviewsLookupMain small {
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.staffReviewsLookupMeta {
+  flex-shrink: 0;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+  text-align: right;
+}
+
+.staffReviewsFootnote {
+  margin: 20px 0 0;
+  font-size: 11px;
+  line-height: 1.45;
+  color: rgba(255, 255, 255, 0.4);
+}
+
+.staffReviewsDirectory {
+  margin-bottom: 8px;
+}
+
+.staffReviewsSortRow {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  margin-bottom: 12px;
+}
+
+.staffReviewsSortField {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 11px;
+  color: rgba(255, 255, 255, 0.55);
+}
+
+.staffReviewsSortField select {
+  min-height: 42px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.16);
+  background: rgba(0, 0, 0, 0.35);
+  color: #fff;
+  padding: 0 12px;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 13px;
+}
+
+.staffReviewsRateFilter {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+
+.staffReviewsReset {
+  margin-bottom: 12px;
+  width: 100%;
+}
+
+.staffReviewsDirHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+
+.staffReviewsDirHead .staffReviewsListTitle {
+  margin: 0;
+}
+
+.staffReviewsLinkBtn {
+  border: none;
+  background: transparent;
+  color: rgba(190, 165, 255, 0.95);
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  cursor: pointer;
+  white-space: nowrap;
+  padding: 0;
+}
+
+.staffReviewsLookupRow.is-current {
+  border-color: rgba(180, 150, 255, 0.45);
+  background: rgba(90, 60, 180, 0.22);
+}
+
+.staffReviewsDirPoints {
+  display: block;
+  margin-top: 2px;
+}
+
+.staffReviewsChip.is-static {
+  cursor: default;
+}
+
+.staffReviewsLookupExtra {
+  margin-top: 18px;
+  padding-top: 14px;
+  border-top: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+.staffReviewsLookupMeta b {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 14px;
+  color: #d4b3ff;
+}
