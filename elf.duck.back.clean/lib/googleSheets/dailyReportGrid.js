@@ -1,4 +1,5 @@
 import {
+  batchClearValues,
   batchUpdateValues,
   clearSheetValues,
   escapeSheetTitle,
@@ -79,6 +80,17 @@ function colToA1(colIndex) {
     n = Math.floor((n - 1) / 26);
   }
   return s;
+}
+
+function a1ColToIndex(colA1) {
+  const letters = String(colA1 || "")
+    .toUpperCase()
+    .replace(/[^A-Z]/g, "");
+  let n = 0;
+  for (let i = 0; i < letters.length; i += 1) {
+    n = n * 26 + (letters.charCodeAt(i) - 64);
+  }
+  return Math.max(0, n - 1);
 }
 
 export function warsawDayKeyToReportHeader(dayKey) {
@@ -591,107 +603,101 @@ export async function writeDayBlockFromAggregates({
       ["tier5", 7, "tier5"],
     ];
 
-    /** @type {Array<{ meta: object }>} */
-    const touched = [];
+    const modelRows = listDayBlockModelRowIndexes(rows, block);
+    const kassaRow = findKassaRowInDayBlock(rows, block);
+    const rowIndexes = [
+      ...modelRows,
+      ...(kassaRow >= 0 ? [kassaRow] : []),
+    ];
+
+    /** One FORMULA read for the day block (tiers → discounts → brak) — avoids N×60/min 429. */
+    let formulaGrid = [];
+    let formulaMinRow = 0;
+    let formulaStartCol = blockStart + 4;
+    if (!dryRun && rowIndexes.length) {
+      formulaMinRow = Math.min(...rowIndexes);
+      const formulaMaxRow = Math.max(...rowIndexes);
+      const formulaEndCol = blockStart + DAY_BRAK_COL_OFFSET;
+      const formulaRange = `${escapeSheetTitle(tabTitle)}!${colToA1(
+        formulaStartCol
+      )}${formulaMinRow + 1}:${colToA1(formulaEndCol)}${formulaMaxRow + 1}`;
+      formulaGrid = (await readSheetFormulas(spreadsheetId, formulaRange)) || [];
+    }
+
+    const enteredAt = (rowIndex, colIndex) => {
+      const r = rowIndex - formulaMinRow;
+      const c = colIndex - formulaStartCol;
+      return formulaGrid[r]?.[c] ?? "";
+    };
+
+    /** @type {Array<{ range: string, values: any[][] }>} */
+    const writes = [];
+    /** @type {string[]} */
+    const clears = [];
     let updates = 0;
 
-    for (const modelRow of listDayBlockModelRowIndexes(rows, block)) {
+    const queueCell = (rowIndex, colIndex, mongoTotal) => {
+      const range = `${escapeSheetTitle(tabTitle)}!${colToA1(colIndex)}${
+        rowIndex + 1
+      }`;
+      const next = Math.max(0, Number(mongoTotal || 0));
+
+      if (dryRun) {
+        if (next > 0) updates += 1;
+        return;
+      }
+
+      const entered = enteredAt(rowIndex, colIndex);
+      if (isFormulaText(entered)) return;
+
+      if (!Number.isFinite(next) || next === 0) {
+        if (String(entered ?? "").trim() === "") return;
+        clears.push(range);
+        updates += 1;
+        return;
+      }
+
+      writes.push({ range, values: [[next]] });
+      updates += 1;
+    };
+
+    for (const modelRow of modelRows) {
       const cellLabel = String(rows[modelRow]?.[blockStart] || "").trim();
       const product =
         productByLabel.get(toReportModelLabel(cellLabel)) ||
         productByLabel.get(cellLabel);
 
-      for (const [tierKey, colOff, field] of tierEntries) {
-        const mongoTotal = Math.max(0, Number(product?.[field] || 0));
-        const range = `${escapeSheetTitle(tabTitle)}!${colToA1(blockStart + colOff)}${modelRow + 1}`;
-        const meta = {
-          tierKey,
-          cellLabel: toReportModelLabel(cellLabel) || cellLabel,
-          mongoTotal,
-        };
-
-        if (dryRun) {
-          if (mongoTotal > 0) {
-            touched.push({ meta });
-            updates += 1;
-          }
-          continue;
-        }
-
-        const written = await writeSalesOrDiscountCell(
-          spreadsheetId,
-          range,
-          mongoTotal
+      for (const [, colOff, field] of tierEntries) {
+        planCell(
+          modelRow,
+          blockStart + colOff,
+          Number(product?.[field] || 0)
         );
-        if (written.wrote || written.cleared) {
-          touched.push({ meta });
-          updates += 1;
-        }
       }
 
-      const brakTotal = Math.max(0, Number(product?.brak || 0));
-      const brakRange = `${escapeSheetTitle(tabTitle)}!${colToA1(
-        blockStart + DAY_BRAK_COL_OFFSET
-      )}${modelRow + 1}`;
-      if (dryRun) {
-        if (brakTotal > 0) {
-          touched.push({
-            meta: {
-              tierKey: "brak",
-              cellLabel: toReportModelLabel(cellLabel) || cellLabel,
-              mongoTotal: brakTotal,
-            },
-          });
-          updates += 1;
-        }
-      } else {
-        const written = await writeSalesOrDiscountCell(
-          spreadsheetId,
-          brakRange,
-          brakTotal
-        );
-        if (written.wrote || written.cleared) {
-          touched.push({
-            meta: {
-              tierKey: "brak",
-              cellLabel: toReportModelLabel(cellLabel) || cellLabel,
-              mongoTotal: brakTotal,
-            },
-          });
-          updates += 1;
-        }
-      }
+      planCell(
+        modelRow,
+        blockStart + DAY_BRAK_COL_OFFSET,
+        Number(product?.brak || 0)
+      );
     }
 
-    const kassaRow = findKassaRowInDayBlock(rows, block);
     if (kassaRow >= 0) {
-      const mongoDisc = Math.max(0, Number(discounts || 0));
-      const range = `${escapeSheetTitle(tabTitle)}!${colToA1(blockStart + 8)}${kassaRow + 1}`;
-      const meta = { kassaDiscounts: true, mongoTotal: mongoDisc };
-
-      if (dryRun) {
-        if (mongoDisc > 0) {
-          touched.push({ meta });
-          updates += 1;
-        }
-      } else {
-        const written = await writeSalesOrDiscountCell(
-          spreadsheetId,
-          range,
-          mongoDisc
-        );
-        if (written.wrote || written.cleared) {
-          touched.push({ meta });
-          updates += 1;
-        }
-      }
+      planCell(kassaRow, blockStart + 8, Number(discounts || 0));
     }
 
     if (dryRun) {
       return { ok: true, updates, forceAbsolute: true, dryRun: true };
     }
 
-    for (const modelRow of listDayBlockModelRowIndexes(rows, block)) {
+    if (writes.length) {
+      await batchUpdateValues(spreadsheetId, writes);
+    }
+    if (clears.length) {
+      await batchClearValues(spreadsheetId, clears);
+    }
+
+    for (const modelRow of modelRows) {
       const cellLabel = String(rows[modelRow]?.[blockStart] || "").trim();
       const product =
         productByLabel.get(toReportModelLabel(cellLabel)) ||
@@ -830,23 +836,59 @@ export async function writeDayBlockFromAggregates({
     return { ok: true, updates: 0, skipped: true, reason: "NOTHING_TO_WRITE" };
   }
 
+  if (dryRun) {
+    const preview = data.filter((item) => {
+      const next = Number(item.values?.[0]?.[0]);
+      return Number.isFinite(next) && next !== 0;
+    });
+    return { ok: true, dryRun: true, updates: preview.length };
+  }
+
+  /** One formula pass over candidate cells instead of N reads. */
+  const formulaByRange = new Map();
+  if (data.length) {
+    const rowCols = [];
+    for (const item of data) {
+      const m = String(item.range || "").match(/!([A-Z]+)(\d+)$/i);
+      if (!m) continue;
+      rowCols.push({
+        range: item.range,
+        colA1: m[1].toUpperCase(),
+        row1: Number(m[2]),
+      });
+    }
+    if (rowCols.length) {
+      const minRow = Math.min(...rowCols.map((x) => x.row1));
+      const maxRow = Math.max(...rowCols.map((x) => x.row1));
+      const minCol = Math.min(
+        ...rowCols.map((x) => a1ColToIndex(x.colA1))
+      );
+      const maxCol = Math.max(
+        ...rowCols.map((x) => a1ColToIndex(x.colA1))
+      );
+      const formulaRange = `${escapeSheetTitle(tabTitle)}!${colToA1(
+        minCol
+      )}${minRow}:${colToA1(maxCol)}${maxRow}`;
+      const formulaGrid =
+        (await readSheetFormulas(spreadsheetId, formulaRange)) || [];
+      for (const item of rowCols) {
+        const r = item.row1 - minRow;
+        const c = a1ColToIndex(item.colA1) - minCol;
+        formulaByRange.set(item.range, formulaGrid[r]?.[c] ?? "");
+      }
+    }
+  }
+
   const safe = [];
   for (const item of data) {
     const next = Number(item.values?.[0]?.[0]);
     if (!Number.isFinite(next) || next === 0) continue;
-    if (!dryRun) {
-      const entered = await readEnteredCell(spreadsheetId, item.range);
-      if (isFormulaText(entered)) continue;
-    }
+    if (isFormulaText(formulaByRange.get(item.range))) continue;
     safe.push(item);
   }
 
   if (!safe.length) {
     return { ok: true, updates: 0, skipped: true, reason: "NOTHING_TO_WRITE" };
-  }
-
-  if (dryRun) {
-    return { ok: true, dryRun: true, updates: safe.length };
   }
 
   await batchUpdateValues(spreadsheetId, safe);
