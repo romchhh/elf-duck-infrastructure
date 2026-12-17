@@ -1904,11 +1904,11 @@ body {
   --i: 0;
   --start-x: 0px;
   --start-y: -240px;
-  --end-y: 2px;
+  --end-y: -2px;
   --spin0: 0deg;
   --spin1: 0deg;
   --bag-x: 58.5%;
-  --bag-y: 53.5%;
+  --bag-y: 52%;
   position: absolute;
   left: var(--bag-x);
   top: var(--bag-y);
