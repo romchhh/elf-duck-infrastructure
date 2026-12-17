@@ -11,10 +11,30 @@ function emit() {
   });
 }
 
+/** Turn literal "\\n" from mistranslated copy into real newlines. */
+function normalizeCopy(text) {
+  return String(text || "")
+    .replace(/\\n/g, "\n")
+    .replace(/\r\n/g, "\n")
+    .trim();
+}
+
+function stripLeadingDecor(text) {
+  return String(text || "")
+    .replace(/^[⚠️❌❗ℹ️⏰✅🎉💡]+\s*/u, "")
+    .trim();
+}
+
 function inferTone(title, message) {
   const blob = `${title || ""} ${message || ""}`;
-  if (/❌|ошибк|błąd|error|не удалось|nie udało/i.test(blob)) return "error";
-  if (/⚠️|максимум|maksimum|недосту|niedostę|нельзя|nie można|внимание|uwaga/i.test(blob)) {
+  if (/❌|ошибк|błąd|error|не удалось|nie udało|недоступн|niedostęp/i.test(blob)) {
+    return "error";
+  }
+  if (
+    /⚠️|⏰|максимум|maksimum|недосту|niedostę|нельзя|nie można|внимание|uwaga|временно|chwilowo|осталось|pozostało/i.test(
+      blob
+    )
+  ) {
     return "warning";
   }
   return "info";
@@ -24,8 +44,8 @@ function inferTone(title, message) {
  * @param {{ title?: string, message?: string, tone?: 'info'|'warning'|'error', okLabel?: string }} opts
  */
 export function showAppNotice(opts = {}) {
-  const title = String(opts.title || "").trim();
-  const message = String(opts.message || "").trim();
+  const title = stripLeadingDecor(normalizeCopy(opts.title));
+  const message = normalizeCopy(opts.message);
   if (!title && !message) return;
 
   current = {
@@ -33,14 +53,14 @@ export function showAppNotice(opts = {}) {
     title,
     message,
     tone: opts.tone || inferTone(title, message),
-    okLabel: opts.okLabel || "",
+    okLabel: String(opts.okLabel || "").trim(),
   };
   emit();
 }
 
 /** Single-blob alerts (cashback rules, stock hints, etc.). */
 export function showAppAlert(text, opts = {}) {
-  const raw = String(text || "").trim();
+  const raw = normalizeCopy(text);
   if (!raw) return;
 
   const lines = raw.split(/\n+/).map((l) => l.trim()).filter(Boolean);
@@ -49,7 +69,7 @@ export function showAppAlert(text, opts = {}) {
     return;
   }
 
-  const title = lines[0];
+  const title = stripLeadingDecor(lines[0]);
   const message = lines.slice(1).join("\n");
   showAppNotice({ title, message, ...opts });
 }

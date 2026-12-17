@@ -129,6 +129,7 @@ body {
   display: flex;
   flex-direction: column;
   justify-content: flex-start;
+  background: #000;
 }
 
 .CartHeaderContainer {
@@ -2660,12 +2661,13 @@ body {
   flex-shrink: 0;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   margin-top: 0;
-  background: transparent;
+  /* Solid black so opening fulfillment editor never flashes a white gap under the dock */
+  background: #000;
 }
 
 .mainCartPageContainer > .cartConfirmDock {
   /* Pinned under scroll area — does not jump with page scroll */
-  background: transparent;
+  background: #000;
 }
 
 .cartConfirmDock .cartCheckoutBtn {

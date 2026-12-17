@@ -2431,12 +2431,17 @@ const incQty = (key) => {
         .slice(0, 6);
 
       const otherText = other.length
-        ? t("\\n\\nГде ещё есть в наличии:\\n", "\\n\\nGdzie jeszcze jest dostępność:\\n") +
-          other.map((x) => `• ${x.label}: ${x.available} шт.`).join("\n")
-        : t("\\n\\nВ других точках сейчас тоже нет доступного наличия.", "\\n\\nW innych punktach również nie ma teraz dostępnej ilości.");
+        ? t(
+            "\n\nГде ещё есть в наличии:\n",
+            "\n\nGdzie jeszcze jest dostępność:\n"
+          ) + other.map((x) => `• ${x.label}: ${x.available} шт.`).join("\n")
+        : t(
+            "\n\nВ других точках сейчас тоже нет доступного наличия.",
+            "\n\nW innych punktach również nie ma teraz dostępnej ilości."
+          );
 
       showTelegramWarning(
-        t("⚠️ Достигнут максимум", "⚠️ Osiągnięto maksimum"),
+        t("Достигнут максимум", "Osiągnięto maksimum"),
         t(
           `Вы достигли максимального доступного наличия на «${currentLabel}».\n` +
             `Максимум в корзине по этой позиции: ${Math.max(0, Number(maxForMe || 0))} шт.\n\n` +
@@ -4127,17 +4132,20 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
     setIsFulfillmentEditorOpen((prev) => {
       const next = !prev;
       if (next) {
-        // Keep editor in view without centering (that collapses cart + shows a white gap)
+        // Soft nudge only if the editor overflows the scroller bottom —
+        // never scrollIntoView({block:"center"}) (collapses layout / white gap).
         requestAnimationFrame(() => {
-          const el = fulfillmentEditorRef.current;
-          const scroller = checkoutScrollRef.current;
-          if (!el || !scroller) return;
-          const elTop = el.getBoundingClientRect().top;
-          const scrollerBox = scroller.getBoundingClientRect();
-          const overflowBottom = elTop + el.offsetHeight - scrollerBox.bottom + 16;
-          if (overflowBottom > 0) {
-            scroller.scrollBy({ top: overflowBottom, behavior: "smooth" });
-          }
+          requestAnimationFrame(() => {
+            const el = fulfillmentEditorRef.current;
+            const scroller = checkoutScrollRef.current;
+            if (!el || !scroller) return;
+            const elBox = el.getBoundingClientRect();
+            const scrollerBox = scroller.getBoundingClientRect();
+            const overflowBottom = elBox.bottom - scrollerBox.bottom + 20;
+            if (overflowBottom > 0) {
+              scroller.scrollBy({ top: overflowBottom, behavior: "smooth" });
+            }
+          });
         });
       }
       return next;

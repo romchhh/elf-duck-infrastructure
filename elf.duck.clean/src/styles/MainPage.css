@@ -1851,7 +1851,8 @@ body {
   pointer-events: none;
   user-select: none;
   /* Only the bag body BELOW the black opening — coins stay visible until they drop in */
-  clip-path: ellipse(16% 16% at 58.5% 86%);
+  /* Lip under the black mouth (mouth ~60%/62%) — keep opening uncovered */
+  clip-path: ellipse(18% 12% at 60% 82%);
 }
 
 /* Progress strip — same idea as giveaway join banner (no timer digits) */
@@ -1898,8 +1899,9 @@ body {
   --end-y: -2px;
   --spin0: 0deg;
   --spin1: 0deg;
-  --bag-x: 58.5%;
-  --bag-y: 52%;
+  /* Measured on cashbackBanner.webp (1836×1040): bag mouth ~60% × 62% */
+  --bag-x: 60%;
+  --bag-y: 62%;
   position: absolute;
   left: var(--bag-x);
   top: var(--bag-y);
