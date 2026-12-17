@@ -37,12 +37,20 @@ function dbNameFromUri(uri) {
     return "";
   }
 }
-const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "18");
+const CARD_VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "32");
 const APP_URL = String(
   process.env.APP_URL ||
     process.env.WEBAPP_URL ||
     "https://elfduck.telebots.site"
 ).replace(/\/$/, "");
+
+/** Public Pinata backgrounds (dedicated mypinata gateways 403). */
+const CARD_BG = {
+  "merry-mi":
+    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+  "merry-mi-blade-30k":
+    "https://gateway.pinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
+};
 
 function cardUrl(filename) {
   return `${APP_URL}/products/${filename}?v=${CARD_VERSION}`;
@@ -291,8 +299,8 @@ async function main() {
       titleModal: "MERRY MI BLADE 30K",
       price: 110,
       sortOrder: 2,
-      cardBgUrl: cardUrl("merry-mi-blade-30k-promo-card.png"),
-      cardDuckUrl: "",
+      cardBgUrl: CARD_BG["merry-mi-blade-30k"],
+      cardDuckUrl: cardUrl("merry-mi-blade-30k-card.png"),
       classCardDuck: "productCardImageRight",
       cardFile: "merry-mi-blade-30k-card.png",
       orderFile: "merry-mi-blade-30k-order.png",
@@ -307,9 +315,9 @@ async function main() {
       titleModal: "LIQUID MERRY MI 30 ML / 30 MG",
       price: 55,
       sortOrder: 1,
-      cardBgUrl: cardUrl("merry-mi-promo-card.png"),
-      cardDuckUrl: "",
-      classCardDuck: "productCardImageLeft",
+      cardBgUrl: CARD_BG["merry-mi"],
+      cardDuckUrl: cardUrl("merry-mi-card.png"),
+      classCardDuck: "productCardImageRight",
       cardFile: "merry-mi-card.png",
       orderFile: "merry-mi-order.png",
       flavorLabels: LIQUID_FLAVORS,

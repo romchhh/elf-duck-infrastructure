@@ -14,24 +14,26 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "31";
+export const PRODUCT_CARD_ASSET_VERSION = "32";
 
-/** Фони карток як у xros-5 / puffy (IPFS), без catalog-smoke. */
+/**
+ * Фони карток (IPFS). Тільки public gateway — dedicated `*.mypinata.cloud` дає 403.
+ */
 const CARD_BG_REF = {
   "xros-6-mini-pod":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafkreiadl2zshbsy52wm5aaskodzrcjsdsjmbz3alnm5tt5rjgqwxlwfaa",
+    "https://gateway.pinata.cloud/ipfs/bafkreiadl2zshbsy52wm5aaskodzrcjsdsjmbz3alnm5tt5rjgqwxlwfaa",
   "xros-6-pod":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafkreidcqyy44a3zkf3ag2fnvopn5syqzct6notpayx5hpeokdhxe3nk34",
+    "https://gateway.pinata.cloud/ipfs/bafkreidcqyy44a3zkf3ag2fnvopn5syqzct6notpayx5hpeokdhxe3nk34",
   "oxva-30-ml-20-mg":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafkreig3wqn55dlr5uo4uvwng4xxzygh3proyxx553zsbeizk5tbotj3qa",
+    "https://gateway.pinata.cloud/ipfs/bafkreig3wqn55dlr5uo4uvwng4xxzygh3proyxx553zsbeizk5tbotj3qa",
   "merry-mi":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
   "merry-mi-blade-30k":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
+    "https://gateway.pinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
   "puffy-special":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
   "lost-mary":
-    "https://blush-impressive-moth-462.mypinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
 };
 
 /** Відтінок checkout-сторінки (sheet), як на order hero — не змінюється від смаку. */
@@ -338,12 +340,16 @@ export function enrichProductVisuals(product) {
     next = { ...next, cardDuckUrl: localCardDuckUrl };
   }
 
-  // Merry Mi / Puffy Special: локальні PNG качки, без promo-банера 1+1=3.
+  // Merry Mi / Puffy / Lost Mary: локальні PNG качки + стабільний фон.
+  // Mongo часто тримає stale promo-card — ігноруємо його завжди.
   if (FORCE_LOCAL_SHOP_MEDIA_KEYS.has(productKey)) {
     const presetLocal = productVisualByKey[productKey] || {};
+    const preferredBg = rewriteMediaUrl(
+      String(presetLocal.cardBgUrl || CARD_BG_REF[productKey] || "").trim()
+    );
     next = {
       ...next,
-      cardBgUrl: rewriteMediaUrl(presetLocal.cardBgUrl || next.cardBgUrl || ""),
+      cardBgUrl: preferredBg,
       cardDuckUrl: cardAsset(`${productKey}-card.png`),
       orderImgUrl: cardAsset(`${productKey}-order.png`),
       classCardBg: "",

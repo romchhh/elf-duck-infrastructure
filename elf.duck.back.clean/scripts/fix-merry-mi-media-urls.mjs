@@ -1,5 +1,6 @@
 /**
- * Чистить биті cardImageUrl (404 catalog-media) і ставить свіжі local order/card URL.
+ * Повертає Merry Mi / Blade на звичайні картки: кольоровий фон + duck PNG.
+ * Прибирає promo-банери 1+1=3 з Mongo.
  *
  *   cd elf.duck.back.clean
  *   node scripts/fix-merry-mi-media-urls.mjs --dry-run
@@ -17,19 +18,24 @@ dotenv.config();
 dotenv.config({ path: path.join(scriptDir, "..", "..", ".env") });
 
 const dryRun = process.argv.includes("--dry-run");
-const VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "20");
+const VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "32");
 const APP_URL = String(
   process.env.APP_URL ||
     process.env.WEBAPP_URL ||
     "https://elfduck.telebots.site"
 ).replace(/\/$/, "");
 
-const KEYS = ["merry-mi", "merry-mi-blade-30k", "puffy-special"];
-
-const MERRY_PROMO_CARD = {
-  "merry-mi": "merry-mi-promo-card.png",
-  "merry-mi-blade-30k": "merry-mi-blade-30k-promo-card.png",
+/** Public Pinata only — dedicated mypinata gateways 403. */
+const CARD_BG = {
+  "merry-mi":
+    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+  "merry-mi-blade-30k":
+    "https://gateway.pinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
+  "puffy-special":
+    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
 };
+
+const KEYS = ["merry-mi", "merry-mi-blade-30k", "puffy-special"];
 
 function shopUrl(file) {
   return `${APP_URL}/products/${file}?v=${VERSION}`;
@@ -81,34 +87,27 @@ async function main() {
         continue;
       }
 
-      const promoCard = MERRY_PROMO_CARD[productKey];
-      const merryLayout =
+      const layout =
         productKey === "merry-mi"
-          ? { sortOrder: 1, classCardDuck: "productCardImageLeft" }
+          ? { classCardDuck: "productCardImageRight", classActions: "productActionsRight" }
           : productKey === "merry-mi-blade-30k"
-            ? { sortOrder: 2, classCardDuck: "productCardImageRight" }
-            : {};
-      const patch = promoCard
-        ? {
-            cardBgUrl: shopUrl(promoCard),
-            cardDuckUrl: "",
-            orderImgUrl: shopUrl(`${productKey}-order.png`),
-            cardImageUrl: "",
-            ...merryLayout,
-          }
-        : {
-            cardDuckUrl: shopUrl(`${productKey}-card.png`),
-            orderImgUrl: shopUrl(`${productKey}-order.png`),
-            cardImageUrl: "",
-          };
+            ? { classCardDuck: "productCardImageRight", classActions: "productActionsRight" }
+            : { classCardDuck: "productCardImageRight", classActions: "productActionsRight" };
 
-      console.log(
-        `${dryRun ? "[dry-run] " : ""}update ${productKey}`,
-        {
-          wasCardImageUrl: doc.cardImageUrl || "",
-          ...patch,
-        }
-      );
+      const patch = {
+        cardBgUrl: CARD_BG[productKey] || String(doc.cardBgUrl || ""),
+        cardDuckUrl: shopUrl(`${productKey}-card.png`),
+        orderImgUrl: shopUrl(`${productKey}-order.png`),
+        cardImageUrl: "",
+        classCardBg: "",
+        ...layout,
+      };
+
+      console.log(`${dryRun ? "[dry-run] " : ""}update ${productKey}`, {
+        wasBg: doc.cardBgUrl || "",
+        wasDuck: doc.cardDuckUrl || "",
+        ...patch,
+      });
 
       if (!dryRun) {
         await Product.updateOne({ productKey }, { $set: patch });
