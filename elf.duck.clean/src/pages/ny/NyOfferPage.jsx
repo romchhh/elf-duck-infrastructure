@@ -5,9 +5,7 @@ import { API_URL } from "../../api.js";
 import { getCart, saveCart } from "../../cartApi";
 import { setPendingCart } from "../../pendingCart";
 import { fetchProductsCached } from "../../utils/productsApiCache";
-import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
-import { getLocalOrderHeroUrl } from "../../lib/productLocalMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { haptic } from "../../utils/haptics";
 import { showAppAlert } from "../../utils/appNotice";
@@ -522,15 +520,16 @@ export default function NyOfferPage() {
     setOpenSelect((cur) => (cur === key ? "" : key));
   };
 
-  // Same art as completed-order thumbs: order hero first, then catalog duck
+  // Same PNG ducks as the completed-order screen — never the wide order banners.
   const modelThumb = (product) => {
     const key = String(product?.productKey || "").trim();
-    return (
-      getLocalOrderHeroUrl(key) ||
-      resolveLocalProductCardDuckUrl(key) ||
-      getProductHeroUrl(product) ||
-      ""
-    );
+    const localCard = resolveLocalProductCardDuckUrl(key);
+    const remoteDuck = String(product?.cardDuckUrl || "").trim();
+    const candidate = String(localCard || remoteDuck || "").trim();
+    if (/promo-card/i.test(candidate)) {
+      return String(localCard || "").trim();
+    }
+    return candidate;
   };
 
   const modelOptions = (list) =>

@@ -45,7 +45,6 @@ import {
   resolveCartCardVisuals,
   resolveLocalProductCardDuckUrl,
 } from "../lib/productImages";
-import { getLocalOrderHeroUrl } from "../lib/productLocalMedia";
 import nyBundleBannerPod from "../assets/ny/card-pod.png";
 import nyBundleBanner111 from "../assets/ny/card-111.png";
 import {
@@ -5454,14 +5453,15 @@ if (pointBlob.includes("srodmiescie")) {
                                   line.colorLabel ||
                                   "";
                                 const pk = String(line?.productKey || "").trim();
-                                const thumb =
-                                  getLocalOrderHeroUrl(pk) ||
-                                  lr.orderImgUrl ||
-                                  resolveLocalProductCardDuckUrl(pk) ||
-                                  lr.cardDuckUrl ||
-                                  (pk
-                                    ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
-                                    : "");
+                                const localCard = resolveLocalProductCardDuckUrl(pk);
+                                const remoteDuck = String(lr.cardDuckUrl || "").trim();
+                                const duckPng = String(localCard || remoteDuck || "").trim();
+                                const thumb = /promo-card/i.test(duckPng)
+                                  ? String(localCard || "").trim()
+                                  : duckPng ||
+                                    (pk
+                                      ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                      : "");
                                 return (
                                   <li key={lineKey} className="cartFlavorRow">
                                     <div className="cartFlavorRowMain cartNyBundleRowMain">
