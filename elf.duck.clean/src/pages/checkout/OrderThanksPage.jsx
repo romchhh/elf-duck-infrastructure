@@ -1,6 +1,7 @@
 import { useMemo, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { haptic } from "../../utils/haptics";
+import { showAppAlert } from "../../utils/appNotice";
 import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import { API_URL } from "../../api.js";
@@ -37,13 +38,7 @@ const normalizePointKey = (value) =>
     .replace(/,+$/, "");
 
 function showTgAlert(text) {
-  try {
-    const tg = window?.Telegram?.WebApp;
-    if (tg?.showAlert) return tg.showAlert(text);
-  } catch {
-    /* fall through */
-  }
-  alert(text);
+  showAppAlert(text);
 }
 
 function openExternal(url) {

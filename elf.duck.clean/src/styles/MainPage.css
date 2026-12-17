@@ -1769,6 +1769,8 @@ body {
 .checkoutHero {
   position: relative;
   width: 99.6%;
+  /* Match cashbackBanner.webp (1836×1040) so contain % = art % (no letterbox drift) */
+  aspect-ratio: 1836 / 1040;
   border-radius: 22px;
   overflow: hidden;
   border: 1px solid rgba(206, 206, 206, 1);
@@ -1857,8 +1859,8 @@ body {
   z-index: 3;
   pointer-events: none;
   user-select: none;
-  /* Bag body / front wall below the open mouth (~71% x / 42% y) */
-  clip-path: ellipse(14% 16% at 70% 58%);
+  /* Front wall + zł emblem below open mouth (calibrated on cashbackBanner.webp) */
+  clip-path: ellipse(19% 26% at 57% 74%);
 }
 
 /* Progress strip — same idea as giveaway join banner (no timer digits) */
@@ -1895,17 +1897,18 @@ body {
 
 /*
  * Coins = same zł assets as the old Lottie rain.
- * Fall straight into the open purple bag (≈71% x / 42% y on banner art).
- * No ambient Lottie background.
+ * Target = open purple bag mouth on cashbackBanner.webp (1836×1040):
+ *   mouth center ≈ 58.5% x / 60% y (pixel ≈ 1075×624).
+ * Old 71%/42% landed on the beak/glasses — missed the bag.
  */
 .heroPostAddCoinFall {
   --i: 0;
   --spread: 0px;
   --spin0: 0deg;
   --spin1: 0deg;
-  /* Bag mouth — cashbackBanner duck pouch */
-  --bag-x: 71%;
-  --bag-y: 42%;
+  /* Bag mouth — dark cavity of the purple pouch */
+  --bag-x: 58.5%;
+  --bag-y: 60%;
   position: absolute;
   left: var(--bag-x);
   top: var(--bag-y);
@@ -1914,7 +1917,7 @@ body {
   object-fit: contain;
   opacity: 0;
   z-index: 2;
-  transform: translate3d(calc(-50% + var(--spread)), -240%, 0)
+  transform: translate3d(calc(-50% + var(--spread)), -220%, 0)
     rotate(var(--spin0)) scale(0.78);
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
   animation: heroPostAddCoinIntoBag 1.05s cubic-bezier(0.28, 0.7, 0.22, 1) both;
@@ -1925,18 +1928,19 @@ body {
 @keyframes heroPostAddCoinIntoBag {
   0% {
     opacity: 0;
-    transform: translate3d(calc(-50% + var(--spread)), -240%, 0)
+    transform: translate3d(calc(-50% + var(--spread)), -220%, 0)
       rotate(var(--spin0)) scale(0.78);
   }
   10% {
     opacity: 1;
   }
-  78% {
+  72% {
     opacity: 1;
   }
   100% {
+    /* Sink into the cavity (+Y), then fade behind bag-front clip */
     opacity: 0;
-    transform: translate3d(-50%, -18%, 0) rotate(var(--spin1)) scale(0.32);
+    transform: translate3d(-50%, 22%, 0) rotate(var(--spin1)) scale(0.28);
   }
 }
 
@@ -2304,7 +2308,8 @@ body {
 
 .checkoutHeroImg {
   width: 100%;
-  max-height: 220px;
+  height: 100%;
+  max-height: none;
   object-fit: cover;
   object-position: center center;
 

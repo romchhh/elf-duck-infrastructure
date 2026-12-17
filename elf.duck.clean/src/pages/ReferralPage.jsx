@@ -6,6 +6,7 @@ import "../styles/MainPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate } from "react-router-dom";
 import { haptic } from "../utils/haptics";
+import { showAppAlert, showAppNotice } from "../utils/appNotice";
 import moneyAnimation from "../assets/moneyAnimation.json";
 import discountSfx from "../assets/cashback2.mp3";
 import {
@@ -328,10 +329,9 @@ const ReferralPage = () => {
         // Просто логируем ошибку вместо показа popup, чтобы не было popup + fallback
         console.warn("Prepared share failed:", data);
         } catch (e) {
-        tg?.showPopup?.({
+        showAppNotice({
             title: t("Приглашение", "Zaproszenie"),
             message: e?.message || t("Ошибка сети", "Błąd sieci"),
-            buttons: [{ type: "ok" }],
         });
             setInviteGenerating(false);
         }
@@ -385,16 +385,10 @@ const ReferralPage = () => {
     const shouldRenderWaitingCard = hasPendingPurchaseGroup;
 
     const showPopupMessage = (title, message) => {
-        const tg = window.Telegram?.WebApp;
-        if (tg?.showPopup) {
-            tg.showPopup({
-                title,
-                message,
-                buttons: [{ type: "ok" }],
-            });
-            return;
-        }
-        window.alert(message);
+        showAppNotice({
+            title: String(title || ""),
+            message: String(message || ""),
+        });
     };
 
 const claimReferralReward = async (targetGroup = null) => {
@@ -604,11 +598,7 @@ const claimReferralReward = async (targetGroup = null) => {
 };
 
   const showTgAlert = (text) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+    showAppAlert(text);
   };
 
 

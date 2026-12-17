@@ -6,6 +6,7 @@ import "../styles/sideMenuLanguage.css";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../UserContext";
 import { haptic } from "../utils/haptics";
+import { showAppAlert } from "../utils/appNotice";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import {
 
@@ -434,12 +435,8 @@ const ManagersPage = () => {
         return () => window.removeEventListener("keydown", onKey);
     }, [isMenuOpen]);
 
-      const showTgAlert = (text) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+  const showTgAlert = (text) => {
+    showAppAlert(text);
   };
 
 

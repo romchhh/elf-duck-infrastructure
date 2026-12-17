@@ -2,6 +2,7 @@ import { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { useUser } from "../UserContext";
 import { haptic } from "../utils/haptics";
+import { showAppAlert } from "../utils/appNotice";
 import {
   getCurrentLanguage,
   switchAppLanguage,
@@ -53,11 +54,7 @@ function showCashbackInfoAlert() {
       "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
     ),
   ].join("\n");
-  try {
-    const tg = window?.Telegram?.WebApp;
-    if (tg?.showAlert) return tg.showAlert(text);
-  } catch (_) {}
-  alert(text);
+  showAppAlert(text);
 }
 
 /**

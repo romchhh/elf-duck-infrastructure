@@ -1,9 +1,10 @@
 
 /* ================= GLOBAL SETTINGS ================= */
 
-html, body {
+html, body, #root {
   height: 100%;
-  overflow: hidden; 
+  overflow: hidden;
+  background: #000;
 }
 
 * {
@@ -1810,18 +1811,36 @@ body {
 
 .cartFulfillmentEditor {
   width: 100%;
-  margin: 0 0 8px;
+  margin: 0;
   padding: 14px 12px 16px;
   box-sizing: border-box;
   border-radius: 18px;
   border: 1px solid rgba(168, 142, 255, 0.35);
   background:
     linear-gradient(180deg, rgba(255, 255, 255, 0.06), rgba(255, 255, 255, 0.02)),
-    rgba(10, 8, 20, 0.72);
+    rgba(10, 8, 20, 0.92);
   display: flex;
   flex-direction: column;
   align-items: center;
   gap: 12px;
+  flex: 0 0 auto;
+}
+
+.cartFulfillmentTabs.checkoutDeliveryButtons {
+  margin: 0;
+}
+
+.cartFulfillmentMethodBlock {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 8px;
+}
+
+.cartFulfillmentMethodTabs.deliveryMethodButtons {
+  width: 100%;
+  margin: 0;
 }
 
 .cartFulfillmentEditorTitle {
@@ -2020,7 +2039,8 @@ body {
   display: flex;
   flex-direction: column;
   align-items: center;
-  flex: 1 0 auto;
+  /* Do not flex-grow — growing left a blank band that looked like a white block */
+  flex: 0 0 auto;
   gap: 10px;
   position: relative;
   z-index: 1;
@@ -2629,10 +2649,10 @@ body {
   display: flex;
   justify-content: center;
   flex-shrink: 0;
-  /* Tight gap above CTA — no large empty band before the button */
+  /* Solid black under CTA — transparent gradient showed the default white body */
   padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
   margin-top: 0;
-  background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, #000 42%);
+  background: #000;
   pointer-events: none;
 }
 

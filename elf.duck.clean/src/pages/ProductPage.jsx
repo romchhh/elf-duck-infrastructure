@@ -14,6 +14,7 @@ import "./ProductPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { haptic } from "../utils/haptics";
+import { showAppAlert } from "../utils/appNotice";
 import {
   resolveAppBackNavigation,
   resolveCartOpenPath,
@@ -599,20 +600,7 @@ const ProductPage = () => {
   };
 
   const showMainPageAlert = (message) => {
-    const text = String(message || "").trim();
-
-    if (!text) return;
-
-    try {
-      const tg = window?.Telegram?.WebApp;
-
-      if (tg?.showAlert) {
-        tg.showAlert(text);
-        return;
-      }
-    } catch {}
-
-    window.alert(text);
+    showAppAlert(message);
   };
 
   const handleCancelActiveOrder = async () => {
@@ -3269,11 +3257,7 @@ navigate(resolveCartOpenPath(), { replace: true });
   };
 
   const showTgAlert = (text) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+    showAppAlert(text);
   };
 
   const productLabelForAlert = () =>
@@ -3685,7 +3669,8 @@ navigate(resolveCartOpenPath(), { replace: true });
                             {showPostAddFx ? (
                               <div key={fxRunId} className="heroPostAddCoins" aria-hidden>
                                 {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-                                  const spread = ((i % 4) - 1.5) * 10;
+                                  /* Keep spread inside the bag mouth (~±8% of banner width) */
+                                  const spread = ((i % 4) - 1.5) * 5;
                                   const spin0 = i % 2 === 0 ? -12 : 10;
                                   const spin1 = i % 2 === 0 ? 16 : -14;
                                   return (

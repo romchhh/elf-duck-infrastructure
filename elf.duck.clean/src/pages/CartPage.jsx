@@ -118,6 +118,7 @@ import srodmiescieManagerDuckIMG from "../assets/srodmiescieManagerDuck.webp";
 import pragaManagerDuckIMG from "../assets/pragaManagerDuck.webp";
 
 import { getCart, saveCart, buildGuestConfirmPayload } from "../cartApi";
+import { showAppAlert, showAppNotice } from "../utils/appNotice";
 import { buildApiHeaders } from "../utils/shoppingSession";
 import { sumCartItemQty } from "../utils/cartItemCount";
 import {
@@ -631,18 +632,10 @@ const CartPage = () => {
   };
 
   const showTelegramWarning = (title, message) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg && typeof tg.showPopup === "function") {
-        tg.showPopup({
-          title: String(title || ""),
-          message: String(message || ""),
-          buttons: [{ type: "ok" }],
-        });
-        return;
-      }
-    } catch {}
-    alert(`${title}\n\n${message}`);
+    showAppNotice({
+      title: String(title || ""),
+      message: String(message || ""),
+    });
   };
 
   const CARTRIDGES_CATEGORY_KEYS = new Set(["cartridges"]);
@@ -4117,14 +4110,13 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
         nextType === "delivery"
           ? nextMethod === "inpost"
             ? "inpost"
-            : "courier"
+            : nextMethod === "courier"
+              ? "courier"
+              : nextMethod || null
           : null,
       nextPickupPointId: resolvedPickupId,
     });
 
-    if (nextType === "delivery") {
-      setIsFulfillmentEditorOpen(false);
-    }
     return true;
   };
 
@@ -4133,11 +4125,17 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
     setIsFulfillmentEditorOpen((prev) => {
       const next = !prev;
       if (next) {
+        // Keep editor in view without centering (that collapses cart + shows a white gap)
         requestAnimationFrame(() => {
-          fulfillmentEditorRef.current?.scrollIntoView?.({
-            behavior: "smooth",
-            block: "center",
-          });
+          const el = fulfillmentEditorRef.current;
+          const scroller = checkoutScrollRef.current;
+          if (!el || !scroller) return;
+          const elTop = el.getBoundingClientRect().top;
+          const scrollerBox = scroller.getBoundingClientRect();
+          const overflowBottom = elTop + el.offsetHeight - scrollerBox.bottom + 16;
+          if (overflowBottom > 0) {
+            scroller.scrollBy({ top: overflowBottom, behavior: "smooth" });
+          }
         });
       }
       return next;
@@ -4493,11 +4491,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
   }, [renderItems, productsByKey]);
 
     const showTgAlert = (text) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+    showAppAlert(text);
   };
 
 
@@ -6109,13 +6103,9 @@ if (pointBlob.includes("srodmiescie")) {
                         )}
                       </button>
                     ) : null}
-                  </div>
-                  ) : null}
 
-                  <>
-                  <div className="checkoutBlock">
-
-                    {!isDeliveryStep && isFulfillmentEditorOpen ? (
+                    {/* Editor replaces the link in-place — avoids layout collapse / white gap */}
+                    {isFulfillmentEditorOpen ? (
                       <div
                         className="cartFulfillmentEditor"
                         ref={fulfillmentEditorRef}
@@ -6171,21 +6161,19 @@ if (pointBlob.includes("srodmiescie")) {
                               } ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
                               onClick={() => {
                                 haptic.light();
-                                const method = hasAvailableCourier
-                                  ? "courier"
-                                  : hasAvailableInpost
-                                    ? "inpost"
-                                    : "courier";
+                                // Keep editor open — show Kurier / InPost chooser below
                                 applyFulfillmentChange({
                                   nextType: "delivery",
-                                  nextMethod: method,
-                                  targetLabel:
-                                    method === "inpost"
-                                      ? "InPost"
-                                      : t(
-                                          "Доставка — Курьер",
-                                          "Dostawa — Kurier"
-                                        ),
+                                  nextMethod:
+                                    deliveryMethod === "inpost" ||
+                                    deliveryMethod === "courier"
+                                      ? deliveryMethod
+                                      : hasAvailableCourier
+                                        ? "courier"
+                                        : hasAvailableInpost
+                                          ? "inpost"
+                                          : "courier",
+                                  targetLabel: t("Доставка", "Dostawa"),
                                 });
                               }}
                             >
@@ -6251,13 +6239,93 @@ if (pointBlob.includes("srodmiescie")) {
                           </div>
                         ) : null}
 
-                        {deliveryType === "delivery" ? (
-                          <p className="cartFulfillmentHint">
-                            {t(
-                              "Дальше выбери Курьер или InPost ниже.",
-                              "Dalej wybierz Kurier lub InPost poniżej."
-                            )}
-                          </p>
+                        {deliveryType === "delivery" && hasAvailableDelivery ? (
+                          <div className="cartFulfillmentMethodBlock">
+                            <div className="cartPickupPointListLabel">
+                              {t(
+                                "Выбери способ доставки",
+                                "Wybierz sposób dostawy"
+                              )}
+                            </div>
+                            <div className="deliveryMethodButtons cartFulfillmentMethodTabs">
+                              {showCourierDeliveryBtn ? (
+                                <button
+                                  type="button"
+                                  className={`deliveryMethodBtn-2 ${
+                                    deliveryMethod === "courier" ? "active" : ""
+                                  } ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
+                                  disabled={!hasAvailableCourier}
+                                  onClick={() => {
+                                    if (!hasAvailableCourier) return;
+                                    haptic.light();
+                                    applyFulfillmentChange({
+                                      nextType: "delivery",
+                                      nextMethod: "courier",
+                                      targetLabel: t(
+                                        "Доставка — Курьер",
+                                        "Dostawa — Kurier"
+                                      ),
+                                    }).then((ok) => {
+                                      if (ok) {
+                                        setInpostStep(1);
+                                        setIsFulfillmentEditorOpen(false);
+                                      }
+                                    });
+                                  }}
+                                >
+                                  <span className="deliveryMethodText">
+                                    {hasAvailableCourier
+                                      ? t("Курьер", "Kurier")
+                                      : labelWithScheduleClosed(
+                                          t("Курьер", "Kurier")
+                                        )}
+                                  </span>
+                                </button>
+                              ) : null}
+
+                              {showInpostDeliveryBtn ? (
+                                <button
+                                  type="button"
+                                  className={`deliveryMethodBtn-2 ${
+                                    deliveryMethod === "inpost" ||
+                                    deliveryMethod === "dpd"
+                                      ? "active"
+                                      : ""
+                                  } ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
+                                  disabled={!hasAvailableInpost}
+                                  onClick={() => {
+                                    if (!hasAvailableInpost) return;
+                                    haptic.light();
+                                    applyFulfillmentChange({
+                                      nextType: "delivery",
+                                      nextMethod: "inpost",
+                                      targetLabel: "InPost",
+                                    }).then((ok) => {
+                                      if (!ok) return;
+                                      setInpostStep(1);
+                                      setInpostService("locker");
+                                      if (normalizedSavedInpost) {
+                                        const soft = buildInpostSoftFillFromSaved(
+                                          normalizedSavedInpost,
+                                          deliveryCountry || "PL"
+                                        );
+                                        setInpostForm((prev) =>
+                                          mergeInpostSoftFill(prev, soft)
+                                        );
+                                      }
+                                      setIsFulfillmentEditorOpen(false);
+                                    });
+                                  }}
+                                >
+                                  <span className="deliveryMethodText">
+                                    {hasAvailableInpost
+                                      ? "InPost"
+                                      : labelWithScheduleClosed("InPost")}
+                                  </span>
+                                </button>
+                              ) : null}
+                            </div>
+                          </div>
                         ) : null}
 
                         <button
@@ -6272,6 +6340,11 @@ if (pointBlob.includes("srodmiescie")) {
                         </button>
                       </div>
                     ) : null}
+                  </div>
+                  ) : null}
+
+                  <>
+                  <div className="checkoutBlock">
 
                     {/* Page already has «Данные доставки» title — no second strip here */}
 

@@ -13,6 +13,7 @@ import "../../styles/OrdersPage.css";
 import "../../styles/checkoutTimePickers.css";
 import { useUser } from "../../UserContext";
 import { haptic } from "../../utils/haptics";
+import { showAppAlert } from "../../utils/appNotice";
 import { getCurrentLanguage, t } from "../../utils/i18n";
 import { API_URL } from "../../api.js";
 import { appPath } from "../../utils/appMode.js";
@@ -308,11 +309,7 @@ export default function PaymentCheckoutPage() {
         : "PLN";
 
   const showTgAlert = (text) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+    showAppAlert(text);
   };
 
   const showCashbackInfoAlert = () => {
@@ -368,16 +365,12 @@ export default function PaymentCheckoutPage() {
     }
     if (paymentStatus !== "unpaid" || paymentMethodAlready) {
       haptic.warning();
-      try {
-        window?.Telegram?.WebApp?.showAlert?.(
-          t(
-            "Способ оплаты для этого заказа уже выбран. Новый заказ создавать не нужно.",
-            "Metoda płatności dla tego zamówienia jest już wybrana. Nie twórz nowego zamówienia."
-          )
-        );
-      } catch {
-        // ignore
-      }
+      showAppAlert(
+        t(
+          "Способ оплаты для этого заказа уже выбран. Новый заказ создавать не нужно.",
+          "Metoda płatności dla tego zamówienia jest już wybrana. Nie twórz nowego zamówienia."
+        )
+      );
       navigate(appPath("/orders"), { replace: true });
     }
   }, [activePaymentOrder, navigate]);

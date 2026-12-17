@@ -5,6 +5,7 @@ import CartPage from "./pages/CartPage";
 import OrdersPage from "./pages/OrdersPage";
 import DesktopShell from "./components/DesktopShell.jsx";
 import GiveawayJoinModal from "./components/GiveawayJoinModal.jsx";
+import AppNoticeModal from "./components/AppNoticeModal.jsx";
 import NewYearDecorRoot from "./components/NewYearDecorRoot.jsx";
 import DuckEgg from "./components/duckEgg/DuckEgg.jsx";
 import AppNavTransition from "./components/AppNavTransition.jsx";
@@ -145,6 +146,7 @@ const App = () => {
       {!isStaffReviewsPage ? <NewYearDecorRoot /> : null}
       {!isStaffReviewsPage ? <GiveawayJoinModal /> : null}
       {!isStaffReviewsPage ? <DuckEgg /> : null}
+      <AppNoticeModal />
       <AppNavTransition>
         {(displayLocation) => (
           <Suspense fallback={<RouteFallback />}>

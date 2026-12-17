@@ -10,6 +10,7 @@ import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
 import { getLocalOrderHeroUrl } from "../../lib/productLocalMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { haptic } from "../../utils/haptics";
+import { showAppAlert } from "../../utils/appNotice";
 import { getCurrentLanguage, t } from "../../utils/i18n";
 import { buildApiHeaders } from "../../utils/shoppingSession";
 import {
@@ -47,11 +48,7 @@ function normKey(v) {
 const NY_ACCENT_RGB = "132, 108, 255";
 
 function showAlert(text) {
-  try {
-    const tg = window?.Telegram?.WebApp;
-    if (tg?.showAlert) return tg.showAlert(String(text));
-  } catch (_) {}
-  alert(String(text));
+  showAppAlert(text);
 }
 
 function flavorLabelOf(flavor) {

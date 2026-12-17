@@ -16,6 +16,7 @@ import "../styles/ComplaintSheet.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import { haptic } from "../utils/haptics";
+import { showAppAlert } from "../utils/appNotice";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import { preloadImage, preloadImages } from "../utils/preloadImage";
 import {
@@ -599,16 +600,12 @@ useEffect(() => {
                 return;
             }
             haptic.warning();
-            try {
-                window?.Telegram?.WebApp?.showAlert?.(
-                    t(
-                        "Способ оплаты для этого заказа уже выбран. Новый заказ создавать не нужно.",
-                        "Metoda płatności dla tego zamówienia jest już wybrana. Nie twórz nowego zamówienia."
-                    )
-                );
-            } catch {
-                // ignore
-            }
+            showAppAlert(
+                t(
+                    "Способ оплаты для этого заказа уже выбран. Новый заказ создавать не нужно.",
+                    "Metoda płatności dla tego zamówienia jest już wybrana. Nie twórz nowego zamówienia."
+                )
+            );
             return;
         }
 
@@ -2529,11 +2526,7 @@ useEffect(() => {
     });
 
     const showTgAlert = (text) => {
-    try {
-        const tg = window?.Telegram?.WebApp;
-        if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+      showAppAlert(text);
     };
 
     const openComplaintForOrder = (order) => {

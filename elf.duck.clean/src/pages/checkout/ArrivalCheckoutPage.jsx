@@ -3,6 +3,7 @@ import { useNavigate, useParams } from "react-router-dom";
 import { API_URL } from "../../api.js";
 import ArrivalTimeWheels from "../../components/checkout/ArrivalTimeWheels.jsx";
 import { haptic } from "../../utils/haptics";
+import { showAppAlert } from "../../utils/appNotice";
 import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import {
@@ -30,13 +31,7 @@ const minutesToTimeLabel = (totalMinutes) => {
 };
 
 const showTgAlert = (text) => {
-  const msg = String(text || "").trim();
-  if (!msg) return;
-  try {
-    window?.Telegram?.WebApp?.showAlert?.(msg);
-  } catch {
-    window.alert(msg);
-  }
+  showAppAlert(text);
 };
 
 export default function ArrivalCheckoutPage() {

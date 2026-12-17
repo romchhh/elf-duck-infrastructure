@@ -15,6 +15,7 @@ import "../styles/MainPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation } from "react-router-dom";
 import { haptic } from "../utils/haptics";
+import { showAppAlert } from "../utils/appNotice";
 import { scrollBannerToIndex, useBannerAutoplay } from "../utils/useBannerAutoplay";
 import { preloadImage, preloadImages } from "../utils/preloadImage";
 import { scheduleWriteProductVisualCache } from "../utils/visualCache";
@@ -604,20 +605,7 @@ const MainPage = () => {
   };
 
   const showMainPageAlert = (message) => {
-    const text = String(message || "").trim();
-
-    if (!text) return;
-
-    try {
-      const tg = window?.Telegram?.WebApp;
-
-      if (tg?.showAlert) {
-        tg.showAlert(text);
-        return;
-      }
-    } catch {}
-
-    window.alert(text);
+    showAppAlert(message);
   };
 
   const handleCancelActiveOrder = async () => {
@@ -3250,11 +3238,7 @@ navigate(resolveCartOpenPath());
   };
 
   const showTgAlert = (text) => {
-    try {
-      const tg = window?.Telegram?.WebApp;
-      if (tg?.showAlert) return tg.showAlert(String(text));
-    } catch (_) {}
-    alert(String(text));
+    showAppAlert(text);
   };
 
   const productLabelForAlert = () =>
