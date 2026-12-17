@@ -14,7 +14,7 @@ import "./ProductPage.css";
 import { useUser } from "../UserContext";
 import { useNavigate, useLocation, useParams } from "react-router-dom";
 import { haptic } from "../utils/haptics";
-import { showAppAlert, showAppNotice } from "../utils/appNotice";
+import { showAppAlert } from "../utils/appNotice";
 import {
   resolveAppBackNavigation,
   resolveCartOpenPath,
@@ -3282,21 +3282,19 @@ navigate(resolveCartOpenPath(), { replace: true });
   const showQtyLimitWarning = (flavor, available) => {
     const prod = productLabelForAlert();
     const fl = String(flavor?.label || flavor?.flavorKey || t("Вкус", "Smak")).trim();
-    const contextLabel = getStockContextLabel();
-    const left = Math.max(0, Number(available || 0));
 
-    showAppNotice({
-      tone: "warning",
-      title: t("Достигнут максимум", "Osiągnięto maksimum"),
-      message: t(
-        `На складе «${contextLabel}» осталось ${left} шт.\n\n` +
-          `${prod} — ${fl}\n\n` +
-          `Выберите другой вкус или оформите заказ на доступное количество.`,
-        `W magazynie „${contextLabel}” pozostało ${left} szt.\n\n` +
-          `${prod} — ${fl}\n\n` +
-          `Wybierz inny smak lub złóż zamówienie na dostępną ilość.`
-      ),
-    });
+    const contextLabel = getStockContextLabel();
+
+    showTgAlert(
+      t(
+        `⚠️ На складе ${contextLabel}, осталось:\n\n` +
+          `${available} шт.${prod} — ${fl}\n\n` +
+          `Вы можете выбрать другой вкус или оформить заказ на доступное количество.\n\n`,
+        `⚠️ W magazynie ${contextLabel} pozostało:\n\n` +
+          `${available} szt.${prod} — ${fl}\n\n` +
+          `Możesz wybrać inny smak lub złożyć zamówienie na dostępną ilość.\n\n`
+      )
+    );
   };
 
   const [pickupPointsLoading, setPickupPointsLoading] = useState(true);

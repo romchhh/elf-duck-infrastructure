@@ -1,4 +1,4 @@
-import React, { useEffect, useRef, useState } from "react";
+import React, { useEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import { getCurrentLanguage } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
@@ -18,48 +18,34 @@ function toneIcon(tone) {
   return "i";
 }
 
+function cleanTitle(title) {
+  return String(title || "")
+    .replace(/^[⚠️❌❗ℹ️]+\s*/u, "")
+    .trim();
+}
+
 export default function AppNoticeModal() {
   const [notice, setNotice] = useState(null);
-  const okRef = useRef(null);
-  const prevOverflowRef = useRef("");
 
   useEffect(() => subscribeAppNotice(setNotice), []);
 
   useEffect(() => {
     if (!notice) return undefined;
-
-    if (notice.tone === "error") haptic.error();
-    else if (notice.tone === "warning") haptic.warning();
-    else haptic.light();
-
-    prevOverflowRef.current = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-
-    const focusTimer = window.setTimeout(() => {
-      okRef.current?.focus?.();
-    }, 30);
-
     const onKey = (e) => {
-      if (e.key === "Escape") {
-        e.preventDefault();
-        clearAppNotice();
-      }
+      if (e.key === "Escape") clearAppNotice();
     };
     window.addEventListener("keydown", onKey);
-
-    return () => {
-      window.clearTimeout(focusTimer);
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = prevOverflowRef.current || "";
-    };
+    return () => window.removeEventListener("keydown", onKey);
   }, [notice]);
 
   if (!notice || typeof document === "undefined") return null;
 
   const tone = notice.tone || "info";
-  const title = String(notice.title || "").trim();
+  const title = cleanTitle(notice.title);
   const message = String(notice.message || "").trim();
-  const okLabel = notice.okLabel || t("Понятно", "Rozumiem");
+  const okLabel =
+    notice.okLabel ||
+    t("Понятно", "Rozumiem");
 
   const close = () => {
     haptic.light();
@@ -80,8 +66,8 @@ export default function AppNoticeModal() {
         aria-describedby={message ? "appNoticeMessage" : undefined}
         onClick={(e) => e.stopPropagation()}
       >
-        <div className={`appNoticeBadge is-${tone}`} aria-hidden="true">
-          <span className="appNoticeBadgeMark">{toneIcon(tone)}</span>
+        <div className="appNoticeBadge" aria-hidden="true">
+          {toneIcon(tone)}
         </div>
 
         {title ? (
@@ -91,20 +77,12 @@ export default function AppNoticeModal() {
         ) : null}
 
         {message ? (
-          <div
-            className={`appNoticeMessage${title ? " hasTitle" : " solo"}`}
-            id="appNoticeMessage"
-          >
+          <div className="appNoticeMessage" id="appNoticeMessage">
             {message}
           </div>
         ) : null}
 
-        <button
-          ref={okRef}
-          type="button"
-          className="appNoticeOk"
-          onClick={close}
-        >
+        <button type="button" className="appNoticeOk" onClick={close}>
           {okLabel}
         </button>
       </div>
