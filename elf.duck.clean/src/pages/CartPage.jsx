@@ -4446,6 +4446,9 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
           unitPrice: Number(f?.unitPrice || 0),
           flavorLabel: String(f?.flavorLabel || ""),
           gradient: Array.isArray(f?.gradient) ? f.gradient.slice(0, 2) : [],
+          offerKey: String(f?.offerKey || "").trim(),
+          bundleGroupId: String(f?.bundleGroupId || "").trim(),
+          nyGift: Boolean(f?.nyGift),
         });
       }
     }

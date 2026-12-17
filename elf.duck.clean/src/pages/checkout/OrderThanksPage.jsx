@@ -2,7 +2,7 @@ import { useMemo, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import { haptic } from "../../utils/haptics";
 import { showAppAlert } from "../../utils/appNotice";
-import { t } from "../../utils/i18n";
+import { t, getCurrentLanguage } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import { API_URL } from "../../api.js";
 import duckConfirmedHero from "../../assets/checkout/duck-confirmed.webp";
@@ -20,6 +20,10 @@ import {
   enrichProductVisuals,
   resolveLocalProductCardDuckUrl,
 } from "../../lib/productImages.js";
+import { buildOrderDisplayRows } from "../../utils/orderDisplayLines.js";
+import nyBundleCartPod from "../../assets/ny/cart-pod-liquid.png";
+import nyBundleCart111 from "../../assets/ny/cart-111.png";
+import { NY_OFFER_POD } from "../../utils/nyOffers.js";
 import "../../styles/OrdersPage.css";
 import CheckoutPageShell from "./CheckoutPageShell.jsx";
 import useCheckoutOrder from "./useCheckoutOrder.js";
@@ -234,92 +238,45 @@ export default function OrderThanksPage() {
         ? thanksOrder.lines
         : [];
 
-    return raw.flatMap((it) => {
-      const productKey = String(it?.productKey || it?.product?.productKey || "").trim();
-      const title1 = String(
-        it?.productTitle1 || it?.title1 || it?.product?.title1 || ""
-      ).trim();
-      const title2 = String(
-        it?.productTitle2 || it?.title2 || it?.product?.title2 || ""
-      ).trim();
-      const productTitle =
-        [title1, title2].filter(Boolean).join(" ").trim() ||
-        String(
-          it?.productTitle ||
-            it?.title ||
-            it?.name ||
-            it?.product?.title ||
-            productKey ||
-            "ELF DUCK"
-        ).trim();
-
-      const flavors = Array.isArray(it?.flavors) ? it.flavors : null;
-      if (flavors?.length) {
-        return flavors.map((fl) => {
-          const qty = Math.max(1, Number(fl?.qty || fl?.quantity || 1) || 1);
-          const unitPrice = Number(fl?.unitPrice || it?.unitPrice || 0);
-          const baseUnitPrice = Number(
-            fl?.baseUnitPrice || it?.baseUnitPrice || unitPrice || 0
-          );
+    return buildOrderDisplayRows(raw, { language: getCurrentLanguage() }).map(
+      (row) => {
+        if (row.kind === "ny") {
+          const thumbSrc =
+            row.offerKey === NY_OFFER_POD ? nyBundleCartPod : nyBundleCart111;
           return {
-            key: `${productKey}-${fl?.flavorKey || fl?.label || Math.random()}`,
-            productKey,
-            productTitle,
-            flavorLabel: String(
-              fl?.flavorLabel || fl?.label || fl?.snapshot?.flavorLabel || ""
-            ).trim(),
-            qty,
-            unitPrice,
-            baseUnitPrice,
-            smartDiscountTotalZl: Number(fl?.smartDiscountTotalZl || 0),
-            thumb: resolveProductPhoto(productKey, it),
-            gradient: Array.isArray(fl?.gradient)
-              ? fl.gradient.slice(0, 2)
-              : Array.isArray(it?.gradient)
-                ? it.gradient.slice(0, 2)
-                : null,
+            ...row,
+            thumb: thumbSrc,
+            productTitle: row.title,
+            flavorLabel: "",
+            unitPrice: row.chargeZl,
+            baseUnitPrice: row.baseZl,
+            qty: 1,
           };
-        });
+        }
+
+        return {
+          ...row,
+          thumb: resolveProductPhoto(row.productKey, row),
+          productTitle: row.productTitle,
+          unitPrice: row.chargeZl,
+          baseUnitPrice: row.baseZl,
+        };
       }
-
-      const qty = Math.max(1, Number(it?.qty || it?.quantity || 1) || 1);
-      const unitPrice = Number(it?.unitPrice || it?.price || 0);
-      const flavorLabel = String(
-        it?.flavorLabel || it?.flavor?.label || it?.snapshot?.flavorLabel || ""
-      ).trim();
-
-      return [
-        {
-          key: `${productKey}-${flavorLabel}-${qty}`,
-          productKey,
-          productTitle,
-          flavorLabel,
-          qty,
-          unitPrice,
-          baseUnitPrice: Number(it?.baseUnitPrice || unitPrice || 0),
-          smartDiscountTotalZl: Number(it?.smartDiscountTotalZl || 0),
-          thumb: resolveProductPhoto(productKey, it),
-          gradient: Array.isArray(it?.flavor?.gradient)
-            ? it.flavor.gradient.slice(0, 2)
-            : Array.isArray(it?.gradient)
-              ? it.gradient.slice(0, 2)
-              : null,
-        },
-      ];
-    });
+    );
   }, [thanksOrder, productsByKey]);
 
   const costBreakdown = useMemo(() => {
     const itemsBaseZl = thanksItems.reduce(
-      (sum, it) => sum + Number(it.baseUnitPrice || it.unitPrice || 0) * it.qty,
+      (sum, it) => sum + Number(it.baseZl || it.baseUnitPrice || it.chargeZl || 0),
       0
     );
     const itemsPaidZl = thanksItems.reduce(
-      (sum, it) => sum + Number(it.unitPrice || 0) * it.qty,
+      (sum, it) => sum + Number(it.chargeZl || 0),
       0
     );
     const smartFromFlags = thanksItems.reduce(
-      (sum, it) => sum + Number(it.smartDiscountTotalZl || 0),
+      (sum, it) =>
+        it.kind === "ny" ? sum : sum + Number(it.smartDiscountTotalZl || 0),
       0
     );
     const smartCenaZl = Math.max(
@@ -715,14 +672,36 @@ export default function OrderThanksPage() {
 
         <div className="orderThanksItemsCard">
           {thanksItems.map((it) => (
-            <div className="orderThanksItemRow" key={it.key}>
+            <div
+              className={`orderThanksItemRow${
+                it.kind === "ny" ? " orderThanksItemRow--ny" : ""
+              }`}
+              key={it.key}
+            >
               <div className="orderThanksItemLeft">
                 <div className="orderThanksThumb">
                   {it.thumb ? <img src={it.thumb} alt="" /> : null}
                 </div>
                 <div className="orderThanksItemText">
                   <div className="orderThanksItemName">{it.productTitle}</div>
-                  {it.flavorLabel ? (
+                  {it.kind === "ny" && Array.isArray(it.lines) ? (
+                    <div className="orderThanksNyLines">
+                      {it.lines.map((line) => (
+                        <div className="orderThanksNyLine" key={line.key}>
+                          <span className="orderThanksNyLineTitle">
+                            {line.productTitle}
+                            {line.flavorLabel ? ` · ${line.flavorLabel}` : ""}
+                            {line.nyGift || Number(line.giftQty || 0) > 0
+                              ? ` · ${t("подарок", "prezent")}`
+                              : ""}
+                          </span>
+                          <span className="orderThanksNyLineMeta">
+                            ×{line.qty}
+                          </span>
+                        </div>
+                      ))}
+                    </div>
+                  ) : it.flavorLabel ? (
                     <div className="orderThanksItemFlavor">
                       <span
                         className="orderThanksFlavorDot"
@@ -735,14 +714,19 @@ export default function OrderThanksPage() {
                         }
                       />
                       {it.flavorLabel}
+                      {it.isGift
+                        ? ` · ${t("подарок", "prezent")}`
+                        : ""}
                     </div>
                   ) : null}
                 </div>
               </div>
               <div className="orderThanksItemRight">
-                <span className="orderThanksQty">×{it.qty}</span>
+                <span className="orderThanksQty">
+                  {it.kind === "ny" ? "×1" : `×${it.qty}`}
+                </span>
                 <span className="orderThanksItemPrice">
-                  {formatMoney(Number(it.unitPrice || 0) * it.qty)}
+                  {formatMoney(Number(it.chargeZl || 0))}
                   <img src={zlotyIcon} alt="" />
                 </span>
               </div>

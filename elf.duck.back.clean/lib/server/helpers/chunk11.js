@@ -53,57 +53,161 @@ function formatManagerCashChangeLines(order, escapeHtmlFn) {
   return [];
 }
 
-function formatManagerOrderItemsHtml(orderItems, escapeHtmlFn) {
-  return (orderItems || [])
-    .map((it) => {
-      const flavors = Array.isArray(it.flavors) ? it.flavors : [];
-      const isCartridge = isOrderItemCartridge(it);
+function flavorLineChargeZl(f) {
+  const qty = Math.max(0, Number(f?.qty || 0));
+  const giftQty = Math.min(qty, Math.max(0, Number(f?.giftQty || 0)));
+  const paid = Math.max(0, qty - giftQty);
+  return Number((paid * Number(f?.unitPrice || 0)).toFixed(2));
+}
 
-      if (isCartridge) {
-        return flavors
+function nyOfferManagerTitle(offerKey) {
+  if (offerKey === "ny-pod-liquid") return "POD + любая жидкость";
+  if (offerKey === "ny-111") return "Акция 1+1=3";
+  return "";
+}
+
+function formatManagerOrderItemsHtml(orderItems, escapeHtmlFn) {
+  const items = Array.isArray(orderItems) ? orderItems : [];
+  const blocks = [];
+  const seenNyBundles = new Set();
+
+  // Спочатку згруповані NY-офери (як у кошику / thanks).
+  for (const it of items) {
+    const flavors = Array.isArray(it?.flavors) ? it.flavors : [];
+    for (const f of flavors) {
+      const offerKey = String(f?.offerKey || "").trim();
+      const bundleGroupId = String(f?.bundleGroupId || "").trim();
+      if (
+        (offerKey !== "ny-pod-liquid" && offerKey !== "ny-111") ||
+        !bundleGroupId
+      ) {
+        continue;
+      }
+      const bundleId = `${offerKey}@@${bundleGroupId}`;
+      if (seenNyBundles.has(bundleId)) continue;
+      seenNyBundles.add(bundleId);
+
+      const members = [];
+      for (const row of items) {
+        const rowFlavors = Array.isArray(row?.flavors) ? row.flavors : [];
+        for (const flavor of rowFlavors) {
+          if (
+            String(flavor?.offerKey || "").trim() !== offerKey ||
+            String(flavor?.bundleGroupId || "").trim() !== bundleGroupId
+          ) {
+            continue;
+          }
+          members.push({ item: row, flavor });
+        }
+      }
+
+      const chargeZl = Number(
+        members
+          .reduce((sum, m) => sum + flavorLineChargeZl(m.flavor), 0)
+          .toFixed(2)
+      );
+      const title = nyOfferManagerTitle(offerKey);
+      const lines = members
+        .map(({ item, flavor }) => {
+          const productTitle =
+            [item.productTitle1, item.productTitle2]
+              .filter(Boolean)
+              .join(" ")
+              .trim() ||
+            item.productKey ||
+            "Товар";
+          const flavorLabel = formatOrderFlavorCharacteristicLabel(
+            item,
+            flavor
+          );
+          const giftQty = Math.min(
+            Math.max(0, Number(flavor.qty || 0)),
+            Math.max(0, Number(flavor.giftQty || 0))
+          );
+          const giftText =
+            giftQty > 0 || Boolean(flavor.nyGift)
+              ? ` • подарок${giftQty > 1 ? ` ×${giftQty}` : ""}`
+              : "";
+          return `• ${escapeHtmlFn(productTitle)} / ${escapeHtmlFn(
+            flavorLabel
+          )} — ${Number(flavor.qty || 0)} шт.${giftText}`;
+        })
+        .join("\n");
+
+      blocks.push(
+        `📦 <b>${escapeHtmlFn(title)}</b> — ${chargeZl.toFixed(2)} zł\n${lines}`
+      );
+    }
+  }
+
+  for (const it of items) {
+    const flavors = Array.isArray(it.flavors) ? it.flavors : [];
+    const isCartridge = isOrderItemCartridge(it);
+    const regularFlavors = flavors.filter((f) => {
+      const offerKey = String(f?.offerKey || "").trim();
+      const bundleGroupId = String(f?.bundleGroupId || "").trim();
+      if (
+        (offerKey === "ny-pod-liquid" || offerKey === "ny-111") &&
+        bundleGroupId
+      ) {
+        return false;
+      }
+      return true;
+    });
+    if (!regularFlavors.length) continue;
+
+    if (isCartridge) {
+      blocks.push(
+        regularFlavors
           .map((f) => {
             const title = formatCartridgeManagerItemTitle(it, f);
             const giftQty = Math.min(
               Math.max(0, Number(f.qty || 0)),
               Math.max(0, Number(f.giftQty || 0))
             );
+            const charge = flavorLineChargeZl(f);
             const priceText =
-              Number(f.unitPrice || 0) > 0
-                ? ` • ${Number(f.unitPrice || 0)} zł/шт.`
-                : "";
+              charge > 0 ? ` • ${Number(f.unitPrice || 0)} zł/шт.` : "";
             const giftText =
               giftQty > 0 ? ` • подарок ×${giftQty} (0 zł)` : "";
-            return `📦 <b>${escapeHtmlFn(title)}</b> — ${Number(f.qty || 0)} шт.${priceText}${giftText}`;
+            return `📦 <b>${escapeHtmlFn(title)}</b> — ${Number(
+              f.qty || 0
+            )} шт.${priceText}${giftText}`;
           })
-          .join("\n");
-      }
+          .join("\n")
+      );
+      continue;
+    }
 
-      const productTitle =
-        [it.productTitle1, it.productTitle2].filter(Boolean).join(" ").trim() ||
-        it.productKey ||
-        "Товар";
+    const productTitle =
+      [it.productTitle1, it.productTitle2].filter(Boolean).join(" ").trim() ||
+      it.productKey ||
+      "Товар";
 
-      const flavorsText = flavors
-        .map((f) => {
-          const flavor = formatOrderFlavorCharacteristicLabel(it, f);
-          const giftQty = Math.min(
-            Math.max(0, Number(f.qty || 0)),
-            Math.max(0, Number(f.giftQty || 0))
-          );
-          const priceText =
-            Number(f.unitPrice || 0) > 0
-              ? ` • ${Number(f.unitPrice || 0)} zł/шт.`
-              : "";
-          const giftText =
-            giftQty > 0 ? ` • подарок ×${giftQty} (0 zł)` : "";
-          return `• ${escapeHtmlFn(flavor)} — ${Number(f.qty || 0)} шт.${priceText}${giftText}`;
-        })
-        .join("\n");
+    const flavorsText = regularFlavors
+      .map((f) => {
+        const flavor = formatOrderFlavorCharacteristicLabel(it, f);
+        const giftQty = Math.min(
+          Math.max(0, Number(f.qty || 0)),
+          Math.max(0, Number(f.giftQty || 0))
+        );
+        const charge = flavorLineChargeZl(f);
+        const priceText =
+          charge > 0 ? ` • ${Number(f.unitPrice || 0)} zł/шт.` : "";
+        const giftText =
+          giftQty > 0 ? ` • подарок ×${giftQty} (0 zł)` : "";
+        return `• ${escapeHtmlFn(flavor)} — ${Number(
+          f.qty || 0
+        )} шт.${priceText}${giftText}`;
+      })
+      .join("\n");
 
-      return `📦 <b>${escapeHtmlFn(productTitle)}</b>\n${flavorsText}`;
-    })
-    .filter(Boolean)
-    .join("\n\n");
+    blocks.push(
+      `📦 <b>${escapeHtmlFn(productTitle)}</b>\n${flavorsText}`
+    );
+  }
+
+  return blocks.filter(Boolean).join("\n\n");
 }
 import {
   buildAlmostReadyClientMessage,
