@@ -1,6 +1,5 @@
 /**
- * Повертає Merry Mi / Blade на звичайні картки: кольоровий фон + duck PNG.
- * Прибирає promo-банери 1+1=3 з Mongo.
+ * Merry Mi / Blade / Puffy: локальні фони + duck PNG на CDN шопа (без Pinata).
  *
  *   cd elf.duck.back.clean
  *   node scripts/fix-merry-mi-media-urls.mjs --dry-run
@@ -18,24 +17,33 @@ dotenv.config();
 dotenv.config({ path: path.join(scriptDir, "..", "..", ".env") });
 
 const dryRun = process.argv.includes("--dry-run");
-const VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "32");
+const VERSION = String(process.env.PRODUCT_IMAGE_CACHE_VERSION || "33");
 const APP_URL = String(
   process.env.APP_URL ||
     process.env.WEBAPP_URL ||
     "https://elfduck.telebots.site"
 ).replace(/\/$/, "");
 
-/** Public Pinata only — dedicated mypinata gateways 403. */
-const CARD_BG = {
-  "merry-mi":
-    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
-  "merry-mi-blade-30k":
-    "https://gateway.pinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
-  "puffy-special":
-    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+const MEDIA = {
+  "merry-mi": {
+    bg: "merry-mi-card-bg.png",
+    duck: "merry-mi-card.png",
+    order: "merry-mi-order.png",
+    classCardDuck: "productCardImageRight",
+  },
+  "merry-mi-blade-30k": {
+    bg: "merry-mi-blade-30k-card-bg.png",
+    duck: "merry-mi-blade-30k-card.png",
+    order: "merry-mi-blade-30k-order.png",
+    classCardDuck: "productCardImageRight",
+  },
+  "puffy-special": {
+    bg: "merry-mi-card-bg.png",
+    duck: "puffy-special-card.png",
+    order: "puffy-special-order.png",
+    classCardDuck: "productCardImageRight",
+  },
 };
-
-const KEYS = ["merry-mi", "merry-mi-blade-30k", "puffy-special"];
 
 function shopUrl(file) {
   return `${APP_URL}/products/${file}?v=${VERSION}`;
@@ -80,27 +88,21 @@ async function main() {
   console.log("Mongo:", describeMongoUri(uri));
 
   try {
-    for (const productKey of KEYS) {
+    for (const [productKey, spec] of Object.entries(MEDIA)) {
       const doc = await Product.findOne({ productKey }).lean();
       if (!doc) {
         console.log("skip missing", productKey);
         continue;
       }
 
-      const layout =
-        productKey === "merry-mi"
-          ? { classCardDuck: "productCardImageRight", classActions: "productActionsRight" }
-          : productKey === "merry-mi-blade-30k"
-            ? { classCardDuck: "productCardImageRight", classActions: "productActionsRight" }
-            : { classCardDuck: "productCardImageRight", classActions: "productActionsRight" };
-
       const patch = {
-        cardBgUrl: CARD_BG[productKey] || String(doc.cardBgUrl || ""),
-        cardDuckUrl: shopUrl(`${productKey}-card.png`),
-        orderImgUrl: shopUrl(`${productKey}-order.png`),
+        cardBgUrl: shopUrl(spec.bg),
+        cardDuckUrl: shopUrl(spec.duck),
+        orderImgUrl: shopUrl(spec.order),
         cardImageUrl: "",
         classCardBg: "",
-        ...layout,
+        classCardDuck: spec.classCardDuck,
+        classActions: "productActionsRight",
       };
 
       console.log(`${dryRun ? "[dry-run] " : ""}update ${productKey}`, {

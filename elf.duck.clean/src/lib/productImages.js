@@ -14,10 +14,12 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "32";
+export const PRODUCT_CARD_ASSET_VERSION = "33";
 
 /**
- * Фони карток (IPFS). Тільки public gateway — dedicated `*.mypinata.cloud` дає 403.
+ * Фони карток.
+ * Merry / Puffy / Lost Mary — catalog-media на API (Pinata у Telegram часто не вантажиться).
+ * Інші — public Pinata gateway.
  */
 const CARD_BG_REF = {
   "xros-6-mini-pod":
@@ -27,13 +29,13 @@ const CARD_BG_REF = {
   "oxva-30-ml-20-mg":
     "https://gateway.pinata.cloud/ipfs/bafkreig3wqn55dlr5uo4uvwng4xxzygh3proyxx553zsbeizk5tbotj3qa",
   "merry-mi":
-    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864563-729096e7b8.webp",
   "merry-mi-blade-30k":
-    "https://gateway.pinata.cloud/ipfs/bafkreihjucgk2vsq5x5u3y3joot5fp42nbgql32mjkivjkmryhtdxrerka",
+    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864762-922509c823.webp",
   "puffy-special":
-    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864563-729096e7b8.webp",
   "lost-mary":
-    "https://gateway.pinata.cloud/ipfs/bafybeiavqxbdav3hk2rqcokp7iobnb462rjcyaxfg3ejrg5zindszv6ws4",
+    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864563-729096e7b8.webp",
 };
 
 /** Відтінок checkout-сторінки (sheet), як на order hero — не змінюється від смаку. */

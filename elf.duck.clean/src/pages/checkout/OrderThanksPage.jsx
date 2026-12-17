@@ -6,6 +6,12 @@ import { t } from "../../utils/i18n";
 import { appPath } from "../../utils/appMode.js";
 import { API_URL } from "../../api.js";
 import duckConfirmedHero from "../../assets/checkout/duck-confirmed.webp";
+import thanksMokotow from "../../assets/checkout/thanks/thanks-mokotow.webp";
+import thanksPraga from "../../assets/checkout/thanks/thanks-praga.webp";
+import thanksWola from "../../assets/checkout/thanks/thanks-wola.webp";
+import thanksSrodmiescie from "../../assets/checkout/thanks/thanks-srodmiescie.webp";
+import thanksInpost from "../../assets/checkout/thanks/thanks-inpost.webp";
+import thanksCourier from "../../assets/checkout/thanks/thanks-courier.webp";
 import googlePinIcon from "../../assets/googlePinIcon.webp";
 import telegramIcon from "../../assets/telegramIcon.webp";
 import supportIcon from "../../assets/supportIcon.webp";
@@ -36,6 +42,54 @@ const normalizePointKey = (value) =>
     .trim()
     .toLowerCase()
     .replace(/,+$/, "");
+
+const normalizePickupVisualKey = (value) =>
+  String(value || "")
+    .trim()
+    .toLowerCase()
+    .normalize("NFD")
+    .replace(/[\u0300-\u036f]/g, "")
+    .replace(/[^a-z0-9]+/g, " ")
+    .replace(/\s+/g, " ")
+    .trim()
+    .replace(/\br dmie cie\b/g, "srodmiescie")
+    .replace(/\bsr dmie cie\b/g, "srodmiescie")
+    .replace(/\bsrod miescie\b/g, "srodmiescie");
+
+function resolveThanksHeroBanner(order, pickupPoint) {
+  const deliveryType = normalizePointKey(order?.deliveryType);
+  const deliveryMethod = normalizePointKey(order?.deliveryMethod);
+
+  if (deliveryType === "delivery") {
+    if (deliveryMethod === "inpost") return thanksInpost;
+    if (deliveryMethod === "courier" || deliveryMethod === "dpd") {
+      return thanksCourier;
+    }
+  }
+
+  const blob = normalizePickupVisualKey(
+    [
+      pickupPoint?.key,
+      pickupPoint?.address,
+      pickupPoint?.title,
+      pickupPoint?.name,
+      pickupPoint?.label,
+      order?.pickupPointKey,
+      order?.pickupPoint?.key,
+      order?.pickupPointTitle,
+      order?.methodLabel,
+    ]
+      .filter(Boolean)
+      .join(" | ")
+  );
+
+  if (blob.includes("mokot")) return thanksMokotow;
+  if (blob.includes("wola")) return thanksWola;
+  if (blob.includes("srodmiescie")) return thanksSrodmiescie;
+  if (blob.includes("praga")) return thanksPraga;
+
+  return duckConfirmedHero;
+}
 
 function showTgAlert(text) {
   showAppAlert(text);
@@ -382,6 +436,7 @@ export default function OrderThanksPage() {
   }
 
   const pickupPoint = getOrderPickupPoint(thanksOrder);
+  const thanksHeroSrc = resolveThanksHeroBanner(thanksOrder, pickupPoint);
   const pickupTitle = String(
     pickupPoint?.title ||
       thanksOrder?.pickupPointTitle ||
@@ -454,26 +509,14 @@ export default function OrderThanksPage() {
           <span className="checkoutSectionLine" />
         </div>
 
-        {/* TZ #6: title + banner with duck-with-bag (designer banners later) */}
-        <div className="nyCheckoutHero orderThanksHero">
-          <div className="nyCheckoutHeroCopy orderThanksHeroCopy">
-            <div className="nyCheckoutHeroTitle">
-              {t(
-                "Спасибо за заказ!",
-                "Dzięki za zamówienie!"
-              )}
-            </div>
-            <div className="nyCheckoutHeroSub">
-              {t(
-                "Уже готовим его для тебя!",
-                "Już je dla Ciebie przygotowujemy!"
-              )}
-            </div>
-          </div>
+        <div className="nyCheckoutHero orderThanksHero orderThanksHero--banner">
           <img
-            src={duckConfirmedHero}
-            className="orderThanksDuck"
-            alt=""
+            src={thanksHeroSrc}
+            className="orderThanksBanner"
+            alt={t(
+              "Уже готовим твой заказ. Заказ принят.",
+              "Już przygotowujemy Twoje zamówienie. Zamówienie przyjęte."
+            )}
           />
         </div>
 
