@@ -7333,6 +7333,8 @@ if (pointBlob.includes("srodmiescie")) {
                           </div>
                         </div>
                         <NewYearFooterDecor />
+          </div>
+
                 {!isOrderDetailsMode && cartItems.length > 0 ? (
                   <div className="cartConfirmDock">
                   <button
@@ -8004,7 +8006,6 @@ if (pointBlob.includes("srodmiescie")) {
                         </button>
                   </div>
                         ) : null}
-          </div>
                       </div>
                     </div>
                   </div>

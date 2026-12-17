@@ -1860,7 +1860,7 @@ body {
   pointer-events: none;
   user-select: none;
   /* Front wall + zł emblem below open mouth (calibrated on cashbackBanner.webp) */
-  clip-path: ellipse(19% 26% at 57% 74%);
+  clip-path: ellipse(20% 28% at 58% 76%);
 }
 
 /* Progress strip — same idea as giveaway join banner (no timer digits) */
@@ -1896,51 +1896,52 @@ body {
 }
 
 /*
- * Coins = same zł assets as the old Lottie rain.
- * Target = open purple bag mouth on cashbackBanner.webp (1836×1040):
- *   mouth center ≈ 58.5% x / 60% y (pixel ≈ 1075×624).
- * Old 71%/42% landed on the beak/glasses — missed the bag.
+ * Coins fall into the purple bag mouth on cashbackBanner.webp (1836×1040).
+ * Start/end offsets are in px (NOT % of coin size — % was ~7px and looked too high).
+ * Mouth ≈ 58.5% x / 64% y; end-y sinks into the pouch under the front lip.
  */
 .heroPostAddCoinFall {
   --i: 0;
-  --spread: 0px;
+  --start-x: 0px;
+  --start-y: -240px;
+  --end-y: 48px;
   --spin0: 0deg;
   --spin1: 0deg;
-  /* Bag mouth — dark cavity of the purple pouch */
   --bag-x: 58.5%;
-  --bag-y: 60%;
+  --bag-y: 64%;
   position: absolute;
   left: var(--bag-x);
   top: var(--bag-y);
-  width: clamp(22px, 8vw, 34px);
+  width: clamp(20px, 7.5vw, 32px);
   height: auto;
   object-fit: contain;
   opacity: 0;
   z-index: 2;
-  transform: translate3d(calc(-50% + var(--spread)), -220%, 0)
-    rotate(var(--spin0)) scale(0.78);
+  transform: translate3d(calc(-50% + var(--start-x)), var(--start-y), 0)
+    rotate(var(--spin0)) scale(0.72);
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
-  animation: heroPostAddCoinIntoBag 1.05s cubic-bezier(0.28, 0.7, 0.22, 1) both;
-  animation-delay: calc(var(--i) * 0.08s);
+  animation: heroPostAddCoinIntoBag 1.28s cubic-bezier(0.28, 0.72, 0.2, 1) both;
+  animation-delay: calc(var(--i) * 0.045s);
   will-change: transform, opacity;
 }
 
 @keyframes heroPostAddCoinIntoBag {
   0% {
     opacity: 0;
-    transform: translate3d(calc(-50% + var(--spread)), -220%, 0)
-      rotate(var(--spin0)) scale(0.78);
+    transform: translate3d(calc(-50% + var(--start-x)), var(--start-y), 0)
+      rotate(var(--spin0)) scale(0.72);
   }
-  10% {
+  8% {
     opacity: 1;
   }
-  72% {
+  70% {
     opacity: 1;
   }
   100% {
-    /* Sink into the cavity (+Y), then fade behind bag-front clip */
+    /* Sink deeper into the bag cavity, fade behind bag-front clip */
     opacity: 0;
-    transform: translate3d(-50%, 22%, 0) rotate(var(--spin1)) scale(0.28);
+    transform: translate3d(-50%, var(--end-y), 0) rotate(var(--spin1))
+      scale(0.22);
   }
 }
 

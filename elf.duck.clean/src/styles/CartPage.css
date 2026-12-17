@@ -2641,23 +2641,26 @@ body {
 }
 
 .cartConfirmDock {
-  position: sticky;
-  bottom: 0;
+  position: relative;
   z-index: 50;
   width: 100%;
   box-sizing: border-box;
   display: flex;
   justify-content: center;
   flex-shrink: 0;
-  /* Solid black under CTA — transparent gradient showed the default white body */
-  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
+  padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   margin-top: 0;
-  background: #000;
-  pointer-events: none;
+  background: transparent;
+}
+
+.mainCartPageContainer > .cartConfirmDock {
+  /* Pinned under scroll area — does not jump with page scroll */
+  background: transparent;
 }
 
 .cartConfirmDock .cartCheckoutBtn {
   pointer-events: auto;
+  max-width: 100%;
 }
 
 .cartCheckoutBtn {

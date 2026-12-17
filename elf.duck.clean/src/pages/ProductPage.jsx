@@ -3668,11 +3668,15 @@ navigate(resolveCartOpenPath(), { replace: true });
 
                             {showPostAddFx ? (
                               <div key={fxRunId} className="heroPostAddCoins" aria-hidden>
-                                {[0, 1, 2, 3, 4, 5, 6, 7].map((i) => {
-                                  /* Keep spread inside the bag mouth (~±8% of banner width) */
-                                  const spread = ((i % 4) - 1.5) * 5;
-                                  const spin0 = i % 2 === 0 ? -12 : 10;
-                                  const spin1 = i % 2 === 0 ? 16 : -14;
+                                {Array.from({ length: 20 }, (_, i) => {
+                                  /* Spawn across the top from several columns / heights */
+                                  const col = i % 7;
+                                  const row = Math.floor(i / 7);
+                                  const startX = (col - 3) * 26 + ((i % 3) - 1) * 6;
+                                  const startY = -(210 + row * 55 + (i % 4) * 14);
+                                  const endY = 42 + (i % 5) * 4;
+                                  const spin0 = (i % 2 === 0 ? -1 : 1) * (10 + (i % 5) * 4);
+                                  const spin1 = -spin0 + ((i % 3) - 1) * 18;
                                   return (
                                     <img
                                       key={`${fxRunId}-${i}`}
@@ -3681,7 +3685,9 @@ navigate(resolveCartOpenPath(), { replace: true });
                                       alt=""
                                       style={{
                                         "--i": i,
-                                        "--spread": `${spread}px`,
+                                        "--start-x": `${startX}px`,
+                                        "--start-y": `${startY}px`,
+                                        "--end-y": `${endY}px`,
                                         "--spin0": `${spin0}deg`,
                                         "--spin1": `${spin1}deg`,
                                       }}
