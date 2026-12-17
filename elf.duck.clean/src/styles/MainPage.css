@@ -1904,11 +1904,11 @@ body {
   --i: 0;
   --start-x: 0px;
   --start-y: -240px;
-  --end-y: -28px;
+  --end-y: 6px;
   --spin0: 0deg;
   --spin1: 0deg;
   --bag-x: 58.5%;
-  --bag-y: 48%;
+  --bag-y: 55%;
   position: absolute;
   left: var(--bag-x);
   top: var(--bag-y);
@@ -1936,7 +1936,7 @@ body {
   }
   78% {
     opacity: 1;
-    transform: translate3d(-50%, -16px, 0) rotate(var(--spin1)) scale(0.42);
+    transform: translate3d(-50%, 0px, 0) rotate(var(--spin1)) scale(0.42);
   }
   100% {
     /* Vanish inside the black hole, still over the opening — not behind the bag */
