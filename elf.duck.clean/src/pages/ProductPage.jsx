@@ -3674,7 +3674,7 @@ navigate(resolveCartOpenPath(), { replace: true });
                                   const row = Math.floor(i / 7);
                                   const startX = (col - 3) * 26 + ((i % 3) - 1) * 6;
                                   const startY = -(210 + row * 55 + (i % 4) * 14);
-                                  const endY = 6 + (i % 4) * 2;
+                                  const endY = -32 + (i % 4) * 3;
                                   const spin0 = (i % 2 === 0 ? -1 : 1) * (10 + (i % 5) * 4);
                                   const spin1 = -spin0 + ((i % 3) - 1) * 18;
                                   return (
