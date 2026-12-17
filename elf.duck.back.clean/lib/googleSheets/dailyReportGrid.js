@@ -636,7 +636,7 @@ export async function writeDayBlockFromAggregates({
     const clears = [];
     let updates = 0;
 
-    const queueCell = (rowIndex, colIndex, mongoTotal) => {
+    const planCell = (rowIndex, colIndex, mongoTotal) => {
       const range = `${escapeSheetTitle(tabTitle)}!${colToA1(colIndex)}${
         rowIndex + 1
       }`;
