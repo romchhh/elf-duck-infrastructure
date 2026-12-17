@@ -865,6 +865,12 @@ body {
 
 .productCard--nyOffer {
   isolation: isolate;
+  overflow: hidden;
+}
+
+.productCard--nyOffer .nyCardHeader,
+.productCard--nyOffer .nyCardFooter {
+  z-index: 5;
 }
 
 /* Banner stays as the original art — no extra veil or title */

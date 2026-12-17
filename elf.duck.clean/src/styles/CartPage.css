@@ -1460,9 +1460,9 @@ body {
 }
 
 .cartNyBundleRowMain {
-  grid-template-columns: 44px minmax(0, 1fr) auto;
+  grid-template-columns: 44px minmax(0, 1fr) 4.75rem;
   column-gap: 10px;
-  align-items: center;
+  align-items: start;
 }
 
 .cartNyBundleThumb {
@@ -1512,7 +1512,9 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  gap: 4px;
+  align-items: stretch;
+  gap: 5px;
+  padding-top: 2px;
 }
 
 .cartNyBundleName {
@@ -1525,6 +1527,37 @@ body {
   white-space: nowrap;
 }
 
+.cartNyBundleFlavor {
+  display: flex;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 6px;
+  min-width: 0;
+  max-width: 100%;
+}
+
+.cartNyBundleFlavorText {
+  min-width: 0;
+  font-family: Unbounded-Light, Muller, sans-serif;
+  font-size: 10px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.78);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cartNyBundleMeta {
+  flex-shrink: 0;
+  width: 100%;
+  min-height: 1.25rem;
+  display: flex;
+  align-items: flex-start;
+  justify-content: flex-end;
+  padding-top: 1px;
+  box-sizing: border-box;
+}
+
 .cartNyBundlePrice {
   flex-shrink: 0;
   font-family: Unbounded-Medium, Muller, sans-serif;
@@ -1532,6 +1565,25 @@ body {
   line-height: 1.2;
   color: rgba(255, 255, 255, 0.92);
   white-space: nowrap;
+  text-align: right;
+}
+
+.cartNyBundleGift {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  max-width: 100%;
+  padding: 4px 7px;
+  border-radius: 999px;
+  background: linear-gradient(135deg, #ffe566 0%, #ffc400 100%);
+  color: #141414;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 9px;
+  font-weight: 700;
+  line-height: 1.15;
+  letter-spacing: 0.01em;
+  white-space: nowrap;
+  box-shadow: 0 1px 4px rgba(0, 0, 0, 0.22);
 }
 
 .cartCardMidRow {

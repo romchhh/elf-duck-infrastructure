@@ -20,6 +20,12 @@ import {
   SCHEDULE_CLOSED_MARK,
   labelWithScheduleClosed,
 } from "../../utils/pickupSchedule";
+import {
+  getAggregatedStockForFlavor,
+  getFlavorAssortmentSortIndexForContext,
+  getFlavorSheetLabelForContext,
+  isFlavorListedOnAssortmentForContext,
+} from "../../utils/stockByContext";
 import categoriesIcon from "../../assets/categoriesIcon.webp";
 import zlotyIcon from "../../assets/zlotyIcon.webp";
 import pickupIcon from "../../assets/pickupIcon.webp";
@@ -251,7 +257,13 @@ export default function NyOfferPage() {
   const [pickupPoint, setPickupPoint] = useState(null);
   const [checkoutLocked, setCheckoutLocked] = useState(false);
   const [isPickupOpen, setIsPickupOpen] = useState(false);
-  const scheduleNow = useMemo(() => new Date(), []);
+  const [scheduleClock, setScheduleClock] = useState(() => Date.now());
+  const scheduleNow = useMemo(() => new Date(scheduleClock), [scheduleClock]);
+
+  useEffect(() => {
+    const id = setInterval(() => setScheduleClock(Date.now()), 60_000);
+    return () => clearInterval(id);
+  }, []);
 
   const isPointAcceptingOrders = (point) =>
     Boolean(canAcceptOrdersToday(point, scheduleNow).ok);
@@ -359,26 +371,113 @@ export default function NyOfferPage() {
     return map;
   }, [products]);
 
+  const courierWarehouse = pickupPoints.find(
+    (point) => normKey(point?.key) === "delivery"
+  );
+  const inpostWarehouse = pickupPoints.find(
+    (point) => normKey(point?.key) === "delivery-2"
+  );
+
+  const stockContextId =
+    deliveryType === "pickup"
+      ? pickupPoint?._id
+      : deliveryMethod === "inpost"
+        ? inpostWarehouse?._id
+        : courierWarehouse?._id;
+
+  const getAvailableQtyForContext = (flavor, contextId) => {
+    if (!contextId) return 0;
+    return getAggregatedStockForFlavor(flavor, contextId, pickupPoints)
+      .available;
+  };
+
+  const getActiveFlavorsForContext = (product) => {
+    const base = (product?.flavors || []).filter(
+      (flavor) => flavor?.isActive !== false
+    );
+    if (!stockContextId) return [];
+    return base
+      .filter((flavor) =>
+        isFlavorListedOnAssortmentForContext(
+          flavor,
+          stockContextId,
+          pickupPoints
+        )
+      )
+      .filter(
+        (flavor) => getAvailableQtyForContext(flavor, stockContextId) > 0
+      )
+      .slice()
+      .sort((a, b) => {
+        const ai = getFlavorAssortmentSortIndexForContext(
+          a,
+          stockContextId,
+          pickupPoints
+        );
+        const bi = getFlavorAssortmentSortIndexForContext(
+          b,
+          stockContextId,
+          pickupPoints
+        );
+        if (ai !== bi) return ai - bi;
+        return String(a?.label || "").localeCompare(
+          String(b?.label || ""),
+          "uk"
+        );
+      });
+  };
+
+  const productHasStockAtContext = (product) =>
+    getActiveFlavorsForContext(product).length > 0;
+
+  const needPointFirstLabel =
+    deliveryType === "pickup"
+      ? t(
+          "Сначала выберите точку самовывоза!",
+          "Najpierw wybierz punkt odbioru!"
+        )
+      : t(
+          "Сначала выберите способ доставки!",
+          "Najpierw wybierz sposób dostawy!"
+        );
+
   const availablePods = useMemo(
-    () => NY_POD_BUNDLES.filter((row) => byKey.has(row.productKey)),
-    [byKey]
+    () =>
+      NY_POD_BUNDLES.filter((row) => {
+        const product = byKey.get(row.productKey);
+        if (!product) return false;
+        if (!stockContextId) return true;
+        return productHasStockAtContext(product);
+      }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- helpers close over stockContextId/pickupPoints
+    [byKey, stockContextId, pickupPoints]
   );
 
   const liquids = useMemo(
     () =>
       products
         .filter((product) => isLiquidsCategory(product))
+        .filter((product) =>
+          stockContextId ? productHasStockAtContext(product) : true
+        )
         .sort(
           (a, b) =>
             Number(a?.sortOrder || 0) - Number(b?.sortOrder || 0) ||
             productTitle(a).localeCompare(productTitle(b))
         ),
-    [products]
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [products, stockContextId, pickupPoints]
   );
 
   const models = useMemo(
-    () => NY_111_PRODUCT_KEYS.map((key) => byKey.get(key)).filter(Boolean),
-    [byKey]
+    () =>
+      NY_111_PRODUCT_KEYS.map((key) => byKey.get(key))
+        .filter(Boolean)
+        .filter((product) =>
+          stockContextId ? productHasStockAtContext(product) : true
+        ),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [byKey, stockContextId, pickupPoints]
   );
 
   const podProduct = byKey.get(podKey) || null;
@@ -386,60 +485,123 @@ export default function NyOfferPage() {
   const selectedBundle =
     NY_POD_BUNDLES.find((row) => row.productKey === podKey) || null;
 
+  // Якщо вибрана точка вже після кінця зміни — скинути (як на ProductPage).
   useEffect(() => {
-    const flavors = Array.isArray(podProduct?.flavors) ? podProduct.flavors : [];
-    if (podKey && !flavors.some((flavor) => flavor?.flavorKey === podFlavorKey)) {
-      setPodFlavorKey(String(flavors[0]?.flavorKey || ""));
+    if (!pickupPoint) return;
+    if (!isPointAcceptingOrders(pickupPoint)) {
+      setPickupPoint(null);
+      setOpenSelect("");
+      setIsPickupOpen(false);
     }
-  }, [podProduct, podKey, podFlavorKey]);
+  }, [scheduleClock, pickupPoint, pickupPoints]);
 
   useEffect(() => {
-    const flavors = Array.isArray(liquidProduct?.flavors)
-      ? liquidProduct.flavors
-      : [];
+    if (!stockContextId) {
+      setPodKey((prev) => (prev ? "" : prev));
+      setPodFlavorKey((prev) => (prev ? "" : prev));
+      setLiquidKey((prev) => (prev ? "" : prev));
+      setLiquidFlavorKey((prev) => (prev ? "" : prev));
+      setSlot1((prev) => (prev.productKey || prev.flavorKey ? emptyPick() : prev));
+      setSlot2((prev) => (prev.productKey || prev.flavorKey ? emptyPick() : prev));
+      setSlotGift((prev) =>
+        prev.productKey || prev.flavorKey ? emptyPick() : prev
+      );
+      setOpenSelect((prev) => (prev ? "" : prev));
+      return;
+    }
+
+    const podOk = availablePods.some((row) => row.productKey === podKey);
+    if (podKey && !podOk) {
+      setPodKey("");
+      setPodFlavorKey("");
+    }
+    const liquidOk = liquids.some((p) => p.productKey === liquidKey);
+    if (liquidKey && !liquidOk) {
+      setLiquidKey("");
+      setLiquidFlavorKey("");
+    }
     if (
-      liquidKey &&
-      !flavors.some((flavor) => flavor?.flavorKey === liquidFlavorKey)
+      slot1.productKey &&
+      !models.some((p) => p.productKey === slot1.productKey)
     ) {
-      setLiquidFlavorKey(String(flavors[0]?.flavorKey || ""));
+      setSlot1(emptyPick());
     }
-  }, [liquidProduct, liquidKey, liquidFlavorKey]);
+    if (
+      slot2.productKey &&
+      !models.some((p) => p.productKey === slot2.productKey)
+    ) {
+      setSlot2(emptyPick());
+    }
+    if (
+      slotGift.productKey &&
+      !models.some((p) => p.productKey === slotGift.productKey)
+    ) {
+      setSlotGift(emptyPick());
+    }
+  }, [
+    stockContextId,
+    availablePods,
+    liquids,
+    models,
+    podKey,
+    liquidKey,
+    slot1.productKey,
+    slot2.productKey,
+    slotGift.productKey,
+  ]);
 
   useEffect(() => {
+    if (!podKey || !stockContextId) return;
+    const flavors = getActiveFlavorsForContext(podProduct);
+    if (flavors.some((flavor) => flavor?.flavorKey === podFlavorKey)) return;
+    const next = String(flavors[0]?.flavorKey || "");
+    if (next !== podFlavorKey) setPodFlavorKey(next);
+  }, [podProduct, podKey, podFlavorKey, stockContextId, pickupPoints]);
+
+  useEffect(() => {
+    if (!liquidKey || !stockContextId) return;
+    const flavors = getActiveFlavorsForContext(liquidProduct);
+    if (flavors.some((flavor) => flavor?.flavorKey === liquidFlavorKey)) return;
+    const next = String(flavors[0]?.flavorKey || "");
+    if (next !== liquidFlavorKey) setLiquidFlavorKey(next);
+  }, [liquidProduct, liquidKey, liquidFlavorKey, stockContextId, pickupPoints]);
+
+  useEffect(() => {
+    if (!slot1.productKey || !stockContextId) return;
     const product = byKey.get(slot1.productKey);
-    const flavors = Array.isArray(product?.flavors) ? product.flavors : [];
-    if (!slot1.productKey) return;
-    if (!flavors.some((flavor) => flavor?.flavorKey === slot1.flavorKey)) {
-      setSlot1((prev) => ({
-        ...prev,
-        flavorKey: String(flavors[0]?.flavorKey || ""),
-      }));
-    }
-  }, [slot1.productKey, slot1.flavorKey, byKey]);
+    const flavors = getActiveFlavorsForContext(product);
+    if (flavors.some((flavor) => flavor?.flavorKey === slot1.flavorKey)) return;
+    const next = String(flavors[0]?.flavorKey || "");
+    if (next === slot1.flavorKey) return;
+    setSlot1((prev) => ({ ...prev, flavorKey: next }));
+  }, [slot1.productKey, slot1.flavorKey, byKey, stockContextId, pickupPoints]);
 
   useEffect(() => {
+    if (!slot2.productKey || !stockContextId) return;
     const product = byKey.get(slot2.productKey);
-    const flavors = Array.isArray(product?.flavors) ? product.flavors : [];
-    if (!slot2.productKey) return;
-    if (!flavors.some((flavor) => flavor?.flavorKey === slot2.flavorKey)) {
-      setSlot2((prev) => ({
-        ...prev,
-        flavorKey: String(flavors[0]?.flavorKey || ""),
-      }));
-    }
-  }, [slot2.productKey, slot2.flavorKey, byKey]);
+    const flavors = getActiveFlavorsForContext(product);
+    if (flavors.some((flavor) => flavor?.flavorKey === slot2.flavorKey)) return;
+    const next = String(flavors[0]?.flavorKey || "");
+    if (next === slot2.flavorKey) return;
+    setSlot2((prev) => ({ ...prev, flavorKey: next }));
+  }, [slot2.productKey, slot2.flavorKey, byKey, stockContextId, pickupPoints]);
 
   useEffect(() => {
+    if (!slotGift.productKey || !stockContextId) return;
     const product = byKey.get(slotGift.productKey);
-    const flavors = Array.isArray(product?.flavors) ? product.flavors : [];
-    if (!slotGift.productKey) return;
-    if (!flavors.some((flavor) => flavor?.flavorKey === slotGift.flavorKey)) {
-      setSlotGift((prev) => ({
-        ...prev,
-        flavorKey: String(flavors[0]?.flavorKey || ""),
-      }));
-    }
-  }, [slotGift.productKey, slotGift.flavorKey, byKey]);
+    const flavors = getActiveFlavorsForContext(product);
+    if (flavors.some((flavor) => flavor?.flavorKey === slotGift.flavorKey))
+      return;
+    const next = String(flavors[0]?.flavorKey || "");
+    if (next === slotGift.flavorKey) return;
+    setSlotGift((prev) => ({ ...prev, flavorKey: next }));
+  }, [
+    slotGift.productKey,
+    slotGift.flavorKey,
+    byKey,
+    stockContextId,
+    pickupPoints,
+  ]);
 
   const selectedPodFlavor = (podProduct?.flavors || []).find(
     (flavor) => flavor?.flavorKey === podFlavorKey
@@ -538,6 +700,10 @@ export default function NyOfferPage() {
     : String(price111);
 
   const toggleSelect = (key) => {
+    if (!stockContextId) {
+      showAlert(needPointFirstLabel);
+      return;
+    }
     haptic.light();
     setOpenSelect((cur) => (cur === key ? "" : key));
   };
@@ -560,22 +726,31 @@ export default function NyOfferPage() {
     return bg;
   };
 
-  const modelOptions = (list) =>
+  const modelOptions = (list, { showPrice = true } = {}) =>
     list.map((product) => ({
       key: product.productKey,
       label: `${productTitle(product)}${
-        product.price != null ? ` · ${Number(product.price || 0)} zł` : ""
+        showPrice && product.price != null
+          ? ` · ${Number(product.price || 0)} zł`
+          : ""
       }`,
       thumb: modelThumb(product),
       thumbBg: modelCardBg(product),
     }));
 
-  const flavorOptions = (product) =>
-    (product?.flavors || []).map((flavor) => ({
+  const flavorOptions = (product) => {
+    if (!stockContextId) return [];
+    return getActiveFlavorsForContext(product).map((flavor) => ({
       key: flavor.flavorKey,
-      label: flavorLabelOf(flavor),
+      label:
+        getFlavorSheetLabelForContext(flavor, stockContextId, pickupPoints) ||
+        flavorLabelOf(flavor),
       barStyle: { background: flavorGradient(flavor) },
     }));
+  };
+
+  const selectEmptyLabel = (fallback) =>
+    stockContextId ? fallback : needPointFirstLabel;
 
   const addToCart = async (lines, snapshotsByKey = {}) => {
     if (saving) return;
@@ -842,54 +1017,64 @@ export default function NyOfferPage() {
   }) => {
     const product = slotProduct(slot);
     const flavor = slotFlavor(slot);
+    const gated = locked || !stockContextId;
     return (
       <>
         <SelectTrigger
           open={openSelect === openModelKey}
-          disabled={locked}
+          disabled={gated}
           thumb={product ? modelThumb(product) : ""}
           thumbBg={product ? modelCardBg(product) : ""}
           text={
-            product
-              ? productTitle(product)
-              : t("Модель устройства", "Model urządzenia")
+            !stockContextId
+              ? needPointFirstLabel
+              : product
+                ? productTitle(product)
+                : t("Модель устройства", "Model urządzenia")
           }
           onClick={() => toggleSelect(openModelKey)}
         />
-        {openSelect === openModelKey && !locked ? (
+        {openSelect === openModelKey && !gated ? (
           <OptionList
             selectedKey={slot.productKey}
-            emptyLabel={t(
-              "Модели для акции сейчас недоступны",
-              "Modele w promocji są teraz niedostępne"
+            emptyLabel={selectEmptyLabel(
+              t(
+                "Модели для акции сейчас недоступны",
+                "Modele w promocji są teraz niedostępne"
+              )
             )}
             onSelect={(key) => {
               setSlot({ productKey: key, flavorKey: "" });
               setOpenSelect(openFlavorKey);
             }}
-            items={modelOptions(models)}
+            items={modelOptions(models, { showPrice: false })}
           />
         ) : null}
 
         <SelectTrigger
           open={openSelect === openFlavorKey}
-          disabled={locked || !slot.productKey}
+          disabled={gated || !slot.productKey}
           barStyle={
             flavor ? { background: flavorGradient(flavor) } : null
           }
           text={
-            flavor
-              ? flavorLabelOf(flavor)
-              : t("Выберите вкус", "Wybierz smak")
+            !stockContextId
+              ? needPointFirstLabel
+              : flavor
+                ? getFlavorSheetLabelForContext(
+                    flavor,
+                    stockContextId,
+                    pickupPoints
+                  ) || flavorLabelOf(flavor)
+                : t("Выберите вкус", "Wybierz smak")
           }
           onClick={() => toggleSelect(openFlavorKey)}
         />
-        {openSelect === openFlavorKey && !locked && slot.productKey ? (
+        {openSelect === openFlavorKey && !gated && slot.productKey ? (
           <OptionList
             selectedKey={slot.flavorKey}
-            emptyLabel={t(
-              "Сначала выберите модель",
-              "Najpierw wybierz model"
+            emptyLabel={selectEmptyLabel(
+              t("Сначала выберите модель", "Najpierw wybierz model")
             )}
             onSelect={(key) => {
               setSlot((prev) => ({ ...prev, flavorKey: key }));
@@ -982,16 +1167,21 @@ export default function NyOfferPage() {
                       className={`deliveryButton ${
                         deliveryType === "pickup" ? "primary" : ""
                       } ${!hasAvailablePickup ? "scheduleDimmed" : ""}`}
-                      disabled={checkoutLocked && deliveryType !== "pickup"}
                       onClick={() => {
-                        if (checkoutLocked && deliveryType !== "pickup") return;
                         haptic.light();
                         setDeliveryType("pickup");
                         setIsPickupOpen(false);
+                        setOpenSelect("");
                       }}
                     >
                       <img src={pickupIcon} alt="" />
-                      <span>{t("Самовывоз", "Odbiór osobisty")}</span>
+                      <span>
+                        {hasAvailablePickup
+                          ? t("Самовывоз", "Odbiór osobisty")
+                          : labelWithScheduleClosed(
+                              t("Самовывоз", "Odbiór osobisty")
+                            )}
+                      </span>
                     </button>
                   ) : null}
                   {showDeliveryTab ? (
@@ -1000,17 +1190,22 @@ export default function NyOfferPage() {
                       className={`deliveryButton ${
                         deliveryType === "delivery" ? "primary" : ""
                       } ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
-                      disabled={checkoutLocked && deliveryType !== "delivery"}
                       onClick={() => {
-                        if (checkoutLocked && deliveryType !== "delivery")
-                          return;
                         haptic.light();
                         setDeliveryType("delivery");
                         setIsPickupOpen(false);
+                        setOpenSelect("");
+                        setPickupPoint(null);
                       }}
                     >
                       <img src={deliveryIcon} alt="" />
-                      <span>{t("Доставка", "Dostawa")}</span>
+                      <span>
+                        {hasAvailableDelivery
+                          ? t("Доставка", "Dostawa")
+                          : labelWithScheduleClosed(
+                              t("Доставка", "Dostawa")
+                            )}
+                      </span>
                     </button>
                   ) : null}
                 </div>
@@ -1085,9 +1280,7 @@ export default function NyOfferPage() {
                       className={`checkoutSelect pickup ${
                         isPickupOpen ? "open" : ""
                       }`}
-                      disabled={checkoutLocked}
                       onClick={() => {
-                        if (checkoutLocked) return;
                         haptic.light();
                         setIsPickupOpen((v) => !v);
                         setOpenSelect("");
@@ -1116,7 +1309,7 @@ export default function NyOfferPage() {
                       />
                     </button>
 
-                    {isPickupOpen && !checkoutLocked ? (
+                    {isPickupOpen ? (
                       <div className="pickupDropdown">
                         {visiblePickupPoints.map((point) => {
                           const ui = getPointScheduleUiState(point, scheduleNow);
@@ -1186,27 +1379,32 @@ export default function NyOfferPage() {
                       "Сначала модель, затем цвет",
                       "Najpierw model, potem kolor"
                     )}
-                    locked={false}
+                    locked={!stockContextId}
                     done={step1Done}
                   >
                     <SelectTrigger
                       open={openSelect === "pod"}
+                      disabled={!stockContextId}
                       thumb={
                         podProduct ? modelThumb(podProduct) : ""
                       }
                       thumbBg={podProduct ? modelCardBg(podProduct) : ""}
                       text={
-                        selectedBundle?.title ||
-                        t("Модель пода", "Model poda")
+                        !stockContextId
+                          ? needPointFirstLabel
+                          : selectedBundle?.title ||
+                            t("Модель пода", "Model poda")
                       }
                       onClick={() => toggleSelect("pod")}
                     />
-                    {openSelect === "pod" ? (
+                    {openSelect === "pod" && stockContextId ? (
                       <OptionList
                         selectedKey={podKey}
-                        emptyLabel={t(
-                          "Поды для акции сейчас недоступны",
-                          "Pody w promocji są teraz niedostępne"
+                        emptyLabel={selectEmptyLabel(
+                          t(
+                            "Поды для акции сейчас недоступны",
+                            "Pody w promocji są teraz niedostępne"
+                          )
                         )}
                         onSelect={(key) => {
                           setPodKey(key);
@@ -1227,7 +1425,7 @@ export default function NyOfferPage() {
 
                     <SelectTrigger
                       open={openSelect === "podFlavor"}
-                      disabled={!podKey}
+                      disabled={!stockContextId || !podKey}
                       barStyle={
                         selectedPodFlavor
                           ? {
@@ -1236,18 +1434,28 @@ export default function NyOfferPage() {
                           : null
                       }
                       text={
-                        selectedPodFlavor
-                          ? flavorLabelOf(selectedPodFlavor)
-                          : t("Выберите цвет", "Wybierz kolor")
+                        !stockContextId
+                          ? needPointFirstLabel
+                          : selectedPodFlavor
+                            ? getFlavorSheetLabelForContext(
+                                selectedPodFlavor,
+                                stockContextId,
+                                pickupPoints
+                              ) || flavorLabelOf(selectedPodFlavor)
+                            : t("Выберите цвет", "Wybierz kolor")
                       }
                       onClick={() => toggleSelect("podFlavor")}
                     />
-                    {openSelect === "podFlavor" && podKey ? (
+                    {openSelect === "podFlavor" &&
+                    stockContextId &&
+                    podKey ? (
                       <OptionList
                         selectedKey={podFlavorKey}
-                        emptyLabel={t(
-                          "Сначала выберите POD",
-                          "Najpierw wybierz POD"
+                        emptyLabel={selectEmptyLabel(
+                          t(
+                            "Нет доступных цветов на этой точке",
+                            "Brak dostępnych kolorów w tym punkcie"
+                          )
                         )}
                         onSelect={(key) => {
                           setPodFlavorKey(key);
@@ -1265,11 +1473,12 @@ export default function NyOfferPage() {
                       "Сначала модель, затем вкус",
                       "Najpierw model, potem smak"
                     )}
-                    locked={!step1Done}
+                    locked={!stockContextId || !step1Done}
                     done={step2Done}
                   >
                     <SelectTrigger
                       open={openSelect === "liquid"}
+                      disabled={!stockContextId || !step1Done}
                       thumb={
                         liquidProduct ? modelThumb(liquidProduct) : ""
                       }
@@ -1277,17 +1486,21 @@ export default function NyOfferPage() {
                         liquidProduct ? modelCardBg(liquidProduct) : ""
                       }
                       text={
-                        productTitle(liquidProduct) ||
-                        t("Модель жидкости", "Model liquidu")
+                        !stockContextId
+                          ? needPointFirstLabel
+                          : productTitle(liquidProduct) ||
+                            t("Модель жидкости", "Model liquidu")
                       }
                       onClick={() => toggleSelect("liquid")}
                     />
-                    {openSelect === "liquid" ? (
+                    {openSelect === "liquid" && stockContextId ? (
                       <OptionList
                         selectedKey={liquidKey}
-                        emptyLabel={t(
-                          "Жидкости сейчас недоступны",
-                          "Liquidy są teraz niedostępne"
+                        emptyLabel={selectEmptyLabel(
+                          t(
+                            "Жидкости на этой точке недоступны",
+                            "Liquidy w tym punkcie są niedostępne"
+                          )
                         )}
                         onSelect={(key) => {
                           setLiquidKey(key);
@@ -1299,7 +1512,7 @@ export default function NyOfferPage() {
 
                     <SelectTrigger
                       open={openSelect === "liquidFlavor"}
-                      disabled={!liquidKey}
+                      disabled={!stockContextId || !liquidKey}
                       barStyle={
                         selectedLiquidFlavor
                           ? {
@@ -1310,18 +1523,28 @@ export default function NyOfferPage() {
                           : null
                       }
                       text={
-                        selectedLiquidFlavor
-                          ? flavorLabelOf(selectedLiquidFlavor)
-                          : t("Выберите вкус", "Wybierz smak")
+                        !stockContextId
+                          ? needPointFirstLabel
+                          : selectedLiquidFlavor
+                            ? getFlavorSheetLabelForContext(
+                                selectedLiquidFlavor,
+                                stockContextId,
+                                pickupPoints
+                              ) || flavorLabelOf(selectedLiquidFlavor)
+                            : t("Выберите вкус", "Wybierz smak")
                       }
                       onClick={() => toggleSelect("liquidFlavor")}
                     />
-                    {openSelect === "liquidFlavor" && liquidKey ? (
+                    {openSelect === "liquidFlavor" &&
+                    stockContextId &&
+                    liquidKey ? (
                       <OptionList
                         selectedKey={liquidFlavorKey}
-                        emptyLabel={t(
-                          "Сначала выберите жидкость",
-                          "Najpierw wybierz liquid"
+                        emptyLabel={selectEmptyLabel(
+                          t(
+                            "Нет доступных вкусов на этой точке",
+                            "Brak dostępnych smaków w tym punkcie"
+                          )
                         )}
                         onSelect={(key) => {
                           setLiquidFlavorKey(key);
@@ -1344,7 +1567,7 @@ export default function NyOfferPage() {
                       "Сначала модель, затем вкус",
                       "Najpierw model, potem smak"
                     )}
-                    locked={false}
+                    locked={!stockContextId}
                     done={device1Done}
                   >
                     {renderDeviceStep({
@@ -1352,7 +1575,7 @@ export default function NyOfferPage() {
                       setSlot: setSlot1,
                       openModelKey: "s1m",
                       openFlavorKey: "s1f",
-                      locked: false,
+                      locked: !stockContextId,
                     })}
                   </StepCard>
 
@@ -1366,7 +1589,7 @@ export default function NyOfferPage() {
                       "Сначала модель, затем вкус",
                       "Najpierw model, potem smak"
                     )}
-                    locked={!device1Done}
+                    locked={!stockContextId || !device1Done}
                     done={device2Done}
                   >
                     {renderDeviceStep({
@@ -1374,7 +1597,7 @@ export default function NyOfferPage() {
                       setSlot: setSlot2,
                       openModelKey: "s2m",
                       openFlavorKey: "s2f",
-                      locked: !device1Done,
+                      locked: !stockContextId || !device1Done,
                     })}
                   </StepCard>
 
@@ -1385,7 +1608,7 @@ export default function NyOfferPage() {
                       "Устройство в подарок за покупку двух",
                       "Urządzenie w prezencie za zakup dwóch"
                     )}
-                    locked={!device1Done || !device2Done}
+                    locked={!stockContextId || !device1Done || !device2Done}
                     done={giftDone}
                     gift
                   >
@@ -1394,7 +1617,7 @@ export default function NyOfferPage() {
                       setSlot: setSlotGift,
                       openModelKey: "sgm",
                       openFlavorKey: "sgf",
-                      locked: !device1Done || !device2Done,
+                      locked: !stockContextId || !device1Done || !device2Done,
                     })}
                   </StepCard>
                 </>

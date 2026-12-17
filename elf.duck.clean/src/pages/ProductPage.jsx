@@ -148,8 +148,9 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
   const isNyOfferCard = Boolean(product?.nyOffer);
-  const christmasFrame =
-    newYearDecor && !isNyOfferCard ? getChristmasCardFrame(cardIndex) : null;
+  const christmasFrame = newYearDecor
+    ? getChristmasCardFrame(cardIndex)
+    : null;
   const hasNewBadge = Boolean(product.newBadge);
   const priceText = String(product.priceLabel || product.price || "").trim();
   const showPriceCoin = true;

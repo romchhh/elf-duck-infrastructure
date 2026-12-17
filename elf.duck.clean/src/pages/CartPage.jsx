@@ -5525,7 +5525,7 @@ if (pointBlob.includes("srodmiescie")) {
                                           {modelName}
                                         </div>
                                         {flavorName ? (
-                                          <div className="cartFlavorPill cartFlavorPill--row">
+                                          <div className="cartNyBundleFlavor">
                                             {Array.isArray(line.gradient) &&
                                             line.gradient.length >= 2 &&
                                             line.gradient[0] &&
@@ -5538,21 +5538,23 @@ if (pointBlob.includes("srodmiescie")) {
                                                 }}
                                               />
                                             ) : null}
-                                            <span className="cartFlavorText">
+                                            <span className="cartNyBundleFlavorText">
                                               {flavorName}
                                             </span>
                                           </div>
                                         ) : null}
                                       </div>
-                                      {isGift ? (
-                                        <span className="cartGiftNote">
-                                          {t("Подарок", "Prezent")}
-                                        </span>
-                                      ) : (
-                                        <span className="cartNyBundlePrice">
-                                          {linePrice}&nbsp;zł
-                                        </span>
-                                      )}
+                                      <div className="cartNyBundleMeta">
+                                        {isGift ? (
+                                          <span className="cartNyBundleGift">
+                                            {t("Подарок", "Prezent")}
+                                          </span>
+                                        ) : (
+                                          <span className="cartNyBundlePrice">
+                                            {linePrice}&nbsp;zł
+                                          </span>
+                                        )}
+                                      </div>
                                     </div>
                                   </li>
                                 );
