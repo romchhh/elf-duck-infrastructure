@@ -202,7 +202,7 @@ export default function OrderThanksPage() {
     );
   };
 
-  const resolveProductPhoto = (productKey, item) => {
+  const resolveProductVisuals = (productKey, item) => {
     const pk = String(productKey || item?.productKey || "").trim();
     const product = productsByKey[pk] || null;
     const visual =
@@ -215,7 +215,7 @@ export default function OrderThanksPage() {
         ""
     ).trim();
     // #9.2: square product thumb — prefer local duck PNG (full character), never promo banners
-    const candidate =
+    let duck =
       String(localCard || "").trim() ||
       remoteDuck ||
       String(
@@ -225,10 +225,16 @@ export default function OrderThanksPage() {
           visual?.productImageUrl ||
           ""
       ).trim();
-    if (/promo-card/i.test(candidate)) {
-      return String(localCard || remoteDuck || "").trim();
+    if (/promo-card/i.test(duck)) {
+      duck = String(localCard || remoteDuck || "").trim();
     }
-    return candidate;
+    const bg = String(
+      visual?.cardBgUrl ||
+        item?.cardBgUrl ||
+        item?.snapshot?.cardBgUrl ||
+        ""
+    ).trim();
+    return { duck, bg };
   };
 
   const thanksItems = useMemo(() => {
@@ -243,20 +249,35 @@ export default function OrderThanksPage() {
         if (row.kind === "ny") {
           const thumbSrc =
             row.offerKey === NY_OFFER_POD ? nyBundleCartPod : nyBundleCart111;
+          const heroVisual = resolveProductVisuals(
+            row.thumbLine?.productKey,
+            row.thumbLine
+          );
           return {
             ...row,
             thumb: thumbSrc,
+            thumbBg: heroVisual.bg,
             productTitle: row.title,
             flavorLabel: "",
             unitPrice: row.chargeZl,
             baseUnitPrice: row.baseZl,
             qty: 1,
+            lines: (row.lines || []).map((line) => {
+              const visuals = resolveProductVisuals(line.productKey, line);
+              return {
+                ...line,
+                thumb: visuals.duck,
+                thumbBg: visuals.bg,
+              };
+            }),
           };
         }
 
+        const visuals = resolveProductVisuals(row.productKey, row);
         return {
           ...row,
-          thumb: resolveProductPhoto(row.productKey, row),
+          thumb: visuals.duck,
+          thumbBg: visuals.bg,
           productTitle: row.productTitle,
           unitPrice: row.chargeZl,
           baseUnitPrice: row.baseZl,
@@ -680,7 +701,20 @@ export default function OrderThanksPage() {
             >
               <div className="orderThanksItemLeft">
                 <div className="orderThanksThumb">
-                  {it.thumb ? <img src={it.thumb} alt="" /> : null}
+                  {it.thumbBg ? (
+                    <img
+                      className="orderThanksThumbBg"
+                      src={it.thumbBg}
+                      alt=""
+                    />
+                  ) : null}
+                  {it.thumb ? (
+                    <img
+                      className="orderThanksThumbDuck"
+                      src={it.thumb}
+                      alt=""
+                    />
+                  ) : null}
                 </div>
                 <div className="orderThanksItemText">
                   <div className="orderThanksItemName">{it.productTitle}</div>
@@ -688,6 +722,22 @@ export default function OrderThanksPage() {
                     <div className="orderThanksNyLines">
                       {it.lines.map((line) => (
                         <div className="orderThanksNyLine" key={line.key}>
+                          <span className="orderThanksNyThumb">
+                            {line.thumbBg ? (
+                              <img
+                                className="orderThanksNyThumbBg"
+                                src={line.thumbBg}
+                                alt=""
+                              />
+                            ) : null}
+                            {line.thumb ? (
+                              <img
+                                className="orderThanksNyThumbDuck"
+                                src={line.thumb}
+                                alt=""
+                              />
+                            ) : null}
+                          </span>
                           <span className="orderThanksNyLineTitle">
                             {line.productTitle}
                             {line.flavorLabel ? ` · ${line.flavorLabel}` : ""}

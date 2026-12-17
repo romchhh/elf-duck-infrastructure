@@ -5477,29 +5477,43 @@ if (pointBlob.includes("srodmiescie")) {
                                     (pk
                                       ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
                                       : "");
+                                const thumbBg = String(lr.cardBgUrl || "").trim();
                                 return (
                                   <li key={lineKey} className="cartFlavorRow">
                                     <div className="cartFlavorRowMain cartNyBundleRowMain">
-                                      {thumb ? (
-                                        <img
-                                          className="cartNyBundleThumb"
-                                          src={thumb}
-                                          alt=""
-                                          loading="lazy"
-                                          decoding="async"
-                                          onError={(e) => {
-                                            const img = e.currentTarget;
-                                            if (
-                                              pk &&
-                                              img.dataset.mediaRetry !== "1"
-                                            ) {
-                                              img.dataset.mediaRetry = "1";
-                                              img.src = `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`;
-                                              return;
-                                            }
-                                            img.style.display = "none";
-                                          }}
-                                        />
+                                      {thumb || thumbBg ? (
+                                        <span className="cartNyBundleThumb">
+                                          {thumbBg ? (
+                                            <img
+                                              className="cartNyBundleThumbBg"
+                                              src={thumbBg}
+                                              alt=""
+                                              loading="lazy"
+                                              decoding="async"
+                                            />
+                                          ) : null}
+                                          {thumb ? (
+                                            <img
+                                              className="cartNyBundleThumbDuck"
+                                              src={thumb}
+                                              alt=""
+                                              loading="lazy"
+                                              decoding="async"
+                                              onError={(e) => {
+                                                const img = e.currentTarget;
+                                                if (
+                                                  pk &&
+                                                  img.dataset.mediaRetry !== "1"
+                                                ) {
+                                                  img.dataset.mediaRetry = "1";
+                                                  img.src = `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`;
+                                                  return;
+                                                }
+                                                img.style.display = "none";
+                                              }}
+                                            />
+                                          ) : null}
+                                        </span>
                                       ) : (
                                         <span
                                           className="cartNyBundleThumb cartNyBundleThumb--empty"
