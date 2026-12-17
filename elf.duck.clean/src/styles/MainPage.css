@@ -1859,8 +1859,8 @@ body {
   z-index: 3;
   pointer-events: none;
   user-select: none;
-  /* Front wall + zł emblem below open mouth (calibrated on cashbackBanner.webp) */
-  clip-path: ellipse(20% 28% at 58% 76%);
+  /* Front wall + zł emblem — covers the black cavity so coins sink "inside" */
+  clip-path: ellipse(22% 30% at 58.5% 78%);
 }
 
 /* Progress strip — same idea as giveaway join banner (no timer digits) */
@@ -1896,19 +1896,18 @@ body {
 }
 
 /*
- * Coins fall into the purple bag mouth on cashbackBanner.webp (1836×1040).
- * Start/end offsets are in px (NOT % of coin size — % was ~7px and looked too high).
- * Mouth ≈ 58.5% x / 64% y; end-y sinks into the pouch under the front lip.
+ * Coins fall into the black cavity of the purple bag (cashbackBanner.webp).
+ * Origin = mouth; end-y pushes further down into the dark hole under the lip.
  */
 .heroPostAddCoinFall {
   --i: 0;
   --start-x: 0px;
   --start-y: -240px;
-  --end-y: 48px;
+  --end-y: 72px;
   --spin0: 0deg;
   --spin1: 0deg;
   --bag-x: 58.5%;
-  --bag-y: 64%;
+  --bag-y: 66%;
   position: absolute;
   left: var(--bag-x);
   top: var(--bag-y);
@@ -1920,7 +1919,7 @@ body {
   transform: translate3d(calc(-50% + var(--start-x)), var(--start-y), 0)
     rotate(var(--spin0)) scale(0.72);
   filter: drop-shadow(0 3px 5px rgba(0, 0, 0, 0.4));
-  animation: heroPostAddCoinIntoBag 1.28s cubic-bezier(0.28, 0.72, 0.2, 1) both;
+  animation: heroPostAddCoinIntoBag 1.32s cubic-bezier(0.28, 0.72, 0.2, 1) both;
   animation-delay: calc(var(--i) * 0.045s);
   will-change: transform, opacity;
 }
@@ -1934,14 +1933,14 @@ body {
   8% {
     opacity: 1;
   }
-  70% {
+  62% {
     opacity: 1;
   }
   100% {
-    /* Sink deeper into the bag cavity, fade behind bag-front clip */
+    /* Deep into the black hole — fade under bag-front clip */
     opacity: 0;
     transform: translate3d(-50%, var(--end-y), 0) rotate(var(--spin1))
-      scale(0.22);
+      scale(0.16);
   }
 }
 
