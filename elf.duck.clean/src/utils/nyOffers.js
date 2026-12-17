@@ -1,4 +1,5 @@
-import cardPod from "../assets/ny/card-pod.png";
+import cardPodPl from "../assets/ny/card-pod-pl.png";
+import cardPodRu from "../assets/ny/card-pod-ru.png";
 import card111 from "../assets/ny/card-111.png";
 import { getCurrentLanguage } from "./i18n.js";
 import {
@@ -87,7 +88,7 @@ export function buildNyOfferCatalogCards() {
       titleModal: isPl ? "POD + dowolny liquid" : "POD + любая жидкость",
       price: 110,
       priceLabel: isPl ? "od 110" : "от 110",
-      cardBgUrl: cardPod,
+      cardBgUrl: isPl ? cardPodPl : cardPodRu,
       cardDuckUrl: "",
       flavors: [],
       sortOrder: -200,

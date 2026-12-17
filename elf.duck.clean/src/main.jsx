@@ -9,7 +9,7 @@ import {
   applyPlatformPerfClasses,
   subscribePlatformPerf,
 } from "./utils/platformPerf.js";
-import { warmBannerImageCache } from "./utils/bannerImageCache.js";
+import { warmShopMediaCache } from "./utils/mediaWarmCache.js";
 import {
   readTelegramStartParam,
   staffClientReviewsPathFromStartParam,
@@ -46,9 +46,9 @@ const isStaffReviewsBoot = (() => {
   }
 })();
 
-/** Прогрів банерів каруселі в Cache API якомога раніше. */
+/** Прогрів банерів, карток оферів і локальних PNG якомога раніше. */
 if (!isStaffReviewsBoot) {
-  warmBannerImageCache();
+  warmShopMediaCache();
 }
 
 console.log("🚀 React загружается...");

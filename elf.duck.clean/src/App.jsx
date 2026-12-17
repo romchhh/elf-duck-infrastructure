@@ -39,6 +39,7 @@ const NyOfferPage = React.lazy(() => import("./pages/ny/NyOfferPage.jsx"));
 
 const LAZY_ROUTE_IMPORTERS = [
   () => import("./pages/ProductPage.jsx"),
+  () => import("./pages/ny/NyOfferPage.jsx"),
   () => import("./pages/ReferralPage"),
   () => import("./pages/ManagersPage"),
   () => import("./pages/PromoPage"),

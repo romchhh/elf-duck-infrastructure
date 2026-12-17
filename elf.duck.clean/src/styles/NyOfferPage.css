@@ -67,19 +67,37 @@
   text-align: left;
 }
 
-.nyOfferSelectThumb,
-.nyOfferOptionThumb {
+.nyOfferModelThumb {
+  position: relative;
   width: 52px;
   height: 52px;
   border-radius: 12px;
+  flex-shrink: 0;
+  overflow: hidden;
+  background: #fff;
+  border: 1px solid rgba(255, 255, 255, 0.72);
+  box-shadow: none;
+}
+
+.nyOfferModelThumbBg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  opacity: 1;
+}
+
+.nyOfferModelThumbDuck {
+  position: relative;
+  z-index: 1;
+  width: 100%;
+  height: 100%;
   object-fit: contain;
   object-position: center;
-  flex-shrink: 0;
   padding: 4px;
   box-sizing: border-box;
-  background: rgba(255, 255, 255, 0.08);
-  border: 1px solid rgba(255, 255, 255, 0.1);
-  box-shadow: none;
+  display: block;
 }
 
 .nyOfferSheet .nyStepSelect {

@@ -202,27 +202,25 @@ export const productVisualByKey = {
     titleModal: "OXVA 30 ML / 20 MG",
   },
   "merry-mi": {
-    // Картка: лише promo-фон 1+1=3, без качки.
-    cardBgUrl: cardAsset("merry-mi-promo-card.png"),
-    cardDuckUrl: "",
+    cardBgUrl: CARD_BG_REF["merry-mi"],
+    cardDuckUrl: cardAsset("merry-mi-card.png"),
     orderImgUrl: cardAsset("merry-mi-order.png"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["merry-mi"]),
-    classCardBg: "cardImageFull cardImageFull--baked",
-    classCardDuck: "productCardImageLeft",
+    classCardBg: "",
+    classCardDuck: "productCardImageRight",
     classActions: "productActionsRight",
     title1: "LIQUID MERRY MI",
     title2: "30 ML / 30 MG",
     titleModal: "LIQUID MERRY MI 30 ML / 30 MG",
   },
   "merry-mi-blade-30k": {
-    // Картка: лише promo-фон 1+1=3, без качки.
-    cardBgUrl: cardAsset("merry-mi-blade-30k-promo-card.png"),
-    cardDuckUrl: "",
+    cardBgUrl: CARD_BG_REF["merry-mi-blade-30k"],
+    cardDuckUrl: cardAsset("merry-mi-blade-30k-card.png"),
     orderImgUrl: cardAsset("merry-mi-blade-30k-order.png"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["merry-mi-blade-30k"]),
-    classCardBg: "cardImageFull cardImageFull--baked",
+    classCardBg: "",
     classCardDuck: "productCardImageRight",
-    classActions: "productActionsLeft",
+    classActions: "productActionsRight",
     title1: "MERRY MI",
     title2: "BLADE 30K",
     titleModal: "MERRY MI BLADE 30K",
@@ -258,8 +256,6 @@ export const productVisualByKey = {
 export function isPromoOnlyCatalogCard(product) {
   const productKey = String(product?.productKey || "").trim();
   if (
-    productKey === "merry-mi" ||
-    productKey === "merry-mi-blade-30k" ||
     productKey === "ny-offer-pod-liquid" ||
     productKey === "ny-offer-111"
   ) {
@@ -342,33 +338,19 @@ export function enrichProductVisuals(product) {
     next = { ...next, cardDuckUrl: localCardDuckUrl };
   }
 
-  // Merry Mi / Puffy Special: локальні media у шопі.
-  // Merry Mi картка — лише promo-фон; сторінка товару — старий wide order.
+  // Merry Mi / Puffy Special: локальні PNG качки, без promo-банера 1+1=3.
   if (FORCE_LOCAL_SHOP_MEDIA_KEYS.has(productKey)) {
     const presetLocal = productVisualByKey[productKey] || {};
-    if (productKey === "merry-mi" || productKey === "merry-mi-blade-30k") {
-      next = {
-        ...next,
-        cardBgUrl: presetLocal.cardBgUrl || cardAsset(`${productKey}-promo-card.png`),
-        cardDuckUrl: "",
-        classCardBg:
-          presetLocal.classCardBg || "cardImageFull cardImageFull--baked",
-        classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
-        classActions: presetLocal.classActions || next.classActions,
-        orderImgUrl: cardAsset(`${productKey}-order.png`),
-        cardImageUrl: "",
-      };
-    } else {
-      next = {
-        ...next,
-        cardBgUrl: rewriteMediaUrl(presetLocal.cardBgUrl || next.cardBgUrl || ""),
-        cardDuckUrl: cardAsset(`${productKey}-card.png`),
-        orderImgUrl: cardAsset(`${productKey}-order.png`),
-        classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
-        classActions: presetLocal.classActions || next.classActions,
-        cardImageUrl: "",
-      };
-    }
+    next = {
+      ...next,
+      cardBgUrl: rewriteMediaUrl(presetLocal.cardBgUrl || next.cardBgUrl || ""),
+      cardDuckUrl: cardAsset(`${productKey}-card.png`),
+      orderImgUrl: cardAsset(`${productKey}-order.png`),
+      classCardBg: "",
+      classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
+      classActions: presetLocal.classActions || next.classActions,
+      cardImageUrl: "",
+    };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);
     const localOrder = getLocalOrderHeroUrl(productKey);

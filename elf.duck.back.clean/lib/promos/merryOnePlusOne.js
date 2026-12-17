@@ -10,8 +10,9 @@ export const MERRY_ONE_PLUS_ONE_PRODUCT_KEYS = [
   "merry-mi-blade-30k",
 ];
 
-/** Старт по Варшаве. Пока без даты окончания. */
+/** Старт і кінець по Варшаві. З 17.12.2026 акція вимкнена. */
 const START_WARSAW_DAY = "2026-11-20";
+const END_WARSAW_DAY = "2026-12-17";
 
 function warsawDayKey(date = new Date()) {
   return new Intl.DateTimeFormat("en-CA", {
@@ -23,7 +24,8 @@ function warsawDayKey(date = new Date()) {
 }
 
 export function isMerryOnePlusOneActive(date = new Date()) {
-  return warsawDayKey(date) >= START_WARSAW_DAY;
+  const day = warsawDayKey(date);
+  return day >= START_WARSAW_DAY && day < END_WARSAW_DAY;
 }
 
 export function merryGiftQtyOf(row) {

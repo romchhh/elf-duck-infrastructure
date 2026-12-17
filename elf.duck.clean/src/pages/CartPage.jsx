@@ -45,7 +45,8 @@ import {
   resolveCartCardVisuals,
   resolveLocalProductCardDuckUrl,
 } from "../lib/productImages";
-import nyBundleBannerPod from "../assets/ny/card-pod.png";
+import nyBundleBannerPodPl from "../assets/ny/card-pod-pl.png";
+import nyBundleBannerPodRu from "../assets/ny/card-pod-ru.png";
 import nyBundleBanner111 from "../assets/ny/card-111.png";
 import {
   canAcceptOrdersToday,
@@ -5114,7 +5115,9 @@ if (pointBlob.includes("srodmiescie")) {
                     : null;
                   const nyBannerSrc =
                     String(item?.offerKey || "") === NY_OFFER_POD
-                      ? nyBundleBannerPod
+                      ? language === "pl"
+                        ? nyBundleBannerPodPl
+                        : nyBundleBannerPodRu
                       : nyBundleBanner111;
                   const cardVisual = nyHeroVisual || r;
                   const cardIsRight =

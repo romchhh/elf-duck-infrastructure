@@ -16,21 +16,22 @@ function clearLegacyCacheApi() {
   caches.delete(LEGACY_CACHE_NAME).catch(() => {});
 }
 
-function collectProductImageUrls(products, { limit = 48 } = {}) {
+function collectProductImageUrls(products, { limit = 80 } = {}) {
   const urls = [];
   const list = Array.isArray(products) ? products : [];
-  for (let i = 0; i < list.length && urls.length < limit * 3; i++) {
+  for (let i = 0; i < list.length && urls.length < limit * 4; i++) {
     const p = list[i];
     const baked = getBakedCardImageUrl(p);
     const hero = getProductHeroUrl(p);
     const bg = String(p?.cardBgUrl || "").trim();
     const duck = String(p?.cardDuckUrl || "").trim();
+    const order = String(p?.orderImgUrl || p?.orderImageUrl || "").trim();
     if (baked) urls.push(baked);
     if (hero) urls.push(hero);
-    if (!baked) {
-      if (bg) urls.push(bg);
-      if (duck) urls.push(duck);
-    }
+    if (order && order !== hero && order !== baked) urls.push(order);
+    // Always warm layered card art too — used in offers / cart composition.
+    if (bg && !/promo-card/i.test(bg)) urls.push(bg);
+    if (duck && !/promo-card/i.test(duck)) urls.push(duck);
   }
   return [...new Set(urls.filter(Boolean))];
 }
@@ -45,7 +46,7 @@ export function warmCatalogImageCache(products, options = {}) {
   const list = collectProductImageUrls(products, options);
   if (!list.length) return Promise.resolve();
 
-  const first = Number(options.preloadFirst || 24);
+  const first = Number(options.preloadFirst || 40);
   preloadImages(list.slice(0, first));
 
   const rest = list.slice(first).filter((src) => !warmed.has(src));

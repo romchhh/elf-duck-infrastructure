@@ -116,9 +116,10 @@ function warsawDayKey(date = new Date()) {
   }).format(date);
 }
 
-/** Поки активна акція 1+1=3 — Merry Mi без smart price. */
+/** Поки активна акція 1+1=3 — Merry Mi без smart price. З 17.12.2026 вимкнена. */
 export function isMerryOnePlusOneActive(date = new Date()) {
-  return warsawDayKey(date) >= "2026-11-20";
+  const day = warsawDayKey(date);
+  return day >= "2026-11-20" && day < "2026-12-17";
 }
 
 export function isMerryMiSmartPricePaused(product, date = new Date()) {

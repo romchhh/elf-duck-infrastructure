@@ -7,6 +7,8 @@ import { setPendingCart } from "../../pendingCart";
 import { fetchProductsCached } from "../../utils/productsApiCache";
 import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
+import { warmCatalogImageCache } from "../../utils/catalogImageCache";
+import { preloadImages } from "../../utils/preloadImage";
 import { haptic } from "../../utils/haptics";
 import { showAppAlert } from "../../utils/appNotice";
 import { getCurrentLanguage, t } from "../../utils/i18n";
@@ -73,10 +75,36 @@ function emptyPick() {
   return { productKey: "", flavorKey: "" };
 }
 
+function ModelThumb({ src, bg }) {
+  const duck = String(src || "").trim();
+  const plate = String(bg || "").trim();
+  if (!duck && !plate) return null;
+  return (
+    <span className="nyOfferModelThumb">
+      {plate ? (
+        <img className="nyOfferModelThumbBg" src={plate} alt="" />
+      ) : null}
+      {duck ? (
+        <img
+          className="nyOfferModelThumbDuck"
+          src={duck}
+          alt=""
+          loading="lazy"
+          decoding="async"
+          onError={(event) => {
+            event.currentTarget.style.display = "none";
+          }}
+        />
+      ) : null}
+    </span>
+  );
+}
+
 function SelectTrigger({
   open,
   icon,
   thumb,
+  thumbBg,
   barStyle,
   text,
   onClick,
@@ -98,17 +126,8 @@ function SelectTrigger({
       <div className="checkoutSelectLeft">
         {barStyle ? (
           <span className="checkoutSelectFlavorBar" style={barStyle} />
-        ) : thumbUrl ? (
-          <img
-            className="nyOfferSelectThumb"
-            src={thumbUrl}
-            alt=""
-            loading="lazy"
-            decoding="async"
-            onError={(event) => {
-              event.currentTarget.style.display = "none";
-            }}
-          />
+        ) : thumbUrl || String(thumbBg || "").trim() ? (
+          <ModelThumb src={thumbUrl} bg={thumbBg} />
         ) : (
           <img
             className="checkoutSelectIcon"
@@ -153,17 +172,9 @@ function OptionList({ items, selectedKey, onSelect, emptyLabel }) {
             <div className="flavorLeft">
               {item.barStyle ? (
                 <span className="flavorBar" style={item.barStyle} />
-              ) : String(item.thumb || "").trim() ? (
-                <img
-                  className="nyOfferOptionThumb"
-                  src={String(item.thumb).trim()}
-                  alt=""
-                  loading="lazy"
-                  decoding="async"
-                  onError={(event) => {
-                    event.currentTarget.style.display = "none";
-                  }}
-                />
+              ) : String(item.thumb || "").trim() ||
+                String(item.thumbBg || "").trim() ? (
+                <ModelThumb src={item.thumb} bg={item.thumbBg} />
               ) : null}
               <span className="flavorLabel">{item.label}</span>
             </div>
@@ -250,7 +261,9 @@ export default function NyOfferPage() {
     fetchProductsCached(API_URL, { active: "1" })
       .then((list) => {
         if (!alive) return;
-        setProducts(Array.isArray(list) ? list : []);
+        const next = Array.isArray(list) ? list : [];
+        setProducts(next);
+        warmCatalogImageCache(next, { preloadFirst: 48 });
       })
       .catch(() => {
         if (alive) setProducts([]);
@@ -261,6 +274,15 @@ export default function NyOfferPage() {
     return () => {
       alive = false;
     };
+  }, []);
+
+  useEffect(() => {
+    preloadImages([
+      nyPodBannerRu,
+      nyPodBannerPl,
+      nyOnePlusBannerRu,
+      nyOnePlusBannerPl,
+    ]);
   }, []);
 
   useEffect(() => {
@@ -532,6 +554,12 @@ export default function NyOfferPage() {
     return candidate;
   };
 
+  const modelCardBg = (product) => {
+    const bg = String(product?.cardBgUrl || "").trim();
+    if (!bg || /promo-card/i.test(bg)) return "";
+    return bg;
+  };
+
   const modelOptions = (list) =>
     list.map((product) => ({
       key: product.productKey,
@@ -539,6 +567,7 @@ export default function NyOfferPage() {
         product.price != null ? ` · ${Number(product.price || 0)} zł` : ""
       }`,
       thumb: modelThumb(product),
+      thumbBg: modelCardBg(product),
     }));
 
   const flavorOptions = (product) =>
@@ -819,6 +848,7 @@ export default function NyOfferPage() {
           open={openSelect === openModelKey}
           disabled={locked}
           thumb={product ? modelThumb(product) : ""}
+          thumbBg={product ? modelCardBg(product) : ""}
           text={
             product
               ? productTitle(product)
@@ -1164,6 +1194,7 @@ export default function NyOfferPage() {
                       thumb={
                         podProduct ? modelThumb(podProduct) : ""
                       }
+                      thumbBg={podProduct ? modelCardBg(podProduct) : ""}
                       text={
                         selectedBundle?.title ||
                         t("Модель пода", "Model poda")
@@ -1186,6 +1217,9 @@ export default function NyOfferPage() {
                           label: `${row.title} · ${row.priceZl} zł`,
                           thumb: byKey.get(row.productKey)
                             ? modelThumb(byKey.get(row.productKey))
+                            : "",
+                          thumbBg: byKey.get(row.productKey)
+                            ? modelCardBg(byKey.get(row.productKey))
                             : "",
                         }))}
                       />
@@ -1238,6 +1272,9 @@ export default function NyOfferPage() {
                       open={openSelect === "liquid"}
                       thumb={
                         liquidProduct ? modelThumb(liquidProduct) : ""
+                      }
+                      thumbBg={
+                        liquidProduct ? modelCardBg(liquidProduct) : ""
                       }
                       text={
                         productTitle(liquidProduct) ||

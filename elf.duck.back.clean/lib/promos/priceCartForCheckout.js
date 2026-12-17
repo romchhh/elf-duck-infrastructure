@@ -6,6 +6,7 @@ import {
   getIsReferralFirstOrderDiscountEligible,
 } from "../server/helpers/chunk06.js";
 import { applyMerryOnePlusOne } from "./merryOnePlusOne.js";
+import { applyNewYearOffers, normalizeNyOfferTags } from "./newYearOffers.js";
 
 /**
  * Ціна на підтвердженні замовлення рахується тільки на сервері.
@@ -36,12 +37,14 @@ export async function priceCartItemsForCheckout(items, telegramId) {
     : [];
 
   const settings = await loadSmartPricingSettings();
+  const taggedItems = normalizeNyOfferTags(source, products);
   const { repricedItems } = repriceCartItemsWithSmartPricing(
-    source,
+    taggedItems,
     products,
     settings
   );
-  const merryItems = applyMerryOnePlusOne(repricedItems);
+  const nyItems = applyNewYearOffers(repricedItems, products);
+  const merryItems = applyMerryOnePlusOne(nyItems);
   const eligibility = await getIsReferralFirstOrderDiscountEligible(
     telegramId,
     merryItems

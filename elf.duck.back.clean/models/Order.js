@@ -19,6 +19,10 @@ const orderItemFlavorSchema = new mongoose.Schema(
     gradient: { type: [String], default: [] },
     /** ny-pod-liquid | ny-111 */
     offerKey: { type: String, default: "" },
+    /** Група комплекта офера (POD+liquid або трійка 1+1=3). */
+    bundleGroupId: { type: String, default: "" },
+    /** Обраний подарунок у ny-111. */
+    nyGift: { type: Boolean, default: false },
   },
   { _id: false }
 );

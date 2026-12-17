@@ -548,6 +548,10 @@ app.post("/orders/confirm", async (req, res) => {
         offerKeyRaw === "ny-pod-liquid" || offerKeyRaw === "ny-111"
           ? offerKeyRaw
           : "";
+      const bundleGroupId = offerKey
+        ? String(it?.bundleGroupId || "").trim().slice(0, 80)
+        : "";
+      const nyGift = offerKey === "ny-111" && Boolean(it?.nyGift);
 
       const prod = prodByKey.get(pk);
       if (!prod?._id) continue; // если товар не найден — пропускаем
@@ -600,7 +604,7 @@ app.post("/orders/confirm", async (req, res) => {
         byProduct.set(pk, row);
       }
 
-      const flavorMapKey = `${fk}@@${offerKey}`;
+      const flavorMapKey = `${fk}@@${offerKey}@@${bundleGroupId}`;
       const prev = row.flavorsMap.get(flavorMapKey);
       if (!prev) {
         row.flavorsMap.set(flavorMapKey, {
@@ -611,6 +615,8 @@ app.post("/orders/confirm", async (req, res) => {
           baseUnitPrice: Number(originalBaseUnitPrice || baseUnitPrice || unitPrice || 0),
           salePromo: offerKey ? false : isSalePromoProduct(prod),
           offerKey,
+          bundleGroupId,
+          nyGift,
           smartDiscountPerItem,
           smartDiscountTotalZl,
           referralFirstOrderDiscountPercent: offerKey
@@ -626,6 +632,8 @@ app.post("/orders/confirm", async (req, res) => {
         prev.giftQty = Number(prev.giftQty || 0) + giftQty;
         if (offerKey || unitPrice) prev.unitPrice = unitPrice;
         if (offerKey) prev.offerKey = offerKey;
+        if (bundleGroupId) prev.bundleGroupId = bundleGroupId;
+        if (nyGift) prev.nyGift = true;
         if (baseUnitPrice) prev.baseUnitPrice = Number(originalBaseUnitPrice || baseUnitPrice || unitPrice || 0);
 
         prev.smartDiscountPerItem = Number(smartDiscountPerItem || prev.smartDiscountPerItem || 0);
