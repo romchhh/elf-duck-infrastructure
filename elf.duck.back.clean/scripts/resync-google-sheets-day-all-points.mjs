@@ -25,12 +25,13 @@ function arg(name) {
 
 const dayKey = arg("--day");
 const dryRun = args.includes("--dry-run");
+const forceAbsolute = args.includes("--absolute");
 const skipAssortment = args.includes("--skip-assortment");
 const skipReconcile = args.includes("--skip-reconcile");
 
 if (!/^\d{4}-\d{2}-\d{2}$/.test(dayKey)) {
   console.error(
-    "Usage: node scripts/resync-google-sheets-day-all-points.mjs --day YYYY-MM-DD [--dry-run] [--skip-assortment] [--skip-reconcile]"
+    "Usage: node scripts/resync-google-sheets-day-all-points.mjs --day YYYY-MM-DD [--absolute] [--dry-run] [--skip-assortment] [--skip-reconcile]"
   );
   process.exit(1);
 }
@@ -57,6 +58,7 @@ function runNodeScript(scriptName, scriptArgs) {
 console.log({
   dayKey,
   dryRun,
+  forceAbsolute,
   resyncPoints: DAILY_STATS_RESYNC_POINT_KEYS,
   assortmentPoints: ASSORTMENT_RETRY_POINT_KEYS,
 });
@@ -82,6 +84,7 @@ for (const point of DAILY_STATS_RESYNC_POINT_KEYS) {
 
   const resyncArgs = ["--point", point, "--day", dayKey];
   if (dryRun) resyncArgs.push("--dry-run");
+  if (forceAbsolute) resyncArgs.push("--absolute");
 
   try {
     await runNodeScript("resync-google-sheets-day.mjs", resyncArgs);
