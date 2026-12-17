@@ -1014,6 +1014,19 @@ useEffect(() => {
             return;
         }
 
+        if (cashbackAppliedZl > 0) {
+            const mutexMsg = t(
+                "Кэшбэк и промокод нельзя использовать одновременно",
+                "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+            );
+            setPaymentPromoHint({
+                type: "error",
+                message: mutexMsg,
+            });
+            showTgAlert(mutexMsg);
+            return;
+        }
+
         if (Number(activeOrderTotal || 0) < PROMO_MIN_ORDER_TOTAL_ZL) {
             setPaymentPromoHint({
                 type: "error",
@@ -2567,6 +2580,10 @@ useEffect(() => {
         t(
           "4. Списать можно до 40% суммы заказа",
           "4. Można wykorzystać do 40% wartości zamówienia"
+        ),
+        t(
+          "5. Кэшбэк можно использовать при сумме заказа от 40 zł.",
+          "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
         ),
         ].join("\n");
 

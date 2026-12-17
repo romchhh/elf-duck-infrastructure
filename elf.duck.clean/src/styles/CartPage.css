@@ -1411,7 +1411,7 @@ body {
   z-index: 2;
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: 14px;
   width: 100%;
   box-sizing: border-box;
 }
@@ -1432,13 +1432,70 @@ body {
   color: rgba(110, 196, 242, 0.95);
 }
 
+.cartCard--nyBundle .cartCardDuck {
+  max-width: 46%;
+}
+
+.cartNyBundleList {
+  gap: 8px;
+}
+
+.cartNyBundleRowMain {
+  grid-template-columns: 44px minmax(0, 1fr) auto;
+  column-gap: 10px;
+  align-items: center;
+}
+
+.cartNyBundleThumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 12px;
+  object-fit: contain;
+  object-position: center;
+  display: block;
+  flex-shrink: 0;
+  background: rgba(255, 255, 255, 0.06);
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  box-sizing: border-box;
+}
+
+.cartNyBundleThumb--empty {
+  background: rgba(255, 255, 255, 0.04);
+}
+
+.cartNyBundleCopy {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.cartNyBundleName {
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 11px;
+  line-height: 1.25;
+  color: rgba(255, 255, 255, 0.95);
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.cartNyBundlePrice {
+  flex-shrink: 0;
+  font-family: Unbounded-Medium, Muller, sans-serif;
+  font-size: 12px;
+  line-height: 1.2;
+  color: rgba(255, 255, 255, 0.92);
+  white-space: nowrap;
+}
+
 .cartCardMidRow {
   display: flex;
   justify-content: space-between;
   align-items: center;
   gap: 12px;
 
-  margin-bottom: 4px;
+  margin-bottom: 8px;
 }
 
 .cartPriceBlock {
@@ -2572,8 +2629,8 @@ body {
   display: flex;
   justify-content: center;
   flex-shrink: 0;
-  /* Same bottom edge as .checkoutCtaDock */
-  padding: 14px 12px calc(10px + env(safe-area-inset-bottom, 0px));
+  /* Tight gap above CTA — no large empty band before the button */
+  padding: 8px 12px calc(8px + env(safe-area-inset-bottom, 0px));
   margin-top: 0;
   background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, #000 42%);
   pointer-events: none;
@@ -3622,7 +3679,8 @@ button.deliveryFlatSelect {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 0;
+  /* Same label→field gap as .deliveryFlatField */
+  gap: 8px;
   margin: 10px 0 0;
   position: relative;
   z-index: 6;

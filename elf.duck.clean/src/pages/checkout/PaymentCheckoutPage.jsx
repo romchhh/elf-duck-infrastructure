@@ -255,12 +255,20 @@ export default function PaymentCheckoutPage() {
 
   const cashbackMeetsMinOrderTotal =
     activeOrderTotal >= CASHBACK_MIN_ORDER_TOTAL_ZL;
+  const promoBlocksCashback = Boolean(promoCodeApplied && promoDiscountZl > 0);
   const canUseCashback =
     !nyOfferLock &&
     maxAvailableCashbackZl > 0 &&
     payableAfterPromoZl > 0 &&
     !cashbackFullyPaid &&
-    cashbackMeetsMinOrderTotal;
+    cashbackMeetsMinOrderTotal &&
+    !promoBlocksCashback;
+  /* Keep button clickable when blocked only by min total / promo — show alert */
+  const cashbackBtnInteractive =
+    !cashbackFullyPaid &&
+    !nyOfferLock &&
+    maxAvailableCashbackZl > 0 &&
+    (!cashbackMeetsMinOrderTotal || promoBlocksCashback || canUseCashback);
   const canFullyPayWithCashback =
     maxCashbackApplicableZl >= payableAfterPromoZl &&
     payableAfterPromoZl > 0 &&
@@ -330,8 +338,8 @@ export default function PaymentCheckoutPage() {
         "4. Można wykorzystać do 40% wartości zamówienia"
       ),
       t(
-        "5. Списание доступно при заказе от 40 zł",
-        "5. Wykorzystanie dostępne od zamówienia 40 zł"
+        "5. Кэшбэк можно использовать при сумме заказа от 40 zł.",
+        "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
       ),
     ].join("\n");
     showTgAlert(text);
@@ -792,6 +800,22 @@ export default function PaymentCheckoutPage() {
       });
       return;
     }
+    if (cashbackAppliedZl > 0) {
+      setPaymentPromoHint({
+        type: "error",
+        message: t(
+          "Кэшбэк и промокод нельзя использовать одновременно",
+          "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+        ),
+      });
+      showTgAlert(
+        t(
+          "Кэшбэк и промокод нельзя использовать одновременно",
+          "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+        )
+      );
+      return;
+    }
     if (Number(activeOrderTotal || 0) < PROMO_MIN_ORDER_TOTAL_ZL) {
       setPaymentPromoHint({
         type: "error",
@@ -896,6 +920,16 @@ export default function PaymentCheckoutPage() {
   const togglePaymentPromoOpen = () => {
     if (promoCodeApplied && promoDiscountZl > 0) return;
     if (cashbackFullyPaid) return;
+    if (cashbackAppliedZl > 0) {
+      haptic.heavy();
+      showTgAlert(
+        t(
+          "Кэшбэк и промокод нельзя использовать одновременно",
+          "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+        )
+      );
+      return;
+    }
     if (promoMinOrderBlocked) {
       haptic.light();
       setPaymentPromoMinGateOpen((prev) => !prev);
@@ -1684,7 +1718,12 @@ export default function PaymentCheckoutPage() {
                     <button
                     type="button"
                     className={`checkoutActionBtn paymentCashbackBtn ${canUseCashback ? "active" : ""}`}
-                    disabled={cashbackFullyPaid ? true : (!canUseCashback || paymentSubmitting || isSavingCashback)}
+                    disabled={
+                      cashbackFullyPaid ||
+                      paymentSubmitting ||
+                      isSavingCashback ||
+                      !cashbackBtnInteractive
+                    }
                     onClick={async () => {
 
                         if (cashbackFullyPaid) return;
@@ -1693,14 +1732,27 @@ export default function PaymentCheckoutPage() {
 
                             haptic.heavy();
 
-                            if (
+                            if (promoBlocksCashback) {
+                              showTgAlert(
+                                t(
+                                  "Кэшбэк и промокод нельзя использовать одновременно",
+                                  "Cashbacku i kodu promocyjnego nie można używać jednocześnie"
+                                )
+                              );
+                            } else if (
                               maxAvailableCashbackZl > 0 &&
                               !cashbackMeetsMinOrderTotal
                             ) {
+                              const missingZl = roundMoney(
+                                Math.max(
+                                  0,
+                                  CASHBACK_MIN_ORDER_TOTAL_ZL - activeOrderTotal
+                                )
+                              );
                               showTgAlert(
                                 t(
-                                  "Списание кэшбека доступно при заказе от 40 zł",
-                                  "Wykorzystanie cashbacku jest dostępne od zamówienia 40 zł"
+                                  `Для использования кэшбэка не хватает ${formatMoney(missingZl)} zł`,
+                                  `Do użycia cashbacku brakuje ${formatMoney(missingZl)} zł`
                                 )
                               );
                             } else {
@@ -1740,17 +1792,31 @@ export default function PaymentCheckoutPage() {
                         ? `${t("ОСТАТОК К ОПЛАТЕ", "POZOSTAŁO DO ZAPŁATY")} — ${formatMoney(cashbackRemainingToPayZl)} ZŁ`
                         : canFullyPayWithCashback
                         ? t("ОПЛАТИТЬ ЗАКАЗ КЭШБЕКОМ", "OPŁAĆ ZAMÓWIENIE CASHBACKIEM")
-                        : canUseCashback
+                        : maxAvailableCashbackZl > 0 && !nyOfferLock
                         ? t("ИСПОЛЬЗОВАТЬ КЭШБЕК", "UŻYJ CASHBACKU")
                         : t("У ВАС ПОКА НЕТ КЭШБЕКА ДЛЯ СКИДКИ", "NIE MASZ JESZCZE CASHBACKU NA ZNIŻKĘ")}
                     </button>
 
                     {paymentDetailsVisible && showPaymentRequisitesUi && (
                     <>
-                        <div className="paymentHintText">
-                        {t("Вы можете быстро скопировать реквизиты", "Możesz szybko skopiować dane")}
-                        <br />
-                        {t("просто один раз нажав на них!", "po prostu klikając je raz!")}
+                        <div
+                          className={`paymentHintText${
+                            paymentMethod === "ua_card" ||
+                            paymentMethod === "crypto"
+                              ? " paymentHintText--compact"
+                              : ""
+                          }`}
+                        >
+                        {paymentMethod === "ua_card" ||
+                        paymentMethod === "crypto"
+                          ? t(
+                              "Нажми на реквизиты, чтобы скопировать",
+                              "Kliknij dane, aby skopiować"
+                            )
+                          : t(
+                              "Вы можете быстро скопировать реквизиты",
+                              "Możesz szybko skopiować dane"
+                            )}
                         </div>
 
                         <div className="paymentDetailsBox">
@@ -1778,10 +1844,33 @@ export default function PaymentCheckoutPage() {
                         <div className="paymentRightBadge">{paymentTheme.badge}</div>
                         </div>
 
-                        <div className="paymentHintText">
-                        {t("Если мы не получим оплату в течение 10 минут", "Jeśli nie otrzymamy płatności w ciągu 10 minut")}
-                        <br />
-                        {t("после подтверждения - заказ будет отменен!", "po potwierdzeniu — zamówienie zostanie anulowane!")}
+                        <div
+                          className={`paymentHintText${
+                            paymentMethod === "ua_card" ||
+                            paymentMethod === "crypto"
+                              ? " paymentHintText--compact"
+                              : ""
+                          }`}
+                        >
+                        {paymentMethod === "ua_card" ||
+                        paymentMethod === "crypto"
+                          ? t(
+                              "Если оплата не поступит в течение 10 минут после подтверждения, заказ будет отменён",
+                              "Jeśli płatność nie wpłynie w ciągu 10 minut po potwierdzeniu, zamówienie zostanie anulowane"
+                            )
+                          : (
+                            <>
+                              {t(
+                                "Если мы не получим оплату в течение 10 минут",
+                                "Jeśli nie otrzymamy płatności w ciągu 10 minut"
+                              )}
+                              <br />
+                              {t(
+                                "после подтверждения - заказ будет отменен!",
+                                "po potwierdzeniu — zamówienie zostanie anulowane!"
+                              )}
+                            </>
+                          )}
                         </div>
                     </>
         )}

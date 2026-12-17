@@ -79,7 +79,13 @@ import {
   isNyOfferCardKey,
   nyOfferPath,
   prependNyOfferCards,
+  productsWithNyOffersForCategory,
+  nyOfferCardForProduct,
 } from "../utils/nyOffers.js";
+import nyPodBannerRu from "../assets/ny/banner-pod-ru.png";
+import nyPodBannerPl from "../assets/ny/banner-pod-pl.png";
+import nyOnePlusBannerRu from "../assets/ny/banner-111-ru.png";
+import nyOnePlusBannerPl from "../assets/ny/banner-111-pl.png";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
 import FlavorRestockNotifyModal from "../components/FlavorRestockNotifyModal.jsx";
@@ -145,7 +151,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
     newYearDecor && !isNyOfferCard ? getChristmasCardFrame(cardIndex) : null;
   const hasNewBadge = Boolean(product.newBadge);
   const priceText = String(product.priceLabel || product.price || "").trim();
-  const showPriceCoin = !isNyOfferCard || product.nyOfferKind === "pod";
+  const showPriceCoin = true;
 
   return (
     <div
@@ -1235,6 +1241,10 @@ const ProductPage = () => {
       t(
         "4. Списать можно до 40% суммы заказа",
         "4. Można wykorzystać do 40% wartości zamówienia"
+      ),
+      t(
+        "5. Кэшбэк можно использовать при сумме заказа от 40 zł.",
+        "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
       ),
     ].join("\n");
 
@@ -3334,11 +3344,28 @@ navigate(resolveCartOpenPath(), { replace: true });
   }, []);
 
   const visibleProducts = useMemo(() => {
-    if (!activeCategoryFilter?.key) return products;
-    return products.filter((p) =>
-      productMatchesCategoryKey(p, activeCategoryFilter.key)
+    const categoryKey = activeCategoryFilter?.key || "";
+    if (!categoryKey) return products;
+    const inCategory = products.filter(
+      (p) =>
+        !isNyOfferCardKey(p?.productKey) &&
+        productMatchesCategoryKey(p, categoryKey)
     );
+    return productsWithNyOffersForCategory(inCategory, categoryKey);
   }, [products, activeCategoryFilter?.key]);
+
+  const productPageNyOffer = useMemo(
+    () => nyOfferCardForProduct(activeProduct),
+    [activeProduct]
+  );
+  const productPageNyBanner = useMemo(() => {
+    if (!productPageNyOffer) return "";
+    const isPl = getCurrentLanguage() === "pl";
+    if (productPageNyOffer.nyOfferKind === "111") {
+      return isPl ? nyOnePlusBannerPl : nyOnePlusBannerRu;
+    }
+    return isPl ? nyPodBannerPl : nyPodBannerRu;
+  }, [productPageNyOffer]);
 
   const catalogSearchNorm = String(catalogSearchQuery || "").trim().toLowerCase();
 
@@ -3476,6 +3503,30 @@ navigate(resolveCartOpenPath(), { replace: true });
                     <span>{t("Вернуться назад", "Wróć")}</span>
                   </button>
 
+                  {productPageNyOffer && productPageNyBanner ? (
+                    <button
+                      type="button"
+                      className="productNyOfferBanner"
+                      onClick={() => {
+                        haptic.light();
+                        const path = nyOfferPath(productPageNyOffer.productKey);
+                        if (path) navigate(path);
+                      }}
+                      aria-label={
+                        productPageNyOffer.titleModal ||
+                        t("Новогодняя акция", "Promocja noworoczna")
+                      }
+                    >
+                      <img
+                        className="productNyOfferBannerImg"
+                        src={productPageNyBanner}
+                        alt=""
+                        loading="lazy"
+                        decoding="async"
+                      />
+                    </button>
+                  ) : null}
+
                   <div className="checkoutSectionTitle">
                     <span className="checkoutSectionLine" />
                     <span className="checkoutSectionText">
@@ -3609,6 +3660,14 @@ navigate(resolveCartOpenPath(), { replace: true });
                               alt=""
                               decoding="async"
                               draggable={false}
+                            />
+                            <img
+                              className="heroPostAddBagFront"
+                              src={cashbackBanner}
+                              alt=""
+                              decoding="async"
+                              draggable={false}
+                              aria-hidden
                             />
 
                             <div className="heroPostAddProgress" aria-hidden>

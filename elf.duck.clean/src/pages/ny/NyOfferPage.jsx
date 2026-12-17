@@ -6,6 +6,8 @@ import { getCart, saveCart } from "../../cartApi";
 import { setPendingCart } from "../../pendingCart";
 import { fetchProductsCached } from "../../utils/productsApiCache";
 import { getProductHeroUrl } from "../../lib/cardMedia.js";
+import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
+import { getLocalOrderHeroUrl } from "../../lib/productLocalMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { haptic } from "../../utils/haptics";
 import { getCurrentLanguage, t } from "../../utils/i18n";
@@ -499,13 +501,7 @@ export default function NyOfferPage() {
   const giftDone = Boolean(slotGift.productKey && slotGift.flavorKey);
   const canAdd111 = device1Done && device2Done && giftDone && checkoutReady;
 
-  const price111 = useMemo(() => {
-    if (!device1Done || !device2Done) return 0;
-    return (
-      Number(slotProduct(slot1)?.price || 0) +
-      Number(slotProduct(slot2)?.price || 0)
-    );
-  }, [slot1, slot2, device1Done, device2Done, byKey]);
+  const price111 = 220;
 
   const isPl = getCurrentLanguage() === "pl";
   const heroBanner = isPod
@@ -516,19 +512,28 @@ export default function NyOfferPage() {
       ? nyOnePlusBannerPl
       : nyOnePlusBannerRu;
   const pageTitle = isPod
-    ? t("POD + любая жидкость", "POD + dowolny liquid")
-    : "1+1=3";
+    ? t("POD + ЛЮБАЯ ЖИДКОСТЬ", "POD + DOWOLNY LIQUID")
+    : t("АКЦИЯ 1+1=3", "PROMOCJA 1+1=3");
   const pagePrice = isPod
     ? selectedBundle
       ? String(selectedBundle.priceZl)
       : "—"
-    : device1Done && device2Done
-      ? String(price111)
-      : "—";
+    : String(price111);
 
   const toggleSelect = (key) => {
     haptic.light();
     setOpenSelect((cur) => (cur === key ? "" : key));
+  };
+
+  // Same art as completed-order thumbs: order hero first, then catalog duck
+  const modelThumb = (product) => {
+    const key = String(product?.productKey || "").trim();
+    return (
+      getLocalOrderHeroUrl(key) ||
+      resolveLocalProductCardDuckUrl(key) ||
+      getProductHeroUrl(product) ||
+      ""
+    );
   };
 
   const modelOptions = (list) =>
@@ -537,7 +542,7 @@ export default function NyOfferPage() {
       label: `${productTitle(product)}${
         product.price != null ? ` · ${Number(product.price || 0)} zł` : ""
       }`,
-      thumb: getProductHeroUrl(product),
+      thumb: modelThumb(product),
     }));
 
   const flavorOptions = (product) =>
@@ -706,12 +711,16 @@ export default function NyOfferPage() {
     const product = slotProduct(slot);
     const flavor = slotFlavor(slot);
     if (!product || !flavor) return null;
+    const catalog = Number(product.price || 0);
+    // 1+1=3: two paid at 110 zł + gift 0 → 220 zł bundle
+    const unitPrice =
+      offerKey === NY_OFFER_111 ? (nyGift ? 0 : 110) : catalog;
     return {
       productKey: product.productKey,
       flavorKey: flavor.flavorKey,
       qty: 1,
-      unitPrice: Number(product.price || 0),
-      baseUnitPrice: Number(product.price || 0),
+      unitPrice,
+      baseUnitPrice: offerKey === NY_OFFER_111 ? 110 : catalog,
       offerKey,
       bundleGroupId,
       nyGift: Boolean(nyGift),
@@ -813,7 +822,7 @@ export default function NyOfferPage() {
         <SelectTrigger
           open={openSelect === openModelKey}
           disabled={locked}
-          thumb={product ? getProductHeroUrl(product) : ""}
+          thumb={product ? modelThumb(product) : ""}
           text={
             product
               ? productTitle(product)
@@ -928,12 +937,12 @@ export default function NyOfferPage() {
                   <p className="nyOfferRulesText">
                     {isPod
                       ? t(
-                          "Выбери под и любую жидкость — комплект по фиксированной цене. Кэшбэк и промокоды недоступны.",
-                          "Wybierz poda i dowolny liquid — zestaw w stałej cenie. Cashback i kody promocyjne niedostępne."
+                          "Обнови свой POD и получи любую жидкость в подарок!",
+                          "Odśwież swojego POD-a i zgarnij dowolny liquid w prezencie!"
                         )
                       : t(
-                          "Купи 2 любых устройства — получи третье в подарок! Кэшбэк и промокоды недоступны.",
-                          "Kup 2 dowolne urządzenia — trzecie dostaniesz w prezencie! Cashback i kody promocyjne niedostępne."
+                          "Покупай два устройства — третье забирай в подарок! Комбинируй любые модели из акции.",
+                          "Kup dwa urządzenia — trzecie weź w prezencie! Łącz dowolne modele z promocji."
                         )}
                   </p>
                 </div>
@@ -1157,7 +1166,7 @@ export default function NyOfferPage() {
                     <SelectTrigger
                       open={openSelect === "pod"}
                       thumb={
-                        podProduct ? getProductHeroUrl(podProduct) : ""
+                        podProduct ? modelThumb(podProduct) : ""
                       }
                       text={
                         selectedBundle?.title ||
@@ -1180,7 +1189,7 @@ export default function NyOfferPage() {
                           key: row.productKey,
                           label: `${row.title} · ${row.priceZl} zł`,
                           thumb: byKey.get(row.productKey)
-                            ? getProductHeroUrl(byKey.get(row.productKey))
+                            ? modelThumb(byKey.get(row.productKey))
                             : "",
                         }))}
                       />
@@ -1232,7 +1241,7 @@ export default function NyOfferPage() {
                     <SelectTrigger
                       open={openSelect === "liquid"}
                       thumb={
-                        liquidProduct ? getProductHeroUrl(liquidProduct) : ""
+                        liquidProduct ? modelThumb(liquidProduct) : ""
                       }
                       text={
                         productTitle(liquidProduct) ||

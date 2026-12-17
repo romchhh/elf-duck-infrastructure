@@ -16,7 +16,7 @@ import chaserSpecialOrder from "../assets/chaserSpecialOrderModal.webp";
 export const BUNDLED_CART_LAYERS = {
   "vozol-prime-30-ml": { duck: vozolDuck, bg: vozolBg },
   "chaser-for-pods-30-ml": { duck: chaserDuck, bg: chaserBg },
-  "chaser-black-30-ml": { duck: chaserDuck, bg: chaserBg },
+  // HQD 30 ML uses local card art (Joker duck + HQD bottle), not Chaser layers
   "chaser-black-30-ml-2": { duck: chaserDuck, bg: chaserBg },
   "chaser-special-30-ml": { duck: chaserSpecialDuck, bg: chaserSpecialBg },
 };

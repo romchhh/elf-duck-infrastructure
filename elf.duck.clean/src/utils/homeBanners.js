@@ -7,33 +7,23 @@ import nyPodBannerPl from "../assets/ny/banner-pod-pl.png";
 import nyOnePlusBannerRu from "../assets/ny/banner-111-ru.png";
 import nyOnePlusBannerPl from "../assets/ny/banner-111-pl.png";
 import { getCurrentLanguage } from "./i18n";
-import { isTestAppMode } from "./appMode.js";
 
-function warsawDayKey(date = new Date()) {
-  return new Intl.DateTimeFormat("en-CA", {
-    timeZone: "Europe/Warsaw",
-    year: "numeric",
-    month: "2-digit",
-    day: "2-digit",
-  }).format(date);
-}
-
-export function isMerryOnePlusOneBannerActive(date = new Date()) {
-  return warsawDayKey(date) >= "2026-11-20";
+/** Старий Merry Mi 1+1=3 — вимкнено, поки активні новорічні банери. */
+export function isMerryOnePlusOneBannerActive(_date = new Date()) {
+  return false;
 }
 
 /**
  * Карусель головної після слайду розіграшу:
- * 1+1=3 Merry Mi → рефералка.
+ * POD + liquid → 1+1=3 → рефералка.
  * WELCOME_15 / доставка — лише в пушах «спящий клиент».
  */
 export function getHomeBanners(language = getCurrentLanguage()) {
   const isPl = language === "pl";
-  const banners = [];
-  if (isTestAppMode()) {
-    banners.push(isPl ? nyPodBannerPl : nyPodBannerRu);
-    banners.push(isPl ? nyOnePlusBannerPl : nyOnePlusBannerRu);
-  }
+  const banners = [
+    isPl ? nyPodBannerPl : nyPodBannerRu,
+    isPl ? nyOnePlusBannerPl : nyOnePlusBannerRu,
+  ];
   if (isMerryOnePlusOneBannerActive()) {
     banners.push(isPl ? merryOnePlusOneBannerPl : merryOnePlusOneBannerRu);
   }
@@ -43,21 +33,16 @@ export function getHomeBanners(language = getCurrentLanguage()) {
 
 /** Усі варіанти картинок каруселі (для Cache API / preload). */
 export function getAllHomeBannerAssetUrls() {
-  const urls = [
+  return [
+    nyPodBannerRu,
+    nyPodBannerPl,
+    nyOnePlusBannerRu,
+    nyOnePlusBannerPl,
     merryOnePlusOneBannerRu,
     merryOnePlusOneBannerPl,
     referralBannerRu,
     referralBannerPl,
   ];
-  if (isTestAppMode()) {
-    urls.unshift(
-      nyPodBannerRu,
-      nyPodBannerPl,
-      nyOnePlusBannerRu,
-      nyOnePlusBannerPl
-    );
-  }
-  return urls;
 }
 
 export function nyOfferRouteFromBanner(src) {

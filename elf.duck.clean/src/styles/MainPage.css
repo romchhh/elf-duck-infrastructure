@@ -867,22 +867,22 @@ body {
   isolation: isolate;
 }
 
+/* Soft top veil only — keep banner art readable under the white price pill */
 .productCard--nyOffer .nyOfferCardShade {
   position: absolute;
   inset: 0;
   z-index: 2;
   pointer-events: none;
   border-radius: inherit;
-  background:
-    linear-gradient(
-      180deg,
-      rgba(0, 0, 0, 0.62) 0%,
-      rgba(0, 0, 0, 0.18) 42%,
-      rgba(0, 0, 0, 0.08) 70%,
-      rgba(0, 0, 0, 0.45) 100%
-    );
+  background: linear-gradient(
+    180deg,
+    rgba(0, 0, 0, 0.28) 0%,
+    rgba(0, 0, 0, 0.06) 28%,
+    transparent 55%
+  );
 }
 
+/* NY offers: banner art has the copy — only a regular white price pill on top */
 .productCard--nyOffer .productTop {
   display: flex;
   z-index: 6;
@@ -890,81 +890,37 @@ body {
   left: 10px;
   right: 10px;
   width: auto;
-  gap: 8px;
+  gap: 0;
   align-items: flex-start;
-  justify-content: space-between;
+  justify-content: center;
+  pointer-events: none;
 }
 
 .productCard--nyOffer .productTitle {
-  flex: 1 1 auto;
-  min-width: 0;
-  gap: 3px;
-}
-
-.productCard--nyOffer .productTitleLine {
-  color: #fff;
-  font-family: Unbounded-Medium, sans-serif;
-  font-size: 11px;
-  line-height: 1.2;
-  letter-spacing: 0.02em;
-  text-transform: uppercase;
-  text-shadow:
-    0 1px 2px rgba(0, 0, 0, 0.7),
-    0 3px 12px rgba(0, 0, 0, 0.5);
-  -webkit-text-stroke: 0;
-}
-
-.productCard--nyOffer .productTitleLine:first-child {
-  font-size: 13px;
-  font-weight: 700;
-  letter-spacing: 0.01em;
-  text-transform: none;
+  display: none;
 }
 
 .productCard--nyOffer .priceBadge,
 .productCard--nyOffer .priceBadge--nyOffer {
   flex: 0 0 auto;
   margin: 0;
-  padding: 5px 8px;
+  /* Match regular catalog .priceBadge (white pill + zł) */
+  padding: 3px 15px;
   border-radius: 999px;
-  background: rgba(8, 8, 12, 0.72);
-  border: 1px solid rgba(255, 255, 255, 0.18);
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.28);
-  backdrop-filter: blur(6px);
-  -webkit-backdrop-filter: blur(6px);
+  background: #ffffff;
+  border: 0;
+  box-shadow:
+    0 0 0 1px rgba(255, 255, 255, 0.35),
+    0 8px 20px rgba(0, 0, 0, 0.35);
+  backdrop-filter: none;
+  -webkit-backdrop-filter: none;
 }
 
 .productCard--nyOffer .priceBadge .priceValue {
-  color: #fff;
-  font-size: 12px;
-  white-space: nowrap;
-}
-
-.productCard--nyOffer[data-product-key="ny-offer-111"] .priceBadge .priceValue {
+  color: #1f1f1f;
   font-family: Unbounded-Medium, sans-serif;
-  letter-spacing: 0.02em;
-}
-
-/* POD+liquid: «от 110» вниз і по центру — лише ця картка */
-.productCard--nyOffer[data-product-key="ny-offer-pod-liquid"] .productTop {
-  top: 10px;
-  bottom: 12px;
-  left: 10px;
-  right: 10px;
-  justify-content: flex-start;
-  align-items: stretch;
-}
-
-.productCard--nyOffer[data-product-key="ny-offer-pod-liquid"] .priceBadge,
-.productCard--nyOffer[data-product-key="ny-offer-pod-liquid"] .priceBadge--nyOffer {
-  position: absolute;
-  left: 50%;
-  bottom: 0;
-  top: auto;
-  right: auto;
-  transform: translateX(-50%);
-  z-index: 6;
-  margin: 0;
+  font-size: 18px;
+  white-space: nowrap;
 }
 
 .productCard--nyOffer .cardImageFull,
@@ -1890,6 +1846,21 @@ body {
   user-select: none;
 }
 
+/* Front lip of the purple bag — coins that fall into the mouth pass behind this */
+.heroPostAddBagFront {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center center;
+  z-index: 3;
+  pointer-events: none;
+  user-select: none;
+  /* Bag body / front wall below the open mouth (~71% x / 42% y) */
+  clip-path: ellipse(14% 16% at 70% 58%);
+}
+
 /* Progress strip — same idea as giveaway join banner (no timer digits) */
 .heroPostAddProgress {
   position: absolute;
@@ -1916,6 +1887,7 @@ body {
 .heroPostAddCoins {
   position: absolute;
   inset: 0;
+  /* Between full banner (0) and bag-front clip (3) so coins enter the sack */
   z-index: 2;
   pointer-events: none;
   overflow: hidden;

@@ -17,6 +17,7 @@ import CrmAuthGate from "@/components/CrmAuthGate";
 import Dashboard from "@/pages/Dashboard";
 import Orders from "@/pages/Orders";
 import Customers from "@/pages/Customers";
+import CustomerCard from "@/pages/CustomerCard";
 import Leads from "@/pages/Leads";
 import Partners from "@/pages/Partners";
 import Cashback from "@/pages/Cashback";
@@ -43,6 +44,10 @@ function AppRoutes() {
 
         <Route path="/sales/orders" element={<Orders />} />
         <Route path="/sales/customers" element={<Customers />} />
+        <Route
+          path="/sales/customers/:telegramId"
+          element={<CustomerCard />}
+        />
         <Route path="/sales/leads" element={<Leads />} />
         <Route path="/sales/reviews" element={<Reviews />} />
         <Route path="/sales/stock" element={<Stock />} />

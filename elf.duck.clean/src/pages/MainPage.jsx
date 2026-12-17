@@ -84,6 +84,7 @@ import {
   isNyOfferCardKey,
   nyOfferPath,
   prependNyOfferCards,
+  productsWithNyOffersForCategory,
 } from "../utils/nyOffers.js";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
@@ -171,7 +172,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
     newYearDecor && !isNyOfferCard ? getChristmasCardFrame(cardIndex) : null;
   const hasNewBadge = Boolean(product.newBadge);
   const priceText = String(product.priceLabel || product.price || "").trim();
-  const showPriceCoin = !isNyOfferCard || product.nyOfferKind === "pod";
+  const showPriceCoin = true;
 
   return (
     <div
@@ -1246,6 +1247,10 @@ const MainPage = () => {
       t(
         "4. Списать можно до 40% суммы заказа",
         "4. Można wykorzystać do 40% wartości zamówienia"
+      ),
+      t(
+        "5. Кэшбэк можно использовать при сумме заказа от 40 zł.",
+        "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
       ),
     ].join("\n");
 
@@ -3320,10 +3325,14 @@ navigate(resolveCartOpenPath());
   }, []);
 
   const visibleProducts = useMemo(() => {
-    if (!activeCategoryFilter?.key) return products;
-    return products.filter((p) =>
-      productMatchesCategoryKey(p, activeCategoryFilter.key)
+    const categoryKey = activeCategoryFilter?.key || "";
+    if (!categoryKey) return products;
+    const inCategory = products.filter(
+      (p) =>
+        !isNyOfferCardKey(p?.productKey) &&
+        productMatchesCategoryKey(p, categoryKey)
     );
+    return productsWithNyOffersForCategory(inCategory, categoryKey);
   }, [products, activeCategoryFilter?.key]);
 
   const catalogSearchNorm = String(catalogSearchQuery || "").trim().toLowerCase();

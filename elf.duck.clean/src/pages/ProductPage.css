@@ -1,6 +1,31 @@
 /* Fullscreen product page — single scroll via AppPageChrome */
 /* Height/scroll owned by .App.appPageChrome */
 
+.productNyOfferBanner {
+  display: block;
+  width: min(99%, 520px);
+  margin: 0 auto 12px;
+  padding: 0;
+  border: 0;
+  border-radius: 18px;
+  overflow: hidden;
+  background: transparent;
+  cursor: pointer;
+  box-shadow: 0 8px 22px rgba(0, 0, 0, 0.35);
+}
+
+.productNyOfferBanner:active {
+  transform: scale(0.985);
+}
+
+.productNyOfferBannerImg {
+  display: block;
+  width: 100%;
+  height: auto;
+  object-fit: contain;
+  vertical-align: top;
+}
+
 .productPageLoading {
   min-height: 40vh;
   display: flex;

@@ -1,7 +1,6 @@
 /**
  * Новорічні офери. Окремий шар: прибрати файл і виклики — акція зникає.
  *
- * Увімкнення лише з тестового мініапа (заголовок x-elf-shop: test).
  * Позиції лишаються реальними SKU, позначені offerKey, тому офер не живе в каталозі Mongo.
  *
  * №1 POD + будь-яка рідина: обидві штуки в продажах, різниця каталог − комплект у «Скидки».
@@ -190,9 +189,9 @@ export function applyNewYearOffers(items, products) {
       it.nyGift = false;
       return;
     }
-    const price = catalogPrice(byKey.get(productKey));
-    it.unitPrice = price;
-    it.baseUnitPrice = price;
+    // Fixed promo: 110 zł per paid unit (2+gift → 220 zł)
+    it.unitPrice = 110;
+    it.baseUnitPrice = 110;
     it.giftQty = 0;
     clearReferral(it);
     const groupId = String(it?.bundleGroupId || "").trim();
@@ -263,7 +262,7 @@ export function applyNewYearOffers(items, products) {
       dropOffer(it);
       return;
     }
-    const price = catalogPrice(byKey.get(productKey));
+    const price = 110;
     it.unitPrice = price;
     it.baseUnitPrice = price;
     it.giftQty = 0;

@@ -278,10 +278,8 @@ app.put("/cart", async (req, res) => {
 
     const forceCheckoutSelection = !!b.forceCheckoutSelection;
 
-    const nyOffersEnabled = String(req.get("x-elf-shop") || "") === "test";
     const rawOfferKey = (it) => {
       const key = String(it?.offerKey || "").trim();
-      if (!nyOffersEnabled) return "";
       if (key !== "ny-pod-liquid" && key !== "ny-111") return "";
       return key;
     };

@@ -80,6 +80,7 @@ const LOCAL_PRODUCT_CARD_KEYS = new Set([
   "merry-mi-blade-30k",
   "puffy-special",
   "lost-mary",
+  "chaser-black-30-ml",
 ]);
 
 export function resolveLocalProductCardDuckUrl(productKey) {

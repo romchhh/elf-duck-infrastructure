@@ -1,7 +1,7 @@
 import React, { useEffect, useMemo, useRef } from "react";
 import { haptic } from "../../utils/haptics";
 
-const ITEM_H = 44;
+const ITEM_H = 52;
 
 function WheelColumn({ values, value, ariaLabel, onChange }) {
   const listRef = useRef(null);

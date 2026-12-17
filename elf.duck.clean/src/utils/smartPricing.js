@@ -205,6 +205,11 @@ export function getCartridgeSmartUnitPrice(
  * Локальний перерахунок unitPrice як на бекенді —
  * щоб Smart Cena в UI оновлювалась одразу при зміні qty (і для guest).
  */
+function isNyOfferCartLine(it) {
+  const offer = String(it?.offerKey || "").trim();
+  return offer === "ny-pod-liquid" || offer === "ny-111";
+}
+
 export function repriceCartItemsWithSmartPricing(
   items,
   products,
@@ -216,6 +221,7 @@ export function repriceCartItemsWithSmartPricing(
   );
 
   const liquidUnitsQty = (items || []).reduce((sum, it) => {
+    if (isNyOfferCartLine(it)) return sum;
     const product = prodByKey.get(String(it?.productKey || "").trim());
     if (!isLiquidSmartPriceProduct(product)) return sum;
     if (isSalePromoProduct(product)) return sum;
@@ -223,6 +229,7 @@ export function repriceCartItemsWithSmartPricing(
   }, 0);
 
   const disposableUnitsQty = (items || []).reduce((sum, it) => {
+    if (isNyOfferCartLine(it)) return sum;
     const product = prodByKey.get(String(it?.productKey || "").trim());
     if (!isDisposableSmartPriceProduct(product)) return sum;
     if (isSalePromoProduct(product)) return sum;
@@ -230,6 +237,7 @@ export function repriceCartItemsWithSmartPricing(
   }, 0);
 
   const cartridgeUnitsQty = (items || []).reduce((sum, it) => {
+    if (isNyOfferCartLine(it)) return sum;
     const product = prodByKey.get(String(it?.productKey || "").trim());
     if (!isCartridgeSmartPriceProduct(product)) return sum;
     if (isSalePromoProduct(product)) return sum;
@@ -247,6 +255,9 @@ export function repriceCartItemsWithSmartPricing(
   );
 
   const repricedItems = (items || []).map((it) => {
+    // NY offer lines keep offer pricing (applyClientNyOffers); skip Smart Cena
+    if (isNyOfferCartLine(it)) return { ...it };
+
     const pk = String(it?.productKey || "").trim();
     const product = prodByKey.get(pk) || {
       productKey: pk,

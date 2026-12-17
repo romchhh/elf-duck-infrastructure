@@ -1623,6 +1623,17 @@ app.post("/orders/:id/apply-cashback", async (req, res) => {
     }
 
     if (
+      String(order.payment?.promoCode || "").trim() &&
+      Number(order.payment?.promoDiscountZl || 0) > 0
+    ) {
+      return res.status(400).json({
+        ok: false,
+        error: "CASHBACK_PROMO_MUTEX",
+        message: "Кэшбэк и промокод нельзя использовать одновременно",
+      });
+    }
+
+    if (
       String(order.payment?.status || "") === "checking" ||
       String(order.payment?.status || "") === "paid"
     ) {
@@ -1813,6 +1824,14 @@ app.post("/orders/:id/apply-promo-code", async (req, res) => {
         ok: false,
         error: "NY_OFFER_NO_PROMO",
         message: "Для новогодней акции промокод недоступен.",
+      });
+    }
+
+    if (Number(order.payment?.cashbackAppliedZl || 0) > 0) {
+      return res.status(400).json({
+        ok: false,
+        error: "CASHBACK_PROMO_MUTEX",
+        message: "Кэшбэк и промокод нельзя использовать одновременно",
       });
     }
 

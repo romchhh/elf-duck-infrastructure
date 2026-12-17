@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import {
   useMutation,
   useQuery,
@@ -75,6 +76,7 @@ function Avatar({ name }) {
 
 export default function Customers() {
   const queryClient = useQueryClient();
+  const navigate = useNavigate();
 
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
@@ -486,10 +488,21 @@ const handleOpenInTegger = async () => {
             />
           </button>
           <Avatar name={r.name} />
-          <div>
-            <div className="font-medium text-foreground">{r.name}</div>
+          <button
+            type="button"
+            onClick={(event) => {
+              event.stopPropagation();
+              const id = String(r.telegramId || r.id || '').trim();
+              if (id) navigate(`/sales/customers/${encodeURIComponent(id)}`);
+            }}
+            className="min-w-0 text-left hover:opacity-90"
+            title="Открыть карточку клиента"
+          >
+            <div className="font-medium text-foreground underline-offset-2 hover:underline">
+              {r.name}
+            </div>
             <div className="text-[11px] text-muted-2">{r.handle}</div>
-          </div>
+          </button>
         </div>
       ),
     },
@@ -645,17 +658,13 @@ const handleOpenInTegger = async () => {
         <div className="space-y-2.5 p-1 md:hidden">
           {pageRows.map((r) => (
             <CustomerMobileRow
-
               key={r.id}
-
               r={r}
-
-              onToggleFavorite={
-
-                toggleFavorite
-
-              }
-
+              onToggleFavorite={toggleFavorite}
+              onOpenCard={(row) => {
+                const id = String(row?.telegramId || row?.id || '').trim();
+                if (id) navigate(`/sales/customers/${encodeURIComponent(id)}`);
+              }}
             />
           ))}
         </div>
@@ -737,52 +746,43 @@ const handleOpenInTegger = async () => {
 }
 
 function CustomerMobileRow({
-
   r,
-
   onToggleFavorite,
-
+  onOpenCard,
 }) {
   return (
     <div className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3.5">
       <div className="flex items-center gap-2">
+        <button
+          type="button"
+          onClick={() => onToggleFavorite(r)}
+          title={
+            r.isFavorite
+              ? 'Убрать из избранных'
+              : 'Добавить в избранные'
+          }
+          className={cn(
+            'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-all',
+            r.isFavorite ? 'text-amber-400' : 'text-muted-2'
+          )}
+        >
+          <Star
+            className={cn('h-4 w-4', r.isFavorite && 'fill-current')}
+          />
+        </button>
 
-  <button
-    type="button"
-
-    onClick={() =>
-      onToggleFavorite(r)
-    }
-
-    title={
-      r.isFavorite
-        ? 'Убрать из избранных'
-        : 'Добавить в избранные'
-    }
-
-    className={cn(
-      'flex h-7 w-7 shrink-0 items-center justify-center rounded-md transition-all',
-
-      r.isFavorite
-        ? 'text-amber-400'
-        : 'text-muted-2'
-    )}
-  >
-    <Star
-      className={cn(
-        'h-4 w-4',
-
-        r.isFavorite &&
-          'fill-current'
-      )}
-    />
-  </button>
-
-  <Avatar name={r.name} />
-        <div className="min-w-0 flex-1">
-          <div className="truncate text-[13px] font-medium text-foreground">{r.name}</div>
+        <Avatar name={r.name} />
+        <button
+          type="button"
+          onClick={() => onOpenCard?.(r)}
+          className="min-w-0 flex-1 text-left"
+          title="Открыть карточку клиента"
+        >
+          <div className="truncate text-[13px] font-medium text-foreground underline-offset-2 hover:underline">
+            {r.name}
+          </div>
           <div className="truncate text-[11px] text-muted-2">{r.handle}</div>
-        </div>
+        </button>
         <Badge status={statusMap[r.status]} />
       </div>
       <div className="mt-3 border-t border-border-soft pt-3">

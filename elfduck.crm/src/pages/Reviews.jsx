@@ -1,4 +1,5 @@
 import React, { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 
@@ -68,11 +69,25 @@ function formatReviewSource(source) {
 function ClientCell({ row }) {
   const name = [row?.firstName, row?.lastName].filter(Boolean).join(' ').trim();
   const username = String(row?.username || '').trim();
-  const title = name || (username ? `@${username}` : row?.telegramId || '—');
+  const telegramId = String(row?.telegramId || '').trim();
+  const title = name || (username ? `@${username}` : telegramId || '—');
+  const cardTo = telegramId
+    ? `/sales/customers/${encodeURIComponent(telegramId)}`
+    : '';
 
   return (
     <div className="min-w-0">
-      <div className="truncate font-medium text-foreground">{title}</div>
+      {cardTo ? (
+        <Link
+          to={cardTo}
+          className="truncate font-medium text-foreground underline-offset-2 hover:underline"
+          title="Карточка клиента"
+        >
+          {title}
+        </Link>
+      ) : (
+        <div className="truncate font-medium text-foreground">{title}</div>
+      )}
       <div className="mt-0.5 flex flex-wrap items-center gap-x-2 gap-y-0.5 text-[11px] text-muted-2">
         {username ? (
           <a
@@ -84,7 +99,12 @@ function ClientCell({ row }) {
             @{username}
           </a>
         ) : null}
-        <span>ID {row?.telegramId || '—'}</span>
+        <span>ID {telegramId || '—'}</span>
+        {cardTo ? (
+          <Link to={cardTo} className="hover:text-foreground hover:underline">
+            Карточка
+          </Link>
+        ) : null}
       </div>
     </div>
   );
@@ -161,8 +181,18 @@ export default function Reviews() {
             className="input-base h-9 w-full pl-9"
           />
         </div>
-        <div className="text-[12px] text-muted-2">
-          {isFetching ? 'Обновление…' : `${formatNumber(pagination.total)} записей`}
+        <div className="flex items-center gap-3">
+          <Link
+            to="/sales/customers"
+            className="text-[12px] text-muted-2 underline-offset-2 hover:text-foreground hover:underline"
+          >
+            Карточка клиента / поиск истории
+          </Link>
+          <div className="text-[12px] text-muted-2">
+            {isFetching
+              ? 'Обновление…'
+              : `${formatNumber(pagination.total)} записей`}
+          </div>
         </div>
       </div>
 

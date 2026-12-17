@@ -26,7 +26,16 @@ import {
   lineChargeZl,
   merryGiftQtyOf,
 } from "../utils/merryOnePlusOne";
-import { applyClientNyOffers } from "../utils/nyOffers.js";
+import {
+  applyClientNyOffers,
+  isNyOfferKey,
+  NY_OFFER_111,
+  NY_OFFER_POD,
+  NY_POD_BUNDLES,
+} from "../utils/nyOffers.js";
+const NY_POD_PRODUCT_KEYS = new Set(
+  NY_POD_BUNDLES.map((row) => String(row.productKey || "").trim())
+);
 
 function applyCartPromos(items) {
   return applyClientNyOffers(applyMerryOnePlusOne(items));
@@ -487,10 +496,15 @@ const CartPage = () => {
     }`;
 
   const cartLineGroupKey = (it) => {
-    const pk = String(it?.productKey || "").trim() || "_";
     const offer = String(it?.offerKey || "").trim();
+    const bundle = String(it?.bundleGroupId || "").trim();
+    // NY offers = one cart card per bundle (not per SKU)
+    if (isNyOfferKey(offer) && bundle) {
+      return `ny@@${offer}@@${bundle}`;
+    }
+    const pk = String(it?.productKey || "").trim() || "_";
     if (!offer) return pk;
-    return `${pk}@@${offer}@@${String(it?.bundleGroupId || "").trim() || "x"}`;
+    return `${pk}@@${offer}@@${bundle || "x"}`;
   };
 
   // qty, которые УЖЕ сохранены на бэке (и уже сидят в reservedQty)
@@ -1272,6 +1286,8 @@ const selectedPickupPoint = checkoutPickupPointId
     };
 
     for (const item of items) {
+      // NY offer bundles are excluded from Smart Cena qty / savings
+      if (isNyOfferKey(item?.offerKey)) continue;
       const pk = String(item?.productKey || "").trim();
       const cached = productsByKey[pk] || null;
       const product = {
@@ -2061,20 +2077,23 @@ useEffect(() => {
     if (isDeliveryStep) setCheckoutReturnPath("/cart/delivery");
   }, [isDeliveryStep]);
 
-  // Delivery step: once, open fulfillment picker if method not chosen yet
+  // #2: change method only on cart — never keep the editor open on delivery data
+  useEffect(() => {
+    if (isDeliveryStep) setIsFulfillmentEditorOpen(false);
+  }, [isDeliveryStep]);
+
+  // Cart: once, open fulfillment picker if method not chosen yet
   const deliveryFulfillmentBootRef = useRef(false);
   useEffect(() => {
-    if (!isDeliveryStep) {
-      deliveryFulfillmentBootRef.current = false;
+    if (isOrderDetailsMode || isDeliveryStep) return;
+    if (!cartHydrated || deliveryFulfillmentBootRef.current) return;
+    if (deliveryType) {
+      deliveryFulfillmentBootRef.current = true;
       return;
     }
-    if (!cartHydrated || deliveryFulfillmentBootRef.current) return;
-    if (deliveryType === "pickup") return;
     deliveryFulfillmentBootRef.current = true;
-    if (!deliveryType) {
-      setIsFulfillmentEditorOpen(true);
-    }
-  }, [isDeliveryStep, cartHydrated, deliveryType]);
+    setIsFulfillmentEditorOpen(true);
+  }, [isDeliveryStep, cartHydrated, deliveryType, isOrderDetailsMode]);
 
   // #13/#14: restore delivery draft after «В КАТАЛОГ» (session backup)
   useEffect(() => {
@@ -2785,7 +2804,7 @@ const incQty = (key) => {
 
   const getPlaceholderForField = (fieldKey) => {
     // Placeholders aligned with TZ #13–14 mocks
-    if (fieldKey === "courierAddress") return "Karmelicka 11";
+    if (fieldKey === "courierAddress") return "Marszałkowska 100";
     if (fieldKey === "fullName" || fieldKey === "firstName")
       return t("Имя и фамилия получателя", "Imię i nazwisko odbiorcy");
     if (fieldKey === "lastName") return t("Фамилия", "Nazwisko");
@@ -4505,6 +4524,10 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
           "4. Списать можно до 40% суммы заказа",
           "4. Można wykorzystać do 40% wartości zamówienia"
         ),
+        t(
+          "5. Кэшбэк можно использовать при сумме заказа от 40 zł.",
+          "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
+        ),
       ].join("\n");
 
       showTgAlert(text);
@@ -5046,15 +5069,13 @@ if (pointBlob.includes("srodmiescie")) {
               <div className={`cartGrid reveal delay-4 ${mounted ? "visible" : ""}`}>
                 {cartProductGroups.map((group, cartVisualIndex) => {
                   const item = group.primary;
-                  const multi = group.lines.length > 1;
+                  const isNyBundle = isNyOfferKey(item?.offerKey);
+                  const multi = !isNyBundle && group.lines.length > 1;
                   const expanded = expandedCartProductKeys.has(group.productKey);
                   const r = resolveProduct(item);
-                  const isRight =
-                    !r.useOrderHero &&
-                    String(r.classCardDuck || "").includes("Right");
                   const priorityVisuals = cartVisualIndex < 4;
                   const displayQty = multi ? group.totalQty : item.qty;
-                  const displayCharge = multi
+                  const displayCharge = isNyBundle || multi
                     ? group.totalChargeZl
                     : lineChargeZl({ ...item, unitPrice: r.unitPrice });
                   const displayGift = multi
@@ -5069,22 +5090,59 @@ if (pointBlob.includes("srodmiescie")) {
                           .find((line) => Number(line?.qty || 0) > 0) || item
                       )
                     : primaryKey;
+                  const nyBundleTitle =
+                    String(item?.offerKey || "") === NY_OFFER_POD
+                      ? t("POD + любая жидкость", "POD + dowolny liquid")
+                      : String(item?.offerKey || "") === NY_OFFER_111
+                        ? t("Акция 1+1=3", "Akcja 1+1=3")
+                        : "";
+                  // One selected product duck for the offer card (prefer paid slot)
+                  const nyHeroLine = isNyBundle
+                    ? [...group.lines].find((line) => {
+                        const offer = String(item?.offerKey || "");
+                        if (Boolean(line?.nyGift)) return false;
+                        if (merryGiftQtyOf(line) > 0) return false;
+                        if (
+                          offer === NY_OFFER_POD &&
+                          !NY_POD_PRODUCT_KEYS.has(
+                            String(line?.productKey || "").trim()
+                          )
+                        ) {
+                          return false;
+                        }
+                        return true;
+                      }) || group.lines[0]
+                    : null;
+                  const nyHeroVisual = nyHeroLine
+                    ? resolveProduct(nyHeroLine)
+                    : null;
+                  const cardVisual = nyHeroVisual || r;
+                  const cardIsRight =
+                    !cardVisual.useOrderHero &&
+                    String(cardVisual.classCardDuck || "").includes("Right");
+                  const duckProductKey = String(
+                    nyHeroLine?.productKey || group.productKey || ""
+                  ).trim();
 
                   return (
                     <div
                       key={group.productKey}
-                      className={`cartCard ${isRight ? "is-right" : ""} ${
-                        r.useOrderHero ? "cartCard--orderHero" : ""
-                      }${multi ? " cartCard--grouped" : ""}${
-                        multi && expanded ? " cartCard--flavorsOpen" : ""
-                      }`}
-                      data-side={isRight ? "right" : "left"}
+                      className={`cartCard ${cardIsRight ? "is-right" : ""} ${
+                        !isNyBundle && r.useOrderHero
+                          ? "cartCard--orderHero"
+                          : ""
+                      }${multi || isNyBundle ? " cartCard--grouped" : ""}${
+                        (multi || isNyBundle) && expanded
+                          ? " cartCard--flavorsOpen"
+                          : ""
+                      }${isNyBundle ? " cartCard--nyBundle" : ""}`}
+                      data-side={cardIsRight ? "right" : "left"}
                     >
                       <div
                         className="cartCardInner"
-                        data-side={isRight ? "right" : "left"}
+                        data-side={cardIsRight ? "right" : "left"}
                       >
-                        {r.useOrderHero && r.orderImgUrl ? (
+                        {!isNyBundle && r.useOrderHero && r.orderImgUrl ? (
                           <img
                             className="cartCardOrderHero"
                             src={r.orderImgUrl}
@@ -5095,23 +5153,23 @@ if (pointBlob.includes("srodmiescie")) {
                           />
                         ) : (
                           <>
-                            {r.cardBgUrl ? (
+                            {cardVisual.cardBgUrl ? (
                               <img
                                 className="cartCardBg"
-                                src={r.cardBgUrl}
+                                src={cardVisual.cardBgUrl}
                                 alt=""
                                 loading={priorityVisuals ? "eager" : "lazy"}
                                 fetchpriority={priorityVisuals ? "high" : "low"}
                                 decoding="async"
                               />
                             ) : null}
-                            {r.cardDuckUrl || group.productKey ? (
+                            {cardVisual.cardDuckUrl || duckProductKey ? (
                               <img
                                 className="cartCardDuck"
-                                data-side={isRight ? "right" : "left"}
+                                data-side={cardIsRight ? "right" : "left"}
                                 src={
-                                  r.cardDuckUrl ||
-                                  `/products/${String(group.productKey).trim()}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                  cardVisual.cardDuckUrl ||
+                                  `/products/${duckProductKey}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
                                 }
                                 alt=""
                                 loading={priorityVisuals ? "eager" : "lazy"}
@@ -5119,7 +5177,7 @@ if (pointBlob.includes("srodmiescie")) {
                                 decoding="async"
                                 onError={(e) => {
                                   const img = e.currentTarget;
-                                  const pk = String(group.productKey || "").trim();
+                                  const pk = duckProductKey;
                                   const local = pk
                                     ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
                                     : "";
@@ -5142,7 +5200,7 @@ if (pointBlob.includes("srodmiescie")) {
                         <div className="cartCardContent">
                           <div className="cartCardTopRow">
                             <div className="cartCardTopLeft">
-                              {r.isSale && (
+                              {r.isSale && !isNyBundle && (
                                 <img
                                   src={CartSaleIcon}
                                   className="cartSaleIcon"
@@ -5151,22 +5209,19 @@ if (pointBlob.includes("srodmiescie")) {
                               )}
 
                               <div className="cartCardTitle">
-                                {r.title1}
-                                {r.title2 ? (
+                                {isNyBundle ? (
+                                  nyBundleTitle
+                                ) : (
                                   <>
-                                    <br />
-                                    {r.title2}
+                                    {r.title1}
+                                    {r.title2 ? (
+                                      <>
+                                        <br />
+                                        {r.title2}
+                                      </>
+                                    ) : null}
                                   </>
-                                ) : null}
-                                {item.offerKey === "ny-pod-liquid" ? (
-                                  <div className="cartOfferTag">
-                                    {t("Новогодний комплект", "Zestaw noworoczny")}
-                                  </div>
-                                ) : item.offerKey === "ny-111" ? (
-                                  <div className="cartOfferTag">
-                                    {t("Акция 1+1=3", "Akcja 1+1=3")}
-                                  </div>
-                                ) : null}
+                                )}
                               </div>
                             </div>
 
@@ -5175,7 +5230,7 @@ if (pointBlob.includes("srodmiescie")) {
                                 type="button"
                                 className="cartTrashBtn"
                                 onClick={() =>
-                                  item.bundleGroupId || multi
+                                  isNyBundle || item.bundleGroupId || multi
                                     ? removeProductGroup(group.productKey)
                                     : removeItem(cartItemKey(item))
                                 }
@@ -5196,7 +5251,7 @@ if (pointBlob.includes("srodmiescie")) {
                                   alt=""
                                 />
                               </div>
-                              {displayGift > 0 ? (
+                              {!isNyBundle && displayGift > 0 ? (
                                 <span className="cartGiftNote">
                                   {t(
                                     `подарок ×${displayGift}`,
@@ -5204,17 +5259,26 @@ if (pointBlob.includes("srodmiescie")) {
                                   )}
                                 </span>
                               ) : null}
+                              {isNyBundle ? (
+                                <span className="cartGiftNote">
+                                  {t("Подарок в комплекте", "Prezent w zestawie")}
+                                </span>
+                              ) : null}
                             </div>
 
                             <div
                               className={`cartQty${
-                                multi && !isOrderDetailsMode ? " cartQty--totalOnly" : ""
+                                (multi || isNyBundle) && !isOrderDetailsMode
+                                  ? " cartQty--totalOnly"
+                                  : ""
                               }`}
                             >
                               {!isOrderDetailsMode ? (
-                                multi ? (
+                                multi || isNyBundle ? (
                                   <div className="cartQtyTotalOnly">
-                                    {displayQty}&nbsp;{t("шт.", "szt.")}
+                                    {isNyBundle
+                                      ? `1 ${t("компл.", "zest.")}`
+                                      : `${displayQty}\u00a0${t("шт.", "szt.")}`}
                                   </div>
                                 ) : (
                                   <>
@@ -5248,33 +5312,14 @@ if (pointBlob.includes("srodmiescie")) {
                                     {t("Кол-во:", "Ilość:")}
                                   </div>
                                   <div className="cartQtyBtn cartQtyBtnYellow cartQtyBtnValue">
-                                    {displayQty}
+                                    {isNyBundle ? 1 : displayQty}
                                   </div>
                                 </>
                               )}
                             </div>
                           </div>
 
-                          {!multi ? (
-                            <div className="cartFlavorPill">
-                              {Array.isArray(item.gradient) &&
-                              item.gradient.length >= 2 &&
-                              item.gradient[0] &&
-                              item.gradient[1] ? (
-                                <span
-                                  className="cartFlavorBar"
-                                  aria-hidden="true"
-                                  style={{
-                                    background: `linear-gradient(180deg, ${item.gradient[0]} 0%, ${item.gradient[1]} 100%)`,
-                                  }}
-                                />
-                              ) : null}
-
-                              <span className="cartFlavorText">
-                                {item.flavorLabel || item.flavor || ""}
-                              </span>
-                            </div>
-                          ) : (
+                          {isNyBundle || multi ? (
                             <div className="cartFlavorsBlock">
                               <button
                                 type="button"
@@ -5304,10 +5349,15 @@ if (pointBlob.includes("srodmiescie")) {
                                   />
                                 )}
                                 <span className="cartFlavorsToggleLabel">
-                                  {t(
-                                    `Выбранные вкусы (${flavorCount})`,
-                                    `Wybrane smaki (${flavorCount})`
-                                  )}
+                                  {isNyBundle
+                                    ? t(
+                                        `Состав комплекта (${flavorCount})`,
+                                        `Skład zestawu (${flavorCount})`
+                                      )
+                                    : t(
+                                        `Выбранные вкусы (${flavorCount})`,
+                                        `Wybrane smaki (${flavorCount})`
+                                      )}
                                 </span>
                                 <img
                                   className="cartFlavorsToggleIcon"
@@ -5317,11 +5367,161 @@ if (pointBlob.includes("srodmiescie")) {
                                 />
                               </button>
                             </div>
+                          ) : (
+                            <div className="cartFlavorPill">
+                              {Array.isArray(item.gradient) &&
+                              item.gradient.length >= 2 &&
+                              item.gradient[0] &&
+                              item.gradient[1] ? (
+                                <span
+                                  className="cartFlavorBar"
+                                  aria-hidden="true"
+                                  style={{
+                                    background: `linear-gradient(180deg, ${item.gradient[0]} 0%, ${item.gradient[1]} 100%)`,
+                                  }}
+                                />
+                              ) : null}
+
+                              <span className="cartFlavorText">
+                                {item.flavorLabel || item.flavor || ""}
+                              </span>
+                            </div>
                           )}
                         </div>
                       </div>
 
-                      {/* Outside media zone — expanding must not stretch card photo/duck */}
+                      {isNyBundle && expanded ? (
+                        <div className="cartFlavorsPanel">
+                          <ul className="cartFlavorsList cartNyBundleList">
+                            {(() => {
+                              const offer = String(item?.offerKey || "");
+                              const isGiftLine = (line) => {
+                                if (Boolean(line?.nyGift)) return true;
+                                if (merryGiftQtyOf(line) > 0) return true;
+                                if (
+                                  offer === NY_OFFER_POD &&
+                                  !NY_POD_PRODUCT_KEYS.has(
+                                    String(line?.productKey || "").trim()
+                                  )
+                                ) {
+                                  return true;
+                                }
+                                return false;
+                              };
+                              const sorted = [...group.lines].sort(
+                                (a, b) =>
+                                  Number(isGiftLine(a)) - Number(isGiftLine(b))
+                              );
+                              return sorted.map((line) => {
+                                const lr = resolveProduct(line);
+                                const lineKey = cartItemKey(line);
+                                const isGift = isGiftLine(line);
+                                const linePrice = isGift
+                                  ? 0
+                                  : offer === NY_OFFER_POD
+                                    ? group.totalChargeZl
+                                    : offer === NY_OFFER_111
+                                      ? Number(
+                                          (
+                                            Number(
+                                              line.baseUnitPrice ||
+                                                line.unitPrice ||
+                                                110
+                                            ) || 110
+                                          ).toFixed(0)
+                                        )
+                                      : lineChargeZl({
+                                          ...line,
+                                          unitPrice: lr.unitPrice,
+                                        });
+                                const modelName =
+                                  [lr.title1, lr.title2]
+                                    .filter(Boolean)
+                                    .join(" ") || line.productKey;
+                                const flavorName =
+                                  line.flavorLabel ||
+                                  line.flavor ||
+                                  line.colorLabel ||
+                                  "";
+                                const pk = String(line?.productKey || "").trim();
+                                const thumb =
+                                  resolveLocalProductCardDuckUrl(pk) ||
+                                  lr.cardDuckUrl ||
+                                  lr.orderImgUrl ||
+                                  (pk
+                                    ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                    : "");
+                                return (
+                                  <li key={lineKey} className="cartFlavorRow">
+                                    <div className="cartFlavorRowMain cartNyBundleRowMain">
+                                      {thumb ? (
+                                        <img
+                                          className="cartNyBundleThumb"
+                                          src={thumb}
+                                          alt=""
+                                          loading="lazy"
+                                          decoding="async"
+                                          onError={(e) => {
+                                            const img = e.currentTarget;
+                                            if (
+                                              pk &&
+                                              img.dataset.mediaRetry !== "1"
+                                            ) {
+                                              img.dataset.mediaRetry = "1";
+                                              img.src = `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`;
+                                              return;
+                                            }
+                                            img.style.display = "none";
+                                          }}
+                                        />
+                                      ) : (
+                                        <span
+                                          className="cartNyBundleThumb cartNyBundleThumb--empty"
+                                          aria-hidden="true"
+                                        />
+                                      )}
+                                      <div className="cartNyBundleCopy">
+                                        <div className="cartNyBundleName">
+                                          {modelName}
+                                        </div>
+                                        {flavorName ? (
+                                          <div className="cartFlavorPill cartFlavorPill--row">
+                                            {Array.isArray(line.gradient) &&
+                                            line.gradient.length >= 2 &&
+                                            line.gradient[0] &&
+                                            line.gradient[1] ? (
+                                              <span
+                                                className="cartFlavorBar"
+                                                aria-hidden="true"
+                                                style={{
+                                                  background: `linear-gradient(180deg, ${line.gradient[0]} 0%, ${line.gradient[1]} 100%)`,
+                                                }}
+                                              />
+                                            ) : null}
+                                            <span className="cartFlavorText">
+                                              {flavorName}
+                                            </span>
+                                          </div>
+                                        ) : null}
+                                      </div>
+                                      {isGift ? (
+                                        <span className="cartGiftNote">
+                                          {t("Подарок", "Prezent")}
+                                        </span>
+                                      ) : (
+                                        <span className="cartNyBundlePrice">
+                                          {linePrice}&nbsp;zł
+                                        </span>
+                                      )}
+                                    </div>
+                                  </li>
+                                );
+                              });
+                            })()}
+                          </ul>
+                        </div>
+                      ) : null}
+
                       {multi && expanded ? (
                         <div className="cartFlavorsPanel">
                           <ul className="cartFlavorsList">
@@ -5896,13 +6096,26 @@ if (pointBlob.includes("srodmiescie")) {
                         )}
                       </div>
                     </div>
+
+                    {!isFulfillmentEditorOpen && deliveryType ? (
+                      <button
+                        type="button"
+                        className="cartChangeFulfillmentBtn"
+                        onClick={openFulfillmentEditor}
+                      >
+                        {t(
+                          "Изменить способ получения",
+                          "Zmień sposób odbioru"
+                        )}
+                      </button>
+                    ) : null}
                   </div>
                   ) : null}
 
                   <>
                   <div className="checkoutBlock">
 
-                    {isDeliveryStep && isFulfillmentEditorOpen ? (
+                    {!isDeliveryStep && isFulfillmentEditorOpen ? (
                       <div
                         className="cartFulfillmentEditor"
                         ref={fulfillmentEditorRef}
@@ -6256,19 +6469,6 @@ if (pointBlob.includes("srodmiescie")) {
                         </div>
                       </>
                     )}
-
-                    {isDeliveryStep && !isFulfillmentEditorOpen ? (
-                      <button
-                        type="button"
-                        className="cartChangeFulfillmentBtn"
-                        onClick={openFulfillmentEditor}
-                      >
-                        {t(
-                          "Изменить способ получения",
-                          "Zmień sposób odbioru"
-                        )}
-                      </button>
-                    ) : null}
 
                     {isDeliveryStep &&
                       deliveryType === "delivery" &&

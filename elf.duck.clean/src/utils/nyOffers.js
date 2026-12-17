@@ -1,14 +1,24 @@
 import cardPod from "../assets/ny/card-pod.png";
 import card111 from "../assets/ny/card-111.png";
-import { isTestAppMode } from "./appMode.js";
 import { getCurrentLanguage } from "./i18n.js";
+import {
+  isDisposablesCategory,
+  isLiquidsCategory,
+  normalizeCategoryKey,
+} from "../lib/productCategories.js";
 
-/** Окремі офери. Прибрати цей модуль і виклики — акція зникає з тестового бота. */
+/** Новорічні офери. Прибрати цей модуль і виклики — акція зникає. */
 export const NY_OFFER_POD = "ny-pod-liquid";
 export const NY_OFFER_111 = "ny-111";
 
 export const NY_CARD_POD = "ny-offer-pod-liquid";
 export const NY_CARD_111 = "ny-offer-111";
+
+/** Категорії каталогу, де показуємо відповідну акційну картку зверху */
+export const NY_OFFER_CATEGORY_MAP = {
+  [NY_CARD_111]: ["disposables"],
+  [NY_CARD_POD]: ["pods", "liquids"],
+};
 
 export const NY_POD_BUNDLES = [
   { productKey: "xros-6-mini-pod", title: "XROS 6 MINI", priceZl: 125 },
@@ -65,13 +75,12 @@ export function orderHasNyOffer(orderOrItems) {
 }
 
 export function buildNyOfferCatalogCards() {
-  if (!isTestAppMode()) return [];
   const isPl = getCurrentLanguage() === "pl";
   return [
     {
       productKey: NY_CARD_POD,
-      title1: isPl ? "POD + LIQUID" : "POD + ЖИДКОСТЬ",
-      title2: isPl ? "OFERTA ŚWIĄTECZNA" : "НОВОГОДНЯЯ АКЦИЯ",
+      title1: "",
+      title2: "",
       titleModal: isPl ? "POD + dowolny liquid" : "POD + любая жидкость",
       price: 110,
       priceLabel: isPl ? "od 110" : "от 110",
@@ -81,37 +90,67 @@ export function buildNyOfferCatalogCards() {
       sortOrder: -200,
       nyOffer: true,
       nyOfferKind: "pod",
+      nyOfferCategories: NY_OFFER_CATEGORY_MAP[NY_CARD_POD],
       active: true,
     },
     {
       productKey: NY_CARD_111,
-      title1: "1+1=3",
-      title2: isPl
-        ? "2 urządzenia + prezent"
-        : "2 устройства + подарок",
+      title1: "",
+      title2: "",
       titleModal: isPl
         ? "Kup 2 — trzecie w prezencie"
         : "Купи 2 — третье в подарок",
-      price: 0,
-      priceLabel: "1+1=3",
+      price: 220,
+      priceLabel: "220",
       cardBgUrl: card111,
       cardDuckUrl: "",
       flavors: [],
       sortOrder: -190,
       nyOffer: true,
       nyOfferKind: "111",
+      nyOfferCategories: NY_OFFER_CATEGORY_MAP[NY_CARD_111],
       active: true,
     },
   ];
 }
 
-export function prependNyOfferCards(products) {
-  const cards = buildNyOfferCatalogCards();
-  if (!cards.length) return Array.isArray(products) ? products : [];
-  const rest = (Array.isArray(products) ? products : []).filter(
-    (product) => !isNyOfferCardKey(product?.productKey)
+export function nyOfferCardsForCategory(categoryKey) {
+  const key = normalizeCategoryKey(categoryKey);
+  if (!key) return buildNyOfferCatalogCards();
+  return buildNyOfferCatalogCards().filter((card) =>
+    (card.nyOfferCategories || []).includes(key)
   );
-  return [...cards, ...rest];
+}
+
+/** Офер для сторінки товару за його категорією (дудки → 1+1=3, поди/жижі → POD+liquid). */
+export function nyOfferCardForProduct(product) {
+  if (!product || product?.nyOffer) return null;
+  const cards = buildNyOfferCatalogCards();
+  if (!cards.length) return null;
+  if (isDisposablesCategory(product)) {
+    return cards.find((c) => c.nyOfferKind === "111") || null;
+  }
+  const key = normalizeCategoryKey(product?.categoryKey);
+  if (isLiquidsCategory(product) || key === "pods" || key === "pod") {
+    return cards.find((c) => c.nyOfferKind === "pod") || null;
+  }
+  return null;
+}
+
+/**
+ * Каталог з оферами: без фільтра — обидва зверху;
+ * disposables → 1+1=3; pods/liquids → POD+liquid; інші — без оферів.
+ */
+export function productsWithNyOffersForCategory(products, categoryKey) {
+  const list = Array.isArray(products) ? products : [];
+  const rest = list.filter((product) => !isNyOfferCardKey(product?.productKey));
+  const offers = nyOfferCardsForCategory(categoryKey);
+  if (!offers.length) return rest;
+  return [...offers, ...rest];
+}
+
+export function prependNyOfferCards(products) {
+  return productsWithNyOffersForCategory(products, "");
 }
 
 function clearReferral(row) {
@@ -185,9 +224,9 @@ export function applyClientNyOffers(items) {
     for (const index of indexes) {
       const it = list[index];
       if (!ONE_PLUS_KEYS.has(String(it?.productKey || "").trim())) continue;
-      const price = Number(it?.baseUnitPrice || it?.unitPrice || 0);
-      it.unitPrice = price;
-      it.baseUnitPrice = price;
+      // Fixed promo pricing: 110 zł per paid unit (bundle 220)
+      it.unitPrice = 110;
+      it.baseUnitPrice = 110;
       it.giftQty = 0;
       clearReferral(it);
     }
@@ -221,7 +260,7 @@ export function applyClientNyOffers(items) {
     if (handled111.has(index)) return;
     if (String(it?.offerKey || "") !== NY_OFFER_111) return;
     if (!ONE_PLUS_KEYS.has(String(it?.productKey || "").trim())) return;
-    const price = Number(it?.baseUnitPrice || it?.unitPrice || 0);
+    const price = 110;
     it.unitPrice = price;
     it.baseUnitPrice = price;
     it.giftQty = 0;

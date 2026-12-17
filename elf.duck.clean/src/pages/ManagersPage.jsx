@@ -463,6 +463,10 @@ const ManagersPage = () => {
         "4. Списать можно до 40% суммы заказа",
         "4. Można wykorzystać do 40% wartości zamówienia"
       ),
+      t(
+        "5. Кэшбэк можно использовать при сумме заказа от 40 zł.",
+        "5. Cashback można wykorzystać przy zamówieniu od 40 zł."
+      ),
     ].join("\n");
 
     showTgAlert(text);

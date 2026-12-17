@@ -8,7 +8,9 @@ import {
   CRM_FAVORITE_CUSTOMERS_COLLECTION,
   requireCrmPushAdmin,
   getPeriodRange,
+  getCompletedOrderMatch,
   mongoose,
+  Order,
   User,
 } from "./deps.js";
 import { buildCustomerSalesStats } from "../../lib/crm/sales.js";
@@ -16,6 +18,8 @@ import {
   emptyLanguageStats,
   languageStatsFromUsers,
 } from "../../lib/crm/userLanguage.js";
+import ClientStaffRating from "../../models/ClientStaffRating.js";
+import CustomerReview from "../../models/CustomerReview.js";
 
 const router = express.Router();
 
@@ -511,6 +515,190 @@ router.get("/customers/export", async (req, res) => {
     return res.status(500).json({
       ok: false,
       error: "USERS_EXPORT_FAILED",
+    });
+  }
+});
+
+/** Client history card for referral / manual checks (no payment or address). */
+router.get("/customers/:telegramId/card", async (req, res) => {
+  try {
+    const telegramId = String(req.params?.telegramId || "").trim();
+    if (!telegramId) {
+      return res.status(400).json({
+        ok: false,
+        error: "TELEGRAM_ID_REQUIRED",
+      });
+    }
+
+    const user = await User.findOne({ telegramId })
+      .select({
+        telegramId: 1,
+        username: 1,
+        firstName: 1,
+        lastName: 1,
+        languageCode: 1,
+      })
+      .lean();
+
+    if (!user) {
+      return res.status(404).json({
+        ok: false,
+        error: "CUSTOMER_NOT_FOUND",
+        status: "not_found",
+        message:
+          "Клиент не найден. Продолжите проверку вручную в общем чате.",
+      });
+    }
+
+    const completedMatch = {
+      userTelegramId: telegramId,
+      ...getCompletedOrderMatch(),
+    };
+
+    const [completedOrders, staffRatings, customerReviews] = await Promise.all([
+      Order.find(completedMatch)
+        .sort({ completedAt: -1, shippedAt: -1, createdAt: -1 })
+        .select({
+          orderNo: 1,
+          status: 1,
+          deliveryType: 1,
+          deliveryMethod: 1,
+          methodLabel: 1,
+          completedAt: 1,
+          shippedAt: 1,
+          createdAt: 1,
+          pickupPointId: 1,
+          totalZl: 1,
+        })
+        .populate("pickupPointId", "title address key")
+        .lean(),
+      ClientStaffRating.find({ userTelegramId: telegramId })
+        .sort({ createdAt: -1 })
+        .select({
+          rating: 1,
+          comment: 1,
+          createdAt: 1,
+          orderNo: 1,
+          managerDisplayName: 1,
+          managerUsername: 1,
+          pickupPointTitle: 1,
+        })
+        .lean(),
+      CustomerReview.find({ telegramId })
+        .sort({ createdAt: -1 })
+        .limit(50)
+        .select({
+          text: 1,
+          rating: 1,
+          ratingLabel: 1,
+          createdAt: 1,
+          orderNo: 1,
+          pointTitle: 1,
+          source: 1,
+        })
+        .lean(),
+    ]);
+
+    const pointsMap = new Map();
+    const history = completedOrders.map((order) => {
+      const point = order?.pickupPointId;
+      const pointTitle =
+        (point && typeof point === "object"
+          ? String(point.title || point.address || point.key || "").trim()
+          : "") ||
+        (order.deliveryType === "delivery"
+          ? order.deliveryMethod === "inpost"
+            ? "InPost"
+            : order.deliveryMethod === "dpd"
+              ? "DPD"
+              : "Курьер"
+          : "—");
+      if (pointTitle && pointTitle !== "—") {
+        pointsMap.set(pointTitle, (pointsMap.get(pointTitle) || 0) + 1);
+      }
+      const when =
+        order.completedAt || order.shippedAt || order.createdAt || null;
+      return {
+        orderNo: String(order.orderNo || ""),
+        status: String(order.status || ""),
+        date: when,
+        point: pointTitle,
+        deliveryType: String(order.deliveryType || ""),
+        deliveryMethod: String(order.deliveryMethod || ""),
+      };
+    });
+
+    const purchaseDates = history
+      .map((row) => (row.date ? new Date(row.date).getTime() : NaN))
+      .filter((ms) => Number.isFinite(ms))
+      .sort((a, b) => a - b);
+
+    const firstPurchaseAt =
+      purchaseDates.length > 0 ? new Date(purchaseDates[0]) : null;
+    const lastPurchaseAt =
+      purchaseDates.length > 0
+        ? new Date(purchaseDates[purchaseDates.length - 1])
+        : null;
+
+    const displayName = [user.firstName, user.lastName]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const username = String(user.username || "").trim();
+
+    const goodCount = staffRatings.filter((r) => r.rating === "good").length;
+    const badCount = staffRatings.filter((r) => r.rating === "bad").length;
+
+    const hasHistory = completedOrders.length > 0;
+    const status = hasHistory ? "ok" : "no_history";
+
+    return res.json({
+      ok: true,
+      status,
+      message: hasHistory
+        ? ""
+        : "Завершённых покупок нет. При неоднозначном совпадении продолжите проверку вручную.",
+      client: {
+        telegramId,
+        username,
+        displayName,
+        handle: username ? `@${username}` : telegramId,
+      },
+      stats: {
+        completedOrders: completedOrders.length,
+        firstPurchaseAt,
+        lastPurchaseAt,
+        staffRatingGood: goodCount,
+        staffRatingBad: badCount,
+      },
+      points: [...pointsMap.entries()]
+        .map(([title, count]) => ({ title, count }))
+        .sort((a, b) => b.count - a.count || a.title.localeCompare(b.title)),
+      orders: history,
+      staffRatings: staffRatings.map((row) => ({
+        date: row.createdAt,
+        rating: row.rating,
+        comment: String(row.comment || ""),
+        orderNo: String(row.orderNo || ""),
+        manager:
+          String(row.managerDisplayName || "").trim() ||
+          (row.managerUsername ? `@${row.managerUsername}` : ""),
+        point: String(row.pickupPointTitle || ""),
+      })),
+      reviews: customerReviews.map((row) => ({
+        date: row.createdAt,
+        rating: String(row.ratingLabel || row.rating || ""),
+        comment: String(row.text || ""),
+        orderNo: String(row.orderNo || ""),
+        point: String(row.pointTitle || ""),
+        source: String(row.source || ""),
+      })),
+    });
+  } catch (error) {
+    console.error("GET /crm/customers/:telegramId/card error:", error);
+    return res.status(500).json({
+      ok: false,
+      error: "CUSTOMER_CARD_LOAD_FAILED",
     });
   }
 });

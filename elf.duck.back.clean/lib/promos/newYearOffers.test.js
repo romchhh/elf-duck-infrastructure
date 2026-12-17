@@ -359,8 +359,8 @@ assert.equal(charge(chosenGift), 60 + 55, "платять два обрані п
 
 const cartSource = fs.readFileSync(new URL("../../routes/api/cart.js", import.meta.url), "utf8");
 const ordersSource = fs.readFileSync(new URL("../../routes/api/orders.js", import.meta.url), "utf8");
-assert.match(cartSource, /x-elf-shop/);
 assert.match(cartSource, /normalizeNyOfferTags\(cleanItemsBase/);
+assert.match(cartSource, /applyNewYearOffers/);
 assert.match(ordersSource, /NY_OFFER_NO_CASHBACK/);
 assert.match(ordersSource, /NY_OFFER_NO_PROMO/);
 
