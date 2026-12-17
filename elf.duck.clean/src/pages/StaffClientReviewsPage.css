@@ -1,12 +1,23 @@
 .staffReviewsPage {
-  min-height: 100dvh;
-  padding: 20px 16px 40px;
+  position: relative;
+  flex: 1;
+  width: 100%;
+  min-height: 0;
+  height: 100%;
+  max-height: 100dvh;
+  padding: 20px 16px calc(40px + env(safe-area-inset-bottom, 0px));
   box-sizing: border-box;
+  overflow-x: hidden;
+  overflow-y: auto;
+  -webkit-overflow-scrolling: touch;
+  overscroll-behavior-y: contain;
+  touch-action: pan-y;
   background:
     radial-gradient(80% 50% at 50% 0%, rgba(120, 80, 220, 0.28), transparent 60%),
     #0b0b10;
   color: #f4f2ff;
   font-family: Unbounded-Regular, Muller, system-ui, sans-serif;
+  text-align: left;
 }
 
 .staffReviewsHeader {
