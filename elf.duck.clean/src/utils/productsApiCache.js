@@ -97,14 +97,14 @@ export async function fetchProductsCached(apiUrl, options = {}) {
     } catch {
       /* ignore */
     }
-  } else {
+  } else if (!preferFresh) {
     const entry = store.get(key);
     if (entry?.data && now - entry.at < CACHE_MS) {
       return entry.data;
     }
 
     const fromSession = readSessionCache(key);
-    if (fromSession?.data && !preferFresh) {
+    if (fromSession?.data) {
       store.set(key, {
         at: fromSession.at,
         data: fromSession.data,
@@ -115,7 +115,7 @@ export async function fetchProductsCached(apiUrl, options = {}) {
 
     // Soft-stale: return immediately, refresh in background once.
     const soft = readSessionCache(key, { allowStale: true });
-    if (soft?.data?.length && !preferFresh) {
+    if (soft?.data?.length) {
       store.set(key, { at: soft.at, data: soft.data, promise: null });
       if (!inflight.has(key)) {
         void refreshProducts(apiUrl, active, key, { fresh: false }).catch(

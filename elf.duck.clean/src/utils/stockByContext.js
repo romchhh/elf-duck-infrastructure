@@ -62,7 +62,8 @@ function isTestPickupContext(contextId, pickupPoints) {
 export function isFlavorListedOnAssortmentForContext(flavor, contextId, pickupPoints) {
   if (isTestPickupContext(contextId, pickupPoints)) return true;
   const stockRows = getAssortmentStockRowsForContext(flavor, contextId, pickupPoints);
-  if (!stockRows.length) return true;
+  // Немає рядка для точки = немає в асортименті (не «вважати listed»).
+  if (!stockRows.length) return false;
   return stockRows.some((row) => row?.listedOnAssortment !== false);
 }
 

@@ -270,7 +270,9 @@ export default function NyOfferPage() {
 
   useEffect(() => {
     let alive = true;
-    fetchProductsCached(API_URL, { active: "1" })
+    // preferFresh: stockByPickupPoint / listedOnAssortment must match the point
+    // (MainPage soft cache can keep every flavor looking in stock).
+    fetchProductsCached(API_URL, { active: "1", preferFresh: true })
       .then((list) => {
         if (!alive) return;
         const next = Array.isArray(list) ? list : [];
@@ -384,6 +386,21 @@ export default function NyOfferPage() {
       : deliveryMethod === "inpost"
         ? inpostWarehouse?._id
         : courierWarehouse?._id;
+
+  // Re-pull catalog when point / delivery warehouse changes so OOS flavors drop.
+  useEffect(() => {
+    if (!stockContextId) return;
+    let alive = true;
+    fetchProductsCached(API_URL, { active: "1", preferFresh: true })
+      .then((list) => {
+        if (!alive) return;
+        setProducts(Array.isArray(list) ? list : []);
+      })
+      .catch(() => {});
+    return () => {
+      alive = false;
+    };
+  }, [stockContextId]);
 
   const getAvailableQtyForContext = (flavor, contextId) => {
     if (!contextId) return 0;
