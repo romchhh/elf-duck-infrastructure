@@ -1460,15 +1460,15 @@ body {
 }
 
 .cartNyBundleRowMain {
-  grid-template-columns: 44px minmax(0, 1fr) 4.75rem;
-  column-gap: 10px;
-  align-items: start;
+  grid-template-columns: 48px minmax(0, 1fr);
+  column-gap: 12px;
+  align-items: center;
 }
 
 .cartNyBundleThumb {
   position: relative;
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   border-radius: 12px;
   flex-shrink: 0;
   overflow: hidden;
@@ -1476,6 +1476,7 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-sizing: border-box;
   display: block;
+  align-self: center;
 }
 
 .cartNyBundleThumbImg,
@@ -1512,13 +1513,23 @@ body {
   min-width: 0;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
-  gap: 4px;
-  padding-top: 2px;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 3px;
   text-align: left;
 }
 
+.cartNyBundleTitleRow {
+  width: 100%;
+  min-width: 0;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  column-gap: 8px;
+  align-items: baseline;
+}
+
 .cartNyBundleName {
+  min-width: 0;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 11px;
   line-height: 1.25;
@@ -1536,6 +1547,7 @@ body {
   align-items: center;
   min-width: 0;
   max-width: 100%;
+  width: 100%;
 }
 
 .cartNyBundleFlavor .cartFlavorBar {
@@ -1557,17 +1569,6 @@ body {
   text-align: left;
 }
 
-.cartNyBundleMeta {
-  flex-shrink: 0;
-  width: 100%;
-  min-height: 1.25rem;
-  display: flex;
-  align-items: flex-start;
-  justify-content: flex-end;
-  padding-top: 1px;
-  box-sizing: border-box;
-}
-
 .cartNyBundlePrice {
   flex-shrink: 0;
   font-family: Unbounded-Medium, Muller, sans-serif;
@@ -1582,8 +1583,8 @@ body {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  max-width: 100%;
-  padding: 4px 7px;
+  align-self: flex-start;
+  padding: 3px 7px;
   border-radius: 999px;
   background: linear-gradient(135deg, #ffe566 0%, #ffc400 100%);
   color: #141414;
