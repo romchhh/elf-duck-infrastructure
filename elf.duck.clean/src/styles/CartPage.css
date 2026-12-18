@@ -1557,7 +1557,7 @@ body {
 }
 
 .cartNyBundleFlavor .cartFlavorBar {
-  order: 2;
+  order: 0;
   width: 5px;
   height: 13px;
   border-radius: 4px;
