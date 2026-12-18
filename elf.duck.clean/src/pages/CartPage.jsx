@@ -5538,6 +5538,9 @@ if (pointBlob.includes("srodmiescie")) {
                                         </div>
                                         {flavorName ? (
                                           <div className="cartNyBundleFlavor">
+                                            <span className="cartNyBundleFlavorText">
+                                              {flavorName}
+                                            </span>
                                             <span
                                               className="cartFlavorBar"
                                               aria-hidden="true"
@@ -5552,9 +5555,6 @@ if (pointBlob.includes("srodmiescie")) {
                                                   : undefined
                                               }
                                             />
-                                            <span className="cartNyBundleFlavorText">
-                                              {flavorName}
-                                            </span>
                                           </div>
                                         ) : null}
                                       </div>
