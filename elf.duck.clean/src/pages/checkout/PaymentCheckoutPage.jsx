@@ -1783,10 +1783,17 @@ export default function PaymentCheckoutPage() {
                                 )
                               );
                               showTgAlert(
-                                t(
-                                  `Для использования кэшбэка не хватает ${formatMoney(missingZl)} zł`,
-                                  `Do użycia cashbacku brakuje ${formatMoney(missingZl)} zł`
-                                )
+                                [
+                                  t(
+                                    `Для использования кэшбэка не хватает ${formatMoney(missingZl)} zł`,
+                                    `Do użycia cashbacku brakuje ${formatMoney(missingZl)} zł`
+                                  ),
+                                  "",
+                                  t(
+                                    `Кэшбэк доступен при заказе от ${formatMoney(CASHBACK_MIN_ORDER_TOTAL_ZL)} zł.`,
+                                    `Cashback jest dostępny przy zamówieniu od ${formatMoney(CASHBACK_MIN_ORDER_TOTAL_ZL)} zł.`
+                                  ),
+                                ].join("\n")
                               );
                             } else {
                               showTgAlert(

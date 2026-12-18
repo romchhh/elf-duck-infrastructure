@@ -5526,18 +5526,20 @@ if (pointBlob.includes("srodmiescie")) {
                                         </div>
                                         {flavorName ? (
                                           <div className="cartNyBundleFlavor">
-                                            {Array.isArray(line.gradient) &&
-                                            line.gradient.length >= 2 &&
-                                            line.gradient[0] &&
-                                            line.gradient[1] ? (
-                                              <span
-                                                className="cartFlavorBar"
-                                                aria-hidden="true"
-                                                style={{
-                                                  background: `linear-gradient(180deg, ${line.gradient[0]} 0%, ${line.gradient[1]} 100%)`,
-                                                }}
-                                              />
-                                            ) : null}
+                                            <span
+                                              className="cartFlavorBar"
+                                              aria-hidden="true"
+                                              style={
+                                                Array.isArray(line.gradient) &&
+                                                line.gradient.length >= 2 &&
+                                                line.gradient[0] &&
+                                                line.gradient[1]
+                                                  ? {
+                                                      background: `linear-gradient(180deg, ${line.gradient[0]} 0%, ${line.gradient[1]} 100%)`,
+                                                    }
+                                                  : undefined
+                                              }
+                                            />
                                             <span className="cartNyBundleFlavorText">
                                               {flavorName}
                                             </span>

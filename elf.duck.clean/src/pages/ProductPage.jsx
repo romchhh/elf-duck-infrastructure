@@ -151,7 +151,9 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const christmasFrame = newYearDecor
     ? getChristmasCardFrame(cardIndex)
     : null;
-  const hasNewBadge = Boolean(product.newBadge);
+  // NEW stickers off; SALE badge still allowed for pricing UI.
+  const hasNewBadge =
+    String(product.newBadge || "").trim().toUpperCase() === "SALE";
   const priceText = String(product.priceLabel || product.price || "").trim();
   const showPriceCoin = true;
 

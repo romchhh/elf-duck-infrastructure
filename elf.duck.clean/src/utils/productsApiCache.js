@@ -4,8 +4,8 @@ import { enrichProductList } from "../lib/productImages.js";
 const CACHE_MS = 30 * 60_000;
 /** Hard TTL for sessionStorage — discard after this. */
 const SESSION_HARD_MS = 6 * 60 * 60_000;
-/** v3: bust clients that cached stale listedOnAssortment after Lost Mary / sheet pulls. */
-const SESSION_KEY_PREFIX = "elfduck_products_cache_v3::";
+/** v4: bust clients that still cache NEW product stickers after badge clear. */
+const SESSION_KEY_PREFIX = "elfduck_products_cache_v4::";
 
 /** @type {Map<string, { at: number, data: unknown[] | null, promise: Promise<unknown[]> | null }>} */
 const store = new Map();

@@ -274,7 +274,7 @@ async function main() {
       cardImageUrl: "",
       classCardDuck: "productCardImageLeft",
       classActions: "productActionsLeft",
-      newBadge: "NEW",
+      newBadge: "",
       classNewBadge: "actionBadge sale",
       accentColor: accent,
       flavors,

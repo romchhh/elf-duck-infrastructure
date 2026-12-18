@@ -104,8 +104,8 @@ async function runForDb(dbName) {
       { productKey: NEW_OXVA_KEY },
       {
         $set: {
-          newBadge: "NEW",
-          classNewBadge: "actionBadge sale",
+          newBadge: "",
+          classNewBadge: "",
           title2: "30 ML / 20 MG",
           cardDuckUrl: cardUrl(CARD_BY_KEY[NEW_OXVA_KEY]),
         },

@@ -1513,8 +1513,9 @@ body {
   display: flex;
   flex-direction: column;
   align-items: stretch;
-  gap: 5px;
+  gap: 4px;
   padding-top: 2px;
+  text-align: left;
 }
 
 .cartNyBundleName {
@@ -1525,15 +1526,23 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: left;
 }
 
 .cartNyBundleFlavor {
-  display: flex;
+  display: grid;
+  grid-template-columns: 5px minmax(0, 1fr);
+  column-gap: 6px;
   align-items: center;
-  justify-content: flex-start;
-  gap: 6px;
   min-width: 0;
   max-width: 100%;
+}
+
+.cartNyBundleFlavor .cartFlavorBar {
+  width: 5px;
+  height: 13px;
+  border-radius: 4px;
+  background: rgba(255, 255, 255, 0.18);
 }
 
 .cartNyBundleFlavorText {
@@ -1545,6 +1554,7 @@ body {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
+  text-align: left;
 }
 
 .cartNyBundleMeta {

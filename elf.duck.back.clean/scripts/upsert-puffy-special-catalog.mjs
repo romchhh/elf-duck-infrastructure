@@ -162,7 +162,7 @@ async function upsertProduct(spec) {
     orderImgUrl: cardUrl(spec.orderFile || spec.cardFile),
     classCardDuck: "productCardImageRight",
     classActions: "productActionsRight",
-    newBadge: "NEW",
+    newBadge: "",
     classNewBadge: "actionBadge sale",
     accentColor: accent,
     flavors,
