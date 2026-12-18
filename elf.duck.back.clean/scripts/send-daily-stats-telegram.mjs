@@ -27,7 +27,10 @@ import PickupPoint from "../models/PickupPoint.js";
 import { setUserBots, refreshPrimaryShopBot } from "../lib/server/botRegistry.js";
 import { getTelegramBotTokens } from "../lib/telegram/botTokens.js";
 import { setShopBotUsername } from "../lib/telegram/shopBotReferralLink.js";
-import { releaseDailyStatsDispatch } from "../lib/server/dailyStatsDedupe.js";
+import {
+  claimDailyStatsDispatch,
+  releaseDailyStatsDispatch,
+} from "../lib/server/dailyStatsDedupe.js";
 import {
   getOrderPointMatch,
   getPointStatsChatId,
@@ -183,5 +186,12 @@ console.log(result);
 if (!result?.ok) {
   process.exit(1);
 }
+
+const claimed = await claimDailyStatsDispatch(dedupeKey, {
+  kind: "telegram",
+  dayKey,
+  pointKey: String(point.key || pointKey),
+});
+console.log({ dedupeClaimed: claimed });
 
 await mongoose.disconnect();

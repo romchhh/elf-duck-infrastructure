@@ -848,8 +848,12 @@ export async function processDailyPointStats() {
     }
 
     const now = new Date();
-    const nowHHMM = getWarsawTimeHHMM(now);
-    const dayKey = getWarsawDayKey(now);
+    const warsawTodayKey = getWarsawDayKey(now);
+    /** Курʼєр шле о 00:00 — у звіті має бути вчорашній Warsaw-день. */
+    const warsawYesterdayKey = (() => {
+      const [y, m, d] = warsawTodayKey.split("-").map(Number);
+      return getWarsawDayKey(new Date(Date.UTC(y, m - 1, d, 11, 0, 0) - 86400000));
+    })();
     const ordersSince = new Date(
       Date.now() - __orderStatsDay.STATS_ORDERS_LOOKBACK_MS
     );
@@ -890,7 +894,7 @@ export async function processDailyPointStats() {
       "wola-inpost"
     );
 
-    const reconcileShiftStock = async (point) => {
+    const reconcileShiftStock = async (point, reportDayKey) => {
       const pointKey = String(point?.key || "")
         .trim()
         .toLowerCase()
@@ -901,27 +905,30 @@ export async function processDailyPointStats() {
         );
         const reconcileResult = await publishShiftStockReconcile({
           point,
-          dayKey,
+          dayKey: reportDayKey,
         });
         if (reconcileResult?.sent) {
           console.log("[STOCK RECONCILE][SENT]", {
             pointKey,
-            dayKey,
+            dayKey: reportDayKey,
             mismatches: reconcileResult.mismatches,
             errors: reconcileResult.errors,
           });
         } else if (reconcileResult?.matched) {
-          console.log("[STOCK RECONCILE][MATCH]", { pointKey, dayKey });
+          console.log("[STOCK RECONCILE][MATCH]", {
+            pointKey,
+            dayKey: reportDayKey,
+          });
         } else if (reconcileResult?.skipped) {
           console.warn("[STOCK RECONCILE][SKIP]", {
             pointKey,
-            dayKey,
+            dayKey: reportDayKey,
             reason: reconcileResult.reason,
           });
         } else if (reconcileResult?.ok === false) {
           console.error("[STOCK RECONCILE][FAIL]", {
             pointKey,
-            dayKey,
+            dayKey: reportDayKey,
             reason: reconcileResult.reason,
           });
         }
@@ -935,18 +942,25 @@ export async function processDailyPointStats() {
     };
 
     for (const point of points) {
+      const sendTime = getPointStatsSendTime(point, now);
+      const sendMinutes = __chunk08.parseWarsawTimeToMinutes(sendTime);
+      /**
+       * sendTime 00:00 = закриття попередньої доби.
+       * Інакше опівночі dayKey=«сьогодні» → порожня статистика в dostawa.
+       */
+      const dayKey =
+        sendMinutes === 0 ? warsawYesterdayKey : warsawTodayKey;
+
       console.log("[DAILY STATS][SEND]", {
         pointKey: String(point?.key || ""),
         pointTitle: String(point?.title || ""),
         dayKey,
-        warsawToday: getWarsawDayKey(),
-        statsSendTime: getPointStatsSendTime(point),
+        warsawToday: warsawTodayKey,
+        statsSendTime: sendTime,
       });
 
-      const sendTime = getPointStatsSendTime(point, now);
-
       if (!sendTime) {
-        const todayKey = getWarsawDayKey(now);
+        const todayKey = warsawTodayKey;
         const rawSchedule =
           point?.scheduleByDate?.[todayKey] ||
           point?.scheduleByDate?.get?.(todayKey) ||
@@ -959,7 +973,6 @@ export async function processDailyPointStats() {
         }
         continue;
       }
-      const sendMinutes = __chunk08.parseWarsawTimeToMinutes(sendTime);
       const nowMinutes = __chunk08.getWarsawTimeMinutes(now);
       if (sendMinutes !== null && nowMinutes < sendMinutes) continue;
 
@@ -979,7 +992,7 @@ export async function processDailyPointStats() {
         .replace(/,+$/, "");
 
       if (telegramAlreadySent && sheetsAlreadySent) {
-        await reconcileShiftStock(point);
+        await reconcileShiftStock(point, dayKey);
         continue;
       }
 
@@ -1174,9 +1187,9 @@ export async function processDailyPointStats() {
       }
 
       if (sharedGoogleSheetPointKeys.has(pointKey)) {
-        if (sharedReportSyncOff) await reconcileShiftStock(point);
+        if (sharedReportSyncOff) await reconcileShiftStock(point, dayKey);
       } else if (sheetsSettled) {
-        await reconcileShiftStock(point);
+        await reconcileShiftStock(point, dayKey);
       }
     }
 
@@ -1200,7 +1213,8 @@ export async function processDailyPointStats() {
           .replace(/,+$/, "") === "delivery-2"
     );
 
-    const sharedSheetsDedupeKey = `wola-inpost:${dayKey}:google_sheets`;
+    const sharedDayKey = warsawTodayKey;
+    const sharedSheetsDedupeKey = `wola-inpost:${sharedDayKey}:google_sheets`;
 
     const skipWolaInpostSheets = sharedReportSyncOff;
 
@@ -1253,14 +1267,14 @@ export async function processDailyPointStats() {
         }
 
         const combinedDayOrders = Array.from(combinedById.values()).filter(
-          (order) => __orderStatsDay.orderBelongsToStatsDay(order, dayKey)
+          (order) => __orderStatsDay.orderBelongsToStatsDay(order, sharedDayKey)
         );
 
         const sharedClaimed = await claimDailyStatsDispatch(
           sharedSheetsDedupeKey,
           {
             kind: "google_sheets_shared",
-            dayKey,
+            dayKey: sharedDayKey,
             pointKey: "wola-inpost",
           }
         );
@@ -1273,13 +1287,13 @@ export async function processDailyPointStats() {
                 title: "Wola + InPost",
               },
               combinedDayOrders,
-              dayKey
+              sharedDayKey
             );
 
           if (!googleSheetResult?.ok) {
             await releaseDailyStatsDispatch(sharedSheetsDedupeKey);
             console.error("[DAILY STATS][GOOGLE SHEETS SHARED FAILED]", {
-              dayKey,
+              dayKey: sharedDayKey,
               reason: googleSheetResult?.reason || googleSheetResult,
             });
           }
@@ -1303,7 +1317,7 @@ export async function processDailyPointStats() {
         if (sharedSendMinutes !== null && sharedNowMinutes < sharedSendMinutes) {
           continue;
         }
-        await reconcileShiftStock(sharedPoint);
+        await reconcileShiftStock(sharedPoint, sharedDayKey);
       }
     }
   } catch (e) {
