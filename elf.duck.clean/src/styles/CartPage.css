@@ -1461,8 +1461,9 @@ body {
 
 .cartNyBundleRowMain {
   grid-template-columns: 48px minmax(0, 1fr);
-  column-gap: 12px;
+  column-gap: 8px;
   align-items: center;
+  justify-items: stretch;
 }
 
 .cartNyBundleThumb {
@@ -1477,6 +1478,7 @@ body {
   box-sizing: border-box;
   display: block;
   align-self: center;
+  justify-self: start;
 }
 
 .cartNyBundleThumbImg,
@@ -1511,25 +1513,34 @@ body {
 
 .cartNyBundleCopy {
   min-width: 0;
+  width: 100%;
   display: flex;
   flex-direction: column;
   align-items: stretch;
   justify-content: center;
   gap: 3px;
+  margin: 0;
+  padding: 0;
   text-align: left;
 }
 
 .cartNyBundleTitleRow {
   width: 100%;
   min-width: 0;
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) auto;
-  column-gap: 8px;
+  display: flex;
+  flex-direction: row;
   align-items: baseline;
+  justify-content: space-between;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
 }
 
 .cartNyBundleName {
   min-width: 0;
+  flex: 1 1 auto;
+  margin: 0;
+  padding: 0;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 11px;
   line-height: 1.25;
@@ -1542,6 +1553,7 @@ body {
 
 .cartNyBundleFlavor {
   display: flex;
+  flex-direction: row;
   align-items: center;
   justify-content: flex-start;
   gap: 6px;
@@ -1552,17 +1564,20 @@ body {
 }
 
 .cartNyBundleFlavor .cartFlavorBar {
+  order: 2;
   width: 5px;
   height: 13px;
   border-radius: 4px;
   flex-shrink: 0;
   background: rgba(255, 255, 255, 0.18);
-  order: 2;
 }
 
 .cartNyBundleFlavorText {
+  order: 1;
   min-width: 0;
   flex: 0 1 auto;
+  margin: 0;
+  padding: 0;
   font-family: Unbounded-Light, Muller, sans-serif;
   font-size: 10px;
   line-height: 1.25;
@@ -1571,7 +1586,6 @@ body {
   text-overflow: ellipsis;
   white-space: nowrap;
   text-align: left;
-  order: 1;
 }
 
 .cartNyBundlePrice {
@@ -1589,6 +1603,7 @@ body {
   align-items: center;
   justify-content: center;
   align-self: flex-start;
+  margin: 0;
   padding: 3px 7px;
   border-radius: 999px;
   background: linear-gradient(135deg, #ffe566 0%, #ffc400 100%);
