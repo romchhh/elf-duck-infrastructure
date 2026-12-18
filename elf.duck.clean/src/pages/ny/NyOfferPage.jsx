@@ -1,11 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate, useParams } from "react-router-dom";
 import AppPageChrome from "../../components/AppPageChrome.jsx";
+import FlavorRestockNotifyModal from "../../components/FlavorRestockNotifyModal.jsx";
 import { API_URL } from "../../api.js";
 import { getCart, saveCart } from "../../cartApi";
 import { setPendingCart } from "../../pendingCart";
 import { fetchProductsCached } from "../../utils/productsApiCache";
 import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
+import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { warmCatalogImageCache } from "../../utils/catalogImageCache";
 import { preloadImages } from "../../utils/preloadImage";
@@ -13,6 +15,8 @@ import { haptic } from "../../utils/haptics";
 import { showAppAlert } from "../../utils/appNotice";
 import { getCurrentLanguage, t } from "../../utils/i18n";
 import { buildApiHeaders } from "../../utils/shoppingSession";
+import { getPersonalizedTelegramId } from "../../utils/telegramSession";
+import { useUser } from "../../UserContext";
 import {
   canAcceptOrdersToday,
   getPointScheduleUiState,
@@ -42,6 +46,7 @@ import {
   NY_POD_BUNDLES,
   applyClientNyOffers,
 } from "../../utils/nyOffers.js";
+import "../../styles/MainPage.css";
 import "../ProductPage.css";
 import "../../styles/NyOfferPage.css";
 
@@ -148,7 +153,13 @@ function SelectTrigger({
   );
 }
 
-function OptionList({ items, selectedKey, onSelect, emptyLabel }) {
+function OptionList({
+  items,
+  selectedKey,
+  onSelect,
+  onNotifyOutOfStock,
+  emptyLabel,
+}) {
   if (!items.length) {
     return (
       <div className="flavorDropdown">
@@ -166,11 +177,18 @@ function OptionList({ items, selectedKey, onSelect, emptyLabel }) {
       {items.map((item) => {
         const key = String(item.key);
         const selected = key === selectedKey;
+        const outOfStock = Boolean(item.outOfStock);
         return (
           <div
             key={key}
-            className={`flavorItem ${selected ? "selected" : ""}`}
+            className={`flavorItem ${selected ? "selected" : ""} ${
+              outOfStock ? "flavorOptionDisabled" : ""
+            }`}
             onClick={() => {
+              if (outOfStock) {
+                onNotifyOutOfStock?.(item);
+                return;
+              }
               haptic.light();
               onSelect(key);
             }}
@@ -186,14 +204,24 @@ function OptionList({ items, selectedKey, onSelect, emptyLabel }) {
             </div>
             <button
               type="button"
-              className={`flavorAction ${selected ? "selected" : ""}`}
+              className={`flavorAction ${selected ? "selected" : ""} ${
+                outOfStock ? "flavorActionNotify" : ""
+              }`}
               onClick={(event) => {
                 event.stopPropagation();
+                if (outOfStock) {
+                  onNotifyOutOfStock?.(item);
+                  return;
+                }
                 haptic.light();
                 onSelect(key);
               }}
             >
-              {selected ? t("выбран", "wybrano") : t("выбрать", "wybierz")}
+              {outOfStock
+                ? t("сообщить", "powiadom")
+                : selected
+                  ? t("выбран", "wybrano")
+                  : t("выбрать", "wybierz")}
             </button>
           </div>
         );
@@ -236,11 +264,13 @@ function StepCard({
 export default function NyOfferPage() {
   const { offerKey: routeKey } = useParams();
   const navigate = useNavigate();
+  const { user, isGuestBrowser, telegramId } = useUser();
   const isPod = routeKey !== "one-plus-one";
   const [products, setProducts] = useState([]);
   const [loading, setLoading] = useState(true);
   const [saving, setSaving] = useState(false);
   const [openSelect, setOpenSelect] = useState("");
+  const [restockNotify, setRestockNotify] = useState(null);
 
   const [podKey, setPodKey] = useState("");
   const [podFlavorKey, setPodFlavorKey] = useState("");
@@ -259,6 +289,9 @@ export default function NyOfferPage() {
   const [isPickupOpen, setIsPickupOpen] = useState(false);
   const [scheduleClock, setScheduleClock] = useState(() => Date.now());
   const scheduleNow = useMemo(() => new Date(scheduleClock), [scheduleClock]);
+
+  const getEffectiveTelegramId = () =>
+    telegramId || getPersonalizedTelegramId(user);
 
   useEffect(() => {
     const id = setInterval(() => setScheduleClock(Date.now()), 60_000);
@@ -408,7 +441,8 @@ export default function NyOfferPage() {
       .available;
   };
 
-  const getActiveFlavorsForContext = (product) => {
+  /** Assortment flavors for the picker: in stock first, OOS at the bottom (как ProductPage). */
+  const getListedFlavorsForContext = (product) => {
     const base = (product?.flavors || []).filter(
       (flavor) => flavor?.isActive !== false
     );
@@ -421,11 +455,11 @@ export default function NyOfferPage() {
           pickupPoints
         )
       )
-      .filter(
-        (flavor) => getAvailableQtyForContext(flavor, stockContextId) > 0
-      )
       .slice()
       .sort((a, b) => {
+        const aOut = getAvailableQtyForContext(a, stockContextId) <= 0 ? 1 : 0;
+        const bOut = getAvailableQtyForContext(b, stockContextId) <= 0 ? 1 : 0;
+        if (aOut !== bOut) return aOut - bOut;
         const ai = getFlavorAssortmentSortIndexForContext(
           a,
           stockContextId,
@@ -444,8 +478,38 @@ export default function NyOfferPage() {
       });
   };
 
+  /** Only flavors that can be added to the offer cart. */
+  const getActiveFlavorsForContext = (product) =>
+    getListedFlavorsForContext(product).filter(
+      (flavor) => getAvailableQtyForContext(flavor, stockContextId) > 0
+    );
+
   const productHasStockAtContext = (product) =>
     getActiveFlavorsForContext(product).length > 0;
+
+  const openFlavorRestockNotify = (flavor, product) => {
+    if (!flavor || !product) return;
+    haptic.light();
+    if (!stockContextId) {
+      showAlert(
+        t(
+          "Сначала выберите точку самовывоза или способ доставки.",
+          "Najpierw wybierz punkt odbioru lub sposób dostawy."
+        )
+      );
+      return;
+    }
+    if (isGuestBrowser || !getEffectiveTelegramId()) {
+      showAlert(
+        t(
+          "Уведомления доступны при входе через Telegram.",
+          "Powiadomienia są dostępne po zalogowaniu przez Telegram."
+        )
+      );
+      return;
+    }
+    setRestockNotify({ flavor, product });
+  };
 
   const needPointFirstLabel =
     deliveryType === "pickup"
@@ -756,13 +820,16 @@ export default function NyOfferPage() {
     }));
 
   const flavorOptions = (product) => {
-    if (!stockContextId) return [];
-    return getActiveFlavorsForContext(product).map((flavor) => ({
+    if (!stockContextId || !product) return [];
+    return getListedFlavorsForContext(product).map((flavor) => ({
       key: flavor.flavorKey,
       label:
         getFlavorSheetLabelForContext(flavor, stockContextId, pickupPoints) ||
         flavorLabelOf(flavor),
       barStyle: { background: flavorGradient(flavor) },
+      outOfStock: getAvailableQtyForContext(flavor, stockContextId) <= 0,
+      flavor,
+      product,
     }));
   };
 
@@ -1097,6 +1164,9 @@ export default function NyOfferPage() {
               setSlot((prev) => ({ ...prev, flavorKey: key }));
               setOpenSelect("");
             }}
+            onNotifyOutOfStock={(item) =>
+              openFlavorRestockNotify(item.flavor, item.product)
+            }
             items={flavorOptions(product)}
           />
         ) : null}
@@ -1478,6 +1548,9 @@ export default function NyOfferPage() {
                           setPodFlavorKey(key);
                           setOpenSelect("");
                         }}
+                        onNotifyOutOfStock={(item) =>
+                          openFlavorRestockNotify(item.flavor, item.product)
+                        }
                         items={flavorOptions(podProduct)}
                       />
                     ) : null}
@@ -1567,6 +1640,9 @@ export default function NyOfferPage() {
                           setLiquidFlavorKey(key);
                           setOpenSelect("");
                         }}
+                        onNotifyOutOfStock={(item) =>
+                          openFlavorRestockNotify(item.flavor, item.product)
+                        }
                         items={flavorOptions(liquidProduct)}
                       />
                     ) : null}
@@ -1662,6 +1738,33 @@ export default function NyOfferPage() {
           )}
         </div>
       </div>
+
+      <FlavorRestockNotifyModal
+        open={Boolean(restockNotify?.flavor)}
+        flavor={restockNotify?.flavor || null}
+        flavorLabel={
+          restockNotify?.flavor
+            ? getFlavorSheetLabelForContext(
+                restockNotify.flavor,
+                stockContextId,
+                pickupPoints
+              ) || flavorLabelOf(restockNotify.flavor)
+            : ""
+        }
+        productKey={String(restockNotify?.product?.productKey || "").trim()}
+        productTitle={
+          restockNotify?.product
+            ? productTitle(restockNotify.product)
+            : ""
+        }
+        productImageUrl={
+          restockNotify?.product
+            ? getProductHeroUrl(restockNotify.product)
+            : ""
+        }
+        pickupPointId={String(stockContextId || "")}
+        onClose={() => setRestockNotify(null)}
+      />
     </AppPageChrome>
   );
 }
