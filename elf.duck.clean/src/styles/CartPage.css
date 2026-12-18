@@ -1459,13 +1459,6 @@ body {
   gap: 8px;
 }
 
-.cartNyBundleRowMain {
-  grid-template-columns: 48px minmax(0, 1fr);
-  column-gap: 8px;
-  align-items: center;
-  justify-items: stretch;
-}
-
 .cartNyBundleThumb {
   position: relative;
   width: 48px;
@@ -1477,8 +1470,6 @@ body {
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-sizing: border-box;
   display: block;
-  align-self: center;
-  justify-self: start;
 }
 
 .cartNyBundleThumbImg,
@@ -1516,7 +1507,7 @@ body {
   width: 100%;
   display: flex;
   flex-direction: column;
-  align-items: stretch;
+  align-items: flex-start;
   justify-content: center;
   gap: 3px;
   margin: 0;
@@ -1530,10 +1521,11 @@ body {
   display: flex;
   flex-direction: row;
   align-items: baseline;
-  justify-content: space-between;
+  justify-content: flex-start;
   gap: 8px;
   margin: 0;
   padding: 0;
+  text-align: left;
 }
 
 .cartNyBundleName {
@@ -1561,6 +1553,7 @@ body {
   width: 100%;
   margin: 0;
   padding: 0;
+  text-align: left;
 }
 
 .cartNyBundleFlavor .cartFlavorBar {
@@ -1590,12 +1583,13 @@ body {
 
 .cartNyBundlePrice {
   flex-shrink: 0;
+  margin-left: auto;
   font-family: Unbounded-Medium, Muller, sans-serif;
   font-size: 12px;
   line-height: 1.2;
   color: rgba(255, 255, 255, 0.92);
   white-space: nowrap;
-  text-align: right;
+  text-align: left;
 }
 
 .cartNyBundleGift {
@@ -2113,6 +2107,33 @@ body {
   background: rgba(255, 255, 255, 0.08);
   border: 1px solid rgba(255, 255, 255, 0.1);
   box-sizing: border-box;
+}
+
+/* Must beat .cartFlavorRowMain (same file, below) — otherwise 1fr+auto
+   shoves NY composition text to the right edge away from the thumb. */
+.cartFlavorRowMain.cartNyBundleRowMain {
+  display: grid;
+  grid-template-columns: 48px minmax(0, 1fr);
+  grid-template-rows: auto;
+  column-gap: 8px;
+  align-items: center;
+  justify-items: start;
+  justify-content: start;
+  text-align: left;
+}
+
+.cartFlavorRowMain.cartNyBundleRowMain .cartNyBundleThumb {
+  grid-column: 1;
+  justify-self: start;
+}
+
+.cartFlavorRowMain.cartNyBundleRowMain .cartNyBundleCopy {
+  grid-column: 2;
+  justify-self: stretch;
+  width: 100%;
+  max-width: 100%;
+  text-align: left;
+  align-items: flex-start;
 }
 
 .cartFlavorPill--row {
