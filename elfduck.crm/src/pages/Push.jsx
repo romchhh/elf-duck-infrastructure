@@ -1935,12 +1935,23 @@ const deleteTemplate =
     setter(next);
   };
 
+  const mapTemplateButtons = (rows) =>
+    (Array.isArray(rows) ? rows : []).map((btn) => ({
+      text: String(btn?.text || ''),
+      kind: btn?.kind === 'url' ? 'url' : 'web_app',
+      path: String(btn?.path || '/'),
+      url: String(btn?.url || ''),
+    }));
+
   const applyTemplate =
     (template) => {
       setActiveTpl(
         template.id
       );
 
+      const textRu = String(template?.textRu || '').trim();
+      const textPl = String(template?.textPl || '').trim();
+      const bilingual = Boolean(textRu || textPl);
       const tplText =
         template.text ||
         template.preview ||
@@ -1951,11 +1962,16 @@ const deleteTemplate =
           .toLowerCase() === 'pl'
           ? 'pl'
           : 'ru';
-      setMessageLang(tplLang);
-      if (tplLang === 'pl') {
+      setMessageLang(bilingual ? 'ru' : tplLang);
+      if (bilingual) {
+        setBodyRu(textRu || tplText);
+        setBodyPl(textPl);
+      } else if (tplLang === 'pl') {
         setBodyPl(tplText);
+        setBodyRu('');
       } else {
         setBodyRu(tplText);
+        setBodyPl('');
       }
 
       const suggestedAudience = String(
@@ -1965,16 +1981,21 @@ const deleteTemplate =
         setAudience(suggestedAudience);
       }
 
-      if (Array.isArray(template.buttons) && template.buttons.length) {
+      if (bilingual) {
         setButtonsForLang(
-          tplLang,
-          template.buttons.map((btn) => ({
-            text: String(btn?.text || ''),
-            kind: btn?.kind === 'url' ? 'url' : 'web_app',
-            path: String(btn?.path || '/'),
-            url: String(btn?.url || ''),
-          }))
+          'ru',
+          mapTemplateButtons(
+            template.buttonsRu?.length ? template.buttonsRu : template.buttons
+          )
         );
+        setButtonsForLang(
+          'pl',
+          mapTemplateButtons(
+            template.buttonsPl?.length ? template.buttonsPl : template.buttons
+          )
+        );
+      } else if (Array.isArray(template.buttons) && template.buttons.length) {
+        setButtonsForLang(tplLang, mapTemplateButtons(template.buttons));
       } else if (template.buttonText) {
         const legacyUrl = String(template.buttonUrl || '').trim();
         const isExternal =
@@ -1989,17 +2010,35 @@ const deleteTemplate =
         ]);
       }
 
-      const tplUrl = String(
-        template.photoUrl || template.photoPreviewUrl || ''
-      ).trim();
-
       setMediaFile(null);
-      setActivePhoto({
-        url: tplUrl,
-        fileId: String(template.photoFileId || ''),
-        preview: tplUrl,
-        lang: tplLang,
-      });
+      if (bilingual) {
+        const ruUrl = String(
+          template.photoUrlRu || template.photoUrl || template.photoPreviewUrl || ''
+        ).trim();
+        const plUrl = String(template.photoUrlPl || '').trim();
+        setActivePhoto({
+          url: ruUrl,
+          fileId: String(template.photoFileIdRu || template.photoFileId || ''),
+          preview: ruUrl,
+          lang: 'ru',
+        });
+        setActivePhoto({
+          url: plUrl,
+          fileId: String(template.photoFileIdPl || ''),
+          preview: plUrl,
+          lang: 'pl',
+        });
+      } else {
+        const tplUrl = String(
+          template.photoUrl || template.photoPreviewUrl || ''
+        ).trim();
+        setActivePhoto({
+          url: tplUrl,
+          fileId: String(template.photoFileId || ''),
+          preview: tplUrl,
+          lang: tplLang,
+        });
+      }
 
       toast({
         title: 'Шаблон применён',
@@ -2097,6 +2136,89 @@ const confirmCreateTpl = () => {
       sendCampaignMutation
         .mutate();
     };
+
+  const nyTemplate = templates.find(
+    (template) => String(template?.slug || '') === 'ny-111-promo'
+  );
+
+  const nyLaunchMutation = useMutation({
+    mutationFn: () => {
+      if (
+        JSON.stringify(audiencePayload) !==
+        JSON.stringify(debouncedAudiencePayload)
+      ) {
+        throw new Error('AUDIENCE_PREVIEW_STALE');
+      }
+      return crmFetch('/crm/push/ny-launch', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...periodPayload,
+          ...debouncedAudiencePayload,
+          slug: 'ny-111-promo',
+        }),
+      });
+    },
+    onSuccess: async (data) => {
+      setCampPage(1);
+      await Promise.all([
+        queryClient.invalidateQueries({
+          queryKey: ['crm-push-campaigns'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['crm-push-templates'],
+        }),
+      ]);
+      const relayNote = data?.relay?.ok
+        ? ` Акаунти: ${data.relay.targets || 0}.`
+        : ` Дубль з акаунтів не стартував: ${
+            data?.relay?.error || 'помилка'
+          }.`;
+      toast({
+        title: 'Новогодняя рассылка запущена',
+        description: `Бот: @elfduck_store_bot · в аудитории: ${
+          data?.campaign?.recipients ?? recipients
+        }.${relayNote}`,
+      });
+    },
+    onError: (error) => {
+      if (error?.status === 401) {
+        queryClient.setQueryData(['crm-auth-session'], {
+          ok: true,
+          authenticated: false,
+        });
+        setAuthModalOpen(true);
+        return;
+      }
+      toast({
+        title: 'Не удалось запустить новогоднюю рассылку',
+        description: error?.message || 'Ошибка отправки',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const launchNyMailing = () => {
+    if (!isAuthenticated) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (
+      recipients <= 0 ||
+      !audienceReady ||
+      audienceIdsTruncated ||
+      !audiencePayloadSynced ||
+      nyLaunchMutation.isPending
+    ) {
+      return;
+    }
+    const confirmed = window.confirm(
+      `Запустить новогоднюю рассылку 1+1=3 для ${num(
+        recipients
+      )} получателей?\n\nСообщение уйдёт от бота @elfduck_store_bot и от Telegram-аккаунтов. Кнопка откроет акцию в приложении.`
+    );
+    if (!confirmed) return;
+    nyLaunchMutation.mutate();
+  };
 
   /*
    * PAGINATION
@@ -2632,6 +2754,108 @@ const confirmCreateTpl = () => {
 
   return (
     <div className="space-y-5">
+      <div className="rounded-2xl surface-card p-5">
+        <div className="flex flex-wrap items-start justify-between gap-3">
+          <div>
+            <h3 className="font-heading text-[14px] font-semibold text-foreground">
+              Новогодняя рассылка 1+1=3
+            </h3>
+            <p className="mt-1 max-w-2xl text-[12px] leading-5 text-muted-foreground">
+              RU и PL тексты, баннеры и кнопка открытия акции в Mini App.
+              Запуск идёт от бота и дублируется Telegram-аккаунтами.
+              Аудитория берётся из фильтров ниже.
+            </p>
+          </div>
+          <div className="rounded-lg bg-[hsl(255_100%_68%/0.1)] px-2.5 py-1 text-[12px] font-medium text-[hsl(255_100%_75%)]">
+            {audiencePreviewError
+              ? audiencePreviewErrorLabel || 'ошибка'
+              : audienceCountPending
+                ? '…'
+                : audienceIdsTruncated
+                  ? `>${num(recipients)}`
+                  : num(recipients)}{' '}
+            получателей
+          </div>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-4 md:grid-cols-2">
+          {[
+            {
+              lang: 'RU',
+              photo: nyTemplate?.photoUrlRu || nyTemplate?.photoUrl || '',
+              text: nyTemplate?.textRu || nyTemplate?.text || '',
+              button:
+                nyTemplate?.buttonsRu?.[0]?.text ||
+                nyTemplate?.buttons?.[0]?.text ||
+                'Открыть акцию',
+            },
+            {
+              lang: 'PL',
+              photo: nyTemplate?.photoUrlPl || '',
+              text: nyTemplate?.textPl || '',
+              button:
+                nyTemplate?.buttonsPl?.[0]?.text || 'Otwórz promocję',
+            },
+          ].map((item) => (
+            <div
+              key={item.lang}
+              className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3"
+            >
+              <div className="mb-2 text-[11px] font-medium uppercase tracking-wide text-muted-2">
+                {item.lang}
+              </div>
+              {item.photo ? (
+                <img
+                  src={item.photo}
+                  alt={`Баннер ${item.lang}`}
+                  className="mb-3 max-h-56 w-full rounded-lg object-contain bg-black/30"
+                />
+              ) : (
+                <div className="mb-3 flex h-40 items-center justify-center rounded-lg bg-black/30 text-[12px] text-muted-2">
+                  Баннер появится после обновления API
+                </div>
+              )}
+              <div className="whitespace-pre-wrap text-[12px] leading-5 text-foreground">
+                {item.text || 'Шаблон ещё не загружен'}
+              </div>
+              <div className="mt-2 rounded-md border border-[hsl(255_100%_68%/0.35)] px-2 py-1 text-center text-[11px] font-medium text-[hsl(255_100%_75%)]">
+                {item.button}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          <button
+            type="button"
+            onClick={() => {
+              if (!nyTemplate) return;
+              applyTemplate(nyTemplate);
+            }}
+            disabled={!nyTemplate}
+            className="inline-flex items-center justify-center rounded-lg border border-border px-3 py-2 text-[13px] text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            Подставить в форму
+          </button>
+          <button
+            type="button"
+            onClick={launchNyMailing}
+            disabled={
+              !nyTemplate ||
+              recipients <= 0 ||
+              !audienceReady ||
+              nyLaunchMutation.isPending
+            }
+            className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[hsl(255_100%_68%)] to-[hsl(280_90%_60%)] px-4 py-2 text-[13px] font-medium text-white shadow-[0_4px_20px_-6px_hsl(255_100%_68%)] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Send className="h-4 w-4" />
+            {nyLaunchMutation.isPending
+              ? 'Запускаем…'
+              : 'Запустить ботом и аккаунтами'}
+          </button>
+        </div>
+      </div>
+
       {/* AUDIENCE / MESSAGE / PREVIEW */}
 
       <div className="grid grid-cols-1 gap-5 lg:grid-cols-3">

@@ -1,0 +1,244 @@
+import fs from "fs/promises";
+import path from "path";
+import { fileURLToPath } from "url";
+import mongoose from "mongoose";
+import { BROADCAST_TEMPLATES_COLLECTION } from "./constants.js";
+import {
+  getPushMediaPublicBaseUrl,
+  getPushUploadDir,
+} from "./pushMediaStorage.js";
+
+export const NY_111_TEMPLATE_SLUG = "ny-111-promo";
+export const NY_111_STARTAPP = "ny111";
+export const NY_POD_STARTAPP = "nypod";
+export const NY_111_OFFER_PATH = "/ny-offer/one-plus-one";
+export const NY_POD_OFFER_PATH = "/ny-offer/pod-liquid";
+export const SHOP_BOT_USERNAME = "elfduck_store_bot";
+
+const ASSET_DIR = path.join(
+  path.dirname(fileURLToPath(import.meta.url)),
+  "../../assets/push"
+);
+
+const NY_111_BANNERS = {
+  ru: "ny-111-ru.png",
+  pl: "ny-111-pl.png",
+};
+
+export const NY_111_TEXT_RU = [
+  "**Новогодняя акция 1+1=3**",
+  "",
+  "Купи две одноразки из списка — третья в подарок.",
+  "Модели можно комбинировать.",
+  "",
+  "Открой акцию в приложении 👇",
+].join("\n");
+
+export const NY_111_TEXT_PL = [
+  "**Promocja noworoczna 1+1=3**",
+  "",
+  "Kup dwa jednorazówki z listy — trzeci gratis.",
+  "Modele można łączyć.",
+  "",
+  "Otwórz promocję w aplikacji 👇",
+].join("\n");
+
+export const NY_111_BUTTONS_RU = [
+  {
+    text: "Открыть акцию",
+    kind: "web_app",
+    path: NY_111_OFFER_PATH,
+    url: "",
+  },
+];
+
+export const NY_111_BUTTONS_PL = [
+  {
+    text: "Otwórz promocję",
+    kind: "web_app",
+    path: NY_111_OFFER_PATH,
+    url: "",
+  },
+];
+
+export function nyStartParamForPath(rawPath) {
+  const pathValue = String(rawPath || "")
+    .trim()
+    .split("?")[0]
+    .replace(/\/+$/, "");
+  if (pathValue === NY_111_OFFER_PATH) return NY_111_STARTAPP;
+  if (pathValue === NY_POD_OFFER_PATH) return NY_POD_STARTAPP;
+  return "";
+}
+
+/** Кнопка акаунтної розсилки відкриває Mini App, а не чат бота. */
+export function miniAppButtonUrlForPushButton(button) {
+  const start = nyStartParamForPath(button?.path);
+  if (start) {
+    return `https://t.me/${SHOP_BOT_USERNAME}?startapp=${start}`;
+  }
+  return `https://t.me/${SHOP_BOT_USERNAME}?startapp`;
+}
+
+async function copyBannerIfNeeded(fileName) {
+  const src = path.join(ASSET_DIR, fileName);
+  const dest = path.join(getPushUploadDir(), fileName);
+  await fs.mkdir(getPushUploadDir(), { recursive: true });
+  let needsCopy = true;
+  try {
+    const [srcStat, destStat] = await Promise.all([fs.stat(src), fs.stat(dest)]);
+    needsCopy =
+      destStat.size !== srcStat.size || destStat.mtimeMs < srcStat.mtimeMs;
+  } catch {
+    needsCopy = true;
+  }
+  if (needsCopy) {
+    await fs.copyFile(src, dest);
+  }
+  return `${getPushMediaPublicBaseUrl()}/push-media/${fileName}`;
+}
+
+export async function ensureNy111BannerUrls() {
+  const [ru, pl] = await Promise.all([
+    copyBannerIfNeeded(NY_111_BANNERS.ru),
+    copyBannerIfNeeded(NY_111_BANNERS.pl),
+  ]);
+  return { ru, pl };
+}
+
+function ny111TemplateFields(banners) {
+  return {
+    slug: NY_111_TEMPLATE_SLUG,
+    title: "Новогодняя акция 1+1=3",
+    text: NY_111_TEXT_RU,
+    textRu: NY_111_TEXT_RU,
+    textPl: NY_111_TEXT_PL,
+    language: "ru",
+    suggestedAudience: "all",
+    photoUrl: banners.ru,
+    photoPreviewUrl: banners.ru,
+    photoUrlRu: banners.ru,
+    photoUrlPl: banners.pl,
+    photoFileId: "",
+    photoFileIdRu: "",
+    photoFileIdPl: "",
+    buttonText: "",
+    buttonUrl: "",
+    buttons: NY_111_BUTTONS_RU,
+    buttonsRu: NY_111_BUTTONS_RU,
+    buttonsPl: NY_111_BUTTONS_PL,
+    offerPath: NY_111_OFFER_PATH,
+    startapp: NY_111_STARTAPP,
+    launchChannels: ["bot", "accounts"],
+    isDefault: true,
+  };
+}
+
+function photoLooksSeeded(value) {
+  const raw = String(value || "").trim();
+  if (!raw) return true;
+  return /\/push-media\/ny-111-(ru|pl)\.png(?:\?|$)/i.test(raw);
+}
+
+/** Створює або оновлює фото NY-шаблону. Текст, який уже правили в CRM, не затирає. */
+export async function ensureNyPushTemplates() {
+  const banners = await ensureNy111BannerUrls();
+  const fields = ny111TemplateFields(banners);
+  const collection = mongoose.connection.collection(
+    BROADCAST_TEMPLATES_COLLECTION
+  );
+  const existing = await collection.findOne({ slug: NY_111_TEMPLATE_SLUG });
+  const now = new Date();
+
+  if (!existing) {
+    await collection.insertOne({
+      ...fields,
+      used: 0,
+      conversion: 0,
+      lastUsed: null,
+      createdAt: now,
+      updatedAt: now,
+      createdVia: "crm-default-seed",
+    });
+    return { inserted: 1, banners };
+  }
+
+  const photoPatch = {};
+  if (photoLooksSeeded(existing.photoUrlRu) || photoLooksSeeded(existing.photoUrl)) {
+    photoPatch.photoUrl = banners.ru;
+    photoPatch.photoPreviewUrl = banners.ru;
+    photoPatch.photoUrlRu = banners.ru;
+  }
+  if (photoLooksSeeded(existing.photoUrlPl) || !String(existing.photoUrlPl || "").trim()) {
+    photoPatch.photoUrlPl = banners.pl;
+  }
+
+  const missingLaunchFields =
+    !String(existing.textRu || "").trim() ||
+    !String(existing.textPl || "").trim() ||
+    !Array.isArray(existing.buttonsRu) ||
+    !existing.buttonsRu.length ||
+    !Array.isArray(existing.buttonsPl) ||
+    !existing.buttonsPl.length;
+
+  const patch = {
+    ...photoPatch,
+    offerPath: NY_111_OFFER_PATH,
+    startapp: NY_111_STARTAPP,
+    launchChannels: ["bot", "accounts"],
+    updatedAt: now,
+  };
+
+  if (missingLaunchFields && existing.createdVia === "crm-default-seed") {
+    if (!String(existing.textRu || "").trim()) patch.textRu = fields.textRu;
+    if (!String(existing.textPl || "").trim()) patch.textPl = fields.textPl;
+    if (!Array.isArray(existing.buttonsRu) || !existing.buttonsRu.length) {
+      patch.buttonsRu = fields.buttonsRu;
+    }
+    if (!Array.isArray(existing.buttonsPl) || !existing.buttonsPl.length) {
+      patch.buttonsPl = fields.buttonsPl;
+    }
+  }
+
+  await collection.updateOne({ _id: existing._id }, { $set: patch });
+  return { inserted: 0, banners };
+}
+
+export function buildNyLaunchMessage(template = {}, banners = {}) {
+  const textRu = String(template.textRu || template.text || NY_111_TEXT_RU).trim();
+  const textPl = String(template.textPl || NY_111_TEXT_PL).trim();
+  const photoUrlRu = String(
+    template.photoUrlRu || banners.ru || template.photoUrl || ""
+  ).trim();
+  const photoUrlPl = String(
+    template.photoUrlPl || banners.pl || photoUrlRu
+  ).trim();
+  const buttonsRu =
+    Array.isArray(template.buttonsRu) && template.buttonsRu.length
+      ? template.buttonsRu
+      : NY_111_BUTTONS_RU;
+  const buttonsPl =
+    Array.isArray(template.buttonsPl) && template.buttonsPl.length
+      ? template.buttonsPl
+      : NY_111_BUTTONS_PL;
+
+  return {
+    title: "",
+    text: textRu || textPl,
+    textRu,
+    textPl,
+    defaultLanguage: "ru",
+    promo: "",
+    photoUrl: photoUrlRu || photoUrlPl,
+    photoFileId: "",
+    photoUrlRu,
+    photoUrlPl,
+    photoFileIdRu: "",
+    photoFileIdPl: "",
+    buttons: buttonsRu,
+    buttonsRu,
+    buttonsPl,
+    buttonText: "",
+    buttonUrl: "",
+  };
+}

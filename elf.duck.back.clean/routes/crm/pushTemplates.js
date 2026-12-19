@@ -195,6 +195,24 @@ for (
                 ? template.buttons
                 : [],
 
+              textRu: String(template?.textRu || ""),
+              textPl: String(template?.textPl || ""),
+              photoUrlRu: String(template?.photoUrlRu || ""),
+              photoUrlPl: String(template?.photoUrlPl || ""),
+              photoFileIdRu: String(template?.photoFileIdRu || ""),
+              photoFileIdPl: String(template?.photoFileIdPl || ""),
+              buttonsRu: Array.isArray(template?.buttonsRu)
+                ? template.buttonsRu
+                : [],
+              buttonsPl: Array.isArray(template?.buttonsPl)
+                ? template.buttonsPl
+                : [],
+              offerPath: String(template?.offerPath || ""),
+              startapp: String(template?.startapp || ""),
+              launchChannels: Array.isArray(template?.launchChannels)
+                ? template.launchChannels
+                : [],
+
               isDefault:
                 template
                   ?.isDefault ===

@@ -189,6 +189,19 @@ export default function AddAccountDialog({ open, onClose, onCreated }) {
       });
       finish();
     } catch (err) {
+      const sender = form.sender.trim();
+      const timedOut = /не ответил вовремя|Failed to fetch|NetworkError/i.test(err.message || "");
+      if (timedOut && sender) {
+        try {
+          const rows = await teggerClient.accounts.list();
+          if (Array.isArray(rows) && rows.some((row) => row.id === sender)) {
+            finish();
+            return;
+          }
+        } catch {
+          // Keep the original authorization error if the list is unavailable.
+        }
+      }
       setError(err.message || "Не удалось добавить аккаунт");
     } finally {
       setBusy(false);
@@ -225,7 +238,7 @@ export default function AddAccountDialog({ open, onClose, onCreated }) {
   return (
     <div className="fixed inset-0 z-50 flex items-end sm:items-center justify-center">
       <div
-        className="absolute inset-0 bg-black/40 backdrop-blur-[2px]"
+        className="absolute inset-0 bg-black/60 backdrop-blur-[3px]"
         onClick={close}
       />
       <div
@@ -238,7 +251,7 @@ export default function AddAccountDialog({ open, onClose, onCreated }) {
           <div>
             <h3 className="text-base font-semibold">Новый аккаунт</h3>
             <p className="text-xs text-muted-foreground mt-0.5">
-              Після входу: ім’я «Эльф Дак», опис із посиланням на мінідодаток, username elfduck і аватар ELF DUCK
+              Після входу акаунт зберігається одразу. Ім’я, опис, username і аватар ELF DUCK ставляться у фоні.
             </p>
           </div>
           <button

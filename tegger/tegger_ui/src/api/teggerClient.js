@@ -19,15 +19,34 @@ function errorMessageFromDetail(detail, fallback) {
 }
 
 async function request(path, options = {}) {
-  const response = await fetch(`${API_URL}${path}`, {
-    ...options,
-    credentials: "include",
-    headers: {
-      Accept: "application/json",
-      ...(options.body ? { "Content-Type": "application/json" } : {}),
-      ...options.headers,
-    },
-  });
+  const { timeoutMs = 55000, signal, ...fetchOptions } = options;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), timeoutMs);
+  if (signal) {
+    if (signal.aborted) controller.abort();
+    else signal.addEventListener("abort", () => controller.abort(), { once: true });
+  }
+
+  let response;
+  try {
+    response = await fetch(`${API_URL}${path}`, {
+      ...fetchOptions,
+      credentials: "include",
+      signal: controller.signal,
+      headers: {
+        Accept: "application/json",
+        ...(fetchOptions.body ? { "Content-Type": "application/json" } : {}),
+        ...fetchOptions.headers,
+      },
+    });
+  } catch (err) {
+    if (err?.name === "AbortError") {
+      throw new Error("Сервер не ответил вовремя. Обнови страницу и проверь, сохранился ли аккаунт.");
+    }
+    throw err;
+  } finally {
+    clearTimeout(timer);
+  }
 
   if (!response.ok) {
     let message = `Ошибка сервера: ${response.status}`;
@@ -244,9 +263,21 @@ export const teggerClient = {
           body.append("apiHash", apiHash || "");
           body.append("sessionString", sessionString || "");
           if (file) body.append("file", file);
-          const response = await fetch(`${API_URL}/api/accounts/add/import`, {
-            method: "POST", credentials: "include", body,
-          });
+          const controller = new AbortController();
+          const timer = setTimeout(() => controller.abort(), 35000);
+          let response;
+          try {
+            response = await fetch(`${API_URL}/api/accounts/add/import`, {
+              method: "POST", credentials: "include", body, signal: controller.signal,
+            });
+          } catch (err) {
+            if (err?.name === "AbortError") {
+              throw new Error("Сервер не ответил вовремя. Обнови страницу и проверь, сохранился ли аккаунт.");
+            }
+            throw err;
+          } finally {
+            clearTimeout(timer);
+          }
           const data = await response.json().catch(() => ({}));
           if (!response.ok) {
             throw new Error(
@@ -255,12 +286,12 @@ export const teggerClient = {
           }
           return data;
         },
-        phoneStart: (data) => request("/api/accounts/add/phone/start", { method: "POST", body: JSON.stringify(data) }),
-        phoneCode: (data) => request("/api/accounts/add/phone/code", { method: "POST", body: JSON.stringify(data) }),
-        phoneResend: (data) => request("/api/accounts/add/phone/resend", { method: "POST", body: JSON.stringify(data) }),
-        phonePassword: (data) => request("/api/accounts/add/phone/password", { method: "POST", body: JSON.stringify(data) }),
-        sync: () => request("/api/accounts/sync", { method: "POST" }),
-        applyElfduckProfile: () => request("/api/accounts/elfduck-profile", { method: "POST" }),
+        phoneStart: (data) => request("/api/accounts/add/phone/start", { method: "POST", body: JSON.stringify(data), timeoutMs: 35000 }),
+        phoneCode: (data) => request("/api/accounts/add/phone/code", { method: "POST", body: JSON.stringify(data), timeoutMs: 35000 }),
+        phoneResend: (data) => request("/api/accounts/add/phone/resend", { method: "POST", body: JSON.stringify(data), timeoutMs: 35000 }),
+        phonePassword: (data) => request("/api/accounts/add/phone/password", { method: "POST", body: JSON.stringify(data), timeoutMs: 35000 }),
+        sync: () => request("/api/accounts/sync", { method: "POST", timeoutMs: 90000 }),
+        applyElfduckProfile: () => request("/api/accounts/elfduck-profile", { method: "POST", timeoutMs: 15000 }),
 
         getChannel: (sender) =>
         request(`/api/accounts/${encodeURIComponent(sender)}/channel`),

@@ -845,7 +845,7 @@ export default function AccountDetail() {
           )}
 
           {saveSuccess && (
-            <div className="rounded-lg border border-emerald-200 bg-emerald-50 p-3 text-sm text-emerald-700">
+            <div className="rounded-lg border border-emerald-500/20 bg-emerald-500/10 p-3 text-sm text-emerald-200">
               {saveSuccess}
             </div>
           )}

@@ -271,14 +271,21 @@ async def check_test_telegram_session(sender: str) -> dict:
             detail="sender_test.session не найден в SESSIONS_DIR",
         )
 
-    client = create_client(sender)
+    from src.sender_lock import sender_lock
 
+    lock = sender_lock(sender)
+    acquired = False
+    client = None
     try:
-        await asyncio.wait_for(client.connect(), timeout=20)
+        await asyncio.wait_for(lock.acquire(), timeout=8)
+        acquired = True
+        client = create_client(sender)
+        client.flood_sleep_threshold = 0
+        await asyncio.wait_for(client.connect(), timeout=12)
 
         authorized = await asyncio.wait_for(
             client.is_user_authorized(),
-            timeout=20,
+            timeout=10,
         )
 
         if not authorized:
@@ -291,7 +298,7 @@ async def check_test_telegram_session(sender: str) -> dict:
 
         me = await asyncio.wait_for(
             client.get_me(),
-            timeout=20,
+            timeout=10,
         )
 
         return {
@@ -311,7 +318,13 @@ async def check_test_telegram_session(sender: str) -> dict:
         ) from exc
 
     finally:
-        await client.disconnect()
+        if client is not None:
+            try:
+                await asyncio.wait_for(client.disconnect(), timeout=5)
+            except Exception:
+                pass
+        if acquired:
+            lock.release()
 
 # ==========================================
 # ACCOUNT STATISTICS
@@ -745,7 +758,10 @@ _ADDED_ACCOUNTS_FILE = Path(DATA_DIR) / 'ui_added_accounts.json'
 _AUDIT_FILE = Path(DATA_DIR) / 'ui_logs' / 'events.jsonl'
 _LOGIN_DIR = Path(DATA_DIR) / 'ui_login_pending'
 _PENDING_LOGINS = {}
+_PENDING_SENDERS: set[str] = set()
 _ADD_LOCK = asyncio.Lock()
+_BRAND_TASKS: set[asyncio.Task] = set()
+_BRAND_JOB_LOCK = asyncio.Lock()
 
 
 def _audit(level, event, detail='', sender='system', teggerId=None):
@@ -785,11 +801,13 @@ def _save_added_accounts(items):
     os.replace(temporary, _ADDED_ACCOUNTS_FILE)
 
 
-def _validate_new_sender(sender):
+def _validate_new_sender(sender, *, allow_pending=False):
     if not re.fullmatch(r'[a-zA-Z][a-zA-Z0-9_]{2,39}', sender or ''):
         raise HTTPException(422, 'Имя: 3–40 символов, латиница, цифры и _')
     if sender in SENDERS or sender == TEST_SENDER or any(a.get('id') == sender for a in _added_accounts()):
         raise HTTPException(409, 'Аккаунт с таким именем уже существует')
+    if not allow_pending and sender in _PENDING_SENDERS:
+        raise HTTPException(409, 'Авторизация этого имени уже идёт')
     if (Path(SESSIONS_DIR) / f'{sender}.session').exists():
         raise HTTPException(409, 'Файл сессии с таким именем уже существует')
 
@@ -817,8 +835,12 @@ def _resolve_login_credentials(api_id, api_hash):
 def _new_client(path, proxy, api_id, api_hash):
     parsed_proxy = _validate_new_proxy(proxy)
     if isinstance(path, _StringSession):
-        return _TelegramClient(path, api_id, api_hash, proxy=parsed_proxy)
-    return _TelegramClient(str(path), api_id, api_hash, proxy=parsed_proxy)
+        return _TelegramClient(
+            path, api_id, api_hash, proxy=parsed_proxy, flood_sleep_threshold=0,
+        )
+    return _TelegramClient(
+        str(path), api_id, api_hash, proxy=parsed_proxy, flood_sleep_threshold=0,
+    )
 
 
 def _code_delivery_hint(sent):
@@ -923,7 +945,7 @@ async def _fresh_send_code_request(entry):
 async def _ensure_login_connected(entry):
     client = entry['client']
     if not client.is_connected():
-        await asyncio.wait_for(client.connect(), timeout=25)
+        await asyncio.wait_for(client.connect(), timeout=12)
 
 
 def _account_added_view(record):
@@ -931,7 +953,11 @@ def _account_added_view(record):
     session_exists = (Path(SESSIONS_DIR) / f'{sender}.session').is_file()
     verification = read_account_verification(sender)
     authorized = verification.get('authorized') is True
-    username = (verification.get('username') if authorized else record.get('username')) or ''
+    username = (
+        (verification.get('username') if authorized else '')
+        or record.get('username')
+        or ''
+    )
     status = ('Сессия отсутствует' if not session_exists else
               verification.get('status', 'Добавлен (не проверен)'))
     return {
@@ -955,14 +981,25 @@ async def _apply_elfduck_brand(sender: str) -> dict:
     session_file = Path(SESSIONS_DIR) / f"{sender}.session"
     if not session_file.is_file():
         raise RuntimeError("Telegram-сессия аккаунта отсутствует")
-    async with sender_lock(sender):
+    lock = sender_lock(sender)
+    try:
+        await asyncio.wait_for(lock.acquire(), timeout=12)
+    except asyncio.TimeoutError as exc:
+        raise RuntimeError("Аккаунт сейчас занят другой операцией") from exc
+    try:
         client = create_client(sender)
+        client.flood_sleep_threshold = 0
         try:
-            await asyncio.wait_for(client.connect(), timeout=25)
-            result = await asyncio.wait_for(apply_elfduck_profile(client), timeout=50)
+            await asyncio.wait_for(client.connect(), timeout=12)
+            result = await asyncio.wait_for(apply_elfduck_profile(client), timeout=22)
         finally:
             if client.is_connected():
-                await client.disconnect()
+                try:
+                    await asyncio.wait_for(client.disconnect(), timeout=5)
+                except Exception:
+                    pass
+    finally:
+        lock.release()
 
     current = read_appearance(sender)
     save_appearance(
@@ -1002,29 +1039,33 @@ async def _apply_elfduck_brand(sender: str) -> dict:
     return result
 
 
+def _schedule_elfduck_brand(sender: str) -> None:
+    async def _run():
+        try:
+            brand = await _apply_elfduck_brand(sender)
+            username = str(brand.get("username") or "").strip()
+            warning = str(brand.get("usernameError") or "").strip()
+            if warning:
+                _audit("WARNING", "Username ELF DUCK не зайнято", warning, sender)
+            else:
+                _audit("SUCCESS", "Профиль ELF DUCK", f"@{username} · Эльф Дак", sender)
+        except Exception as exc:
+            detail = f"{type(exc).__name__}: {exc}"[:200]
+            _audit("WARNING", "Профиль ELF DUCK не применён", detail, sender)
+
+    task = asyncio.create_task(_run())
+    _BRAND_TASKS.add(task)
+    task.add_done_callback(_BRAND_TASKS.discard)
+
+
 async def _with_elfduck_brand(sender: str, account: dict) -> dict:
-    try:
-        brand = await _apply_elfduck_brand(sender)
-    except Exception as exc:
-        detail = f"{type(exc).__name__}: {exc}"[:200]
-        _audit("WARNING", "Профиль ELF DUCK не применён", detail, sender)
-        return {**account, "brandWarning": detail}
-    patched = dict(account)
-    username = str(brand.get("username") or "").strip()
-    if username:
-        patched["telegram"] = f"@{username}"
-    warning = str(brand.get("usernameError") or "").strip()
-    if warning:
-        patched["brandWarning"] = warning
-        _audit("WARNING", "Username ELF DUCK не зайнято", warning, sender)
-    else:
-        _audit("SUCCESS", "Профиль ELF DUCK", f"@{username} · Эльф Дак", sender)
-    return patched
+    _schedule_elfduck_brand(sender)
+    return {**account, "brandPending": True}
 
 
 def _commit_new_account(sender, session_path, proxy, story_template, me, api_id=None, api_hash=''):
     final = Path(SESSIONS_DIR) / f'{sender}.session'
-    _validate_new_sender(sender)
+    _validate_new_sender(sender, allow_pending=True)
     if not session_path.is_file():
         raise HTTPException(500, 'Файл Telegram-сессии не создан')
     os.replace(session_path, final)
@@ -1041,6 +1082,14 @@ def _commit_new_account(sender, session_path, proxy, story_template, me, api_id=
         if final.is_file():
             os.replace(final, session_path)
         raise
+    save_account_verification(sender, {
+        "authorized": True,
+        "status": "Активен",
+        "username": me.username or "",
+        "firstName": getattr(me, "first_name", "") or "",
+        "telegramId": me.id,
+        "checkedAt": _dt.now(_tz.utc).isoformat(),
+    })
     _audit('SUCCESS', 'Добавлен Telegram-аккаунт', 'Авторизация подтверждена; без назначения на кампании', sender)
     return _account_added_view(record)
 
@@ -1077,10 +1126,10 @@ async def _persist_string_session(session_string, dest_base, api_id, api_hash, p
     client = _new_client(_StringSession(text), proxy, api_id, api_hash)
     sqlite = None
     try:
-        await asyncio.wait_for(client.connect(), timeout=25)
-        if not await asyncio.wait_for(client.is_user_authorized(), timeout=25):
+        await asyncio.wait_for(client.connect(), timeout=15)
+        if not await asyncio.wait_for(client.is_user_authorized(), timeout=12):
             raise HTTPException(422, 'Строка сессии не авторизована')
-        me = await asyncio.wait_for(client.get_me(), timeout=25)
+        me = await asyncio.wait_for(client.get_me(), timeout=12)
         sqlite = _SQLiteSession(str(dest_base))
         sqlite.set_dc(client.session.dc_id, client.session.server_address, client.session.port)
         sqlite.auth_key = client.session.auth_key
@@ -1107,42 +1156,49 @@ async def import_new_account(sender: str = _Form(...), proxy: str = _Form(''),
         text = sessionString.strip()
         if has_file == bool(text):
             raise HTTPException(422, 'Передай файл .session или строку сессии')
+        _PENDING_SENDERS.add(sender)
         _LOGIN_DIR.mkdir(parents=True, exist_ok=True)
         token = _uuid4().hex
         staging = _LOGIN_DIR / f'{token}.session'
-        client = None
-        try:
-            if text:
-                me = await _persist_string_session(text, _LOGIN_DIR / token, api_id, api_hash, proxy)
+    client = None
+    try:
+        if text:
+            me = await _persist_string_session(text, _LOGIN_DIR / token, api_id, api_hash, proxy)
+            async with _ADD_LOCK:
                 committed = _commit_new_account(sender, staging, proxy, storyTemplate, me, api_id, api_hash)
-            else:
-                if not file.filename.lower().endswith('.session'):
-                    raise HTTPException(422, 'Нужен файл .session')
-                content = await file.read(4 * 1024 * 1024 + 1)
-                if len(content) > 4 * 1024 * 1024 or len(content) < 100:
-                    raise HTTPException(422, 'Недопустимый размер файла .session')
-                staging.write_bytes(content)
-                with _sqlite3.connect(f'file:{staging}?mode=ro', uri=True) as db:
-                    if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").fetchone() is None:
-                        raise HTTPException(422, 'Это не Telethon SQLite session')
-                client = _new_client(staging.with_suffix(''), proxy, api_id, api_hash)
-                await asyncio.wait_for(client.connect(), timeout=25)
-                if not await asyncio.wait_for(client.is_user_authorized(), timeout=25):
-                    raise HTTPException(422, 'Telegram-сессия не авторизована. Проверь API ID и API Hash, с которыми она создана.')
-                me = await asyncio.wait_for(client.get_me(), timeout=25)
-                await client.disconnect()
-                client = None
+        else:
+            if not file.filename.lower().endswith('.session'):
+                raise HTTPException(422, 'Нужен файл .session')
+            content = await file.read(4 * 1024 * 1024 + 1)
+            if len(content) > 4 * 1024 * 1024 or len(content) < 100:
+                raise HTTPException(422, 'Недопустимый размер файла .session')
+            staging.write_bytes(content)
+            with _sqlite3.connect(f'file:{staging}?mode=ro', uri=True) as db:
+                if db.execute("SELECT name FROM sqlite_master WHERE type='table' AND name='sessions'").fetchone() is None:
+                    raise HTTPException(422, 'Это не Telethon SQLite session')
+            client = _new_client(staging.with_suffix(''), proxy, api_id, api_hash)
+            await asyncio.wait_for(client.connect(), timeout=15)
+            if not await asyncio.wait_for(client.is_user_authorized(), timeout=12):
+                raise HTTPException(422, 'Telegram-сессия не авторизована. Проверь API ID и API Hash, с которыми она создана.')
+            me = await asyncio.wait_for(client.get_me(), timeout=12)
+            await asyncio.wait_for(client.disconnect(), timeout=5)
+            client = None
+            async with _ADD_LOCK:
                 committed = _commit_new_account(sender, staging, proxy, storyTemplate, me, api_id, api_hash)
-        except HTTPException:
-            raise
-        except Exception as exc:
-            _audit('ERROR', 'Ошибка импорта аккаунта', type(exc).__name__, sender)
-            raise HTTPException(502, f'Проверка Telegram не удалась: {type(exc).__name__}') from exc
-        finally:
-            if client is not None and client.is_connected():
-                await client.disconnect()
-            if staging.is_file() and not (Path(SESSIONS_DIR) / f'{sender}.session').is_file():
-                staging.unlink(missing_ok=True)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _audit('ERROR', 'Ошибка импорта аккаунта', type(exc).__name__, sender)
+        raise HTTPException(502, f'Проверка Telegram не удалась: {type(exc).__name__}') from exc
+    finally:
+        if client is not None and client.is_connected():
+            try:
+                await asyncio.wait_for(client.disconnect(), timeout=5)
+            except Exception:
+                pass
+        if staging.is_file() and not (Path(SESSIONS_DIR) / f'{sender}.session').is_file():
+            staging.unlink(missing_ok=True)
+        _PENDING_SENDERS.discard(sender)
     if committed is None:
         raise HTTPException(500, 'Аккаунт не сохранён')
     return await _with_elfduck_brand(sender, committed)
@@ -1170,8 +1226,11 @@ class _PhonePassword(BaseModel):
 async def _cleanup_login(token):
     entry = _PENDING_LOGINS.pop(token, None)
     if entry:
+        _PENDING_SENDERS.discard(str(entry.get('sender') or ''))
         try:
-            await entry['client'].disconnect()
+            await asyncio.wait_for(entry['client'].disconnect(), timeout=5)
+        except Exception:
+            pass
         finally:
             entry['path'].unlink(missing_ok=True)
 
@@ -1181,26 +1240,35 @@ def _get_login(token):
     if not entry:
         raise HTTPException(404, 'Авторизация не найдена; начни заново')
     if _time.monotonic() - entry['created'] > 600:
+        stale = _PENDING_LOGINS.pop(token, None)
+        if stale:
+            _PENDING_SENDERS.discard(str(stale.get('sender') or ''))
+            try:
+                asyncio.get_running_loop().create_task(stale['client'].disconnect())
+            except RuntimeError:
+                pass
+            stale['path'].unlink(missing_ok=True)
         raise HTTPException(410, 'Код устарел; начни заново')
     return entry
 
 
 async def _complete_login(token, me):
     entry = _get_login(token)
-    await entry['client'].disconnect()
+    sender = entry['sender']
+    try:
+        await asyncio.wait_for(entry['client'].disconnect(), timeout=5)
+    except Exception:
+        pass
     async with _ADD_LOCK:
         try:
             result = _commit_new_account(
-                entry['sender'], entry['path'], entry['proxy'], entry['storyTemplate'], me,
+                sender, entry['path'], entry['proxy'], entry['storyTemplate'], me,
                 entry.get('apiId'), entry.get('apiHash', ''),
             )
         finally:
             await _cleanup_login(token)
-    try:
-        result = await _with_elfduck_brand(entry['sender'], result)
-    except Exception as exc:
-        _audit('WARNING', 'Профиль ELF DUCK не применён', type(exc).__name__, entry['sender'])
-        result = {**result, 'brandWarning': str(exc)[:180]}
+            _PENDING_SENDERS.discard(sender)
+    result = await _with_elfduck_brand(sender, result)
     return {'status': 'complete', 'account': result}
 
 
@@ -1212,35 +1280,46 @@ async def start_phone_login(payload: _PhoneStart):
         if not re.fullmatch(r'\+[1-9]\d{6,14}', payload.phone.strip()):
             raise HTTPException(422, 'Номер укажи в международном формате: +...')
         api_id, api_hash = _resolve_login_credentials(payload.apiId, payload.apiHash)
+        _PENDING_SENDERS.add(payload.sender)
         _LOGIN_DIR.mkdir(parents=True, exist_ok=True)
         token = _uuid4().hex
         staging = _LOGIN_DIR / token
-        client = _new_client(staging, payload.proxy, api_id, api_hash)
-        try:
-            await asyncio.wait_for(client.connect(), timeout=25)
-            sent = await asyncio.wait_for(client.send_code_request(payload.phone.strip()), timeout=30)
-        except Exception as exc:
-            if client.is_connected():
-                await client.disconnect()
-            staging.with_suffix('.session').unlink(missing_ok=True)
-            _audit('ERROR', 'Ошибка отправки кода Telegram', type(exc).__name__, payload.sender)
-            raise HTTPException(502, f'Не удалось запросить код: {type(exc).__name__}') from exc
-        entry = {
-            'client': client,
-            'path': staging.with_suffix('.session'),
-            'sender': payload.sender,
-            'phone': payload.phone.strip(),
-            'phone_code_hash': '',
-            'proxy': payload.proxy,
-            'storyTemplate': payload.storyTemplate,
-            'apiId': api_id,
-            'apiHash': api_hash,
-            'created': _time.monotonic(),
-        }
-        _store_login_phone_code_hash(entry, sent.phone_code_hash)
-        _PENDING_LOGINS[token] = entry
-        _audit('INFO', 'Запрошен код Telegram', 'Ожидается подтверждение', payload.sender)
-        return {'status': 'code_required', 'token': token, 'hint': _code_delivery_hint(sent)}
+    client = _new_client(staging, payload.proxy, api_id, api_hash)
+    try:
+        await asyncio.wait_for(client.connect(), timeout=12)
+        sent = await asyncio.wait_for(client.send_code_request(payload.phone.strip()), timeout=15)
+    except Exception as exc:
+        if client.is_connected():
+            try:
+                await asyncio.wait_for(client.disconnect(), timeout=5)
+            except Exception:
+                pass
+        staging.with_suffix('.session').unlink(missing_ok=True)
+        _PENDING_SENDERS.discard(payload.sender)
+        _audit('ERROR', 'Ошибка отправки кода Telegram', type(exc).__name__, payload.sender)
+        if isinstance(exc, _FloodWaitError):
+            seconds = int(getattr(exc, 'seconds', 0) or 0)
+            raise HTTPException(
+                429,
+                f'Telegram просит подождать {seconds or "несколько"} сек. перед новым кодом.',
+            ) from exc
+        raise HTTPException(502, f'Не удалось запросить код: {type(exc).__name__}') from exc
+    entry = {
+        'client': client,
+        'path': staging.with_suffix('.session'),
+        'sender': payload.sender,
+        'phone': payload.phone.strip(),
+        'phone_code_hash': '',
+        'proxy': payload.proxy,
+        'storyTemplate': payload.storyTemplate,
+        'apiId': api_id,
+        'apiHash': api_hash,
+        'created': _time.monotonic(),
+    }
+    _store_login_phone_code_hash(entry, sent.phone_code_hash)
+    _PENDING_LOGINS[token] = entry
+    _audit('INFO', 'Запрошен код Telegram', 'Ожидается подтверждение', payload.sender)
+    return {'status': 'code_required', 'token': token, 'hint': _code_delivery_hint(sent)}
 
 
 @app.post('/api/accounts/add/phone/code', dependencies=[Depends(get_current_user)])
@@ -1254,7 +1333,7 @@ async def submit_phone_code(payload: _PhoneCode):
         await _ensure_login_connected(entry)
         await asyncio.wait_for(entry['client'].sign_in(
             phone=entry['phone'], code=code, phone_code_hash=phone_code_hash,
-        ), timeout=30)
+        ), timeout=20)
     except _SessionPasswordNeededError:
         return {'status': 'password_required', 'token': payload.token}
     except _PhoneCodeInvalidError as exc:
@@ -1268,7 +1347,7 @@ async def submit_phone_code(payload: _PhoneCode):
         raise
     except Exception as exc:
         raise HTTPException(422, 'Код не принят. Запроси новый и введи только его цифры.') from exc
-    me = await entry['client'].get_me()
+    me = await asyncio.wait_for(entry['client'].get_me(), timeout=12)
     return await _complete_login(payload.token, me)
 
 
@@ -1285,7 +1364,7 @@ async def resend_phone_code(payload: _PhoneToken):
     async def _send_resend():
         await _ensure_login_connected(entry)
         # Пока hash є на клієнті — Telethon шле ResendCodeRequest.
-        return await asyncio.wait_for(client.send_code_request(phone), timeout=30)
+        return await asyncio.wait_for(client.send_code_request(phone), timeout=15)
 
     sent = None
     try:
@@ -1295,7 +1374,7 @@ async def resend_phone_code(payload: _PhoneToken):
         # Після SEND_CODE_UNAVAILABLE потрібен новий SendCodeRequest зі скинутим hash.
         try:
             await _ensure_login_connected(entry)
-            sent = await asyncio.wait_for(_fresh_send_code_request(entry), timeout=30)
+            sent = await asyncio.wait_for(_fresh_send_code_request(entry), timeout=15)
         except _FloodWaitError as exc:
             seconds = int(getattr(exc, 'seconds', 0) or 0)
             raise HTTPException(
@@ -1323,7 +1402,7 @@ async def resend_phone_code(payload: _PhoneToken):
     except Exception as exc:
         try:
             await _ensure_login_connected(entry)
-            sent = await asyncio.wait_for(_fresh_send_code_request(entry), timeout=30)
+            sent = await asyncio.wait_for(_fresh_send_code_request(entry), timeout=15)
         except _FloodWaitError as wait_exc:
             seconds = int(getattr(wait_exc, 'seconds', 0) or 0)
             raise HTTPException(
@@ -1351,33 +1430,35 @@ async def submit_phone_password(payload: _PhonePassword):
     entry = _get_login(payload.token)
     try:
         await _ensure_login_connected(entry)
-        await asyncio.wait_for(entry['client'].sign_in(password=payload.password), timeout=30)
+        await asyncio.wait_for(entry['client'].sign_in(password=payload.password), timeout=20)
     except Exception as exc:
         raise HTTPException(422, f'2FA не пройдена: {type(exc).__name__}') from exc
-    me = await entry['client'].get_me()
+    me = await asyncio.wait_for(entry['client'].get_me(), timeout=12)
     return await _complete_login(payload.token, me)
 
 
 @app.post('/api/accounts/elfduck-profile', dependencies=[Depends(get_current_user)])
 async def brand_elfduck_accounts():
     """Ім'я, опис, username і аватар ELF DUCK для всіх акаунтів із сесією."""
-    rows = [row for row in get_accounts_data() if row.get("session")]
-    results = []
-    for row in rows:
-        sender = row["id"]
-        try:
-            brand = await _apply_elfduck_brand(sender)
-            results.append({
-                "id": sender,
-                "ok": True,
-                "username": brand.get("username") or "",
-                "usernameError": brand.get("usernameError") or "",
-            })
-        except Exception as exc:
-            detail = f"{type(exc).__name__}: {exc}"[:200]
-            _audit("WARNING", "Профиль ELF DUCK не применён", detail, sender)
-            results.append({"id": sender, "ok": False, "error": detail})
-    return {"ok": True, "results": results, "accounts": get_accounts_data()}
+    if _BRAND_JOB_LOCK.locked():
+        raise HTTPException(status_code=409, detail="Оформление ELF DUCK уже выполняется")
+
+    async def _run_brand_job():
+        async with _BRAND_JOB_LOCK:
+            rows = [row for row in get_accounts_data() if row.get("session")]
+            for row in rows:
+                sender = row["id"]
+                try:
+                    await _apply_elfduck_brand(sender)
+                except Exception as exc:
+                    detail = f"{type(exc).__name__}: {exc}"[:200]
+                    _audit("WARNING", "Профиль ELF DUCK не применён", detail, sender)
+                await asyncio.sleep(1.2)
+
+    task = asyncio.create_task(_run_brand_job())
+    _BRAND_TASKS.add(task)
+    task.add_done_callback(_BRAND_TASKS.discard)
+    return {"ok": True, "started": True, "accounts": get_accounts_data()}
 
 # ==========================================
 # HEALTH
@@ -1452,7 +1533,7 @@ async def dashboard():
 
     return {
         "mode": "DRY RUN" if DRY_RUN else "LIVE",
-        "accounts": len(SENDERS),
+        "accounts": len(get_accounts_data()),
         "campaigns": 1 + len(read_ui_campaigns()),
         "processed": campaign["processed"],
         "remaining": campaign["remaining"],
@@ -1502,14 +1583,21 @@ async def _sync_one_account(sender: str) -> dict:
         return persist("Сессия отсутствует", authorized=False, error="Session file missing")
 
     client = None
+    lock = None
+    acquired = False
+    from src.sender_lock import sender_lock
     try:
+        lock = sender_lock(sender)
+        await asyncio.wait_for(lock.acquire(), timeout=8)
+        acquired = True
         # The sender-specific proxy and session are configured by create_client.
         client = create_client(sender)
-        await asyncio.wait_for(client.connect(), timeout=20)
-        authorized = await asyncio.wait_for(client.is_user_authorized(), timeout=20)
+        client.flood_sleep_threshold = 0
+        await asyncio.wait_for(client.connect(), timeout=12)
+        authorized = await asyncio.wait_for(client.is_user_authorized(), timeout=10)
         if not authorized:
             return persist("Не авторизован", authorized=False)
-        me = await asyncio.wait_for(client.get_me(), timeout=20)
+        me = await asyncio.wait_for(client.get_me(), timeout=10)
         return persist("Активен", authorized=True, identity={
             "telegramId": me.id,
             "username": me.username or "",
@@ -1522,9 +1610,11 @@ async def _sync_one_account(sender: str) -> dict:
     finally:
         if client is not None:
             try:
-                await asyncio.wait_for(client.disconnect(), timeout=10)
+                await asyncio.wait_for(client.disconnect(), timeout=5)
             except Exception:
                 pass
+        if acquired and lock is not None:
+            lock.release()
 
 
 @app.post("/api/accounts/sync", dependencies=[Depends(get_current_user)])
@@ -1624,11 +1714,18 @@ async def telegram_account_status(sender: str):
     except HTTPException:
         # Connection failures do not prove that authorization is invalid.
         raise
-    save_account_verification(sender, {
+    verification = read_account_verification(sender)
+    verification.update({
         "authorized": bool(result.get("authorized")),
         "status": "Активен" if result.get("authorized") else "Не авторизован",
         "checkedAt": datetime.now(timezone.utc).isoformat(),
     })
+    if result.get("authorized"):
+        verification["username"] = result.get("username") or verification.get("username") or ""
+        verification["firstName"] = result.get("firstName") or verification.get("firstName") or ""
+        if result.get("telegramId"):
+            verification["telegramId"] = result.get("telegramId")
+    save_account_verification(sender, verification)
     return result
 
 @app.get(
@@ -4254,27 +4351,8 @@ async def _worker_foundation_start():
     except Exception as exc:
         _audit("WARNING", "Не вдалося скинути завислу розсилку", type(exc).__name__)
 
-    async def _brand_existing_accounts():
-        await asyncio.sleep(5)
-        from src.mailing_api import _MAILING_TASKS
-
-        rows = [row for row in get_accounts_data() if row.get("session")]
-        for row in rows:
-            while _MAILING_TASKS:
-                await asyncio.sleep(4)
-            sender = row["id"]
-            try:
-                await _apply_elfduck_brand(sender)
-            except Exception as exc:
-                _audit(
-                    "WARNING",
-                    "Профиль ELF DUCK не применён",
-                    f"{type(exc).__name__}: {exc}"[:200],
-                    sender,
-                )
-            await asyncio.sleep(3)
-
-    asyncio.create_task(_brand_existing_accounts())
+    # Profile branding is started after login or from the Accounts button.
+    # Running it for every sender on boot floods Telegram and blocks authorization.
 
 @app.on_event("shutdown")
 async def _worker_foundation_stop():

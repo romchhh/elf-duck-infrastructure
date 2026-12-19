@@ -14,6 +14,7 @@ import {
   readTelegramStartParam,
   staffClientReviewsPathFromStartParam,
 } from "./utils/staffClientReviewsStart.js";
+import { nyOfferPathFromStartParam } from "./utils/nyOfferStart.js";
 import { resolveAppBackNavigation } from "./utils/appBackNavigation.js";
 import { appPath } from "./utils/appMode.js";
 
@@ -74,8 +75,11 @@ const App = () => {
   // Manager deep link: t.me/bot?startapp=scr_… → reviews page (skip home banners).
   useEffect(() => {
     if (location.pathname.startsWith("/staff-client-reviews")) return;
+    if (location.pathname.startsWith("/ny-offer/")) return;
     const startParam = readTelegramStartParam();
-    const target = staffClientReviewsPathFromStartParam(startParam);
+    const target =
+      staffClientReviewsPathFromStartParam(startParam) ||
+      nyOfferPathFromStartParam(startParam);
     if (!target) return;
     try {
       sessionStorage.setItem("elf_tg_start_param", String(startParam));

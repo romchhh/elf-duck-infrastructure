@@ -141,10 +141,7 @@ router.post(
   }
 );
 
-router.post(
-  "/push/send",
-  requireCrmPushAdmin,
-  async (req, res) => {
+export async function handleCrmPushSend(req, res) {
     try {
       const body = req.body || {};
 
@@ -654,7 +651,8 @@ router.post(
             "CRM_PUSH_SEND_FAILED",
         });
     }
-  }
-);
+}
+
+router.post("/push/send", requireCrmPushAdmin, handleCrmPushSend);
 
 export default router;

@@ -230,6 +230,9 @@ def stamp_bot_start(url: str, start_param: str) -> str:
     if not path or "/" in path or path.startswith("+") or not path.lower().endswith("bot"):
         return raw
     query = dict(parse_qsl(parsed.query, keep_blank_values=True))
+    # Mini App deep link має лишатися ?startapp=… — інакше кнопка відкриває чат, а не апку.
+    if "startapp" in query:
+        return raw
     query["start"] = param[:64]
     return urlunparse(parsed._replace(query=urlencode(query)))
 

@@ -31,6 +31,7 @@ import {
   resolvePushButtonsForLanguage,
   resolvePushPhotoForLanguage,
 } from "./pushMessageFormat.js";
+import { miniAppButtonUrlForPushButton } from "./nyPushMailings.js";
 
 export async function relayCampaignViaAccounts(campaignId) {
   const id = String(campaignId || "").trim();
@@ -157,7 +158,7 @@ export async function relayCampaignViaAccounts(campaignId) {
       captionPl: html.pl || "",
       // У тексті акаунтної розсилки tegger пише @elfduck_store_bot (без ?start=).
       // Tracking start=… лишається на кнопці шаблону в mailing_relay.
-      buttonUrl: "https://t.me/elfduck_store_bot",
+      buttonUrl: miniAppButtonUrlForPushButton(ruBtn || plBtn),
       buttonTextRu: String(ruBtn?.text || message.buttonText || "Открыть магазин"),
       buttonTextPl: String(plBtn?.text || "Otwórz sklep"),
       photoUrlRu,

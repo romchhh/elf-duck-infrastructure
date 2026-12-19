@@ -12,7 +12,6 @@ from telethon.errors import (
     UsernameOccupiedError,
 )
 from telethon.tl import functions
-from telethon.tl.types import InputPhoto
 
 AVATAR_ASSET = Path(__file__).resolve().parents[1] / "assets" / "elfduck_avatar.jpg"
 FIRST_NAME = "Эльф Дак"
@@ -29,25 +28,16 @@ _USERNAME_BASES = (
     "elfduck_vape",
     "elfduck_official",
     "elfduck_info",
-    "elfduck_team",
-    "elfduck_help",
-    "elfduck_order",
-    "elfduck_sales",
-    "elfduck_club",
-    "elfduck_world",
-    "elfduck_plus",
-    "elfduck_pro",
-    "elfduck_one",
-    "elfduck_two",
-    "elfduck_three",
-    "elfduck_four",
-    "elfduck_five",
-    "elfduck_six",
-    "elfduck_seven",
-    "elfduck_eight",
-    "elfduck_nine",
-    "elfduck_ten",
 )
+
+# Telegram username writes flood quickly. A short unique candidate first,
+# then a few branded names, is enough. Occupied names are skipped via CheckUsername.
+_MAX_USERNAME_ATTEMPTS = 4
+
+
+def _is_elfduck_username(value: str) -> bool:
+    name = str(value or "").strip().lstrip("@").lower()
+    return name.startswith("elfduck") or name.startswith("elf_duck")
 
 
 def _username_candidates(current: str, telegram_id: int) -> list[str]:
@@ -62,35 +52,64 @@ def _username_candidates(current: str, telegram_id: int) -> list[str]:
         seen.add(key)
         ordered.append(name)
 
-    if current.lower().startswith("elfduck") or current.lower().startswith("elf_duck"):
+    if _is_elfduck_username(current):
         add(current)
-    for name in _USERNAME_BASES:
-        add(name)
     tail = str(telegram_id or "")[-6:]
     if tail:
         add(f"elfduck_{tail}")
+        add(f"elf_duck_{tail}")
+    for name in _USERNAME_BASES:
+        add(name)
     return ordered
 
 
+async def _call(client, request, timeout: float):
+    return await asyncio.wait_for(client(request), timeout=timeout)
+
+
 async def _claim_username(client, current: str, telegram_id: int) -> str:
+    if _is_elfduck_username(current):
+        return current
+
     last_error: BaseException | None = None
+    attempts = 0
     for name in _username_candidates(current, telegram_id):
         if name.lower() == current.lower() and current:
             return current
+        if attempts >= _MAX_USERNAME_ATTEMPTS:
+            break
         try:
-            await client(functions.account.UpdateUsernameRequest(username=name))
+            available = await _call(
+                client,
+                functions.account.CheckUsernameRequest(username=name),
+                8,
+            )
+        except FloodWaitError as exc:
+            last_error = exc
+            break
+        except (UsernameOccupiedError, UsernameInvalidError) as exc:
+            last_error = exc
+            continue
+        if not available:
+            last_error = RuntimeError(f"{name} занят")
+            continue
+        attempts += 1
+        try:
+            await _call(
+                client,
+                functions.account.UpdateUsernameRequest(username=name),
+                8,
+            )
             return name
         except UsernameNotModifiedError:
             return name
         except (UsernameOccupiedError, UsernameInvalidError) as exc:
             last_error = exc
         except FloodWaitError as exc:
-            await asyncio.sleep(min(int(getattr(exc, "seconds", 0) or 1), 40))
-            try:
-                await client(functions.account.UpdateUsernameRequest(username=name))
-                return name
-            except (UsernameOccupiedError, UsernameInvalidError) as retry_exc:
-                last_error = retry_exc
+            last_error = exc
+            break
+    if current:
+        return current
     detail = str(last_error or "все варианты заняты")
     raise RuntimeError(f"Не вдалося зайняти username: {detail[:120]}")
 
@@ -98,54 +117,46 @@ async def _claim_username(client, current: str, telegram_id: int) -> str:
 async def _set_avatar(client) -> None:
     if not AVATAR_ASSET.is_file():
         raise FileNotFoundError(f"Немає аватара ELF DUCK: {AVATAR_ASSET}")
-    photos = await client.get_profile_photos("me")
-    usable = [photo for photo in photos if getattr(photo, "access_hash", None)]
-    if usable:
-        try:
-            await client(
-                functions.photos.DeletePhotosRequest(
-                    id=[
-                        InputPhoto(
-                            id=photo.id,
-                            access_hash=photo.access_hash,
-                            file_reference=photo.file_reference,
-                        )
-                        for photo in usable
-                    ]
-                )
-            )
-        except Exception:
-            pass
-    uploaded = await client.upload_file(str(AVATAR_ASSET))
-    await client(functions.photos.UploadProfilePhotoRequest(file=uploaded))
+    uploaded = await asyncio.wait_for(client.upload_file(str(AVATAR_ASSET)), timeout=12)
+    await _call(client, functions.photos.UploadProfilePhotoRequest(file=uploaded), 12)
 
 
 async def apply_elfduck_profile(client) -> dict:
     """Ставить російське ім'я, опис, вільний elfduck-username і аватар."""
-    if not await client.is_user_authorized():
+    client.flood_sleep_threshold = 0
+    if not await asyncio.wait_for(client.is_user_authorized(), timeout=8):
         raise RuntimeError("Сессия не авторизована")
-    me = await client.get_me()
-    await client(
+    me = await asyncio.wait_for(client.get_me(), timeout=8)
+    await _call(
+        client,
         functions.account.UpdateProfileRequest(
             first_name=FIRST_NAME,
             last_name=LAST_NAME,
             about=BIO,
-        )
+        ),
+        10,
     )
     current = str(me.username or "")
     username_error = ""
     try:
-        username = await _claim_username(client, current, int(getattr(me, "id", 0) or 0))
+        username = await asyncio.wait_for(
+            _claim_username(client, current, int(getattr(me, "id", 0) or 0)),
+            timeout=16,
+        )
     except Exception as exc:
         username = current
         username_error = str(exc)[:180]
-    await _set_avatar(client)
-    verified = await client.get_me()
+    avatar_error = ""
+    try:
+        await asyncio.wait_for(_set_avatar(client), timeout=16)
+    except Exception as exc:
+        avatar_error = str(exc)[:180]
+    verified = await asyncio.wait_for(client.get_me(), timeout=8)
     return {
         "username": str(verified.username or username or ""),
         "firstName": FIRST_NAME,
         "bio": BIO,
         "telegramId": int(getattr(verified, "id", 0) or 0),
-        "avatar": True,
-        "usernameError": username_error,
+        "avatar": not avatar_error,
+        "usernameError": username_error or avatar_error,
     }

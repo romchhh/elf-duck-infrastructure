@@ -14,6 +14,7 @@ import {
   readTelegramStartParam,
   staffClientReviewsPathFromStartParam,
 } from "./utils/staffClientReviewsStart.js";
+import { nyOfferPathFromStartParam } from "./utils/nyOfferStart.js";
 import "./styles/androidPerf.css";
 import "./styles/iosPerf.css";
 
@@ -25,12 +26,19 @@ subscribePlatformPerf();
 (function applyStaffReviewsStartRoute() {
   try {
     const startParam = readTelegramStartParam();
-    const target = staffClientReviewsPathFromStartParam(startParam);
+    const target =
+      staffClientReviewsPathFromStartParam(startParam) ||
+      nyOfferPathFromStartParam(startParam);
     if (!target) return;
     const basename = detectAppBasename() || "";
     const nextPath = `${basename}${target}`;
     const here = `${window.location.pathname}${window.location.search}`;
-    if (here.startsWith(`${basename}/staff-client-reviews`)) return;
+    if (
+      here.startsWith(`${basename}/staff-client-reviews`) ||
+      here.startsWith(`${basename}/ny-offer/`)
+    ) {
+      return;
+    }
     sessionStorage.setItem("elf_tg_start_param", String(startParam));
     window.history.replaceState(null, "", nextPath);
   } catch {}

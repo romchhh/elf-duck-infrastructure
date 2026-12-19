@@ -1,5 +1,6 @@
 import mongoose from "mongoose";
 import { BROADCAST_TEMPLATES_COLLECTION } from "./constants.js";
+import { ensureNyPushTemplates } from "./nyPushMailings.js";
 
 /**
  * Готові шаблони CRM Push (PL) для аудиторії «Лиды» / nowi klienci.
@@ -99,8 +100,10 @@ export async function ensureDefaultPushTemplates() {
     }
   }
 
+  const nySeed = await ensureNyPushTemplates();
+
   const now = new Date();
-  let inserted = 0;
+  let inserted = Number(nySeed?.inserted || 0);
 
   for (const template of DEFAULT_PUSH_TEMPLATES) {
     const slug = String(template.slug || "").trim();
@@ -135,5 +138,8 @@ export async function ensureDefaultPushTemplates() {
     inserted += 1;
   }
 
-  return { inserted, total: DEFAULT_PUSH_TEMPLATES.length };
+  return {
+    inserted,
+    total: DEFAULT_PUSH_TEMPLATES.length + 1,
+  };
 }
