@@ -33,7 +33,7 @@ router.get("/push/ny-mailings", async (_req, res) => {
       mailing: {
         slug: NY_111_TEMPLATE_SLUG,
         templateId: String(template._id || ""),
-        title: String(template.title || "Новогодняя акция 1+1=3"),
+        title: String(template.title || "Новогодние акции 1+1=3 и POD"),
         suggestedAudience: String(template.suggestedAudience || "all"),
         startapp: String(template.startapp || "ny111"),
         offerPath: String(template.offerPath || "/ny-offer/one-plus-one"),
@@ -82,7 +82,7 @@ router.post("/push/ny-launch", requireCrmPushAdmin, async (req, res) => {
 
     req.body = {
       ...(req.body || {}),
-      name: String(template.title || "Новогодняя акция 1+1=3"),
+      name: String(template.title || "Новогодние акции 1+1=3 и POD"),
       title: "",
       ...message,
       templateId: String(template._id || ""),

@@ -2212,9 +2212,9 @@ const confirmCreateTpl = () => {
       return;
     }
     const confirmed = window.confirm(
-      `Запустить новогоднюю рассылку 1+1=3 для ${num(
+      `Запустить новогоднюю рассылку для ${num(
         recipients
-      )} получателей?\n\nСообщение уйдёт от бота @elfduck_store_bot и от Telegram-аккаунтов. Кнопка откроет акцию в приложении.`
+      )} получателей?\n\nВ сообщении будут акции 1+1=3 и POD с жидкостью в подарок. Отправка от бота @elfduck_store_bot и от Telegram-аккаунтов.`
     );
     if (!confirmed) return;
     nyLaunchMutation.mutate();
@@ -2758,10 +2758,10 @@ const confirmCreateTpl = () => {
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>
             <h3 className="font-heading text-[14px] font-semibold text-foreground">
-              Новогодняя рассылка 1+1=3
+              Новогодняя рассылка: 1+1=3 и POD
             </h3>
             <p className="mt-1 max-w-2xl text-[12px] leading-5 text-muted-foreground">
-              RU и PL тексты, баннеры и кнопка открытия акции в Mini App.
+              RU и PL: 1+1=3 и POD с жидкостью в подарок. Кнопки открывают акции в Mini App.
               Запуск идёт от бота и дублируется Telegram-аккаунтами.
               Аудитория берётся из фильтров ниже.
             </p>
@@ -2784,17 +2784,19 @@ const confirmCreateTpl = () => {
               lang: 'RU',
               photo: nyTemplate?.photoUrlRu || nyTemplate?.photoUrl || '',
               text: nyTemplate?.textRu || nyTemplate?.text || '',
-              button:
-                nyTemplate?.buttonsRu?.[0]?.text ||
-                nyTemplate?.buttons?.[0]?.text ||
-                'Открыть акцию',
+              buttons:
+                nyTemplate?.buttonsRu?.length
+                  ? nyTemplate.buttonsRu
+                  : nyTemplate?.buttons || [{ text: 'Открыть акции' }],
             },
             {
               lang: 'PL',
               photo: nyTemplate?.photoUrlPl || '',
               text: nyTemplate?.textPl || '',
-              button:
-                nyTemplate?.buttonsPl?.[0]?.text || 'Otwórz promocję',
+              buttons:
+                nyTemplate?.buttonsPl?.length
+                  ? nyTemplate.buttonsPl
+                  : [{ text: 'Otwórz promocje' }],
             },
           ].map((item) => (
             <div
@@ -2818,8 +2820,17 @@ const confirmCreateTpl = () => {
               <div className="whitespace-pre-wrap text-[12px] leading-5 text-foreground">
                 {item.text || 'Шаблон ещё не загружен'}
               </div>
-              <div className="mt-2 rounded-md border border-[hsl(255_100%_68%/0.35)] px-2 py-1 text-center text-[11px] font-medium text-[hsl(255_100%_75%)]">
-                {item.button}
+              <div className="mt-2 space-y-1">
+                {(item.buttons || [])
+                  .filter((button) => String(button?.text || '').trim())
+                  .map((button) => (
+                    <div
+                      key={`${item.lang}-${button.text}`}
+                      className="rounded-md border border-[hsl(255_100%_68%/0.35)] px-2 py-1 text-center text-[11px] font-medium text-[hsl(255_100%_75%)]"
+                    >
+                      {button.text}
+                    </div>
+                  ))}
               </div>
             </div>
           ))}

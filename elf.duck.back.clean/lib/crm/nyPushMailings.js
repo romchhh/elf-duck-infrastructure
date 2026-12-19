@@ -25,7 +25,7 @@ const NY_111_BANNERS = {
   pl: "ny-111-pl.png",
 };
 
-export const NY_111_TEXT_RU = [
+export const NY_111_TEXT_RU_V1 = [
   "**Новогодняя акция 1+1=3**",
   "",
   "Купи две одноразки из списка — третья в подарок.",
@@ -34,7 +34,7 @@ export const NY_111_TEXT_RU = [
   "Открой акцию в приложении 👇",
 ].join("\n");
 
-export const NY_111_TEXT_PL = [
+export const NY_111_TEXT_PL_V1 = [
   "**Promocja noworoczna 1+1=3**",
   "",
   "Kup dwa jednorazówki z listy — trzeci gratis.",
@@ -43,20 +43,70 @@ export const NY_111_TEXT_PL = [
   "Otwórz promocję w aplikacji 👇",
 ].join("\n");
 
+export const NY_111_TEXT_RU = [
+  "**Новогодние акции ELF DUCK**",
+  "",
+  "**1+1=3**",
+  "Купи две одноразки из списка — третья в подарок.",
+  "Модели можно комбинировать.",
+  "",
+  "**POD + любая жидкость**",
+  "Купи POD — любая жидкость в подарок.",
+  "",
+  "Открой акции в приложении 👇",
+].join("\n");
+
+export const NY_111_TEXT_PL = [
+  "**Promocje noworoczne ELF DUCK**",
+  "",
+  "**1+1=3**",
+  "Kup dwa jednorazówki z listy — trzeci gratis.",
+  "Modele można łączyć.",
+  "",
+  "**POD + dowolny liquid**",
+  "Kup POD — dowolny liquid w prezencie.",
+  "",
+  "Otwórz promocje w aplikacji 👇",
+].join("\n");
+
 export const NY_111_BUTTONS_RU = [
   {
-    text: "Открыть акцию",
+    text: "Открыть акции",
+    kind: "web_app",
+    path: "/",
+    url: "",
+  },
+  {
+    text: "1+1=3",
     kind: "web_app",
     path: NY_111_OFFER_PATH,
+    url: "",
+  },
+  {
+    text: "POD + жидкость",
+    kind: "web_app",
+    path: NY_POD_OFFER_PATH,
     url: "",
   },
 ];
 
 export const NY_111_BUTTONS_PL = [
   {
-    text: "Otwórz promocję",
+    text: "Otwórz promocje",
+    kind: "web_app",
+    path: "/",
+    url: "",
+  },
+  {
+    text: "1+1=3",
     kind: "web_app",
     path: NY_111_OFFER_PATH,
+    url: "",
+  },
+  {
+    text: "POD + liquid",
+    kind: "web_app",
+    path: NY_POD_OFFER_PATH,
     url: "",
   },
 ];
@@ -109,7 +159,7 @@ export async function ensureNy111BannerUrls() {
 function ny111TemplateFields(banners) {
   return {
     slug: NY_111_TEMPLATE_SLUG,
-    title: "Новогодняя акция 1+1=3",
+    title: "Новогодние акции 1+1=3 и POD",
     text: NY_111_TEXT_RU,
     textRu: NY_111_TEXT_RU,
     textPl: NY_111_TEXT_PL,
@@ -173,13 +223,22 @@ export async function ensureNyPushTemplates() {
     photoPatch.photoUrlPl = banners.pl;
   }
 
-  const missingLaunchFields =
+  const seeded = existing.createdVia === "crm-default-seed";
+  const staleRu =
     !String(existing.textRu || "").trim() ||
+    String(existing.textRu || "").trim() === NY_111_TEXT_RU_V1 ||
+    String(existing.text || "").trim() === NY_111_TEXT_RU_V1;
+  const stalePl =
     !String(existing.textPl || "").trim() ||
-    !Array.isArray(existing.buttonsRu) ||
-    !existing.buttonsRu.length ||
-    !Array.isArray(existing.buttonsPl) ||
-    !existing.buttonsPl.length;
+    String(existing.textPl || "").trim() === NY_111_TEXT_PL_V1;
+  const staleButtons = (rows) => {
+    const list = Array.isArray(rows) ? rows : [];
+    if (!list.length) return true;
+    return (
+      list.length === 1 &&
+      String(list[0]?.path || "") === NY_111_OFFER_PATH
+    );
+  };
 
   const patch = {
     ...photoPatch,
@@ -189,15 +248,21 @@ export async function ensureNyPushTemplates() {
     updatedAt: now,
   };
 
-  if (missingLaunchFields && existing.createdVia === "crm-default-seed") {
-    if (!String(existing.textRu || "").trim()) patch.textRu = fields.textRu;
-    if (!String(existing.textPl || "").trim()) patch.textPl = fields.textPl;
-    if (!Array.isArray(existing.buttonsRu) || !existing.buttonsRu.length) {
-      patch.buttonsRu = fields.buttonsRu;
+  if (seeded && (staleRu || stalePl)) {
+    patch.title = fields.title;
+    if (staleRu) {
+      patch.text = fields.textRu;
+      patch.textRu = fields.textRu;
     }
-    if (!Array.isArray(existing.buttonsPl) || !existing.buttonsPl.length) {
-      patch.buttonsPl = fields.buttonsPl;
-    }
+    if (stalePl) patch.textPl = fields.textPl;
+  }
+
+  if (seeded && staleButtons(existing.buttonsRu)) {
+    patch.buttons = fields.buttonsRu;
+    patch.buttonsRu = fields.buttonsRu;
+  }
+  if (seeded && staleButtons(existing.buttonsPl)) {
+    patch.buttonsPl = fields.buttonsPl;
   }
 
   await collection.updateOne({ _id: existing._id }, { $set: patch });
