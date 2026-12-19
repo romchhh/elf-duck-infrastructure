@@ -36,6 +36,7 @@ import { bot, userBots } from "../botRegistry.js";
 import { dailyStatsState } from "../dailyStatsState.js";
 import {
   claimDailyStatsDispatch,
+  isDailyStatsDispatchBlocking,
   isDailyStatsDispatchRecorded,
   releaseDailyStatsDispatch,
 } from "../dailyStatsDedupe.js";
@@ -979,11 +980,14 @@ export async function processDailyPointStats() {
       const telegramDedupeKey = `${String(point?._id || "")}:${dayKey}`;
       const sheetsDedupeKey = `${String(point?._id || "")}:${dayKey}:google_sheets`;
 
-      const telegramAlreadySent = await isDailyStatsDispatchRecorded(
-        telegramDedupeKey
+      const midnightClose = sendMinutes === 0;
+      const telegramAlreadySent = await isDailyStatsDispatchBlocking(
+        telegramDedupeKey,
+        { dayKey, midnightClose }
       );
-      const sheetsAlreadySent = await isDailyStatsDispatchRecorded(
-        sheetsDedupeKey
+      const sheetsAlreadySent = await isDailyStatsDispatchBlocking(
+        sheetsDedupeKey,
+        { dayKey, midnightClose }
       );
 
       const pointKey = String(point?.key || "")

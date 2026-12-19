@@ -9,6 +9,7 @@ import PickupPoint from "../../models/PickupPoint.js";
 import { bot } from "./botRegistry.js";
 import {
   claimDailyStatsDispatch,
+  isDailyStatsDispatchBlocking,
   isDailyStatsDispatchRecorded,
   releaseDailyStatsDispatch,
 } from "./dailyStatsDedupe.js";
@@ -216,7 +217,17 @@ export async function trySendDailyStatsForPointEarly(point, dayKey, { reason = "
   const telegramDedupeKey = `${String(point?._id || "")}:${dayKey}`;
   const sheetsDedupeKey = `${String(point?._id || "")}:${dayKey}:google_sheets`;
 
-  if (await isDailyStatsDispatchRecorded(telegramDedupeKey)) {
+  const sendMinutes = parseWarsawTimeToMinutes(
+    getPointStatsSendTime(point) || ""
+  );
+  const midnightClose = sendMinutes === 0;
+
+  if (
+    await isDailyStatsDispatchBlocking(telegramDedupeKey, {
+      dayKey,
+      midnightClose,
+    })
+  ) {
     return { ok: true, skipped: true, reason: "TELEGRAM_ALREADY_SENT" };
   }
 
@@ -248,7 +259,13 @@ export async function trySendDailyStatsForPointEarly(point, dayKey, { reason = "
   const sharedSkip = new Set(["wola", "delivery-2"]);
   let sheetsResult = { ok: true, skipped: true };
 
-  if (!sharedSkip.has(pointKey) && !(await isDailyStatsDispatchRecorded(sheetsDedupeKey))) {
+  if (
+    !sharedSkip.has(pointKey) &&
+    !(await isDailyStatsDispatchBlocking(sheetsDedupeKey, {
+      dayKey,
+      midnightClose,
+    }))
+  ) {
     const claimedSheets = await claimDailyStatsDispatch(sheetsDedupeKey, {
       kind: "google_sheets_early",
       dayKey,
@@ -380,7 +397,13 @@ export async function processDueTelegramDailyStats(now = new Date()) {
     const pointKey = normalizePointKey(item.point?.key);
     const telegramDedupeKey = `${String(item.point?._id || "")}:${item.dayKey}`;
     try {
-      if (await isDailyStatsDispatchRecorded(telegramDedupeKey)) {
+      const sendMinutes = parseWarsawTimeToMinutes(item.sendTime || "");
+      if (
+        await isDailyStatsDispatchBlocking(telegramDedupeKey, {
+          dayKey: item.dayKey,
+          midnightClose: sendMinutes === 0,
+        })
+      ) {
         continue;
       }
 

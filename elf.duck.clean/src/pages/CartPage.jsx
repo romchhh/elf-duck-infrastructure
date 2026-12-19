@@ -107,6 +107,8 @@ import emptyCartIMG  from "../assets/emptyCartIMG.webp"
 
 import saveIcon from "../assets/saveIcon.webp";
 import DeliveryTimeWindowPicker from "../components/checkout/DeliveryTimeWindowPicker.jsx";
+import LateDeliveryAlert from "../components/checkout/LateDeliveryAlert.jsx";
+import { isLateCourierDeliveryAlertDue } from "../utils/lateCourierDelivery";
 import DeliveryPromoBanners from "../components/DeliveryPromoBanners.jsx";
 import pickupIcon from "../assets/pickupIcon.webp";
 import deliveryIcon from "../assets/deliveryIcon.webp";
@@ -805,6 +807,10 @@ const CartPage = () => {
 
   const [arrivalTime, setArrivalTime] = useState(""); // "HH:MM"
   const [deliveryTimeWindow, setDeliveryTimeWindow] = useState("");
+  const [lateDeliveryAlertOpen, setLateDeliveryAlertOpen] = useState(false);
+  const lateDeliveryAckRef = useRef(false);
+  const lateDeliveryPendingCheckoutRef = useRef(false);
+  const cartCheckoutBtnRef = useRef(null);
   const [orderComment, setOrderComment] = useState("");
   const normalizedOrderComment = String(orderComment || "").slice(0, 500);
   const [courierContactPhone, setCourierContactPhone] = useState("");
@@ -4631,8 +4637,23 @@ if (pointBlob.includes("srodmiescie")) {
       return null;
     };
 
+  const handleLateDeliveryContinue = () => {
+    lateDeliveryAckRef.current = true;
+    setLateDeliveryAlertOpen(false);
+    if (lateDeliveryPendingCheckoutRef.current) {
+      lateDeliveryPendingCheckoutRef.current = false;
+      queueMicrotask(() => {
+        cartCheckoutBtnRef.current?.click();
+      });
+    }
+  };
+
   return (
     <div className={`CartApp reveal delay-5 ${mounted ? "visible" : ""}`}>
+      <LateDeliveryAlert
+        open={lateDeliveryAlertOpen}
+        onContinue={handleLateDeliveryContinue}
+      />
       {menuVisible && (
         <>
           <div
@@ -6693,7 +6714,12 @@ if (pointBlob.includes("srodmiescie")) {
                               compact
                               options={courierTimeWindowOptions}
                               value={deliveryTimeWindow}
-                              onChange={setDeliveryTimeWindow}
+                              onChange={(nextWindow) => {
+                                setDeliveryTimeWindow(nextWindow);
+                                if (isLateCourierDeliveryAlertDue(getWarsawNowMinutes())) {
+                                  setLateDeliveryAlertOpen(true);
+                                }
+                              }}
                               scheduleTo={
                                 todayCourierSchedule?.isOpen && todayCourierSchedule?.to
                                   ? todayCourierSchedule.to
@@ -7389,6 +7415,7 @@ if (pointBlob.includes("srodmiescie")) {
                 {!isOrderDetailsMode && cartItems.length > 0 ? (
                   <div className="cartConfirmDock">
                   <button
+                    ref={cartCheckoutBtnRef}
                     type="button"
                     className="cartCheckoutBtn confirm"
                     disabled={orderSubmitting}
@@ -7512,6 +7539,15 @@ if (pointBlob.includes("srodmiescie")) {
                               t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
                               t("Для доставки курьером нужно выбрать временной промежуток доставки.", "Aby skorzystać z dostawy kurierem, trzeba wybrać przedział czasowy dostawy.")
                             );
+                            return;
+                          }
+
+                          if (
+                            isLateCourierDeliveryAlertDue(getWarsawNowMinutes()) &&
+                            !lateDeliveryAckRef.current
+                          ) {
+                            lateDeliveryPendingCheckoutRef.current = true;
+                            setLateDeliveryAlertOpen(true);
                             return;
                           }
                         }
