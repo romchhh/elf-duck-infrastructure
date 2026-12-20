@@ -14,7 +14,7 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "34";
+export const PRODUCT_CARD_ASSET_VERSION = "35";
 
 /**
  * Фони карток.
@@ -63,8 +63,8 @@ const FORCE_LOCAL_SHOP_MEDIA_KEYS = new Set([
   "lost-mary",
 ]);
 
-/** Каталог і сторінка товару — одне локальне promo-фото з public/products. */
-const ORDER_HERO_AS_CATALOG_KEYS = new Set(["elf-duck-3000"]);
+/** Лише картка каталогу (cardImageUrl), без зміни order hero на сторінці товару. */
+const LOCAL_CATALOG_BAKED_KEYS = new Set(["elf-duck-3000"]);
 
 function cardAsset(file) {
   return `/products/${file}?v=${PRODUCT_CARD_ASSET_VERSION}`;
@@ -258,7 +258,6 @@ export const productVisualByKey = {
     titleModal: "LIQUID LOST MARY 30 ML / 50 MG",
   },
   "elf-duck-3000": {
-    orderImgUrl: cardAsset("elf-duck-3000-order.png"),
     pageAccentRgb: hexToRgbTriplet("#1EC8B8"),
     classCardBg: "",
     classCardDuck: "",
@@ -372,15 +371,11 @@ export function enrichProductVisuals(product) {
       classActions: presetLocal.classActions || next.classActions,
       cardImageUrl: "",
     };
-  } else if (ORDER_HERO_AS_CATALOG_KEYS.has(productKey)) {
-    const orderArt =
-      getLocalOrderHeroUrl(productKey) ||
-      cardAsset(`${productKey}-order.png`);
+  } else if (LOCAL_CATALOG_BAKED_KEYS.has(productKey)) {
     const presetLocal = productVisualByKey[productKey] || {};
     next = {
       ...next,
-      cardImageUrl: orderArt,
-      orderImgUrl: orderArt,
+      cardImageUrl: cardAsset(`${productKey}-catalog.png`),
       cardBgUrl: "",
       cardDuckUrl: "",
       classCardBg: "",
