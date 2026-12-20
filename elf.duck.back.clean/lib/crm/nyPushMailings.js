@@ -43,7 +43,8 @@ export const NY_111_TEXT_PL_V1 = [
   "Otwórz promocję w aplikacji 👇",
 ].join("\n");
 
-export const NY_111_TEXT_RU = [
+/** Попередня версія (для авто-оновлення seed-шаблону в Mongo). */
+export const NY_111_TEXT_RU_LEGACY = [
   "**Новогодние акции ELF DUCK**",
   "",
   "**1+1=3**",
@@ -56,7 +57,20 @@ export const NY_111_TEXT_RU = [
   "Открой акции в приложении 👇",
 ].join("\n");
 
-export const NY_111_TEXT_PL = [
+export const NY_111_TEXT_RU = [
+  "**Новогодние акции ELF DUCK** 🎄",
+  "",
+  "**Акция 1+1=3**",
+  "Две одноразки из списка акции — третья в подарок.",
+  "Модели можно комбинировать между собой.",
+  "",
+  "**POD + любая жидкость**",
+  "POD из списка акции — любая жидкость из списка в подарок.",
+  "",
+  "Забирай подарки в приложении 👇",
+].join("\n");
+
+export const NY_111_TEXT_PL_LEGACY = [
   "**Promocje noworoczne ELF DUCK**",
   "",
   "**1+1=3**",
@@ -67,6 +81,19 @@ export const NY_111_TEXT_PL = [
   "Kup POD — dowolny liquid w prezencie.",
   "",
   "Otwórz promocje w aplikacji 👇",
+].join("\n");
+
+export const NY_111_TEXT_PL = [
+  "**Promocje noworoczne ELF DUCK** 🎄",
+  "",
+  "**Promocja 1+1=3**",
+  "Dwie jednorazówki z listy promocji — trzecia gratis.",
+  "Modele można ze sobą łączyć.",
+  "",
+  "**POD + dowolny liquid**",
+  "POD z listy — dowolny liquid z listy promocji w prezencie.",
+  "",
+  "Odbierz prezenty w aplikacji 👇",
 ].join("\n");
 
 export const NY_111_BUTTONS_RU = [
@@ -161,7 +188,7 @@ export async function ensureNy111BannerUrls() {
 function ny111TemplateFields(banners) {
   return {
     slug: NY_111_TEMPLATE_SLUG,
-    title: "Новогодние акции 1+1=3 и POD",
+    title: "Новогодние акции ELF DUCK · 1+1=3 и POD",
     text: NY_111_TEXT_RU,
     textRu: NY_111_TEXT_RU,
     textPl: NY_111_TEXT_PL,
@@ -226,13 +253,16 @@ export async function ensureNyPushTemplates() {
   }
 
   const seeded = existing.createdVia === "crm-default-seed";
+  const textRuTrim = String(existing.textRu || existing.text || "").trim();
+  const textPlTrim = String(existing.textPl || "").trim();
   const staleRu =
-    !String(existing.textRu || "").trim() ||
-    String(existing.textRu || "").trim() === NY_111_TEXT_RU_V1 ||
-    String(existing.text || "").trim() === NY_111_TEXT_RU_V1;
+    !textRuTrim ||
+    textRuTrim === NY_111_TEXT_RU_V1 ||
+    textRuTrim === NY_111_TEXT_RU_LEGACY;
   const stalePl =
-    !String(existing.textPl || "").trim() ||
-    String(existing.textPl || "").trim() === NY_111_TEXT_PL_V1;
+    !textPlTrim ||
+    textPlTrim === NY_111_TEXT_PL_V1 ||
+    textPlTrim === NY_111_TEXT_PL_LEGACY;
   const staleButtons = (rows) => {
     const list = Array.isArray(rows) ? rows : [];
     if (!list.length) return true;
@@ -298,7 +328,7 @@ export function buildNyLaunchPushBody({
   const message = buildNyLaunchMessage(template, banners);
   return {
     ...crmPushAudienceFieldsFromBody(audienceBody),
-    name: String(template?.title || "Новогодние акции 1+1=3 и POD"),
+    name: String(template?.title || "Новогодние акции ELF DUCK · 1+1=3 и POD"),
     title: "",
     ...message,
     templateId: String(template?._id || ""),
