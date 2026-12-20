@@ -883,17 +883,18 @@ body {
 }
 
 .productCard--catalogArtOnly .productTop {
-  top: 46%;
+  top: 40%;
   left: 12px;
   right: 12px;
-  transform: translateY(-50%);
+  bottom: auto;
+  transform: none;
   gap: 0;
   pointer-events: none;
 }
 
-/* Точніше для 3000: великий «3000» на арті займає верх ~40% */
+/* ELF DUCK 3000: ціна одразу під «3000» на арті, не в шапці картки */
 .productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop {
-  top: 44%;
+  top: 41%;
 }
 
 .productCard--nyOffer {
@@ -1150,6 +1151,21 @@ body {
 .productCard--ny .productTop {
   top: 12px;
   z-index: 5;
+}
+
+/* Важливіше за NY-шапку: catalog-art з вбудованою назвою */
+.App--ny .productCard.productCard--catalogArtOnly .productTop,
+.productCard--ny.productCard--catalogArtOnly .productTop {
+  top: 40%;
+  transform: none;
+}
+
+.App--ny
+  .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+  .productTop,
+.productCard--ny.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+  .productTop {
+  top: 41%;
 }
 
 .App--ny .productCard .productTitle,
@@ -4451,6 +4467,19 @@ body {
     gap: 9px;
   }
 
+  .productCard--catalogArtOnly .productTop,
+  .App--ny .productCard.productCard--catalogArtOnly .productTop {
+    top: 40%;
+    transform: none;
+  }
+
+  .productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop,
+  .App--ny
+    .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+    .productTop {
+    top: 41%;
+  }
+
   .priceValue {
     font-size: 14px;
   }
@@ -4710,6 +4739,19 @@ body {
     left: 6px;
     right: 6px;
     gap: 6px;
+  }
+
+  .productCard--catalogArtOnly .productTop,
+  .App--ny .productCard.productCard--catalogArtOnly .productTop {
+    top: 40%;
+    transform: none;
+  }
+
+  .productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop,
+  .App--ny
+    .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+    .productTop {
+    top: 41%;
   }
 
   .productTitle {
