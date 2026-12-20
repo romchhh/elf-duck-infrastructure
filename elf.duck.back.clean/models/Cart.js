@@ -80,6 +80,9 @@ const cartSchema = new mongoose.Schema(
 
     },
 
+    /** Блокує паралельні POST /orders/confirm з одного акаунта. */
+    orderConfirmLockAt: { type: Date, default: null },
+
     // fixed (by first add) method of receiving goods
     checkoutDeliveryType: {
       type: String,

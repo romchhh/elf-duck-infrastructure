@@ -7,6 +7,7 @@ import {
   NY_111_TEXT_PL,
   NY_111_TEXT_RU,
   buildNyLaunchMessage,
+  buildNyLaunchPushBody,
   miniAppButtonUrlForPushButton,
   nyStartParamForPath,
 } from "./nyPushMailings.js";
@@ -57,5 +58,19 @@ assert.equal(launch.photoUrlPl, "https://cdn.example/ny-111-pl.png");
 assert.equal(launch.buttonsRu[0].path, "/");
 assert.equal(launch.buttonsRu[2].path, "/ny-offer/pod-liquid");
 assert.equal(launch.textPl, NY_111_TEXT_PL);
+
+const poisoned = buildNyLaunchPushBody({
+  template: { _id: "abc", title: "NY" },
+  banners: { ru: "https://cdn/ny-111-ru.png", pl: "https://cdn/ny-111-pl.png" },
+  audienceBody: {
+    audience: "all",
+    textRu: "**Соскучились по вкусам?**",
+    text: "ELF KING",
+    name: "Wrong",
+  },
+});
+assert.equal(poisoned.textRu, NY_111_TEXT_RU);
+assert.equal(poisoned.launchKind, "ny-111-promo");
+assert.ok(!String(poisoned.textRu || "").includes("ELF KING"));
 
 console.log("nyPushMailings.test.js ok");

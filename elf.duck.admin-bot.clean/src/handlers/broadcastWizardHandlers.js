@@ -1045,7 +1045,7 @@ bot.on("text", async (ctx, next) => {
 
             periods: [],
 
-            note: "закрыто",
+            note: "выходной",
           };
         } else {
           const rawPeriods = input

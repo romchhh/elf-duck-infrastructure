@@ -568,9 +568,7 @@ export default function Push() {
    */
 
   const [bodyPl, setBodyPl] = useState('');
-  const [bodyRu, setBodyRu] = useState(
-    '**Соскучились по вкусам?**\n\nВернись и получи −15% на ELF KING.'
-  );
+  const [bodyRu, setBodyRu] = useState('');
   const [messageLang, setMessageLang] = useState('ru');
   const [duplicateViaAccounts] = useState(true);
 
@@ -1944,7 +1942,8 @@ const deleteTemplate =
     }));
 
   const applyTemplate =
-    (template) => {
+    (template, options = {}) => {
+      const silent = Boolean(options?.silent);
       setActiveTpl(
         template.id
       );
@@ -2040,13 +2039,15 @@ const deleteTemplate =
         });
       }
 
-      toast({
-        title: 'Шаблон применён',
-        description:
-          template.name ||
-          template.title ||
-          'Текст и кнопки подставлены в форму рассылки',
-      });
+      if (!silent) {
+        toast({
+          title: 'Шаблон применён',
+          description:
+            template.name ||
+            template.title ||
+            'Текст и кнопки подставлены в форму рассылки',
+        });
+      }
     };
 
   /*
@@ -2140,6 +2141,13 @@ const confirmCreateTpl = () => {
   const nyTemplate = templates.find(
     (template) => String(template?.slug || '') === 'ny-111-promo'
   );
+
+  const nyTemplateAutofillDone = useRef(false);
+  useEffect(() => {
+    if (!nyTemplate || nyTemplateAutofillDone.current) return;
+    nyTemplateAutofillDone.current = true;
+    applyTemplate(nyTemplate, { silent: true });
+  }, [nyTemplate]);
 
   const nyLaunchMutation = useMutation({
     mutationFn: () => {
@@ -2762,7 +2770,7 @@ const confirmCreateTpl = () => {
             </h3>
             <p className="mt-1 max-w-2xl text-[12px] leading-5 text-muted-foreground">
               RU и PL: 1+1=3 и POD с жидкостью в подарок. Кнопки открывают акции в Mini App.
-              Запуск идёт от бота и дублируется Telegram-аккаунтами.
+              Запуск — кнопкой «Запустить ботом и аккаунтами» (не «Отправить» внизу формы).
               Аудитория берётся из фильтров ниже.
             </p>
           </div>
@@ -2855,6 +2863,8 @@ const confirmCreateTpl = () => {
               !nyTemplate ||
               recipients <= 0 ||
               !audienceReady ||
+              audienceIdsTruncated ||
+              !audiencePayloadSynced ||
               nyLaunchMutation.isPending
             }
             className="inline-flex items-center justify-center gap-2 rounded-lg bg-gradient-to-r from-[hsl(255_100%_68%)] to-[hsl(280_90%_60%)] px-4 py-2 text-[13px] font-medium text-white shadow-[0_4px_20px_-6px_hsl(255_100%_68%)] disabled:cursor-not-allowed disabled:opacity-50"
@@ -3245,7 +3255,7 @@ const confirmCreateTpl = () => {
                 rows={8}
                 placeholder={
                   messageLang === 'pl'
-                    ? '**Tęsknimy za smakami?**\n\nWróć i weź −15% na ELF KING.'
+                    ? '**Promocje noworoczne** …'
                     : '**Заголовок**\n\nТекст з markdown…'
                 }
                 className="input-base resize-none font-mono text-[12px]"

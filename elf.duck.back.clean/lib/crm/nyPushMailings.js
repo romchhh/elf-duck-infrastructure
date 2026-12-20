@@ -269,6 +269,45 @@ export async function ensureNyPushTemplates() {
   return { inserted: 0, banners };
 }
 
+/** Поля аудиторії з CRM — без тексту/фото форми (щоб не підмішувався чужий шаблон). */
+export function crmPushAudienceFieldsFromBody(body = {}) {
+  return {
+    period: body?.period,
+    from: body?.from,
+    to: body?.to,
+    audience: body?.audience,
+    statuses: body?.statuses,
+    categoryKeys: body?.categoryKeys,
+    locationKeys: body?.locationKeys,
+    minCheck: body?.minCheck,
+    minCashback: body?.minCashback,
+    favProduct: body?.favProduct,
+    telegram: body?.telegram,
+    cashbackExpiringSoon: body?.cashbackExpiringSoon,
+    languages: body?.languages,
+  };
+}
+
+export function buildNyLaunchPushBody({
+  template = {},
+  banners = {},
+  audienceBody = {},
+} = {}) {
+  const message = buildNyLaunchMessage(template, banners);
+  return {
+    ...crmPushAudienceFieldsFromBody(audienceBody),
+    name: String(template?.title || "Новогодние акции 1+1=3 и POD"),
+    title: "",
+    ...message,
+    templateId: String(template?._id || ""),
+    relayViaAccounts: true,
+    audience: String(
+      audienceBody?.audience || template?.suggestedAudience || "all"
+    ),
+    launchKind: NY_111_TEMPLATE_SLUG,
+  };
+}
+
 export function buildNyLaunchMessage(template = {}, banners = {}) {
   const textRu = String(template.textRu || template.text || NY_111_TEXT_RU).trim();
   const textPl = String(template.textPl || NY_111_TEXT_PL).trim();

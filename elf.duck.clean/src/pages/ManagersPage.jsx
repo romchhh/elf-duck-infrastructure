@@ -52,6 +52,10 @@ import wolaManagerDuck from "../assets/wolaManagerDuck.webp";
 import pragaManagerDuck from "../assets/pragaManagerDuck.webp";
 import courierManagerDuck from "../assets/courierManagerDuck.webp";
 import inpostManagerDuck from "../assets/inpostManagerDuck.webp";
+import {
+  getScheduleForDateKey,
+  isPickupScheduleDayOff,
+} from "../utils/pickupSchedule";
 
 const API_URL =
   import.meta.env.VITE_API_URL ||
@@ -110,8 +114,11 @@ const ManagersPage = () => {
 
         if (!raw) return "";
 
-        if (raw === "закрыто") return t("закрыто", "zamknięte");
-        if (raw === "выходной" || raw.includes("выходн")) {
+        if (
+            raw === "закрыто" ||
+            raw === "выходной" ||
+            raw.includes("выходн")
+        ) {
             return t("выходной", "dzień wolny");
         }
         if (raw === "график не указан") return t("график не указан", "brak grafiku");
@@ -200,13 +207,9 @@ const ManagersPage = () => {
     };
 
     const isPickupPointOpenToday = (point) => {
-        const todayKey = getTodayKey();
-        const todaySchedule = point?.scheduleByDate?.[todayKey] || null;
-
-        return Boolean(
-            point?.isActive !== false &&
-            todaySchedule?.isOpen === true
-        );
+        const todaySchedule = getScheduleForDateKey(point, getTodayKey());
+        if (isPickupScheduleDayOff(todaySchedule)) return false;
+        return Boolean(point?.isActive !== false && todaySchedule?.isOpen === true);
     };
 
     const getManagerDuckByPoint = (point) => {

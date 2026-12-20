@@ -481,6 +481,40 @@ const dpdDeliveryFeeZl =
       });
     }
 
+    if (
+      finalCheckoutDeliveryType === "pickup" &&
+      finalCheckoutPickupPointId &&
+      cleanItems.length > 0
+    ) {
+      const { assertUserMayUsePickupPoint, isElfduckTestPoint } = await import(
+        "../../lib/pickup/testPoint.js"
+      );
+      const pickupAccess = await assertUserMayUsePickupPoint(
+        finalCheckoutPickupPointId,
+        telegramId
+      );
+      const pickupRow = await PickupPoint.findById(finalCheckoutPickupPointId)
+        .select({ key: 1, isTestPoint: 1, scheduleByDate: 1 })
+        .lean();
+      if (
+        pickupRow &&
+        !pickupAccess.isTestPoint &&
+        !isElfduckTestPoint(pickupRow)
+      ) {
+        const accept = canPickupPointAcceptOrdersToday(pickupRow);
+        if (!accept.ok) {
+          const closedDay = accept.openState?.reason === "CLOSED_TODAY";
+          return res.status(400).json({
+            ok: false,
+            field: "checkoutPickupPointId",
+            error: closedDay
+              ? "Сегодня на этой точке выходной. Выберите другую точку или дождитесь 00:00."
+              : "На этой точке сегодня нельзя оформить заказ. Выберите другую точку.",
+          });
+        }
+      }
+    }
+
     // if (
     //   forceCheckoutSelection &&
     //   finalCheckoutDeliveryType === "delivery" &&

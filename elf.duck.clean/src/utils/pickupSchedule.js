@@ -69,11 +69,7 @@ function normalizePeriod(raw) {
 export function getSchedulePeriods(schedule) {
   if (!schedule || typeof schedule !== "object") return [];
 
-  if (
-    schedule?.isOpen === false ||
-    schedule?.closed === true ||
-    schedule?.isActive === false
-  ) {
+  if (isPickupScheduleDayOff(schedule)) {
     return [];
   }
 
@@ -108,9 +104,51 @@ function getScheduleMap(point) {
   return typeof raw === "object" ? raw : {};
 }
 
+export function resolveScheduleByDateEntry(scheduleByDate, dateKey) {
+  const key = String(dateKey || "").trim();
+  if (!key || !scheduleByDate) return null;
+  if (scheduleByDate instanceof Map) {
+    return scheduleByDate.get(key) || null;
+  }
+  if (typeof scheduleByDate === "object") {
+    return scheduleByDate[key] || null;
+  }
+  return null;
+}
+
+export function isPickupScheduleDayOff(schedule) {
+  if (!schedule || typeof schedule !== "object") return false;
+  if (
+    schedule.isOpen === false ||
+    schedule.closed === true ||
+    schedule.isActive === false
+  ) {
+    return true;
+  }
+  const note = String(
+    schedule.note || schedule.label || schedule.status || schedule.text || ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!note) return false;
+  if (
+    note === "закрыто" ||
+    note.includes("выходн") ||
+    note === "closed" ||
+    note === "off"
+  ) {
+    return true;
+  }
+  if (note === "dzień wolny" || note.includes("wolny")) return true;
+  return false;
+}
+
 export function getScheduleForDateKey(point, dateKey) {
-  const map = getScheduleMap(point);
-  return map?.[dateKey] || null;
+  return (
+    resolveScheduleByDateEntry(point?.scheduleByDate, dateKey) ||
+    getScheduleMap(point)?.[dateKey] ||
+    null
+  );
 }
 
 export function getPointOpenStateNow(point, now = new Date()) {
@@ -128,11 +166,7 @@ export function getPointOpenStateNow(point, now = new Date()) {
     };
   }
 
-  if (
-    schedule?.isOpen === false ||
-    schedule?.closed === true ||
-    schedule?.isActive === false
-  ) {
+  if (isPickupScheduleDayOff(schedule)) {
     return {
       isOpen: false,
       reason: "CLOSED_TODAY",

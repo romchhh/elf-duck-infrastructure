@@ -64,7 +64,7 @@ export const LOCAL_ORDER_HERO_FILES = {
 };
 
 /** Cache-bust query for `/public/products` order files */
-export const LOCAL_ORDER_ASSET_VERSION = "33";
+export const LOCAL_ORDER_ASSET_VERSION = "34";
 
 export function getBundledCartLayers(productKey) {
   const key = String(productKey || "").trim();

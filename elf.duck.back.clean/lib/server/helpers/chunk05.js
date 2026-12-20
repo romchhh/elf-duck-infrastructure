@@ -111,9 +111,48 @@ export function minutesToTime(totalMinutes) {
   return `${hh}:${mm}`;
 }
 
+export function resolveScheduleByDateEntry(scheduleByDate, dateKey) {
+  const key = String(dateKey || "").trim();
+  if (!key || !scheduleByDate) return null;
+  if (scheduleByDate instanceof Map) {
+    return scheduleByDate.get(key) || null;
+  }
+  if (typeof scheduleByDate === "object") {
+    return scheduleByDate[key] || null;
+  }
+  return null;
+}
+
+export function isPickupScheduleDayOff(schedule) {
+  if (!schedule || typeof schedule !== "object") return false;
+  if (
+    schedule.isOpen === false ||
+    schedule.closed === true ||
+    schedule.isActive === false
+  ) {
+    return true;
+  }
+  const note = String(
+    schedule.note || schedule.label || schedule.status || schedule.text || ""
+  )
+    .trim()
+    .toLowerCase();
+  if (!note) return false;
+  if (
+    note === "закрыто" ||
+    note.includes("выходн") ||
+    note === "closed" ||
+    note === "off"
+  ) {
+    return true;
+  }
+  if (note === "dzień wolny" || note.includes("wolny")) return true;
+  return false;
+}
+
 export function getTodayScheduleForPickupPoint(point) {
   const dateKey = getWarsawDateKey();
-  return point?.scheduleByDate?.[dateKey] || null;
+  return resolveScheduleByDateEntry(point?.scheduleByDate, dateKey);
 }
 
 export function getPointOpenStateNow(point) {
@@ -125,15 +164,17 @@ export function getPointOpenStateNow(point) {
       reason: "NO_SCHEDULE",
       openFrom: "",
       openTo: "",
+      periods: [],
     };
   }
 
-  if (schedule?.isOpen === false || schedule?.closed === true || schedule?.isActive === false) {
+  if (isPickupScheduleDayOff(schedule)) {
     return {
       isOpen: false,
       reason: "CLOSED_TODAY",
       openFrom: "",
       openTo: "",
+      periods: [],
     };
   }
 
@@ -181,6 +222,7 @@ export function getPointOpenStateNow(point) {
       reason: "NO_HOURS",
       openFrom: "",
       openTo: "",
+      periods: [],
     };
   }
 
@@ -211,12 +253,35 @@ export function getPointOpenStateNow(point) {
   };
 }
 
+export function canPickupPointAcceptOrdersToday(point) {
+  const openState = getPointOpenStateNow(point);
+  const nowMinutes = getWarsawNowMinutes();
+  const periods = Array.isArray(openState?.periods) ? openState.periods : [];
+  const dayOpenTo =
+    periods[periods.length - 1]?.openTo || openState?.openTo || "";
+  const noWorkingDay =
+    openState?.reason === "NO_SCHEDULE" ||
+    openState?.reason === "CLOSED_TODAY" ||
+    openState?.reason === "NO_HOURS" ||
+    !periods.length;
+  const afterClose =
+    !noWorkingDay && dayOpenTo && nowMinutes > timeToMinutes(dayOpenTo);
+  if (noWorkingDay || afterClose) {
+    return {
+      ok: false,
+      reason: afterClose ? "AFTER_CLOSE" : openState.reason,
+      openState,
+    };
+  }
+  return { ok: true, reason: openState.reason, openState };
+}
+
 export function isTimeWindowInsidePointSchedule(point, timeWindow) {
   const schedule = getTodayScheduleForPickupPoint(point);
   const rawWindow = String(timeWindow || "").trim();
 
   if (!schedule || !rawWindow) return false;
-  if (schedule?.isOpen === false || schedule?.closed === true || schedule?.isActive === false) {
+  if (isPickupScheduleDayOff(schedule)) {
     return false;
   }
 

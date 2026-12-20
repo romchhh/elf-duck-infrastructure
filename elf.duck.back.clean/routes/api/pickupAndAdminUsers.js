@@ -1413,7 +1413,7 @@ app.patch("/admin/pickup-points/:id", requireAdmin, async (req, res) => {
 
             note: String(
               value?.note ||
-                "закрыто"
+                "выходной"
             ).trim(),
           };
 

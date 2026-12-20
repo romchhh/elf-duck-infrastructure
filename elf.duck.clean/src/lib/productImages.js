@@ -14,7 +14,7 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "33";
+export const PRODUCT_CARD_ASSET_VERSION = "34";
 
 /**
  * Фони карток.
@@ -62,6 +62,9 @@ const FORCE_LOCAL_SHOP_MEDIA_KEYS = new Set([
   "puffy-special",
   "lost-mary",
 ]);
+
+/** Каталог і сторінка товару — одне локальне promo-фото з public/products. */
+const ORDER_HERO_AS_CATALOG_KEYS = new Set(["elf-duck-3000"]);
 
 function cardAsset(file) {
   return `/products/${file}?v=${PRODUCT_CARD_ASSET_VERSION}`;
@@ -254,6 +257,16 @@ export const productVisualByKey = {
     title2: "30 ML / 50 MG",
     titleModal: "LIQUID LOST MARY 30 ML / 50 MG",
   },
+  "elf-duck-3000": {
+    orderImgUrl: cardAsset("elf-duck-3000-order.png"),
+    pageAccentRgb: hexToRgbTriplet("#1EC8B8"),
+    classCardBg: "",
+    classCardDuck: "",
+    classActions: "productActionsLeft",
+    title1: "ELF DUCK",
+    title2: "3000",
+    titleModal: "ELF DUCK 3000 RI",
+  },
 };
 
 /** Каталог: одне готове promo-фото на всю картку (без утки, без затемнення 50%). */
@@ -358,6 +371,21 @@ export function enrichProductVisuals(product) {
       classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
       cardImageUrl: "",
+    };
+  } else if (ORDER_HERO_AS_CATALOG_KEYS.has(productKey)) {
+    const orderArt =
+      getLocalOrderHeroUrl(productKey) ||
+      cardAsset(`${productKey}-order.png`);
+    const presetLocal = productVisualByKey[productKey] || {};
+    next = {
+      ...next,
+      cardImageUrl: orderArt,
+      orderImgUrl: orderArt,
+      cardBgUrl: "",
+      cardDuckUrl: "",
+      classCardBg: "",
+      classCardDuck: presetLocal.classCardDuck || "",
+      classActions: presetLocal.classActions || next.classActions,
     };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);

@@ -21,6 +21,11 @@ import {
   isElfduckTestPoint,
 } from "../../lib/pickup/testPoint.js";
 import { orderHasNyOffer } from "../../lib/promos/newYearOffers.js";
+import {
+  acquireCartOrderConfirmLock,
+  releaseCartOrderConfirmLock,
+  sleep,
+} from "../../lib/orders/confirmLock.js";
 
 async function refundAndRejectClosedOrder(order, res) {
   const status = String(order?.status || "").trim().toLowerCase();
@@ -47,6 +52,7 @@ export function registerRoutes(app) {
 
 app.post("/orders/confirm", async (req, res) => {
   console.time("orders/confirm total");
+  let confirmLockTelegramId = "";
   try {
     const actor = resolveOrderShoppingActor(req, res);
     if (!actor) return;
@@ -153,6 +159,25 @@ app.post("/orders/confirm", async (req, res) => {
 
     if (!cart || !Array.isArray(cart.items) || cart.items.length === 0) {
       return res.status(400).json({ ok: false, error: "Cart is empty" });
+    }
+
+    if (!isGuestOrder) {
+      let lock = await acquireCartOrderConfirmLock(telegramId);
+      if (!lock.ok) {
+        for (let attempt = 0; attempt < 15; attempt += 1) {
+          await sleep(200);
+          lock = await acquireCartOrderConfirmLock(telegramId);
+          if (lock.ok) break;
+        }
+      }
+      if (!lock.ok) {
+        return res.status(409).json({
+          ok: false,
+          error: "ORDER_CONFIRM_IN_PROGRESS",
+          field: "confirm",
+        });
+      }
+      confirmLockTelegramId = telegramId;
     }
 
     const { lineChargeZl } = await import("../../lib/promos/merryOnePlusOne.js");
@@ -420,26 +445,19 @@ app.post("/orders/confirm", async (req, res) => {
 
         // Самовивіз: час прибуття клієнт обирає ПІСЛЯ оплати (confirm-pickup-arrival).
 
-      // Замовлення на сьогодні: можна до відкриття і під час зміни; після openTo — ні.
-      // «На завтра» немає — після 00:00 Warsaw з’являється новий день.
-      const nowMinutes = getWarsawNowMinutes();
-      const periods = Array.isArray(openState?.periods) ? openState.periods : [];
-      const dayOpenFrom = periods[0]?.openFrom || openState?.openFrom || "";
+      const acceptToday = isPickupOrder
+        ? canPickupPointAcceptOrdersToday(schedulePoint)
+        : { ok: true, openState };
+
+      const openStateForCourier = acceptToday.openState || openState;
+      const periods = Array.isArray(openStateForCourier?.periods)
+        ? openStateForCourier.periods
+        : [];
+      const dayOpenFrom = periods[0]?.openFrom || openStateForCourier?.openFrom || "";
       const dayOpenTo =
-        periods[periods.length - 1]?.openTo || openState?.openTo || "";
+        periods[periods.length - 1]?.openTo || openStateForCourier?.openTo || "";
 
-      const noWorkingDay =
-        openState?.reason === "NO_SCHEDULE" ||
-        openState?.reason === "CLOSED_TODAY" ||
-        openState?.reason === "NO_HOURS" ||
-        !periods.length;
-
-      const afterClose =
-        !noWorkingDay &&
-        dayOpenTo &&
-        nowMinutes > timeToMinutes(dayOpenTo);
-
-      const pointCannotAcceptToday = noWorkingDay || afterClose;
+      const pointCannotAcceptToday = isPickupOrder && !acceptToday.ok;
 
       if (
         pointCannotAcceptToday ||
@@ -468,12 +486,17 @@ app.post("/orders/confirm", async (req, res) => {
             ? ` Выбранный промежуток: ${String(cart.deliveryTimeWindow).trim()}.`
             : "";
 
+        const pickupClosedDay =
+          acceptToday.openState?.reason === "CLOSED_TODAY";
+
         return res.status(400).json({
           ok: false,
           field: "schedule",
           error: pointCannotAcceptToday
-            ? afterClose
+            ? acceptToday.reason === "AFTER_CLOSE"
               ? `${pointLabel}: рабочий день уже закончился. ${scheduleText}`
+              : pickupClosedDay
+              ? `${pointLabel}: сегодня выходной. Заказ на эту точку недоступен.`
               : `${pointLabel}: сегодня заказ недоступен. ${scheduleText}`
             : `${pointLabel}: выберите время в рамках рабочего графика. ${scheduleText}${selectedWindowText}`,
         });
@@ -991,11 +1014,6 @@ app.post("/orders/confirm", async (req, res) => {
     const recentDuplicateCandidates = await Order.find(
       {
         userTelegramId: telegramId,
-        totalZl: Number(totalZl.toFixed(2)),
-        deliveryType,
-        deliveryMethod,
-        pickupPointId,
-        status: { $in: ["created", "processing", "assembled"] },
         createdAt: { $gte: duplicateCreatedAfter },
       },
       {
@@ -1020,11 +1038,19 @@ app.post("/orders/confirm", async (req, res) => {
       }
     )
       .sort({ createdAt: -1 })
+      .limit(25)
       .lean();
 
-    const duplicateOrder = recentDuplicateCandidates.find((existing) => {
-      return buildOrderFingerprint(existing) === currentOrderFingerprint;
-    });
+    const duplicateMatches = recentDuplicateCandidates.filter(
+      (existing) => buildOrderFingerprint(existing) === currentOrderFingerprint
+    );
+    const duplicateOrder =
+      duplicateMatches.find((existing) => {
+        const st = String(existing?.status || "")
+          .trim()
+          .toLowerCase();
+        return st && !["canceled", "annulled"].includes(st);
+      }) || duplicateMatches[0] || null;
 
     console.timeEnd("orders/confirm duplicate check");
     if (duplicateOrder) {
@@ -1213,6 +1239,7 @@ app.post("/orders/confirm", async (req, res) => {
             checkoutDeliveryType: null,
             checkoutDeliveryMethod: null,
             checkoutPickupPointId: null,
+            orderConfirmLockAt: null,
             arrivalTime: null,
             deliveryTimeWindow: null,
             comment: "",
@@ -1261,6 +1288,10 @@ app.post("/orders/confirm", async (req, res) => {
   } catch (e) {
     console.error("POST /orders/confirm error:", e);
     return res.status(500).json({ ok: false, error: "Server error" });
+  } finally {
+    if (confirmLockTelegramId) {
+      await releaseCartOrderConfirmLock(confirmLockTelegramId).catch(() => {});
+    }
   }
 });
 

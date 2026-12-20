@@ -54,6 +54,7 @@ import {
   getPointScheduleUiState,
   getWarsawDateKey,
   isPickupPointKey,
+  isPickupScheduleDayOff,
   labelWithScheduleClosed,
 } from "../utils/pickupSchedule";
 import {
@@ -1255,6 +1256,7 @@ const CartPage = () => {
   // const [deliveryMethod, setDeliveryMethod] = useState("courier"); // "courier" | "inpost"
   // «Оформление заказа» step removed (#7) — cart confirms straight to payment.
   const [orderSubmitting, setOrderSubmitting] = useState(false);
+  const orderSubmittingRef = useRef(false);
 
 const selectedPickupPoint = checkoutPickupPointId
   ? pickupPoints.find((p) => String(p?._id) === String(checkoutPickupPointId)) || null
@@ -7425,7 +7427,7 @@ if (pointBlob.includes("srodmiescie")) {
                     onClick={async () => {
                       haptic.heavy();
 
-                      if (orderSubmitting) return;
+                      if (orderSubmittingRef.current || orderSubmitting) return;
 
                       // Cart step → delivery page only for courier/InPost (pickup confirms here)
                       if (!isDeliveryStep && deliveryType !== "pickup") {
@@ -7468,8 +7470,9 @@ if (pointBlob.includes("srodmiescie")) {
                         return;
                       }
 
-                      if (orderSubmitting) return;
+                      if (orderSubmittingRef.current || orderSubmitting) return;
 
+                      orderSubmittingRef.current = true;
                       setOrderSubmitting(true);
 
                       try {
@@ -7615,7 +7618,10 @@ if (pointBlob.includes("srodmiescie")) {
                             selectedPickupPoint,
                             new Date()
                           );
-                          if (!accept.ok || !todayPickupSchedule?.isOpen) {
+                          if (
+                            !accept.ok ||
+                            isPickupScheduleDayOff(todayPickupSchedule)
+                          ) {
                             const nextLabel = formatNextOpenLabel(
                               getNextDayOpenInfo(selectedPickupPoint, new Date()),
                               t
@@ -7884,6 +7890,21 @@ if (pointBlob.includes("srodmiescie")) {
                         if (!r.ok || data?.ok === false) {
                           const field = String(data?.field || "");
 
+                          if (
+                            r.status === 409 &&
+                            (field === "confirm" ||
+                              String(data?.error || "") === "ORDER_CONFIRM_IN_PROGRESS")
+                          ) {
+                            showTelegramWarning(
+                              t("Подождите", "Poczekaj"),
+                              t(
+                                "Заказ уже оформляется. Если экран завис — откройте «История заказов».",
+                                "Zamówienie jest już składane. Jeśli ekran się zawiesił — otwórz «Historia zamówień»."
+                              )
+                            );
+                            return;
+                          }
+
                           if (field === "checkoutPickupPointId") {
                             showTelegramWarning(
                               t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
@@ -8083,6 +8104,7 @@ if (pointBlob.includes("srodmiescie")) {
                             e?.message || t("Не удалось оформить заказ", "Nie udało się złożyć zamówienia")
                           );
                         } finally {
+                          orderSubmittingRef.current = false;
                           setOrderSubmitting(false);
                         }
                         }}
