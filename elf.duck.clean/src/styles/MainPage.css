@@ -863,6 +863,31 @@ body {
   color: #c41230;
 }
 
+/* Локальний catalog-art (ELF DUCK 3000): без дубля назви, ціна нижче */
+.productCard--catalogArtOnly .cardBg {
+  display: none;
+}
+
+.productCard--catalogArtOnly .cardImageFull,
+.productCard--catalogArtOnly .cardImageFull--baked {
+  opacity: 1;
+  filter: none;
+  transform: none;
+  -webkit-backdrop-filter: none;
+  backdrop-filter: none;
+  z-index: 1;
+}
+
+.productCard--catalogArtOnly .productTitle {
+  display: none;
+}
+
+.productCard--catalogArtOnly .productTop {
+  top: 40px;
+  gap: 0;
+  pointer-events: none;
+}
+
 .productCard--nyOffer {
   isolation: isolate;
   overflow: hidden;

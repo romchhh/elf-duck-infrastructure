@@ -135,7 +135,10 @@ import {
 import {
   getProductHeroUrl,
 } from "../lib/cardMedia.js";
-import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
+import {
+  isCatalogArtOnlyCard,
+  isPromoOnlyCatalogCard,
+} from "../lib/productImages.js";
 import CatalogCardMedia from "../components/CatalogCardMedia.jsx";
 import BrandLogo from "../components/BrandLogo.jsx";
 import NewYearFooterDecor from "../components/NewYearFooterDecor.jsx";
@@ -168,6 +171,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
   const compactDuck = isCompactCatalogDuck(product);
   const cartridgeDuck = isCartridgesCategory(product);
   const promoOnlyCard = isPromoOnlyCatalogCard(product);
+  const catalogArtOnly = isCatalogArtOnlyCard(product);
   const isNyOfferCard = Boolean(product?.nyOffer);
   const christmasFrame = newYearDecor
     ? getChristmasCardFrame(cardIndex)
@@ -183,8 +187,10 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
       className={`productCard${compactDuck ? " productCard--compactDuck" : ""}${
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
       }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
-        isNyOfferCard ? " productCard--nyOffer" : ""
-      }${newYearDecor ? " productCard--ny" : ""}`}
+        catalogArtOnly ? " productCard--catalogArtOnly" : ""
+      }${isNyOfferCard ? " productCard--nyOffer" : ""}${
+        newYearDecor ? " productCard--ny" : ""
+      }`}
       data-product-key={String(product?.productKey || "").trim()}
       onPointerDown={() => {
         preloadImage?.(getProductHeroUrl(product));
@@ -193,7 +199,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         onOpenProduct(product);
       }}
     >
-      {!promoOnlyCard ? <div className="cardBg" /> : null}
+      {!promoOnlyCard && !catalogArtOnly ? <div className="cardBg" /> : null}
 
       <CatalogCardMedia item={product} eager={eager} />
 

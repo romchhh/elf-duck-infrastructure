@@ -262,11 +262,17 @@ export const productVisualByKey = {
     classCardBg: "",
     classCardDuck: "",
     classActions: "productActionsLeft",
-    title1: "ELF DUCK",
-    title2: "3000",
+    title1: "",
+    title2: "",
     titleModal: "ELF DUCK 3000 RI",
   },
 };
+
+/** Каталог: повноекранне локальне фото (назва вже на макеті). */
+export function isCatalogArtOnlyCard(product) {
+  const productKey = String(product?.productKey || "").trim();
+  return LOCAL_CATALOG_BAKED_KEYS.has(productKey);
+}
 
 /** Каталог: одне готове promo-фото на всю картку (без утки, без затемнення 50%). */
 export function isPromoOnlyCatalogCard(product) {
@@ -381,6 +387,8 @@ export function enrichProductVisuals(product) {
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
+      title1: presetLocal.title1 ?? "",
+      title2: presetLocal.title2 ?? "",
     };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);
