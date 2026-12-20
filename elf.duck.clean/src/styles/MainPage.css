@@ -863,7 +863,7 @@ body {
   color: #c41230;
 }
 
-/* Локальний catalog-art (ELF DUCK 3000): без дубля назви, ціна нижче */
+/* Локальний catalog-art (ELF DUCK 3000): назва лише на фото, ціна під нею — трохи вище центру */
 .productCard--catalogArtOnly .cardBg {
   display: none;
 }
@@ -883,9 +883,17 @@ body {
 }
 
 .productCard--catalogArtOnly .productTop {
-  top: 40px;
+  top: 46%;
+  left: 12px;
+  right: 12px;
+  transform: translateY(-50%);
   gap: 0;
   pointer-events: none;
+}
+
+/* Точніше для 3000: великий «3000» на арті займає верх ~40% */
+.productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop {
+  top: 44%;
 }
 
 .productCard--nyOffer {
