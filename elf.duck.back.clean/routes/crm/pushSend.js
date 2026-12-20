@@ -14,6 +14,11 @@ import {
 } from "../../lib/crm/pushMessageFormat.js";
 const router = express.Router();
 
+/** Куди йде кнопка «Тест розсилка» у CRM Push (перевизначити в .env). */
+const CRM_PUSH_TEST_TELEGRAM_ID = String(
+  process.env.CRM_PUSH_TEST_TELEGRAM_ID || "7119952932"
+).trim();
+
 /*
  * Реальный подсчёт
  * аудитории.
@@ -144,6 +149,7 @@ router.post(
 export async function handleCrmPushSend(req, res) {
     try {
       const body = req.body || {};
+      const sendOptions = req.crmPushSendOptions || {};
 
         const range = getPeriodRange(
             body?.period || "month",
@@ -293,75 +299,72 @@ export async function handleCrmPushSend(req, res) {
         }
       }
 
-        const audienceResult =
-        await buildPushAudiencePreview({
-            range,
+      const forcedIds = Array.isArray(sendOptions.forcedTelegramIds)
+        ? sendOptions.forcedTelegramIds
+        : [];
 
-            includeTelegramIds: true,
+      let telegramIds = [];
+      let audienceResult = null;
 
-            audience:
-            body?.audience ||
-            "all",
+      if (forcedIds.length) {
+        telegramIds = Array.from(
+          new Set(
+            forcedIds
+              .map((value) => String(value || "").trim())
+              .filter(Boolean)
+          )
+        );
+      } else {
+        audienceResult = await buildPushAudiencePreview({
+          range,
 
-          statuses:
-            body?.statuses || [],
+          includeTelegramIds: true,
 
-          categoryKeys:
-            body?.categoryKeys ||
-            [],
+          audience: body?.audience || "all",
 
-          locationKeys:
-            body?.locationKeys ||
-            [],
+          statuses: body?.statuses || [],
 
-          minCheck:
-            body?.minCheck || 0,
+          categoryKeys: body?.categoryKeys || [],
 
-          minCashback:
-            body?.minCashback || 0,
+          locationKeys: body?.locationKeys || [],
 
-          favProduct:
-            body?.favProduct || "",
+          minCheck: body?.minCheck || 0,
 
-          telegram:
-            body?.telegram || "",
+          minCashback: body?.minCashback || 0,
 
-          cashbackExpiringSoon: Boolean(
-            body?.cashbackExpiringSoon
-          ),
+          favProduct: body?.favProduct || "",
+
+          telegram: body?.telegram || "",
+
+          cashbackExpiringSoon: Boolean(body?.cashbackExpiringSoon),
 
           languages: body?.languages || [],
         });
 
-      const telegramIds =
-        Array.from(
+        telegramIds = Array.from(
           new Set(
             (
-              Array.isArray(
-                audienceResult
-                  ?.telegramIds
-              )
-                ? audienceResult
-                    .telegramIds
+              Array.isArray(audienceResult?.telegramIds)
+                ? audienceResult.telegramIds
                 : []
             )
-              .map((value) =>
-                String(
-                  value || ""
-                ).trim()
-              )
+              .map((value) => String(value || "").trim())
               .filter(Boolean)
           )
         );
+      }
 
       if (!telegramIds.length) {
         return res.status(400).json({
           ok: false,
-          error: "AUDIENCE_EMPTY",
+          error: sendOptions.isTest ? "TEST_RECIPIENT_EMPTY" : "AUDIENCE_EMPTY",
         });
       }
 
-      if (audienceResult?.audienceIdsTruncated === true) {
+      if (
+        !forcedIds.length &&
+        audienceResult?.audienceIdsTruncated === true
+      ) {
         return res.status(400).json({
           ok: false,
           error: "AUDIENCE_TOO_LARGE",
@@ -393,9 +396,8 @@ export async function handleCrmPushSend(req, res) {
         await BroadcastCampaign
           .create({
             name:
-              normalizePushString(
-                body?.name
-              ) ||
+              normalizePushString(sendOptions.campaignName) ||
+              normalizePushString(body?.name) ||
               title ||
               "Рассылка",
 
@@ -616,6 +618,9 @@ export async function handleCrmPushSend(req, res) {
         .json({
           ok: true,
           relay,
+          testRecipient: sendOptions.isTest
+            ? telegramIds[0] || CRM_PUSH_TEST_TELEGRAM_ID
+            : undefined,
 
           campaign: {
             id: String(
@@ -655,4 +660,21 @@ export async function handleCrmPushSend(req, res) {
 
 router.post("/push/send", requireCrmPushAdmin, handleCrmPushSend);
 
+router.post("/push/send-test", requireCrmPushAdmin, (req, res) => {
+  const label =
+    normalizePushString(req.body?.name) ||
+    normalizePushString(req.body?.textRu) ||
+    normalizePushString(req.body?.textPl) ||
+    normalizePushString(req.body?.text);
+  req.crmPushSendOptions = {
+    isTest: true,
+    forcedTelegramIds: [CRM_PUSH_TEST_TELEGRAM_ID],
+    campaignName: label
+      ? `Тест · ${label}`.slice(0, 120)
+      : `Тест · ${CRM_PUSH_TEST_TELEGRAM_ID}`,
+  };
+  return handleCrmPushSend(req, res);
+});
+
 export default router;
+export { CRM_PUSH_TEST_TELEGRAM_ID };

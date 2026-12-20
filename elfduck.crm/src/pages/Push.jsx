@@ -64,6 +64,8 @@ import PushAutomationsPanel from '@/pages/push/PushAutomationsPanel';
 
 const TPL_PAGE_SIZE = 5;
 const CAMPAIGN_PAGE_SIZE = 10;
+/** Тест розсилки з CRM Push (має збігатися з CRM_PUSH_TEST_TELEGRAM_ID на API). */
+const CRM_PUSH_TEST_TELEGRAM_ID = '7119952932';
 const LANGUAGE_FILTERS = [
   { key: 'pl', label: 'PL' },
   { key: 'ru', label: 'RU' },
@@ -2138,6 +2140,105 @@ const confirmCreateTpl = () => {
         .mutate();
     };
 
+  const sendTestCampaignMutation = useMutation({
+    mutationFn: () =>
+      crmFetch('/crm/push/send-test', {
+        method: 'POST',
+        body: JSON.stringify({
+          ...periodPayload,
+          name: campaignNameFromBody(),
+          title: '',
+          text: bodyPl.trim() || bodyRu.trim(),
+          textPl: bodyPl.trim(),
+          textRu: bodyRu.trim(),
+          defaultLanguage: 'ru',
+          promo: '',
+          photoUrl: photoUrlRu || photoUrlPl || '',
+          photoFileId: photoFileIdRu || photoFileIdPl || '',
+          photoUrlRu: photoUrlRu || '',
+          photoUrlPl: photoUrlPl || '',
+          photoFileIdRu: photoFileIdRu || '',
+          photoFileIdPl: photoFileIdPl || '',
+          buttons: serializeButtons(
+            buttonsRu.some((btn) => String(btn?.text || '').trim())
+              ? buttonsRu
+              : buttonsPl
+          ),
+          buttonsRu: serializeButtons(buttonsRu),
+          buttonsPl: serializeButtons(buttonsPl),
+          buttonText: '',
+          buttonUrl: '',
+          templateId: activeTpl || null,
+          relayViaAccounts: true,
+        }),
+      }),
+    onSuccess: async (data) => {
+      await queryClient.invalidateQueries({
+        queryKey: ['crm-push-campaigns'],
+      });
+      const relayError = (() => {
+        const value = data?.relay?.error;
+        if (!value) return 'помилка';
+        if (typeof value === 'string') return value;
+        if (Array.isArray(value)) {
+          return value
+            .map((item) =>
+              typeof item === 'string'
+                ? item
+                : item?.msg || item?.message || ''
+            )
+            .filter(Boolean)
+            .join('; ');
+        }
+        return String(value);
+      })();
+      const relayNote = data?.relay?.ok
+        ? ` Дубль акаунтів: ${data.relay.targets || 0}.`
+        : ` Дубль акаунтів: ${relayError}.`;
+      toast({
+        title: `Тест на ${data?.testRecipient || CRM_PUSH_TEST_TELEGRAM_ID}`,
+        description: `Повідомлення ботом.${relayNote}`,
+      });
+    },
+    onError: (error) => {
+      toast({
+        title: 'Не вдалося надіслати тест',
+        description: error?.message || 'PUSH_TEST_FAILED',
+        variant: 'destructive',
+      });
+    },
+  });
+
+  const sendTestCampaign = () => {
+    if (!isAuthenticated) {
+      setAuthModalOpen(true);
+      return;
+    }
+    if (!hasMessageText || sendTestCampaignMutation.isPending) {
+      return;
+    }
+    const hasPhotoUrl = Boolean(
+      String(photoUrlRu || photoUrlPl || '').trim()
+    );
+    if (
+      duplicateViaAccounts &&
+      !hasPhotoUrl &&
+      !window.confirm(
+        'Немає фото за посиланням — дубль з акаунтів може не стартувати. Надіслати тест лише ботом?'
+      )
+    ) {
+      return;
+    }
+    if (
+      !window.confirm(
+        `Надіслати тест на Telegram ${CRM_PUSH_TEST_TELEGRAM_ID}? (бот + акаунти Tegger)`
+      )
+    ) {
+      return;
+    }
+    sendTestCampaignMutation.mutate();
+  };
+
   const nyTemplate = templates.find(
     (template) => String(template?.slug || '') === 'ny-111-promo'
   );
@@ -3473,6 +3574,21 @@ const confirmCreateTpl = () => {
               <Save className="h-4 w-4" />
 
               Создать шаблон
+            </button>
+
+            <button
+              type="button"
+              onClick={sendTestCampaign}
+              disabled={
+                !hasMessageText || sendTestCampaignMutation.isPending
+              }
+              title={`Надіслати поточне повідомлення лише на ${CRM_PUSH_TEST_TELEGRAM_ID} (бот + Tegger)`}
+              className="inline-flex w-full items-center justify-center gap-2 rounded-lg border border-[hsl(255_100%_68%/0.45)] bg-[hsl(255_100%_68%/0.08)] px-3 py-2 text-[13px] font-medium text-[hsl(255_100%_78%)] transition-colors hover:bg-[hsl(255_100%_68%/0.14)] disabled:cursor-not-allowed disabled:opacity-50"
+            >
+              <Send className="h-4 w-4" />
+              {sendTestCampaignMutation.isPending
+                ? 'Тест…'
+                : `Тест розсилка (${CRM_PUSH_TEST_TELEGRAM_ID})`}
             </button>
 
             <button
