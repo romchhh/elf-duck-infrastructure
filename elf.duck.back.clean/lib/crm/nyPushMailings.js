@@ -145,7 +145,9 @@ async function copyBannerIfNeeded(fileName) {
   if (needsCopy) {
     await fs.copyFile(src, dest);
   }
-  return `${getPushMediaPublicBaseUrl()}/push-media/${fileName}`;
+  const srcStat = await fs.stat(src);
+  const v = Math.floor(srcStat.mtimeMs / 1000);
+  return `${getPushMediaPublicBaseUrl()}/push-media/${fileName}?v=${v}`;
 }
 
 export async function ensureNy111BannerUrls() {

@@ -1,5 +1,5 @@
 /**
- * Два широкі банери (1+1 + POD) в одне фото для push-розсилки.
+ * Склеїти картки 1+1 і POD для push (не чіпає banner-*.png у мініапі).
  *
  *   node scripts/build-ny-push-banners.mjs
  */
@@ -12,66 +12,39 @@ const ROOT = path.join(path.dirname(fileURLToPath(import.meta.url)), "../..");
 const SRC = path.join(ROOT, "elf.duck.clean/src/assets/ny");
 const OUT = path.join(ROOT, "elf.duck.back.clean/assets/push");
 
-const GAP = 6;
+const GAP = 8;
 const MAX_W = 1280;
-const BADGE = {
-  ru: "1+1 АКЦИЯ",
-  pl: "1+1 AKCJA",
-};
+const TARGET_H = 480;
 
 async function buildPair(lang, outName) {
-  const left = path.join(SRC, `banner-111-${lang}.png`);
-  const right = path.join(SRC, `banner-pod-${lang}.png`);
-  const h = 400;
+  const rightName = lang === "pl" ? "card-pod-pl.png" : "card-pod-ru.png";
+  const left = path.join(SRC, "card-111.png");
+  const right = path.join(SRC, rightName);
 
-  const leftBuf = await sharp(left)
-    .resize({ height: h, withoutEnlargement: true })
+  let leftBuf = await sharp(left)
+    .resize({ height: TARGET_H, withoutEnlargement: true })
     .png()
     .toBuffer();
-  const rightBuf = await sharp(right)
-    .resize({ height: h, withoutEnlargement: true })
+  let rightBuf = await sharp(right)
+    .resize({ height: TARGET_H, withoutEnlargement: true })
     .png()
     .toBuffer();
 
-  const leftMeta = await sharp(leftBuf).metadata();
-  const rightMeta = await sharp(rightBuf).metadata();
-  const lw = leftMeta.width || 1;
-  const rw = rightMeta.width || 1;
-  let totalW = lw + GAP + rw;
-  let scale = 1;
+  let lm = await sharp(leftBuf).metadata();
+  let rm = await sharp(rightBuf).metadata();
+  let totalW = (lm.width || 0) + GAP + (rm.width || 0);
   if (totalW > MAX_W) {
-    scale = MAX_W / totalW;
+    const scale = MAX_W / totalW;
+    const nh = Math.max(1, Math.round(TARGET_H * scale));
+    leftBuf = await sharp(left).resize({ height: nh, withoutEnlargement: true }).png().toBuffer();
+    rightBuf = await sharp(right).resize({ height: nh, withoutEnlargement: true }).png().toBuffer();
+    lm = await sharp(leftBuf).metadata();
+    rm = await sharp(rightBuf).metadata();
+    totalW = (lm.width || 0) + GAP + (rm.width || 0);
   }
-  const nh = Math.max(1, Math.round(h * scale));
-  const leftR = await sharp(left)
-    .resize({ height: nh, withoutEnlargement: true })
-    .png()
-    .toBuffer();
-  const rightR = await sharp(right)
-    .resize({ height: nh, withoutEnlargement: true })
-    .png()
-    .toBuffer();
-  const l2 = await sharp(leftR).metadata();
-  const r2 = await sharp(rightR).metadata();
-  totalW = (l2.width || 0) + GAP + (r2.width || 0);
 
-  const badgeSvg = (text, panelW) => {
-    const fontSize = Math.round(nh * 0.09);
-    const padX = Math.round(fontSize * 0.55);
-    const padY = Math.round(fontSize * 0.35);
-    const tw = Math.round(text.length * fontSize * 0.52) + padX * 2;
-    const th = fontSize + padY * 2;
-    const x = Math.round(panelW * 0.04);
-    const y = Math.round(nh * 0.52);
-    return Buffer.from(
-      `<svg width="${totalW}" height="${nh}" xmlns="http://www.w3.org/2000/svg">
-        <rect x="${x}" y="${y}" width="${tw}" height="${th}" rx="6" fill="#E31B23"/>
-        <text x="${x + padX}" y="${y + padY + fontSize * 0.85}" fill="#fff" font-family="Arial,Helvetica,sans-serif" font-size="${fontSize}" font-weight="700">${text}</text>
-      </svg>`
-    );
-  };
-
-  const base = await sharp({
+  const nh = lm.height || TARGET_H;
+  const outBuf = await sharp({
     create: {
       width: totalW,
       height: nh,
@@ -80,16 +53,15 @@ async function buildPair(lang, outName) {
     },
   })
     .composite([
-      { input: leftR, left: 0, top: 0 },
-      { input: rightR, left: (l2.width || 0) + GAP, top: 0 },
-      { input: badgeSvg(BADGE[lang], l2.width || 0), left: 0, top: 0 },
+      { input: leftBuf, left: 0, top: 0 },
+      { input: rightBuf, left: (lm.width || 0) + GAP, top: 0 },
     ])
     .png({ compressionLevel: 9 })
     .toBuffer();
 
   const outPath = path.join(OUT, outName);
   await fs.mkdir(OUT, { recursive: true });
-  await fs.writeFile(outPath, base);
+  await fs.writeFile(outPath, outBuf);
   const st = await fs.stat(outPath);
   console.log(outName, totalW, nh, `${Math.round(st.size / 1024)}KB`);
 }
