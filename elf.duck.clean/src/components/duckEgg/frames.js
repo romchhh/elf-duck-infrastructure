@@ -1,20 +1,20 @@
-import peek from "../../assets/duckEgg/01-peek.png";
-import curious from "../../assets/duckEgg/02-curious.png";
-import wink from "../../assets/duckEgg/03-wink.png";
-import shy from "../../assets/duckEgg/04-shy.png";
-import sackBack from "../../assets/duckEgg/05-sack-back.png";
-import sackFront from "../../assets/duckEgg/06-sack-front.png";
-import hug from "../../assets/duckEgg/07-hug.png";
-import openSack from "../../assets/duckEgg/08-open.png";
-import coinsBag from "../../assets/duckEgg/09-coins-bag.png";
-import coinWink from "../../assets/duckEgg/10-coin-wink.png";
-import coin from "../../assets/duckEgg/11-coin.png";
-import coinsFly from "../../assets/duckEgg/12-coins-fly.png";
-import dance from "../../assets/duckEgg/13-dance.png";
-import jump from "../../assets/duckEgg/14-jump.png";
-import dash from "../../assets/duckEgg/15-dash.png";
-import hold from "../../assets/duckEgg/16-hold.png";
-import wave from "../../assets/duckEgg/17-wave.png";
+import peek from "../../assets/duckEgg/01-peek.webp";
+import curious from "../../assets/duckEgg/02-curious.webp";
+import wink from "../../assets/duckEgg/03-wink.webp";
+import shy from "../../assets/duckEgg/04-shy.webp";
+import sackBack from "../../assets/duckEgg/05-sack-back.webp";
+import sackFront from "../../assets/duckEgg/06-sack-front.webp";
+import hug from "../../assets/duckEgg/07-hug.webp";
+import openSack from "../../assets/duckEgg/08-open.webp";
+import coinsBag from "../../assets/duckEgg/09-coins-bag.webp";
+import coinWink from "../../assets/duckEgg/10-coin-wink.webp";
+import coin from "../../assets/duckEgg/11-coin.webp";
+import coinsFly from "../../assets/duckEgg/12-coins-fly.webp";
+import dance from "../../assets/duckEgg/13-dance.webp";
+import jump from "../../assets/duckEgg/14-jump.webp";
+import dash from "../../assets/duckEgg/15-dash.webp";
+import hold from "../../assets/duckEgg/16-hold.webp";
+import wave from "../../assets/duckEgg/17-wave.webp";
 
 /** Одна репліка на тап. Кадр міняється повільніше, текст стоїть. */
 export const DUCK_LINES = [

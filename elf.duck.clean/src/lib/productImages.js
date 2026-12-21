@@ -14,7 +14,7 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "36";
+export const PRODUCT_CARD_ASSET_VERSION = "37";
 
 /**
  * Фони карток.
@@ -72,7 +72,7 @@ function cardAsset(file) {
 
 /**
  * Локальні duck-PNG у `public/products/`.
- * Конвенція: `{productKey}-card.png` (див. scripts/update-product-card-images.mjs).
+ * Конвенція: `{productKey}-card.webp` (див. scripts/update-product-card-images.mjs).
  */
 const LOCAL_PRODUCT_CARD_KEYS = new Set([
   "puffy-30-ml",
@@ -95,7 +95,7 @@ export function resolveLocalProductCardDuckUrl(productKey) {
     return null;
   }
 
-  return cardAsset(`${productKey}-card.png`);
+  return cardAsset(`${productKey}-card.webp`);
 }
 
 /** Local wide order/hero in `public/products/` (png/jpg/webp). */
@@ -174,8 +174,8 @@ export function resolveCartCardVisuals(product) {
 export const productVisualByKey = {
   "xros-6-mini-pod": {
     cardBgUrl: CARD_BG_REF["xros-6-mini-pod"],
-    cardDuckUrl: cardAsset("xros-6-mini-pod-card.png"),
-    orderImgUrl: cardAsset("xros-6-mini-pod-order.png"),
+    cardDuckUrl: cardAsset("xros-6-mini-pod-card.webp"),
+    orderImgUrl: cardAsset("xros-6-mini-pod-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["xros-6-mini-pod"]),
     classCardBg: "",
     classCardDuck: "productCardImageLeft",
@@ -186,8 +186,8 @@ export const productVisualByKey = {
   },
   "xros-6-pod": {
     cardBgUrl: CARD_BG_REF["xros-6-pod"],
-    cardDuckUrl: cardAsset("xros-6-pod-card.png"),
-    orderImgUrl: cardAsset("xros-6-pod-order.png"),
+    cardDuckUrl: cardAsset("xros-6-pod-card.webp"),
+    orderImgUrl: cardAsset("xros-6-pod-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["xros-6-pod"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -198,8 +198,8 @@ export const productVisualByKey = {
   },
   "oxva-30-ml-20-mg": {
     cardBgUrl: CARD_BG_REF["oxva-30-ml-20-mg"],
-    cardDuckUrl: cardAsset("oxva-30-ml-20-mg-card.png"),
-    orderImgUrl: cardAsset("oxva-30-ml-20-mg-order.png"),
+    cardDuckUrl: cardAsset("oxva-30-ml-20-mg-card.webp"),
+    orderImgUrl: cardAsset("oxva-30-ml-20-mg-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["oxva-30-ml-20-mg"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -210,8 +210,8 @@ export const productVisualByKey = {
   },
   "merry-mi": {
     cardBgUrl: CARD_BG_REF["merry-mi"],
-    cardDuckUrl: cardAsset("merry-mi-card.png"),
-    orderImgUrl: cardAsset("merry-mi-order.png"),
+    cardDuckUrl: cardAsset("merry-mi-card.webp"),
+    orderImgUrl: cardAsset("merry-mi-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["merry-mi"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -222,8 +222,8 @@ export const productVisualByKey = {
   },
   "merry-mi-blade-30k": {
     cardBgUrl: CARD_BG_REF["merry-mi-blade-30k"],
-    cardDuckUrl: cardAsset("merry-mi-blade-30k-card.png"),
-    orderImgUrl: cardAsset("merry-mi-blade-30k-order.png"),
+    cardDuckUrl: cardAsset("merry-mi-blade-30k-card.webp"),
+    orderImgUrl: cardAsset("merry-mi-blade-30k-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["merry-mi-blade-30k"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -234,8 +234,8 @@ export const productVisualByKey = {
   },
   "puffy-special": {
     cardBgUrl: CARD_BG_REF["puffy-special"],
-    cardDuckUrl: cardAsset("puffy-special-card.png"),
-    orderImgUrl: cardAsset("puffy-special-order.png"),
+    cardDuckUrl: cardAsset("puffy-special-card.webp"),
+    orderImgUrl: cardAsset("puffy-special-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["puffy-special"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -246,8 +246,8 @@ export const productVisualByKey = {
   },
   "lost-mary": {
     cardBgUrl: CARD_BG_REF["lost-mary"],
-    cardDuckUrl: cardAsset("lost-mary-card.png"),
-    orderImgUrl: cardAsset("lost-mary-order.png"),
+    cardDuckUrl: cardAsset("lost-mary-card.webp"),
+    orderImgUrl: cardAsset("lost-mary-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["lost-mary"]),
     classCardBg: "",
     // Як yami/puffy: прозорий PNG (пляшка зліва + качур) поверх cardBg.
@@ -399,8 +399,8 @@ export function enrichProductVisuals(product) {
     next = {
       ...next,
       cardBgUrl: preferredBg,
-      cardDuckUrl: cardAsset(`${productKey}-card.png`),
-      orderImgUrl: cardAsset(`${productKey}-order.png`),
+      cardDuckUrl: cardAsset(`${productKey}-card.webp`),
+      orderImgUrl: cardAsset(`${productKey}-order.webp`),
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
@@ -413,7 +413,7 @@ export function enrichProductVisuals(product) {
     const presetLocal = productVisualByKey[productKey] || {};
     const uploadedArt = rewriteMediaUrl(String(next.catalogArtUrl || "").trim());
     const localArt = LOCAL_CATALOG_BAKED_KEYS.has(productKey)
-      ? cardAsset(`${productKey}-catalog.png`)
+      ? cardAsset(`${productKey}-catalog.webp`)
       : "";
     const fallbackArt = rewriteMediaUrl(String(next.cardImageUrl || "").trim());
     next = {

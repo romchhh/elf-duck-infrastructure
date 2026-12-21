@@ -1,6 +1,6 @@
-import cardPodPl from "../assets/ny/card-pod-pl.png";
-import cardPodRu from "../assets/ny/card-pod-ru.png";
-import card111 from "../assets/ny/card-111.png";
+import cardPodPl from "../assets/ny/card-pod-pl.webp";
+import cardPodRu from "../assets/ny/card-pod-ru.webp";
+import card111 from "../assets/ny/card-111.webp";
 import { getCurrentLanguage } from "./i18n.js";
 import {
   isDisposablesCategory,

@@ -91,8 +91,8 @@ export const defaultCategoryForm = () => ({
 });
 
 export const CATALOG_ART_FALLBACK_BY_KEY = {
-  'elf-duck-3000': '/products/elf-duck-3000-catalog.png',
-  'elf-duck-d3-25k': '/products/elf-duck-d3-25k-catalog.png',
+  'elf-duck-3000': '/products/elf-duck-3000-catalog.webp',
+  'elf-duck-d3-25k': '/products/elf-duck-d3-25k-catalog.webp',
 };
 
 export const CATALOG_ART_DEFAULT_KEYS = new Set(Object.keys(CATALOG_ART_FALLBACK_BY_KEY));

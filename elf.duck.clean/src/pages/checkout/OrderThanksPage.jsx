@@ -21,8 +21,8 @@ import {
   resolveLocalProductCardDuckUrl,
 } from "../../lib/productImages.js";
 import { buildOrderDisplayRows } from "../../utils/orderDisplayLines.js";
-import nyBundleCartPod from "../../assets/ny/cart-pod-liquid.png";
-import nyBundleCart111 from "../../assets/ny/cart-111.png";
+import nyBundleCartPod from "../../assets/ny/cart-pod-liquid.webp";
+import nyBundleCart111 from "../../assets/ny/cart-111.webp";
 import { NY_OFFER_POD } from "../../utils/nyOffers.js";
 import "../../styles/OrdersPage.css";
 import CheckoutPageShell from "./CheckoutPageShell.jsx";

@@ -1,6 +1,6 @@
 import { useMemo } from "react";
 import { isNewYearDecorActive } from "../utils/newYearDecor";
-import warmGoldenGarland from "../assets/newyear/warm-golden-garland.png";
+import warmGoldenGarland from "../assets/newyear/warm-golden-garland.webp";
 
 /** Exact Warm Golden Christmas Light Garland — above home banners. */
 export default function NewYearGarland({ className = "" }) {

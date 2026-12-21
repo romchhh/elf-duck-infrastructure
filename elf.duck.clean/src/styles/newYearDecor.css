@@ -264,7 +264,7 @@ html.ny-season .sideMenuScroll::before {
   width: 100%;
   height: 72px;
   margin: -8px 0 8px;
-  background: url("../assets/newyear/side-menu-top-gift.png") center top / 100% auto no-repeat;
+  background: url("../assets/newyear/side-menu-top-gift.webp") center top / 100% auto no-repeat;
   pointer-events: none;
   filter: drop-shadow(0 4px 10px rgba(0, 0, 0, 0.35));
 }
@@ -296,7 +296,7 @@ html.ny-season .desktopSidebar::before {
   right: 0;
   top: 0;
   height: 72px;
-  background: url("../assets/newyear/side-menu-top-gift.png") center top / 100% auto no-repeat;
+  background: url("../assets/newyear/side-menu-top-gift.webp") center top / 100% auto no-repeat;
   pointer-events: none;
   z-index: 2;
 }

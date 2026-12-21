@@ -1,8 +1,8 @@
-import cardPodPl from "../assets/ny/card-pod-pl.png";
-import cardPodRu from "../assets/ny/card-pod-ru.png";
-import card111 from "../assets/ny/card-111.png";
-import cartPodLiquid from "../assets/ny/cart-pod-liquid.png";
-import cart111 from "../assets/ny/cart-111.png";
+import cardPodPl from "../assets/ny/card-pod-pl.webp";
+import cardPodRu from "../assets/ny/card-pod-ru.webp";
+import card111 from "../assets/ny/card-111.webp";
+import cartPodLiquid from "../assets/ny/cart-pod-liquid.webp";
+import cart111 from "../assets/ny/cart-111.webp";
 import {
   LOCAL_ORDER_HERO_FILES,
   LOCAL_ORDER_ASSET_VERSION,
@@ -70,13 +70,13 @@ export function getCriticalShopMediaUrls() {
   ];
 
   for (const key of LOCAL_CATALOG_ART_KEYS) {
-    urls.push(`/products/${key}-catalog.png?v=${PRODUCT_CARD_ASSET_VERSION}`);
+    urls.push(`/products/${key}-catalog.webp?v=${PRODUCT_CARD_ASSET_VERSION}`);
   }
 
   for (const key of LOCAL_CARD_PRODUCT_KEYS) {
     const card = resolveLocalProductCardDuckUrl(key);
     if (card) urls.push(card);
-    else urls.push(`/products/${key}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`);
+    else urls.push(`/products/${key}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`);
   }
 
   for (const key of PRIORITY_ORDER_KEYS) {

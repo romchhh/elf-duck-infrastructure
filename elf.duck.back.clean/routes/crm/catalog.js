@@ -497,7 +497,11 @@ router.post(
 
       let outType = contentType;
       try {
-        const optimized = await optimizeUploadBuffer(buffer, contentType);
+        const optimized = await optimizeUploadBuffer(buffer, contentType, {
+          format: "webp",
+          maxEdge: 1200,
+          quality: 80,
+        });
         buffer = optimized.buffer;
         outType = optimized.contentType || contentType;
       } catch {

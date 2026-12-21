@@ -8,6 +8,7 @@ import {
   readMultipartFile,
   savePushMediaBuffer,
 } from "../../lib/crm/pushMediaStorage.js";
+import { optimizeUploadBuffer } from "../../lib/crm/cardComposite.js";
 
 const router = express.Router();
 
@@ -68,6 +69,18 @@ router.post(
           ok: false,
           error: "PUSH_MEDIA_TOO_LARGE",
         });
+      }
+
+      try {
+        const optimized = await optimizeUploadBuffer(buffer, contentType, {
+          format: "jpeg",
+          maxEdge: 1280,
+          quality: 82,
+        });
+        buffer = optimized.buffer;
+        contentType = optimized.contentType || contentType;
+      } catch {
+        /* keep original */
       }
 
       const saved = await savePushMediaBuffer({ buffer, contentType });

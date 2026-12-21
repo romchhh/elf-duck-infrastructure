@@ -45,8 +45,8 @@ import {
   resolveCartCardVisuals,
   resolveLocalProductCardDuckUrl,
 } from "../lib/productImages";
-import nyBundleCartPod from "../assets/ny/cart-pod-liquid.png";
-import nyBundleCart111 from "../assets/ny/cart-111.png";
+import nyBundleCartPod from "../assets/ny/cart-pod-liquid.webp";
+import nyBundleCart111 from "../assets/ny/cart-111.webp";
 import {
   canAcceptOrdersToday,
   formatNextOpenLabel,
@@ -5216,7 +5216,7 @@ if (pointBlob.includes("srodmiescie")) {
                                 data-side={cardIsRight ? "right" : "left"}
                                 src={
                                   cardVisual.cardDuckUrl ||
-                                  `/products/${duckProductKey}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                  `/products/${duckProductKey}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`
                                 }
                                 alt=""
                                 loading={priorityVisuals ? "eager" : "lazy"}
@@ -5226,12 +5226,12 @@ if (pointBlob.includes("srodmiescie")) {
                                   const img = e.currentTarget;
                                   const pk = duckProductKey;
                                   const local = pk
-                                    ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                    ? `/products/${pk}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`
                                     : "";
                                   if (
                                     local &&
                                     img.dataset.mediaRetry !== "1" &&
-                                    img.src.indexOf(`/${pk}-card.png`) === -1
+                                    img.src.indexOf(`/${pk}-card.webp`) === -1
                                   ) {
                                     img.dataset.mediaRetry = "1";
                                     img.src = local;
@@ -5498,7 +5498,7 @@ if (pointBlob.includes("srodmiescie")) {
                                   ? String(localCard || "").trim()
                                   : duckPng ||
                                     (pk
-                                      ? `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`
+                                      ? `/products/${pk}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`
                                       : "");
                                 const thumbBg = String(lr.cardBgUrl || "").trim();
                                 return (
@@ -5529,7 +5529,7 @@ if (pointBlob.includes("srodmiescie")) {
                                                   img.dataset.mediaRetry !== "1"
                                                 ) {
                                                   img.dataset.mediaRetry = "1";
-                                                  img.src = `/products/${pk}-card.png?v=${PRODUCT_CARD_ASSET_VERSION}`;
+                                                  img.src = `/products/${pk}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`;
                                                   return;
                                                 }
                                                 img.style.display = "none";

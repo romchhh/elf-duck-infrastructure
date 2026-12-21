@@ -234,23 +234,48 @@ export async function refreshCardImageUrl(doc, { kind = "product" } = {}) {
   return doc;
 }
 
-export async function optimizeUploadBuffer(buffer, contentType) {
+export async function optimizeUploadBuffer(buffer, contentType, options = {}) {
   const type = String(contentType || "").toLowerCase();
   if (!type.startsWith("image/")) {
     return { buffer, contentType };
   }
+
+  const format = options.format === "jpeg" ? "jpeg" : "webp";
+  const maxEdge = Math.max(320, Number(options.maxEdge || 1200) || 1200);
+  const quality = Math.min(90, Math.max(60, Number(options.quality || 80) || 80));
+
   try {
-    const webp = await sharp(buffer)
-      .rotate()
-      .resize({
-        width: 1200,
-        height: 1200,
+    const image = sharp(buffer).rotate();
+    const meta = await image.metadata();
+    const width = Number(meta.width || 0);
+    const height = Number(meta.height || 0);
+    const needsResize = Math.max(width, height) > maxEdge;
+
+    let pipeline = sharp(buffer).rotate();
+    if (needsResize) {
+      pipeline = pipeline.resize({
+        width: maxEdge,
+        height: maxEdge,
         fit: "inside",
         withoutEnlargement: true,
-      })
-      .webp({ quality: 82 })
-      .toBuffer();
-    return { buffer: webp, contentType: "image/webp" };
+      });
+    }
+
+    const outBuffer =
+      format === "jpeg"
+        ? await pipeline
+            .flatten({ background: { r: 18, g: 18, b: 22 } })
+            .jpeg({ quality, mozjpeg: true })
+            .toBuffer()
+        : await pipeline
+            .webp({ quality, alphaQuality: 82, effort: 5 })
+            .toBuffer();
+
+    const outType = format === "jpeg" ? "image/jpeg" : "image/webp";
+    if (outBuffer.length < buffer.length || needsResize || type !== outType) {
+      return { buffer: outBuffer, contentType: outType };
+    }
+    return { buffer, contentType };
   } catch {
     return { buffer, contentType };
   }

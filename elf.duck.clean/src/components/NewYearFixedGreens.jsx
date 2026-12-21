@@ -1,6 +1,6 @@
-import hvoyaBottomLeft from "../assets/newyear/hvoya-bottom-left.png";
-import hvoyaBottomRight from "../assets/newyear/hvoya-bottom-right.png";
-import hvoyaLeftLights from "../assets/newyear/hvoya-left-lights.png";
+import hvoyaBottomLeft from "../assets/newyear/hvoya-bottom-left.webp";
+import hvoyaBottomRight from "../assets/newyear/hvoya-bottom-right.webp";
+import hvoyaLeftLights from "../assets/newyear/hvoya-left-lights.webp";
 
 /** Fixed viewport spruce corners — stay on screen while pages scroll. */
 export default function NewYearFixedGreens() {

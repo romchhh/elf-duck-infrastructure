@@ -1,24 +1,25 @@
 /**
- * Стискає зображення перед upload (canvas), щоб не ловити nginx 413.
- * Повертає File (jpeg/png/webp).
+ * Стискає зображення перед upload.
+ * PNG завжди перекодовуємо; дрібні вже стиснуті JPEG/WebP лишаємо.
  */
 export async function compressImageForUpload(file, options = {}) {
-  const maxEdge = Number(options.maxEdge || 1920);
-  const maxBytes = Number(options.maxBytes || 2.5 * 1024 * 1024);
-  const qualityStart = Number(options.quality || 0.85);
+  const maxEdge = Number(options.maxEdge || 1280);
+  const maxBytes = Number(options.maxBytes || 900 * 1024);
+  const qualityStart = Number(options.quality || 0.82);
 
   if (!(file instanceof Blob)) {
     return file;
   }
 
-  // Дрібні файли не чіпаємо
-  if (file.size <= Math.min(maxBytes, 900 * 1024)) {
-    return file;
-  }
-
   const bitmap = await createImageBitmap(file);
   try {
-    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height));
+    const needsResize = Math.max(bitmap.width, bitmap.height) > maxEdge;
+    const isPng = file.type === 'image/png';
+    if (!needsResize && !isPng && file.size <= Math.min(maxBytes, 280 * 1024)) {
+      return file;
+    }
+
+    const scale = Math.min(1, maxEdge / Math.max(bitmap.width, bitmap.height, 1));
     const width = Math.max(1, Math.round(bitmap.width * scale));
     const height = Math.max(1, Math.round(bitmap.height * scale));
 
@@ -27,33 +28,30 @@ export async function compressImageForUpload(file, options = {}) {
     canvas.height = height;
     const ctx = canvas.getContext('2d');
     if (!ctx) return file;
+    ctx.fillStyle = '#121216';
+    ctx.fillRect(0, 0, width, height);
     ctx.drawImage(bitmap, 0, 0, width, height);
 
-    const preferPng = file.type === 'image/png';
-    const mime = preferPng ? 'image/png' : 'image/jpeg';
+    const mime = 'image/jpeg';
     let quality = qualityStart;
     let blob = null;
 
     for (let i = 0; i < 6; i += 1) {
       blob = await new Promise((resolve) => {
-        if (mime === 'image/png') {
-          canvas.toBlob(resolve, 'image/png');
-        } else {
-          canvas.toBlob(resolve, 'image/jpeg', quality);
-        }
+        canvas.toBlob(resolve, mime, quality);
       });
       if (!blob) break;
-      if (blob.size <= maxBytes || mime === 'image/png') break;
-      quality = Math.max(0.5, quality - 0.1);
+      if (blob.size <= maxBytes) break;
+      quality = Math.max(0.55, quality - 0.08);
     }
 
     if (!blob) return file;
+    if (blob.size >= file.size && !needsResize && !isPng) return file;
 
     const baseName = String(file.name || 'push')
       .replace(/\.[^.]+$/, '')
       .slice(0, 80);
-    const ext = mime === 'image/png' ? 'png' : 'jpg';
-    return new File([blob], `${baseName}.${ext}`, {
+    return new File([blob], `${baseName}.jpg`, {
       type: mime,
       lastModified: Date.now(),
     });

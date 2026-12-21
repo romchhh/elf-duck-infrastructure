@@ -38,10 +38,10 @@ import zlotyIcon from "../../assets/zlotyIcon.webp";
 import pickupIcon from "../../assets/pickupIcon.webp";
 import deliveryIcon from "../../assets/deliveryIcon.webp";
 import giftSticker from "../../assets/newyear/sticker-gift.webp";
-import nyPodBannerRu from "../../assets/ny/banner-pod-ru.png";
-import nyPodBannerPl from "../../assets/ny/banner-pod-pl.png";
-import nyOnePlusBannerRu from "../../assets/ny/banner-111-ru.png";
-import nyOnePlusBannerPl from "../../assets/ny/banner-111-pl.png";
+import nyPodBannerRu from "../../assets/ny/banner-pod-ru.webp";
+import nyPodBannerPl from "../../assets/ny/banner-pod-pl.webp";
+import nyOnePlusBannerRu from "../../assets/ny/banner-111-ru.webp";
+import nyOnePlusBannerPl from "../../assets/ny/banner-111-pl.webp";
 import {
   NY_111_PRODUCT_KEYS,
   NY_OFFER_111,

@@ -3,8 +3,8 @@ import { useNavigate } from "react-router-dom";
 import { useUser } from "../UserContext";
 import { setCurrentLanguage } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
-import bannerRu from "../assets/serviceReviewBannerRu.png";
-import bannerPl from "../assets/serviceReviewBannerPl.png";
+import bannerRu from "../assets/serviceReviewBannerRu.webp";
+import bannerPl from "../assets/serviceReviewBannerPl.webp";
 import zlotyIcon from "../assets/zlotyIcon.webp";
 import "../styles/ServiceReviewPage.css";
 

@@ -71,9 +71,10 @@ function resolveLocalOrderPhotoPath(productKey) {
   const key = String(productKey || "").trim();
   if (!key) return "";
   const names = [
+    `${key}-order.webp`,
     `${key}-order.png`,
     `${key}-order.jpg`,
-    `${key}-order.webp`,
+    `${key}-card.webp`,
     `${key}-card.png`,
     `${key}.webp`,
   ];
@@ -112,7 +113,7 @@ function resolveRestockPhoto(product) {
 
   const base = getClientWebAppBaseUrl();
   if (key && base) {
-    return { kind: "url", value: `${base}/products/${key}-order.png` };
+    return { kind: "url", value: `${base}/products/${key}-order.webp` };
   }
   return null;
 }

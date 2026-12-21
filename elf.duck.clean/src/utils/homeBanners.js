@@ -1,11 +1,11 @@
 import referralBannerRu from "../assets/referralBanner.webp";
 import referralBannerPl from "../assets/referralBannerPl.webp";
-import merryOnePlusOneBannerRu from "../assets/merryOnePlusOneBannerRu.png";
-import merryOnePlusOneBannerPl from "../assets/merryOnePlusOneBannerPl.png";
-import nyPodBannerRu from "../assets/ny/banner-pod-ru.png";
-import nyPodBannerPl from "../assets/ny/banner-pod-pl.png";
-import nyOnePlusBannerRu from "../assets/ny/banner-111-ru.png";
-import nyOnePlusBannerPl from "../assets/ny/banner-111-pl.png";
+import merryOnePlusOneBannerRu from "../assets/merryOnePlusOneBannerRu.webp";
+import merryOnePlusOneBannerPl from "../assets/merryOnePlusOneBannerPl.webp";
+import nyPodBannerRu from "../assets/ny/banner-pod-ru.webp";
+import nyPodBannerPl from "../assets/ny/banner-pod-pl.webp";
+import nyOnePlusBannerRu from "../assets/ny/banner-111-ru.webp";
+import nyOnePlusBannerPl from "../assets/ny/banner-111-pl.webp";
 import { getCurrentLanguage } from "./i18n";
 
 /** Старий Merry Mi 1+1=3 — вимкнено, поки активні новорічні банери. */

@@ -33,7 +33,10 @@ export function rewriteMediaUrl(url) {
   } catch {
     /* keep raw */
   }
-  return raw;
+  return raw.replace(
+    /(\/products\/[^/?#]+)\.(png|jpe?g)(?=$|[?#])/i,
+    "$1.webp"
+  );
 }
 
 function uniqUrls(urls) {
