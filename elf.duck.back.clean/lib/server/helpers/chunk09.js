@@ -351,6 +351,8 @@ const MERRY_PROMO_SHEET_PRODUCT_KEYS = new Set([
   "merry-mi-blade-30k",
 ]);
 
+const NY_OFFER_FULL_PRICE_KEYS = new Set(["ny-111", "ny-pod-liquid"]);
+
 function statsSheetOrderDate(order) {
   return (
     order?.crmSaleDate ||
@@ -359,6 +361,25 @@ function statsSheetOrderDate(order) {
     order?.createdAt ||
     new Date()
   );
+}
+
+function rowNyOfferKey(row = {}) {
+  const top = String(row?.offerKey || "").trim();
+  if (NY_OFFER_FULL_PRICE_KEYS.has(top)) return top;
+  for (const flavor of Array.isArray(row?.flavors) ? row.flavors : []) {
+    const key = String(flavor?.offerKey || "").trim();
+    if (NY_OFFER_FULL_PRICE_KEYS.has(key)) return key;
+  }
+  return "";
+}
+
+/**
+ * Новорічні офери в ОТЧЁТ завжди колонка «1 шт.» (повна каталожна ціна):
+ * - ny-111: дві оплачені @110, третя в БРАК — не смарт 2шт@105
+ * - ny-pod-liquid: знижка комплекта лише в «Скидки», pod/liquid не в смарт-сходинку
+ */
+export function isStatsSheetNyOfferFullPrice(row = {}) {
+  return Boolean(rowNyOfferKey(row));
 }
 
 /**
@@ -372,10 +393,17 @@ export function isStatsSheetMerryPromoFullPrice(order, row) {
   return isMerryOnePlusOneActive(statsSheetOrderDate(order));
 }
 
+function isStatsSheetFullPriceRow(order, row) {
+  return (
+    isStatsSheetMerryPromoFullPrice(order, row) ||
+    isStatsSheetNyOfferFullPrice(row)
+  );
+}
+
 export function getStatsSheetOrderLiquidQty(order) {
   return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
     if (!isStatsSheetLiquid(row)) return sum;
-    if (isStatsSheetMerryPromoFullPrice(order, row)) return sum;
+    if (isStatsSheetFullPriceRow(order, row)) return sum;
     return sum + getStatsSheetPaidQty(row);
   }, 0);
 }
@@ -383,6 +411,7 @@ export function getStatsSheetOrderLiquidQty(order) {
 export function getStatsSheetOrderPodQty(order) {
   return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
     if (!isStatsSheetPod(row)) return sum;
+    if (isStatsSheetFullPriceRow(order, row)) return sum;
     return sum + getStatsSheetPaidQty(row);
   }, 0);
 }
@@ -390,7 +419,7 @@ export function getStatsSheetOrderPodQty(order) {
 export function getStatsSheetOrderDisposableQty(order) {
   return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
     if (!isStatsSheetDisposable(row)) return sum;
-    if (isStatsSheetMerryPromoFullPrice(order, row)) return sum;
+    if (isStatsSheetFullPriceRow(order, row)) return sum;
     return sum + getStatsSheetPaidQty(row);
   }, 0);
 }
@@ -398,12 +427,13 @@ export function getStatsSheetOrderDisposableQty(order) {
 export function getStatsSheetOrderCartridgeQty(order) {
   return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
     if (!isStatsSheetCartridge(row)) return sum;
+    if (isStatsSheetFullPriceRow(order, row)) return sum;
     return sum + getStatsSheetPaidQty(row);
   }, 0);
 }
 
 export function getStatsSheetTierQty(order, row) {
-  if (isStatsSheetMerryPromoFullPrice(order, row)) return 1;
+  if (isStatsSheetFullPriceRow(order, row)) return 1;
   if (isStatsSheetLiquid(row)) return getStatsSheetOrderLiquidQty(order);
   if (isStatsSheetCartridge(row)) return getStatsSheetOrderCartridgeQty(order);
   if (isStatsSheetPod(row)) return getStatsSheetOrderPodQty(order);
