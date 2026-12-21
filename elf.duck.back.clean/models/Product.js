@@ -88,6 +88,12 @@ const productSchema = new mongoose.Schema(
     cardDuckUrl: { type: String, default: "" },
     /** Готове фото картки (фон+утка в одному WebP) — для швидкого рендеру в мініапп */
     cardImageUrl: { type: String, default: "" },
+    /** Повне фото картки каталогу з CRM (назва вже на макеті). */
+    catalogArtUrl: { type: String, default: "" },
+    /** true: картка = одне фото без шару утки і без overlay-назви. */
+    catalogArtOnly: { type: Boolean },
+    /** top | bottom | "" (авто: art-картки знизу, звичайні зверху). */
+    cardPricePlace: { type: String, default: "" },
     orderImgUrl: { type: String, default: "" },
     /** Hero на сторінці товару: фон+утка одним WebP (пріоритет над orderImgUrl) */
     orderImageUrl: { type: String, default: "" },

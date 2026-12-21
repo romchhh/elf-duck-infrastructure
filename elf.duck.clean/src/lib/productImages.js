@@ -14,7 +14,7 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "35";
+export const PRODUCT_CARD_ASSET_VERSION = "36";
 
 /**
  * Фони карток.
@@ -64,7 +64,7 @@ const FORCE_LOCAL_SHOP_MEDIA_KEYS = new Set([
 ]);
 
 /** Лише картка каталогу (cardImageUrl), без зміни order hero на сторінці товару. */
-const LOCAL_CATALOG_BAKED_KEYS = new Set(["elf-duck-3000"]);
+const LOCAL_CATALOG_BAKED_KEYS = new Set(["elf-duck-3000", "elf-duck-d3-25k"]);
 
 function cardAsset(file) {
   return `/products/${file}?v=${PRODUCT_CARD_ASSET_VERSION}`;
@@ -266,12 +266,41 @@ export const productVisualByKey = {
     title2: "",
     titleModal: "ELF DUCK 3000 RI",
   },
+  "elf-duck-d3-25k": {
+    pageAccentRgb: hexToRgbTriplet("#E07A2F"),
+    classCardBg: "",
+    classCardDuck: "",
+    classActions: "productActionsLeft",
+    title1: "",
+    title2: "",
+    titleModal: "ELF DUCK D3 25000",
+  },
 };
 
-/** Каталог: повноекранне локальне фото (назва вже на макеті). */
+function hasExplicitCatalogArtFlag(product) {
+  return product?.catalogArtOnly === true || product?.catalogArtOnly === false;
+}
+
+/** Каталог: повноекранне фото (назва вже на макеті). */
 export function isCatalogArtOnlyCard(product) {
+  if (product?.catalogArtOnly === true) return true;
+  if (product?.catalogArtOnly === false) return false;
   const productKey = String(product?.productKey || "").trim();
   return LOCAL_CATALOG_BAKED_KEYS.has(productKey);
+}
+
+export function resolveCardPricePlace(product) {
+  const raw = String(product?.cardPricePlace || "")
+    .trim()
+    .toLowerCase();
+  if (raw === "top" || raw === "bottom") return raw;
+  return isCatalogArtOnlyCard(product) ? "bottom" : "top";
+}
+
+export function catalogCardPriceClass(product) {
+  return resolveCardPricePlace(product) === "bottom"
+    ? " productCard--priceBottom"
+    : " productCard--priceTop";
 }
 
 /** Каталог: одне готове promo-фото на всю картку (без утки, без затемнення 50%). */
@@ -377,11 +406,20 @@ export function enrichProductVisuals(product) {
       classActions: presetLocal.classActions || next.classActions,
       cardImageUrl: "",
     };
-  } else if (LOCAL_CATALOG_BAKED_KEYS.has(productKey)) {
+  } else if (
+    next.catalogArtOnly === true ||
+    (!hasExplicitCatalogArtFlag(next) && LOCAL_CATALOG_BAKED_KEYS.has(productKey))
+  ) {
     const presetLocal = productVisualByKey[productKey] || {};
+    const uploadedArt = rewriteMediaUrl(String(next.catalogArtUrl || "").trim());
+    const localArt = LOCAL_CATALOG_BAKED_KEYS.has(productKey)
+      ? cardAsset(`${productKey}-catalog.png`)
+      : "";
+    const fallbackArt = rewriteMediaUrl(String(next.cardImageUrl || "").trim());
     next = {
       ...next,
-      cardImageUrl: cardAsset(`${productKey}-catalog.png`),
+      catalogArtOnly: true,
+      cardImageUrl: uploadedArt || localArt || fallbackArt,
       cardBgUrl: "",
       cardDuckUrl: "",
       classCardBg: "",

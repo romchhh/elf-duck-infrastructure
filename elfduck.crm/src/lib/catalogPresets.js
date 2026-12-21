@@ -90,6 +90,33 @@ export const defaultCategoryForm = () => ({
   isActive: true,
 });
 
+export const CATALOG_ART_FALLBACK_BY_KEY = {
+  'elf-duck-3000': '/products/elf-duck-3000-catalog.png',
+  'elf-duck-d3-25k': '/products/elf-duck-d3-25k-catalog.png',
+};
+
+export const CATALOG_ART_DEFAULT_KEYS = new Set(Object.keys(CATALOG_ART_FALLBACK_BY_KEY));
+
+export function defaultCatalogArtOnly(product) {
+  if (product?.catalogArtOnly === true || product?.catalogArtOnly === false) {
+    return product.catalogArtOnly;
+  }
+  return CATALOG_ART_DEFAULT_KEYS.has(String(product?.productKey || '').trim());
+}
+
+export function resolveCatalogArtPreviewUrl(product) {
+  const uploaded = String(product?.catalogArtUrl || '').trim();
+  if (uploaded) return uploaded;
+  const key = String(product?.productKey || '').trim();
+  return CATALOG_ART_FALLBACK_BY_KEY[key] || String(product?.cardImageUrl || '').trim();
+}
+
+export function resolveCatalogPricePlace(product) {
+  const raw = String(product?.cardPricePlace || '').trim().toLowerCase();
+  if (raw === 'top' || raw === 'bottom') return raw;
+  return defaultCatalogArtOnly(product) ? 'bottom' : 'top';
+}
+
 export const defaultProductForm = () => ({
   categoryKey: '',
   productKey: '',
@@ -99,6 +126,9 @@ export const defaultProductForm = () => ({
   price: 0,
   cardBgUrl: '',
   cardDuckUrl: '',
+  catalogArtOnly: false,
+  catalogArtUrl: '',
+  cardPricePlace: '',
   orderImgUrl: '',
   classCardDuck: '',
   classActions: '',

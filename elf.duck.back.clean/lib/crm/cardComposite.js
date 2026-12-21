@@ -197,6 +197,13 @@ async function persistImageFields(doc, fields) {
 /** Оновлює cardImageUrl (+ orderImageUrl для товарів); не кидає назовні. */
 export async function refreshCardImageUrl(doc, { kind = "product" } = {}) {
   if (!doc) return doc;
+  if (kind === "product" && doc.catalogArtOnly) {
+    const art = String(doc.catalogArtUrl || "").trim();
+    if (art && String(doc.cardImageUrl || "").trim() !== art) {
+      await persistImageFields(doc, { cardImageUrl: art });
+    }
+    return doc;
+  }
   try {
     const categoryKey = kind === "product" ? doc.categoryKey : doc.key;
     const baked = await bakeCardComposite({

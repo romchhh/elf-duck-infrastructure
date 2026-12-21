@@ -20,6 +20,8 @@ import {
   PRODUCT_LAYOUTS,
   defaultCategoryForm,
   defaultProductForm,
+  defaultCatalogArtOnly,
+  resolveCatalogPricePlace,
 } from '@/lib/catalogPresets';
 import {
   deleteCategory,
@@ -461,6 +463,9 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
         price: Number(initial.price || 0),
         cardBgUrl: initial.cardBgUrl || '',
         cardDuckUrl: initial.cardDuckUrl || '',
+        catalogArtOnly: defaultCatalogArtOnly(initial),
+        catalogArtUrl: initial.catalogArtUrl || '',
+        cardPricePlace: initial.cardPricePlace || resolveCatalogPricePlace(initial),
         orderImgUrl: initial.orderImgUrl || '',
         classCardDuck: initial.classCardDuck || '',
         classActions: initial.classActions || '',
@@ -601,28 +606,85 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
               </Field>
             </div>
 
-            <Section label="Расположение">
-              <div className="flex flex-wrap gap-2">
-                {PRODUCT_LAYOUTS.map((l) => (
+            <Section label="Карточка каталога">
+              <div className="mb-3 flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <div className="text-[13px]">Готовое фото карточки</div>
+                  <p className="text-[11px] text-muted-2">
+                    Название уже на макете — в магазине останется только цена.
+                  </p>
+                </div>
+                <Switch
+                  checked={!!form.catalogArtOnly}
+                  onCheckedChange={(v) =>
+                    set({
+                      catalogArtOnly: v,
+                      cardPricePlace: v
+                        ? form.cardPricePlace || 'bottom'
+                        : form.cardPricePlace || 'top',
+                    })
+                  }
+                />
+              </div>
+              {form.catalogArtOnly ? (
+                <>
+                  <ImageUrlField
+                    label="Фото карточки каталога"
+                    value={form.catalogArtUrl}
+                    onChange={(v) => set({ catalogArtUrl: v })}
+                    compact
+                  />
+                  {!form.catalogArtUrl ? (
+                    <p className="mt-2 text-[11px] text-muted-2">
+                      Если файл не загружен, магазин оставит текущее фото карточки.
+                    </p>
+                  ) : null}
+                </>
+              ) : (
+                <div className="grid gap-3 sm:grid-cols-2">
+                  <ImageUrlField label="Фон" value={form.cardBgUrl} onChange={(v) => set({ cardBgUrl: v })} compact />
+                  <ImageUrlField label="Утка" value={form.cardDuckUrl} onChange={(v) => set({ cardDuckUrl: v })} compact />
+                </div>
+              )}
+              <div className="mt-3">
+                <div className="mb-2 text-[12px] font-medium text-foreground">Цена на карточке</div>
+                <div className="flex flex-wrap gap-2">
                   <Chip
-                    key={l.id}
-                    active={form.classCardDuck === l.value.classCardDuck}
-                    onClick={() => set(l.value)}
+                    active={form.cardPricePlace !== 'bottom'}
+                    onClick={() => set({ cardPricePlace: 'top' })}
                   >
-                    {l.id === 1 ? 'Утка справа' : 'Утка слева'}
+                    Сверху
                   </Chip>
-                ))}
+                  <Chip
+                    active={form.cardPricePlace === 'bottom'}
+                    onClick={() => set({ cardPricePlace: 'bottom' })}
+                  >
+                    Снизу
+                  </Chip>
+                </div>
               </div>
             </Section>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <ImageUrlField label="Фон" value={form.cardBgUrl} onChange={(v) => set({ cardBgUrl: v })} compact />
-              <ImageUrlField label="Утка" value={form.cardDuckUrl} onChange={(v) => set({ cardDuckUrl: v })} compact />
-            </div>
+            {!form.catalogArtOnly ? (
+              <Section label="Расположение">
+                <div className="flex flex-wrap gap-2">
+                  {PRODUCT_LAYOUTS.map((l) => (
+                    <Chip
+                      key={l.id}
+                      active={form.classCardDuck === l.value.classCardDuck}
+                      onClick={() => set(l.value)}
+                    >
+                      {l.id === 1 ? 'Утка справа' : 'Утка слева'}
+                    </Chip>
+                  ))}
+                </div>
+              </Section>
+            ) : null}
+
             <p className="text-[11px] text-muted-2">
-              Після збереження фон і утка зливаються в одне WebP для картки
-              каталогу (`cardImageUrl`). Сторінка товару лишає окрему
-              «Картинку заказа» з її пропорціями.
+              {form.catalogArtOnly
+                ? 'Загрузите готовое фото карточки. После сохранения магазин покажет его целиком, цену можно поставить сверху или снизу.'
+                : 'Після збереження фон і утка зливаються в одне WebP для картки каталогу. Сторінка товару лишає окрему «Картинку заказа» з її пропорціями.'}
             </p>
             <ImageUrlField label="Картинка заказа" value={form.orderImgUrl} onChange={(v) => set({ orderImgUrl: v })} compact />
 

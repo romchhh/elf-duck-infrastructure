@@ -17,6 +17,9 @@ import {
 } from "./bannerImageCache.js";
 import { preloadImages } from "./preloadImage.js";
 
+/** Повноекранні фото карток каталогу. */
+const LOCAL_CATALOG_ART_KEYS = ["elf-duck-3000", "elf-duck-d3-25k"];
+
 /** Локальні картки /products, які реально лежать у public. */
 const LOCAL_CARD_PRODUCT_KEYS = [
   "puffy-30-ml",
@@ -65,6 +68,10 @@ export function getCriticalShopMediaUrls() {
     cartPodLiquid,
     cart111,
   ];
+
+  for (const key of LOCAL_CATALOG_ART_KEYS) {
+    urls.push(`/products/${key}-catalog.png?v=${PRODUCT_CARD_ASSET_VERSION}`);
+  }
 
   for (const key of LOCAL_CARD_PRODUCT_KEYS) {
     const card = resolveLocalProductCardDuckUrl(key);

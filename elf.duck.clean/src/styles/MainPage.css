@@ -863,7 +863,7 @@ body {
   color: #c41230;
 }
 
-/* Локальний catalog-art (ELF DUCK 3000): назва лише на фото, ціна під нею — трохи вище центру */
+/* Catalog-art: назва лише на фото; ціна з CRM (зверху / знизу) */
 .productCard--catalogArtOnly .cardBg {
   display: none;
 }
@@ -892,9 +892,30 @@ body {
   pointer-events: none;
 }
 
-/* ELF DUCK 3000: ціна внизу картки, над димом на арті */
-.productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop {
+/* ELF DUCK 3000 / D3: ціна внизу картки, над димом на арті */
+.productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop,
+.productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"] .productTop {
   bottom: 12px;
+}
+
+.productCard--priceBottom .productTop,
+.productCard--catalogArtOnly.productCard--priceBottom .productTop {
+  top: auto;
+  bottom: 14px;
+  transform: none;
+}
+
+.productCard--priceTop .productTop,
+.productCard--catalogArtOnly.productCard--priceTop .productTop {
+  top: 14px;
+  bottom: auto;
+  transform: none;
+}
+
+.productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop {
+  top: 14px;
+  bottom: 16px;
+  justify-content: space-between;
 }
 
 .productCard--nyOffer {
@@ -1165,8 +1186,38 @@ body {
   .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
   .productTop,
 .productCard--ny.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+  .productTop,
+.App--ny
+  .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"]
+  .productTop,
+.productCard--ny.productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"]
   .productTop {
   bottom: 12px;
+}
+
+.App--ny .productCard.productCard--priceBottom .productTop,
+.productCard--ny.productCard--priceBottom .productTop,
+.App--ny .productCard.productCard--catalogArtOnly.productCard--priceBottom .productTop,
+.productCard--ny.productCard--catalogArtOnly.productCard--priceBottom .productTop {
+  top: auto;
+  bottom: 14px;
+  transform: none;
+}
+
+.App--ny .productCard.productCard--priceTop .productTop,
+.productCard--ny.productCard--priceTop .productTop,
+.App--ny .productCard.productCard--catalogArtOnly.productCard--priceTop .productTop,
+.productCard--ny.productCard--catalogArtOnly.productCard--priceTop .productTop {
+  top: 12px;
+  bottom: auto;
+  transform: none;
+}
+
+.App--ny .productCard.productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop,
+.productCard--ny.productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop {
+  top: 12px;
+  bottom: 16px;
+  justify-content: space-between;
 }
 
 .App--ny .productCard .productTitle,
@@ -4478,8 +4529,33 @@ body {
   .productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop,
   .App--ny
     .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+    .productTop,
+  .productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"] .productTop,
+  .App--ny
+    .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"]
     .productTop {
     bottom: 10px;
+  }
+
+  .productCard--priceTop .productTop,
+  .App--ny .productCard.productCard--priceTop .productTop {
+    top: 12px;
+    bottom: auto;
+  }
+
+  .productCard--priceBottom .productTop,
+  .App--ny .productCard.productCard--priceBottom .productTop {
+    top: auto;
+    bottom: 12px;
+  }
+
+  .productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop,
+  .App--ny
+    .productCard.productCard--priceBottom:not(.productCard--catalogArtOnly)
+    .productTop {
+    top: 12px;
+    bottom: 14px;
+    justify-content: space-between;
   }
 
   .priceValue {
@@ -4753,8 +4829,33 @@ body {
   .productCard--catalogArtOnly[data-product-key="elf-duck-3000"] .productTop,
   .App--ny
     .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-3000"]
+    .productTop,
+  .productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"] .productTop,
+  .App--ny
+    .productCard.productCard--catalogArtOnly[data-product-key="elf-duck-d3-25k"]
     .productTop {
     bottom: 8px;
+  }
+
+  .productCard--priceTop .productTop,
+  .App--ny .productCard.productCard--priceTop .productTop {
+    top: 12px;
+    bottom: auto;
+  }
+
+  .productCard--priceBottom .productTop,
+  .App--ny .productCard.productCard--priceBottom .productTop {
+    top: auto;
+    bottom: 10px;
+  }
+
+  .productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop,
+  .App--ny
+    .productCard.productCard--priceBottom:not(.productCard--catalogArtOnly)
+    .productTop {
+    top: 12px;
+    bottom: 12px;
+    justify-content: space-between;
   }
 
   .productTitle {

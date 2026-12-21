@@ -120,6 +120,7 @@ import {
   getProductHeroUrl,
 } from "../lib/cardMedia.js";
 import {
+  catalogCardPriceClass,
   isCatalogArtOnlyCard,
   isPromoOnlyCatalogCard,
 } from "../lib/productImages.js";
@@ -167,7 +168,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
       }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
         catalogArtOnly ? " productCard--catalogArtOnly" : ""
-      }${isNyOfferCard ? " productCard--nyOffer" : ""}${
+      }${catalogCardPriceClass(product)}${isNyOfferCard ? " productCard--nyOffer" : ""}${
         newYearDecor ? " productCard--ny" : ""
       }`}
       data-product-key={String(product?.productKey || "").trim()}

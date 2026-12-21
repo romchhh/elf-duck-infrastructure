@@ -32,10 +32,47 @@ const MEDIA_FIELDS = new Set([
   "classCardDuck",
   "showOverlay",
   "categoryKey",
+  "catalogArtOnly",
+  "catalogArtUrl",
+  "cardImageUrl",
 ]);
 
 function mediaChanged(update = {}) {
   return Object.keys(update).some((k) => MEDIA_FIELDS.has(k));
+}
+
+function normalizeCardPricePlace(value) {
+  const raw = String(value || "")
+    .trim()
+    .toLowerCase();
+  if (raw === "top" || raw === "bottom") return raw;
+  return "";
+}
+
+function applyProductCardLayoutFields(target, body = {}) {
+  if (body.catalogArtOnly !== undefined) target.catalogArtOnly = !!body.catalogArtOnly;
+  if (body.catalogArtUrl !== undefined) {
+    target.catalogArtUrl = String(body.catalogArtUrl || "");
+  }
+  if (body.cardPricePlace !== undefined) {
+    target.cardPricePlace = normalizeCardPricePlace(body.cardPricePlace);
+  }
+  if (body.cardImageUrl !== undefined && body.catalogArtOnly) {
+    target.cardImageUrl = String(body.cardImageUrl || "");
+  }
+}
+
+async function syncProductCardImage(doc) {
+  if (!doc) return doc;
+  if (doc.catalogArtOnly) {
+    const art = String(doc.catalogArtUrl || doc.cardImageUrl || "").trim();
+    if (art && String(doc.cardImageUrl || "").trim() !== art) {
+      doc.cardImageUrl = art;
+      if (typeof doc.save === "function") await doc.save();
+    }
+    return doc;
+  }
+  return refreshCardImageUrl(doc, { kind: "product" });
 }
 
 router.get("/catalog/categories", async (req, res) => {
@@ -229,10 +266,16 @@ router.post("/catalog/products", async (req, res) => {
       classNewBadge: b.classNewBadge || "",
       newBadge: b.newBadge || "",
       accentColor: b.accentColor || "",
+      catalogArtOnly: !!b.catalogArtOnly,
+      catalogArtUrl: String(b.catalogArtUrl || ""),
+      cardPricePlace: normalizeCardPricePlace(b.cardPricePlace),
+      cardImageUrl: b.catalogArtOnly
+        ? String(b.catalogArtUrl || b.cardImageUrl || "")
+        : "",
       flavors: Array.isArray(b.flavors) ? b.flavors : [],
     });
 
-    await refreshCardImageUrl(created, { kind: "product" });
+    await syncProductCardImage(created);
     invalidateCatalogCache();
     return res.json({ ok: true, product: created });
   } catch (e) {
@@ -262,6 +305,10 @@ router.patch("/catalog/products/:id", async (req, res) => {
       "classNewBadge",
       "newBadge",
       "accentColor",
+      "catalogArtOnly",
+      "catalogArtUrl",
+      "cardPricePlace",
+      "cardImageUrl",
     ];
 
     const update = {};
@@ -272,14 +319,21 @@ router.patch("/catalog/products/:id", async (req, res) => {
     if (update.sortOrder !== undefined) {
       update.sortOrder = Number(update.sortOrder || 0);
     }
+    applyProductCardLayoutFields(update, update);
+    if (update.catalogArtUrl !== undefined) {
+      update.catalogArtUrl = String(update.catalogArtUrl || "");
+    }
+    if (update.catalogArtOnly && update.catalogArtUrl) {
+      update.cardImageUrl = String(update.catalogArtUrl);
+    }
 
     const updated = await Product.findByIdAndUpdate(id, update, { new: true });
     if (!updated) {
       return res.status(404).json({ ok: false, error: "NOT_FOUND" });
     }
 
-    if (mediaChanged(update)) {
-      await refreshCardImageUrl(updated, { kind: "product" });
+    if (mediaChanged(update) || update.cardPricePlace !== undefined) {
+      await syncProductCardImage(updated);
     }
 
     invalidateCatalogCache();

@@ -1756,7 +1756,6 @@ export default function NyOfferPage() {
                     : t("ДОБАВИТЬ В КОРЗИНУ", "DODAJ DO KOSZYKA")}
                 </button>
               </div>
-            </div>
             </>
           )}
           </div>

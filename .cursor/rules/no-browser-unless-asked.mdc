@@ -1,0 +1,12 @@
+---
+description: Do not open or verify the app in a browser unless the user asks
+alwaysApply: true
+---
+
+# No browser verification unless asked
+
+Do not open the shop, CRM, or any local/production URL in a browser, and do not run browser click/screenshot/snapshot flows, unless the user explicitly asks to check something in the browser.
+
+This includes UI, layout, styling, routing, and rendered-data changes. Finish with code review, linters, and targeted commands when needed.
+
+Only use the browser when the current user message clearly requests it, for example: «перевір в браузері», «відкрий сайт», «глянь UI».
