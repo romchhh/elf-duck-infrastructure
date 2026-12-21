@@ -7640,26 +7640,23 @@ if (pointBlob.includes("srodmiescie")) {
                         // 1) Дожидаемся фонового PUT /cart (debounce)
                         await waitForCartSaveIdle();
 
-                        // 2) Свіжий каталог: перевіряємо по map з відповіді, не по старому React state
+                        // 2) Наличие: текущий каталог в памяти. Полный /products (~1 МБ)
+                        //    перед confirm давал 1–10 с «зависания». Сервер всё равно
+                        //    перепроверяет сток в POST /orders/confirm.
                         const contextId = getStockContextIdFor({
                           type: deliveryType,
                           method: deliveryType === "delivery" ? deliveryMethod : null,
                           pickupPointId: deliveryType === "pickup" ? checkoutPickupPointId : null,
                         });
 
-                        let freshProducts = await refreshProducts({ force: true });
-                        let availability = checkCartAvailability(
-                          contextId,
-                          freshProducts || productsByKey
-                        );
-                        if (!availability.ok) {
-                          await new Promise((resolve) => setTimeout(resolve, 350));
-                          freshProducts = await refreshProducts({ force: true });
-                          availability = checkCartAvailability(
-                            contextId,
-                            freshProducts || productsByKey
-                          );
+                        let productsForCheck = productsByKey;
+                        if (!productsForCheck || !Object.keys(productsForCheck).length) {
+                          productsForCheck = (await refreshProducts()) || productsByKey;
                         }
+                        const availability = checkCartAvailability(
+                          contextId,
+                          productsForCheck
+                        );
 
                         if (!availability.ok) {
                           showTelegramWarning(

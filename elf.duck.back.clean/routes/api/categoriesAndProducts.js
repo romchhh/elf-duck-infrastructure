@@ -141,6 +141,57 @@ app.post("/admin/cache/invalidate", requireAdmin, (req, res) => {
 
 // ===== Public: получить товары (с фильтром по categoryKey) =====
 
+/** Last successful payload — served immediately while Mongo rebuilds (~10s for stock trees). */
+const lastProductsPayload = new Map();
+const productsRebuildInflight = new Map();
+
+async function buildProductsPayload(onlyActive, categoryKey) {
+  const filter = onlyActive ? { isActive: true } : {};
+  if (categoryKey) filter.categoryKey = categoryKey;
+
+  const products = await Product.find(filter).sort({ sortOrder: 1, createdAt: -1 }).lean();
+
+  const withTotals = products.map((p) => {
+    const map = new Map();
+
+    for (const fl of p.flavors || []) {
+      if (fl.isActive === false) continue;
+
+      for (const s of fl.stockByPickupPoint || []) {
+        const mid = String(s.pickupPointId || "");
+        if (!mid) continue;
+        if (s.listedOnAssortment === false) continue;
+
+        const qty = Number(s.totalQty || 0);
+        const cur = map.get(mid) || { pickupPointId: mid, totalQty: 0, availableFlavorsCount: 0 };
+        cur.totalQty += qty;
+        if (qty > 0) cur.availableFlavorsCount += 1;
+
+        map.set(mid, cur);
+      }
+    }
+
+    return { ...p, totalsByPickupPoint: Array.from(map.values()) };
+  });
+
+  const payload = { ok: true, products: withTotals };
+  const cacheKey = `products:${onlyActive ? "1" : "0"}:${categoryKey}`;
+  cacheSet(cacheKey, payload, 5 * 60 * 1000);
+  lastProductsPayload.set(cacheKey, payload);
+  return payload;
+}
+
+function rebuildProductsPayload(onlyActive, categoryKey) {
+  const cacheKey = `products:${onlyActive ? "1" : "0"}:${categoryKey}`;
+  const pending = productsRebuildInflight.get(cacheKey);
+  if (pending) return pending;
+  const job = buildProductsPayload(onlyActive, categoryKey).finally(() => {
+    productsRebuildInflight.delete(cacheKey);
+  });
+  productsRebuildInflight.set(cacheKey, job);
+  return job;
+}
+
 app.get("/products", async (req, res) => {
   try {
     const onlyActive = String(req.query.active || "1") === "1";
@@ -154,43 +205,26 @@ app.get("/products", async (req, res) => {
       if (cached) return res.json(cached);
     }
 
-    const filter = onlyActive ? { isActive: true } : {};
-    if (categoryKey) filter.categoryKey = categoryKey;
+    const stale = lastProductsPayload.get(cacheKey);
+    if (stale) {
+      void rebuildProductsPayload(onlyActive, categoryKey).catch((error) => {
+        console.error("GET /products background rebuild:", error);
+      });
+      return res.json(stale);
+    }
 
-    const products = await Product.find(filter).sort({ sortOrder: 1, createdAt: -1 }).lean();
-
-    // totalsByManager (общее количество по товару для каждого менеджера)
-    const withTotals = products.map((p) => {
-      const map = new Map(); // managerTelegramId -> { totalQty, availableFlavorsCount }
-
-      for (const fl of p.flavors || []) {
-        if (fl.isActive === false) continue;
-
-        for (const s of fl.stockByPickupPoint || []) {
-          const mid = String(s.pickupPointId || "");
-          if (!mid) continue;
-          if (s.listedOnAssortment === false) continue;
-
-          const qty = Number(s.totalQty || 0);
-          const cur = map.get(mid) || { pickupPointId: mid, totalQty: 0, availableFlavorsCount: 0 };
-          cur.totalQty += qty;
-          if (qty > 0) cur.availableFlavorsCount += 1;
-
-          map.set(mid, cur);
-        }
-      }
-
-      return { ...p, totalsByPickupPoint: Array.from(map.values()) };
-    });
-
-    const payload = { ok: true, products: withTotals };
-    // Catalog payload is large (~stock trees); keep warm longer to avoid rebuild storms.
-    cacheSet(cacheKey, payload, 5 * 60 * 1000);
+    const payload = await rebuildProductsPayload(onlyActive, categoryKey);
     res.json(payload);
   } catch (e) {
     console.error("GET /products error:", e);
     res.status(500).json({ ok: false, error: "Server error" });
   }
+});
+
+setImmediate(() => {
+  rebuildProductsPayload(true, "").catch((error) => {
+    console.warn("products cache warmup:", error?.message || error);
+  });
 });
 
 }

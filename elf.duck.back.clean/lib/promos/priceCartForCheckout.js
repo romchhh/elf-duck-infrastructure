@@ -12,7 +12,7 @@ import { applyNewYearOffers, normalizeNyOfferTags } from "./newYearOffers.js";
  * Ціна на підтвердженні замовлення рахується тільки на сервері.
  * Клієнтські unitPrice і giftQty не використовуються.
  */
-export async function priceCartItemsForCheckout(items, telegramId) {
+export async function priceCartItemsForCheckout(items, telegramId, preloadedProducts) {
   const source = Array.isArray(items) ? items : [];
   if (!source.length) return [];
 
@@ -20,21 +20,23 @@ export async function priceCartItemsForCheckout(items, telegramId) {
     new Set(source.map((it) => String(it?.productKey || "").trim()).filter(Boolean))
   );
 
-  const products = productKeys.length
-    ? await Product.find(
-        { productKey: { $in: productKeys } },
-        {
-          productKey: 1,
-          categoryKey: 1,
-          price: 1,
-          listPriceZl: 1,
-          title1: 1,
-          title2: 1,
-          newBadge: 1,
-          flavors: 1,
-        }
-      ).lean()
-    : [];
+  const products = Array.isArray(preloadedProducts) && preloadedProducts.length
+    ? preloadedProducts
+    : productKeys.length
+      ? await Product.find(
+          { productKey: { $in: productKeys } },
+          {
+            productKey: 1,
+            categoryKey: 1,
+            price: 1,
+            listPriceZl: 1,
+            title1: 1,
+            title2: 1,
+            newBadge: 1,
+            flavors: 1,
+          }
+        ).lean()
+      : [];
 
   const settings = await loadSmartPricingSettings();
   const taggedItems = normalizeNyOfferTags(source, products);

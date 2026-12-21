@@ -90,11 +90,18 @@ const App = () => {
   // Warm lazy chunks early so Suspense rarely blanks the UI.
   useEffect(() => {
     // Product page ASAP — highest-traffic transition from catalog.
+    const onNyOffer = String(location.pathname || "").startsWith("/ny-offer/");
     const early = window.setTimeout(() => {
       try {
         void import("./pages/ProductPage.jsx");
+        if (onNyOffer) void import("./pages/ny/NyOfferPage.jsx");
       } catch (_) {}
-    }, 280);
+    }, onNyOffer ? 0 : 280);
+    if (onNyOffer) {
+      try {
+        void import("./pages/ny/NyOfferPage.jsx");
+      } catch (_) {}
+    }
 
     const ric = window.requestIdleCallback;
     if (typeof ric === "function") {
@@ -109,7 +116,7 @@ const App = () => {
       window.clearTimeout(early);
       window.clearTimeout(t);
     };
-  }, []);
+  }, [location.pathname]);
 
   useEffect(() => {
     const tg = window.Telegram?.WebApp;

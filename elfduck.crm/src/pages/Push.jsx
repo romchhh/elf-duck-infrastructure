@@ -66,6 +66,11 @@ const TPL_PAGE_SIZE = 5;
 const CAMPAIGN_PAGE_SIZE = 10;
 /** Тест розсилки з CRM Push (має збігатися з CRM_PUSH_TEST_TELEGRAM_ID на API). */
 const CRM_PUSH_TEST_TELEGRAM_ID = '7119952932';
+
+function pushFormLooksLikeNyMailing(bodyRu, bodyPl) {
+  const blob = `${String(bodyRu || '')}\n${String(bodyPl || '')}`;
+  return blob.includes('1+1=3') && /pod/i.test(blob);
+}
 const LANGUAGE_FILTERS = [
   { key: 'pl', label: 'PL' },
   { key: 'ru', label: 'RU' },
@@ -2123,6 +2128,18 @@ const confirmCreateTpl = () => {
         return;
       }
 
+      if (
+        nyTemplate &&
+        !pushFormLooksLikeNyMailing(bodyRu, bodyPl)
+      ) {
+        const goAnyway = window.confirm(
+          'Текст у формі внизу — НЕ новорічна розсилка (1+1=3 + POD).\n\nДля «Новогодняя рассылка» зверху натисни «Запустить ботом и аккаунтами».\n\nВсе одно відправити те, що в формі?'
+        );
+        if (!goAnyway) {
+          return;
+        }
+      }
+
       const confirmed =
         window.confirm(
           `Отправить рассылку ${num(
@@ -2247,6 +2264,12 @@ const confirmCreateTpl = () => {
   useEffect(() => {
     if (!nyTemplate || nyTemplateAutofillDone.current) return;
     nyTemplateAutofillDone.current = true;
+    const previewRu = String(
+      nyTemplate.textRu || nyTemplate.text || ''
+    ).trim();
+    if (!pushFormLooksLikeNyMailing(previewRu, nyTemplate.textPl)) {
+      return;
+    }
     applyTemplate(nyTemplate, { silent: true });
   }, [nyTemplate]);
 
@@ -2277,16 +2300,18 @@ const confirmCreateTpl = () => {
           queryKey: ['crm-push-templates'],
         }),
       ]);
-      const relayNote = data?.relay?.ok
-        ? ` Акаунти: ${data.relay.targets || 0}.`
-        : ` Дубль з акаунтів не стартував: ${
-            data?.relay?.error || 'помилка'
-          }.`;
+      const relayNote = data?.relay?.async
+        ? ' Дубль с аккаунтов Tegger стартует в фоне (смотри историю через минуту).'
+        : data?.relay?.ok
+          ? ` Аккаунты: ${data.relay.targets || 0}.`
+          : ` Дубль с аккаунтов не стартовал: ${
+              data?.relay?.error || 'ошибка'
+            }.`;
       toast({
         title: 'Новогодняя рассылка запущена',
-        description: `Бот: @elfduck_store_bot · в аудитории: ${
+        description: `Текст из шаблона NY (1+1=3 + POD), не из полей формы внизу. Бот @elfduck_store_bot · ${num(
           data?.campaign?.recipients ?? recipients
-        }.${relayNote}`,
+        )} получателей.${relayNote}`,
       });
     },
     onError: (error) => {
@@ -2870,9 +2895,12 @@ const confirmCreateTpl = () => {
               Новогодняя рассылка: 1+1=3 и POD
             </h3>
             <p className="mt-1 max-w-2xl text-[12px] leading-5 text-muted-foreground">
-              RU и PL: 1+1=3 и POD с жидкостью в подарок. Кнопки открывают акции в Mini App.
-              Запуск — кнопкой «Запустить ботом и аккаунтами» (не «Отправить» внизу формы).
-              Аудитория берётся из фильтров ниже.
+              RU и PL: 1+1=3 и POD. Текст и фото — из шаблона{' '}
+              <span className="text-foreground">ny-111-promo</span> на сервере, не из
+              полей сообщения внизу. Запуск только «Запустить ботом и аккаунтами».
+              «Отправить» внизу — другая произвольная рассылка. Аудитория — из
+              фильтров. После «Запускаем…» бот шлёт в фоне (десятки минут на тысячи
+              получателей); ответ CRM приходит раньше, чем дойдёт до всех.
             </p>
           </div>
           <div className="rounded-lg bg-[hsl(255_100%_68%/0.1)] px-2.5 py-1 text-[12px] font-medium text-[hsl(255_100%_75%)]">

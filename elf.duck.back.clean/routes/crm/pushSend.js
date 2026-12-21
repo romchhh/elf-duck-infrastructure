@@ -12,6 +12,10 @@ import {
   normalizePushButtons,
   getWebAppBaseUrl,
 } from "../../lib/crm/pushMessageFormat.js";
+import {
+  NY_111_TEMPLATE_SLUG,
+  resolveNy111MailingTexts,
+} from "../../lib/crm/nyPushMailings.js";
 const router = express.Router();
 
 /** Куди йде кнопка «Тест розсилка» у CRM Push (перевизначити в .env). */
@@ -162,22 +166,30 @@ export async function handleCrmPushSend(req, res) {
           body?.title
         );
 
-      const textPl =
+      let textPl =
         normalizePushString(
           body?.textPl
         );
 
-      const textRu =
+      let textRu =
         normalizePushString(
           body?.textRu
         );
 
+      if (String(body?.launchKind || "").trim() === NY_111_TEMPLATE_SLUG) {
+        const fixed = resolveNy111MailingTexts({
+          textRu,
+          text: normalizePushString(body?.text),
+          textPl,
+        });
+        textRu = fixed.textRu;
+        textPl = fixed.textPl;
+      }
+
       const text =
-        normalizePushString(
-          body?.text
-        ) ||
-        textPl ||
-        textRu;
+        String(body?.launchKind || "").trim() === NY_111_TEMPLATE_SLUG
+          ? textRu || textPl
+          : normalizePushString(body?.text) || textPl || textRu;
 
       const defaultLanguage =
         String(body?.defaultLanguage || "ru")

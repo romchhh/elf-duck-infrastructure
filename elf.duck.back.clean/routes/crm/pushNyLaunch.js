@@ -9,6 +9,7 @@ import {
   buildNyLaunchMessage,
   buildNyLaunchPushBody,
   ensureNyPushTemplates,
+  isNy111MailingTextValid,
 } from "../../lib/crm/nyPushMailings.js";
 import { handleCrmPushSend } from "./pushSend.js";
 
@@ -84,10 +85,7 @@ router.post("/push/ny-launch", requireCrmPushAdmin, async (req, res) => {
         error: "NY_BANNER_RU_REQUIRED",
       });
     }
-    if (
-      !String(pushBody.textRu || "").includes("1+1=3") ||
-      !String(pushBody.textRu || "").toLowerCase().includes("pod")
-    ) {
+    if (!isNy111MailingTextValid(pushBody.textRu)) {
       return res.status(422).json({
         ok: false,
         error: "NY_TEMPLATE_TEXT_INVALID",

@@ -121,11 +121,41 @@ app.post("/orders/confirm", async (req, res) => {
 
   console.timeEnd("orders/confirm load cart+user");
 
+    const confirmProductKeys = Array.from(
+      new Set(
+        (Array.isArray(cart?.items) ? cart.items : [])
+          .map((it) => String(it?.productKey || "").trim())
+          .filter(Boolean)
+      )
+    );
+    const confirmProducts = confirmProductKeys.length
+      ? await Product.find(
+          { productKey: { $in: confirmProductKeys } },
+          {
+            _id: 1,
+            productKey: 1,
+            title1: 1,
+            title2: 1,
+            orderImgUrl: 1,
+            cardBgUrl: 1,
+            price: 1,
+            listPriceZl: 1,
+            newBadge: 1,
+            categoryKey: 1,
+            flavors: 1,
+          }
+        ).lean()
+      : [];
+
     if (cart && Array.isArray(cart.items) && cart.items.length) {
       const { priceCartItemsForCheckout } = await import(
         "../../lib/promos/priceCartForCheckout.js"
       );
-      cart.items = await priceCartItemsForCheckout(cart.items, telegramId);
+      cart.items = await priceCartItemsForCheckout(
+        cart.items,
+        telegramId,
+        confirmProducts
+      );
     }
 
     const referralDiscountMeta = {
@@ -536,21 +566,23 @@ app.post("/orders/confirm", async (req, res) => {
       new Set(cart.items.map((it) => String(it.productKey || "").trim()).filter(Boolean))
     );
 
-    const products = await Product.find(
-      { productKey: { $in: productKeys } },
-      {
-        _id: 1,
-        productKey: 1,
-        title1: 1,
-        title2: 1,
-        orderImgUrl: 1,
-        cardBgUrl: 1,
-        price: 1,
-        listPriceZl: 1,
-        newBadge: 1,
-        categoryKey: 1,
-      }
-    ).lean();
+    const products = confirmProducts.length
+      ? confirmProducts
+      : await Product.find(
+          { productKey: { $in: productKeys } },
+          {
+            _id: 1,
+            productKey: 1,
+            title1: 1,
+            title2: 1,
+            orderImgUrl: 1,
+            cardBgUrl: 1,
+            price: 1,
+            listPriceZl: 1,
+            newBadge: 1,
+            categoryKey: 1,
+          }
+        ).lean();
 
     const prodByKey = new Map(products.map((p) => [String(p.productKey), p]));
     const byProduct = new Map(); // productKey -> row
@@ -761,14 +793,20 @@ app.post("/orders/confirm", async (req, res) => {
         new Set(cart.items.map((it) => String(it.productKey || "").trim()).filter(Boolean))
       );
 
-      const productsForCheck = await Product.find(
-        { productKey: { $in: productKeysForCheck } },
-        { productKey: 1, title1: 1, title2: 1, flavors: 1 }
-      ).lean();
+      const productsForCheck = confirmProducts.length
+        ? confirmProducts
+        : await Product.find(
+            { productKey: { $in: productKeysForCheck } },
+            { productKey: 1, title1: 1, title2: 1, flavors: 1 }
+          ).lean();
 
       const prodByKey2 = new Map(productsForCheck.map((p) => [String(p.productKey), p]));
 
       const missing = [];
+      const syncedContextIds = await getSyncedPickupPointIdsByAnyPoint(contextId);
+      const pointIdsToCheck = syncedContextIds.length
+        ? syncedContextIds
+        : [String(contextId)];
 
       for (const [k, myQty] of cartSum.entries()) {
         const [productKey, flavorKey] = k.split("__");
@@ -787,9 +825,6 @@ app.post("/orders/confirm", async (req, res) => {
           missing.push({ productKey, flavorKey, need: myQty, have: 0, reason: "flavor_not_found" });
           continue;
         }
-
-        const syncedContextIds = await getSyncedPickupPointIdsByAnyPoint(contextId);
-        const pointIdsToCheck = syncedContextIds.length ? syncedContextIds : [String(contextId)];
 
         const stockRows = (flavor.stockByPickupPoint || []).filter((s) =>
           pointIdsToCheck.includes(String(s?.pickupPointId || ""))
@@ -1179,44 +1214,7 @@ app.post("/orders/confirm", async (req, res) => {
     created.stockReservedAt = new Date();
     await created.save();
 
-    // Зберігаємо останні дані доставки для автопідстановки (Telegram-користувачі).
-    if (!isGuestOrder && deliveryType === "delivery") {
-      if (deliveryMethod === "inpost" || deliveryMethod === "dpd") {
-        try {
-          await persistSavedInpostData({
-            User,
-            telegramId,
-            inpostData: created.inpostData || cart.inpostData,
-          });
-        } catch (e) {
-          console.error(
-            "[inpostSaved] persist failed:",
-            e?.message || e
-          );
-        }
-      }
-
-      if (deliveryMethod === "courier") {
-        try {
-          await persistSavedCourierData({
-            User,
-            telegramId,
-            data: {
-              address: created.courierAddress || cart.courierAddress,
-              phone:
-                created.courierContactPhone || cart.courierContactPhone,
-              comment: created.comment || cart.comment,
-              district: created.courierDistrict || cart.courierDistrict,
-            },
-          });
-        } catch (e) {
-          console.error(
-            "[courierSaved] persist failed:",
-            e?.message || e
-          );
-        }
-      }
-    }
+    const persistDeliverySnapshot = { isGuestOrder, deliveryType, deliveryMethod, telegramId, created, cart };
 
     // після кожного замовлення: Mongo ← Google Таблиця складу (debounce, у фоні)
     import("../../lib/googleSheets/orderSync.js")
@@ -1279,6 +1277,35 @@ app.post("/orders/confirm", async (req, res) => {
     Promise.resolve()
       .then(() => startPaymentReminder(created))
       .catch((e) => console.error("startPaymentReminder post-response error:", e));
+
+    Promise.resolve()
+      .then(async () => {
+        const snap = persistDeliverySnapshot;
+        if (snap.isGuestOrder || snap.deliveryType !== "delivery") return;
+        if (snap.deliveryMethod === "inpost" || snap.deliveryMethod === "dpd") {
+          await persistSavedInpostData({
+            User,
+            telegramId: snap.telegramId,
+            inpostData: snap.created.inpostData || snap.cart.inpostData,
+          });
+        }
+        if (snap.deliveryMethod === "courier") {
+          await persistSavedCourierData({
+            User,
+            telegramId: snap.telegramId,
+            data: {
+              address: snap.created.courierAddress || snap.cart.courierAddress,
+              phone:
+                snap.created.courierContactPhone || snap.cart.courierContactPhone,
+              comment: snap.created.comment || snap.cart.comment,
+              district: snap.created.courierDistrict || snap.cart.courierDistrict,
+            },
+          });
+        }
+      })
+      .catch((e) =>
+        console.error("[deliverySaved] persist after confirm failed:", e?.message || e)
+      );
 
     // Promise.resolve()
     //   .then(() => sendOrderCreatedNotification(created))

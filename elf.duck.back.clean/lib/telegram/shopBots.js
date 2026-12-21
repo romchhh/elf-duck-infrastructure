@@ -563,7 +563,22 @@ app.locals.runCrmBroadcastCampaign =
       `[CRM push] campaign=${safeCampaignId} bot=@${primaryBotUsername} pending=${pendingTelegramIds.length}`
     );
 
-    const relayResult = await startAccountRelay(safeCampaignId);
+    /** Tegger relay у фоні — не блокує відповідь CRM на великій аудиторії. */
+  let relayResult = {
+    ok: true,
+    async: true,
+    note: "ACCOUNT_RELAY_STARTED",
+  };
+  void startAccountRelay(safeCampaignId)
+    .then((relay) => {
+      relayResult = relay;
+    })
+    .catch((error) => {
+      relayResult = {
+        ok: false,
+        error: String(error?.message || error || "RELAY_FAILED"),
+      };
+    });
 
     /*
      * Если всех уже обработали,
@@ -603,7 +618,8 @@ app.locals.runCrmBroadcastCampaign =
           }
         );
 
-      return { relay: relayResult };
+      const relayDone = await startAccountRelay(safeCampaignId);
+      return { relay: relayDone };
     }
 
     const runningUpdate = {

@@ -5,7 +5,10 @@ import FlavorRestockNotifyModal from "../../components/FlavorRestockNotifyModal.
 import { API_URL } from "../../api.js";
 import { getCart, saveCart } from "../../cartApi";
 import { setPendingCart } from "../../pendingCart";
-import { fetchProductsCached } from "../../utils/productsApiCache";
+import {
+  fetchProductsCached,
+  peekProductsCached,
+} from "../../utils/productsApiCache";
 import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
 import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
@@ -266,8 +269,13 @@ export default function NyOfferPage() {
   const navigate = useNavigate();
   const { user, isGuestBrowser, telegramId } = useUser();
   const isPod = routeKey !== "one-plus-one";
-  const [products, setProducts] = useState([]);
-  const [loading, setLoading] = useState(true);
+  const cachedProductsBoot = peekProductsCached(API_URL, { active: "1" });
+  const [products, setProducts] = useState(
+    () => cachedProductsBoot?.data || []
+  );
+  const [loading, setLoading] = useState(
+    () => !(cachedProductsBoot?.data?.length > 0)
+  );
   const [saving, setSaving] = useState(false);
   const [openSelect, setOpenSelect] = useState("");
   const [restockNotify, setRestockNotify] = useState(null);
@@ -303,17 +311,24 @@ export default function NyOfferPage() {
 
   useEffect(() => {
     let alive = true;
-    // preferFresh: stockByPickupPoint / listedOnAssortment must match the point
-    // (MainPage soft cache can keep every flavor looking in stock).
-    fetchProductsCached(API_URL, { active: "1", preferFresh: true })
+    fetchProductsCached(API_URL, { active: "1" })
       .then((list) => {
         if (!alive) return;
         const next = Array.isArray(list) ? list : [];
         setProducts(next);
-        warmCatalogImageCache(next, { preloadFirst: 48 });
+        const offerKeys = new Set([
+          ...NY_111_PRODUCT_KEYS,
+          ...NY_POD_BUNDLES.map((row) => row.productKey),
+        ]);
+        warmCatalogImageCache(
+          next.filter((product) =>
+            offerKeys.has(String(product?.productKey || "").trim())
+          ),
+          { preloadFirst: 16 }
+        );
       })
       .catch(() => {
-        if (alive) setProducts([]);
+        if (alive && !products.length) setProducts([]);
       })
       .finally(() => {
         if (alive) setLoading(false);
@@ -324,13 +339,17 @@ export default function NyOfferPage() {
   }, []);
 
   useEffect(() => {
+    const isPl = getCurrentLanguage() === "pl";
     preloadImages([
-      nyPodBannerRu,
-      nyPodBannerPl,
-      nyOnePlusBannerRu,
-      nyOnePlusBannerPl,
+      isPod
+        ? isPl
+          ? nyPodBannerPl
+          : nyPodBannerRu
+        : isPl
+          ? nyOnePlusBannerPl
+          : nyOnePlusBannerRu,
     ]);
-  }, []);
+  }, [isPod]);
 
   useEffect(() => {
     let alive = true;
@@ -420,11 +439,12 @@ export default function NyOfferPage() {
         ? inpostWarehouse?._id
         : courierWarehouse?._id;
 
-  // Re-pull catalog when point / delivery warehouse changes so OOS flavors drop.
+  // Stock is already on each flavor; only refresh if the catalog never arrived.
   useEffect(() => {
     if (!stockContextId) return;
+    if (products.length) return;
     let alive = true;
-    fetchProductsCached(API_URL, { active: "1", preferFresh: true })
+    fetchProductsCached(API_URL, { active: "1" })
       .then((list) => {
         if (!alive) return;
         setProducts(Array.isArray(list) ? list : []);
@@ -433,7 +453,7 @@ export default function NyOfferPage() {
     return () => {
       alive = false;
     };
-  }, [stockContextId]);
+  }, [stockContextId, products.length]);
 
   const getAvailableQtyForContext = (flavor, contextId) => {
     if (!contextId) return 0;
@@ -1201,20 +1221,16 @@ export default function NyOfferPage() {
             <span className="checkoutSectionLine" />
           </div>
 
-          {loading ? (
-            <div className="productPageLoading">
-              {t("Загрузка…", "Ładowanie…")}
-            </div>
-          ) : (
-            <div className="checkoutContent nyOfferContent">
+          <div className="checkoutContent nyOfferContent">
               <div className="checkoutCard nyOfferHeroCard">
                 <div className="checkoutHero">
                   <img
                     className="checkoutHeroImg nyOfferHeroImg"
                     src={heroBanner}
                     alt=""
-                    loading="lazy"
+                    loading="eager"
                     decoding="async"
+                    fetchpriority="high"
                   />
                 </div>
 
@@ -1246,6 +1262,12 @@ export default function NyOfferPage() {
                 </div>
               </div>
 
+          {loading ? (
+            <div className="productPageLoading">
+              {t("Загрузка…", "Ładowanie…")}
+            </div>
+          ) : (
+            <>
               <div className="nyOfferCheckoutBlock">
                 <div className="checkoutDeliveryButtons">
                   {showPickupTab ? (
@@ -1735,7 +1757,9 @@ export default function NyOfferPage() {
                 </button>
               </div>
             </div>
+            </>
           )}
+          </div>
         </div>
       </div>
 

@@ -96,6 +96,22 @@ export const NY_111_TEXT_PL = [
   "Odbierz prezenty w aplikacji 👇",
 ].join("\n");
 
+/** Текст новорічної розсилки (бот + Tegger), не довільний CRM-чернетка. */
+export function isNy111MailingTextValid(text) {
+  const raw = String(text || "").trim();
+  if (!raw) return false;
+  return raw.includes("1+1=3") && /pod/i.test(raw);
+}
+
+export function resolveNy111MailingTexts(template = {}) {
+  const fromTplRu = String(template.textRu || template.text || "").trim();
+  const fromTplPl = String(template.textPl || "").trim();
+  return {
+    textRu: isNy111MailingTextValid(fromTplRu) ? fromTplRu : NY_111_TEXT_RU,
+    textPl: isNy111MailingTextValid(fromTplPl) ? fromTplPl : NY_111_TEXT_PL,
+  };
+}
+
 export const NY_111_BUTTONS_RU = [
   {
     text: "Открыть акции",
@@ -258,11 +274,13 @@ export async function ensureNyPushTemplates() {
   const staleRu =
     !textRuTrim ||
     textRuTrim === NY_111_TEXT_RU_V1 ||
-    textRuTrim === NY_111_TEXT_RU_LEGACY;
+    textRuTrim === NY_111_TEXT_RU_LEGACY ||
+    !isNy111MailingTextValid(textRuTrim);
   const stalePl =
     !textPlTrim ||
     textPlTrim === NY_111_TEXT_PL_V1 ||
-    textPlTrim === NY_111_TEXT_PL_LEGACY;
+    textPlTrim === NY_111_TEXT_PL_LEGACY ||
+    !isNy111MailingTextValid(textPlTrim);
   const staleButtons = (rows) => {
     const list = Array.isArray(rows) ? rows : [];
     if (!list.length) return true;
@@ -280,13 +298,15 @@ export async function ensureNyPushTemplates() {
     updatedAt: now,
   };
 
-  if (seeded && (staleRu || stalePl)) {
+  if (staleRu || stalePl) {
     patch.title = fields.title;
     if (staleRu) {
       patch.text = fields.textRu;
       patch.textRu = fields.textRu;
     }
-    if (stalePl) patch.textPl = fields.textPl;
+    if (stalePl) {
+      patch.textPl = fields.textPl;
+    }
   }
 
   if (seeded && staleButtons(existing.buttonsRu)) {
@@ -341,8 +361,9 @@ export function buildNyLaunchPushBody({
 }
 
 export function buildNyLaunchMessage(template = {}, banners = {}) {
-  const textRu = String(template.textRu || template.text || NY_111_TEXT_RU).trim();
-  const textPl = String(template.textPl || NY_111_TEXT_PL).trim();
+  const resolved = resolveNy111MailingTexts(template);
+  const textRu = resolved.textRu;
+  const textPl = resolved.textPl;
   const photoUrlRu = String(
     template.photoUrlRu || banners.ru || template.photoUrl || ""
   ).trim();

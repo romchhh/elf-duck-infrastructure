@@ -228,7 +228,11 @@ app.put("/cart", async (req, res) => {
           ? null
           : String(b.arrivalTime || "").trim();
 
-      const deliveryPricing = await resolveWarsawDeliveryPricing(courierAddress);
+      const needsCourierPricing =
+        checkoutDeliveryType === "delivery" && checkoutDeliveryMethod === "courier";
+      const deliveryPricing = needsCourierPricing
+        ? await resolveWarsawDeliveryPricing(courierAddress)
+        : { districtLabel: null, deliveryFeeZl: 0, matched: false };
       const courierDistrict = deliveryPricing.districtLabel || null;
       const deliveryFeeZl = deliveryPricing.matched ? Number(deliveryPricing.deliveryFeeZl || 0) : 0;
 

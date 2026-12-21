@@ -854,12 +854,7 @@ const ProductPage = () => {
           return data;
         }
       );
-      // preferFresh: stock / listedOnAssortment must match the selected point
-      // (soft session cache can hide all Praga flavors after a sheet pull).
-      const productsPromise = fetchProductsCached(API_URL, {
-        active: "1",
-        preferFresh: true,
-      });
+      const productsPromise = fetchProductsCached(API_URL, { active: "1" });
 
       let catList = [];
       let catOk = false;
