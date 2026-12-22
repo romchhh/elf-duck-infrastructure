@@ -233,7 +233,11 @@ function OptionList({
                 <span className="flavorBar" style={item.barStyle} />
               ) : String(item.thumb || "").trim() ||
                 String(item.thumbBg || "").trim() ? (
-                <ModelThumb src={item.thumb} bg={item.thumbBg} />
+                <ModelThumb
+                  src={item.thumb}
+                  bg={item.thumbBg}
+                  catalog={Boolean(item.catalogArt)}
+                />
               ) : null}
               <span className="flavorLabel">{item.label}</span>
             </div>
@@ -259,62 +263,6 @@ function OptionList({
                   : t("выбрать", "wybierz")}
             </button>
           </div>
-        );
-      })}
-    </div>
-  );
-}
-
-function ModelCardGrid({
-  items,
-  selectedKey,
-  onSelect,
-  emptyLabel,
-}) {
-  if (!items.length) {
-    return (
-      <div className="flavorDropdown">
-        <div className="flavorItem disabled">
-          <div className="flavorLeft">
-            <span className="flavorLabel">{emptyLabel}</span>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  return (
-    <div className="nyOfferCatalogGrid">
-      {items.map((item) => {
-        const key = String(item.key);
-        const selected = key === selectedKey;
-        const art = String(item.catalogArt || item.thumb || "").trim();
-        return (
-          <button
-            key={key}
-            type="button"
-            className={`nyOfferCatalogCard${selected ? " selected" : ""}`}
-            onClick={() => {
-              haptic.light();
-              onSelect(key);
-            }}
-            aria-label={item.label || key}
-            aria-pressed={selected}
-          >
-            {art ? (
-              <img
-                className="nyOfferCatalogCardImg"
-                src={art}
-                alt=""
-                loading="lazy"
-                decoding="async"
-              />
-            ) : (
-              <span className="nyOfferCatalogCardFallback">
-                {item.label || key}
-              </span>
-            )}
-          </button>
         );
       })}
     </div>
@@ -1247,7 +1195,7 @@ export default function NyOfferPage() {
           onClick={() => toggleSelect(openModelKey)}
         />
         {openSelect === openModelKey && !gated ? (
-          <ModelCardGrid
+          <OptionList
             selectedKey={slot.productKey}
             emptyLabel={selectEmptyLabel(
               t(
