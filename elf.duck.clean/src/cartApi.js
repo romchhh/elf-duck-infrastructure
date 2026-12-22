@@ -166,8 +166,8 @@ export async function saveCart(
 
   if (!r.ok || data?.ok === false) {
     const err = new Error(
-      data?.error ||
-        data?.message ||
+      data?.message ||
+        data?.error ||
         `Не удалось сохранить корзину (HTTP ${r.status})`
     );
     err.meta = data?.meta || null;

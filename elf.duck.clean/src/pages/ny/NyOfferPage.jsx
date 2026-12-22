@@ -69,8 +69,22 @@ function flavorLabelOf(flavor) {
   return String(flavor?.label || flavor?.flavorKey || "").trim();
 }
 
+const NY_111_FALLBACK_TITLES = {
+  "elf-duck-d3-25k": "ELF DUCK D3 25K",
+  "elf-duck-bc-45000": "ELF DUCK BC 45000",
+  "elf-duck-gh-33000-pro": "ELF DUCK GH 33000 PRO",
+  "elf-duck-moon-40k": "ELF DUCK MOON 40K",
+  "elf-duck-trio-40k": "ELF DUCK TRIO 40K",
+  "merry-mi-blade-30k": "MERRY MI BLADE 30K",
+};
+
 function productTitle(product) {
-  return [product?.title1, product?.title2].filter(Boolean).join(" ").trim();
+  const joined = [product?.title1, product?.title2].filter(Boolean).join(" ").trim();
+  if (joined) return joined;
+  const modal = String(product?.titleModal || "").trim();
+  if (modal) return modal;
+  const key = String(product?.productKey || "").trim();
+  return NY_111_FALLBACK_TITLES[key] || key;
 }
 
 function flavorGradient(flavor) {
@@ -814,9 +828,13 @@ export default function NyOfferPage() {
     const key = String(product?.productKey || "").trim();
     const localCard = resolveLocalProductCardDuckUrl(key);
     const remoteDuck = String(product?.cardDuckUrl || "").trim();
-    const candidate = String(localCard || remoteDuck || "").trim();
+    const catalogArt = String(product?.cardImageUrl || product?.catalogArtUrl || "").trim();
+    const orderArt = String(product?.orderImgUrl || "").trim();
+    const candidate = String(
+      localCard || remoteDuck || catalogArt || orderArt || ""
+    ).trim();
     if (/promo-card/i.test(candidate)) {
-      return String(localCard || "").trim();
+      return String(localCard || catalogArt || orderArt || "").trim();
     }
     return candidate;
   };

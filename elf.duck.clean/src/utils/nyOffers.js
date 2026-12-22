@@ -287,3 +287,60 @@ export function applyClientNyOffers(items) {
 
   return list;
 }
+
+function ny111Qty(row) {
+  return Math.max(0, Number(row?.qty || 0));
+}
+
+function ny111GiftUnits(row) {
+  const qty = ny111Qty(row);
+  return Math.min(qty, Math.max(0, Number(row?.giftQty || 0)));
+}
+
+function ny111GroupIsComplete(rows) {
+  const list = Array.isArray(rows) ? rows : [];
+  const units = list.reduce((sum, row) => sum + ny111Qty(row), 0);
+  const gifts = list.reduce((sum, row) => sum + ny111GiftUnits(row), 0);
+  if (units < 3) return false;
+  if (gifts < 1) return false;
+  return gifts === Math.floor(units / 3);
+}
+
+/** Повний набір 1+1=3: мінімум 2 оплачені + подарунок. */
+export function getNy111CompletenessError(items) {
+  const rows = (Array.isArray(items) ? items : []).filter(
+    (it) => String(it?.offerKey || "").trim() === NY_OFFER_111
+  );
+  if (!rows.length) return null;
+
+  const groups = new Map();
+  const ungrouped = [];
+  for (const row of rows) {
+    const groupId = String(row?.bundleGroupId || "").trim();
+    if (!groupId) {
+      ungrouped.push(row);
+      continue;
+    }
+    if (!groups.has(groupId)) groups.set(groupId, []);
+    groups.get(groupId).push(row);
+  }
+
+  for (const groupRows of groups.values()) {
+    if (!ny111GroupIsComplete(groupRows)) {
+      return {
+        error: "NY_111_NEED_GIFT",
+        message:
+          "В акции 1+1=3 нужно выбрать третье устройство в подарок.",
+      };
+    }
+  }
+
+  if (ungrouped.length && !ny111GroupIsComplete(ungrouped)) {
+    return {
+      error: "NY_111_NEED_GIFT",
+      message: "В акции 1+1=3 нужно выбрать третье устройство в подарок.",
+    };
+  }
+
+  return null;
+}

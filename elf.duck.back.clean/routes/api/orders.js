@@ -20,7 +20,10 @@ import {
   assertUserMayUsePickupPoint,
   isElfduckTestPoint,
 } from "../../lib/pickup/testPoint.js";
-import { orderHasNyOffer } from "../../lib/promos/newYearOffers.js";
+import {
+  getNy111CompletenessError,
+  orderHasNyOffer,
+} from "../../lib/promos/newYearOffers.js";
 import {
   acquireCartOrderConfirmLock,
   releaseCartOrderConfirmLock,
@@ -156,6 +159,14 @@ app.post("/orders/confirm", async (req, res) => {
         telegramId,
         confirmProducts
       );
+      const ny111Error = getNy111CompletenessError(cart.items);
+      if (ny111Error) {
+        return res.status(400).json({
+          ok: false,
+          error: ny111Error.error,
+          message: ny111Error.message,
+        });
+      }
     }
 
     const referralDiscountMeta = {

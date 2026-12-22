@@ -28,6 +28,7 @@ import {
 } from "../utils/merryOnePlusOne";
 import {
   applyClientNyOffers,
+  getNy111CompletenessError,
   isNyOfferKey,
   NY_OFFER_111,
   NY_OFFER_POD,
@@ -2520,16 +2521,42 @@ const incQty = (key) => {
 
     const telegramId = String(user?.telegramId || "").trim();
     if (!telegramId) {
-      setCartItems((prev) =>
-        applyCartPromos(
-          prev.filter((it) => cartItemKey(it) !== safeKey)
-        )
-      );
+      setCartItems((prev) => {
+        const removed = prev.find((it) => cartItemKey(it) === safeKey);
+        const removedOffer = String(removed?.offerKey || "").trim();
+        const removedBundle = String(removed?.bundleGroupId || "").trim();
+        const dropWholeNy111 =
+          removedOffer === NY_OFFER_111 && Boolean(removedBundle);
+        return applyCartPromos(
+          prev.filter((it) => {
+            if (dropWholeNy111) {
+              return !(
+                String(it?.offerKey || "").trim() === NY_OFFER_111 &&
+                String(it?.bundleGroupId || "").trim() === removedBundle
+              );
+            }
+            return cartItemKey(it) !== safeKey;
+          })
+        );
+      });
       return;
     }
 
+    const removed = cartItems.find((it) => cartItemKey(it) === safeKey);
+    const removedOffer = String(removed?.offerKey || "").trim();
+    const removedBundle = String(removed?.bundleGroupId || "").trim();
+    const dropWholeNy111 =
+      removedOffer === NY_OFFER_111 && Boolean(removedBundle);
     const nextItems = applyCartPromos(
-      cartItems.filter((it) => cartItemKey(it) !== safeKey)
+      cartItems.filter((it) => {
+        if (dropWholeNy111) {
+          return !(
+            String(it?.offerKey || "").trim() === NY_OFFER_111 &&
+            String(it?.bundleGroupId || "").trim() === removedBundle
+          );
+        }
+        return cartItemKey(it) !== safeKey;
+      })
     );
 
     // optimistic UI
@@ -4192,6 +4219,18 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
 
     try {
       haptic.heavy();
+
+      const ny111Error = getNy111CompletenessError(cartItems);
+      if (ny111Error) {
+        showTelegramWarning(
+          t("⚠️ Акция 1+1=3", "⚠️ Promocja 1+1=3"),
+          t(
+            "В акции 1+1=3 нужно выбрать третье устройство в подарок. Удалите неполный набор и соберите акцию заново.",
+            "W promocji 1+1=3 trzeba wybrać trzecie urządzenie w prezencie. Usuń niekompletny zestaw i złóż promocję od nowa."
+          )
+        );
+        return;
+      }
 
       // 1. Проверяем наличие
       const contextId = getStockContextIdFor({
@@ -7479,6 +7518,19 @@ if (pointBlob.includes("srodmiescie")) {
                         const telegramId = String(user?.telegramId || "").trim();
                         if (!telegramId && !isGuestBrowser) return;
 
+                        const ny111Error = getNy111CompletenessError(cartItems);
+                        if (ny111Error) {
+                          haptic.heavy();
+                          showTelegramWarning(
+                            t("⚠️ Акция 1+1=3", "⚠️ Promocja 1+1=3"),
+                            t(
+                              "В акции 1+1=3 нужно выбрать третье устройство в подарок. Удалите неполный набор и соберите акцию заново.",
+                              "W promocji 1+1=3 trzeba wybrać trzecie urządzenie w prezencie. Usuń niekompletny zestaw i złóż promocję od nowa."
+                            )
+                          );
+                          return;
+                        }
+
                         // 0) Проверяем заполнение обязательных полей оформления
                         if (deliveryType === "pickup") {
                           if (!checkoutPickupPointId) {
@@ -7886,6 +7938,18 @@ if (pointBlob.includes("srodmiescie")) {
 
                         if (!r.ok || data?.ok === false) {
                           const field = String(data?.field || "");
+
+                          if (String(data?.error || "") === "NY_111_NEED_GIFT") {
+                            showTelegramWarning(
+                              t("⚠️ Акция 1+1=3", "⚠️ Promocja 1+1=3"),
+                              data?.message ||
+                                t(
+                                  "В акции 1+1=3 нужно выбрать третье устройство в подарок.",
+                                  "W promocji 1+1=3 trzeba wybrać trzecie urządzenie w prezencie."
+                                )
+                            );
+                            return;
+                          }
 
                           if (
                             r.status === 409 &&

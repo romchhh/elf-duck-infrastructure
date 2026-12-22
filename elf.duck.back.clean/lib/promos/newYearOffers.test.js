@@ -4,11 +4,13 @@ import {
   applyNewYearOffers,
   normalizeNyOfferTags,
   nyOfferSheetsDiscountZl,
+  getNy111CompletenessError,
   orderHasNyOffer,
   NY_POD_BUNDLES,
 } from "./newYearOffers.js";
 import {
   applyMerryOnePlusOne,
+  isMerryOnePlusOneActive,
   lineChargeZl,
 } from "./merryOnePlusOne.js";
 import { repriceCartItemsWithSmartPricing } from "../server/helpers/chunk05.js";
@@ -188,7 +190,12 @@ const pairOnly = onePlus([
   { productKey: "elf-duck-moon-40k", qty: 1 },
 ]);
 assert.equal(pairOnly.reduce((sum, row) => sum + row.giftQty, 0), 0, "2 шт. без подарунка");
-assert.equal(charge(pairOnly), 60 + 75);
+assert.equal(charge(pairOnly), 220);
+assert.equal(
+  getNy111CompletenessError(pairOnly)?.error,
+  "NY_111_NEED_GIFT",
+  "2 шт. без третьої не можна оформити"
+);
 
 const mixed = onePlus([
   { productKey: "elf-duck-gh-33000-pro", qty: 1 },
@@ -196,12 +203,12 @@ const mixed = onePlus([
   { productKey: "elf-duck-trio-40k", qty: 1 },
 ]);
 const free = mixed.find((row) => row.giftQty > 0);
-assert.equal(free.productKey, "merry-mi-blade-30k", "безкоштовна найдешевша");
 assert.equal(free.giftQty, 1);
-assert.equal(charge(mixed), 70 + 80, "платять дві дорожчі");
+assert.equal(charge(mixed), 220, "два оплачені по 110, третя в подарунок");
+assert.equal(getNy111CompletenessError(mixed), null, "3 шт. офера — повний набір");
 const mixedOrder = asOrder(mixed);
 assert.equal(getOrderSheetsDiscountTotalZl(mixedOrder), 0, "подарунок не в Скидки");
-assert.equal(getOrderMerryGiftDiscountZl(mixedOrder), 55, "номінал подарунка рахується окремо");
+assert.equal(getOrderMerryGiftDiscountZl(mixedOrder), 110, "номінал подарунка рахується окремо");
 assert.equal(
   mixedOrder.items.reduce((sum, row) => sum + getStatsSheetPaidQty(row), 0),
   2
@@ -211,7 +218,7 @@ assert.equal(
   1,
   "третя в брак"
 );
-assert.equal(getOrderItemsSubtotalZl(mixedOrder), 150);
+assert.equal(getOrderItemsSubtotalZl(mixedOrder), 220);
 
 const six = onePlus([
   { productKey: "elf-duck-d3-25k", qty: 2 },
@@ -224,7 +231,7 @@ assert.equal(
   2,
   "обидва подарунки з найдешевшої моделі"
 );
-assert.equal(charge(six), 65 * 2 + 75 * 2);
+assert.equal(charge(six), 440);
 
 const four = onePlus([
   { productKey: "elf-duck-d3-25k", qty: 1 },
@@ -288,7 +295,11 @@ const offerTrio = pipeline([
   },
 ]);
 assert.equal(offerTrio[0].giftQty, 1, "офер 1+1=3");
-assert.equal(offerTrio[1].giftQty, 1, "стара акція Merry лишається на звичайній покупці");
+assert.equal(
+  offerTrio[1].giftQty,
+  isMerryOnePlusOneActive() ? 1 : 0,
+  "стара акція Merry лишається на звичайній покупці, поки вона активна"
+);
 assert.equal(offerTrio[0].offerKey, "ny-111");
 assert.equal(offerTrio[1].offerKey || "", "");
 
@@ -310,7 +321,7 @@ const withSmart = pipeline([
 const plain = withSmart.find((row) => row.productKey === "plain-disposable");
 const offerD3 = withSmart.find((row) => row.productKey === "elf-duck-d3-25k");
 assert.equal(plain.unitPrice, 80, "офер не збільшує smart-знижку сусідніх товарів");
-assert.equal(offerD3.unitPrice, 60, "офер без smart, каталог");
+assert.equal(offerD3.unitPrice, 110, "офер без smart, фікс 110");
 assert.equal(offerD3.giftQty, 1);
 
 const referred = applyReferralFirstOrderDiscountToCartItems(
@@ -355,7 +366,29 @@ assert.equal(
   "elf-duck-trio-40k",
   "подарунок — обрана модель, не найдешевша"
 );
-assert.equal(charge(chosenGift), 60 + 55, "платять два обрані пристрої");
+assert.equal(charge(chosenGift), 220, "платять два обрані пристрої");
+assert.equal(getNy111CompletenessError(chosenGift), null, "повний набір 1+1=3 валідний");
+
+const pairBundle = onePlus([
+  {
+    productKey: "elf-duck-bc-45000",
+    qty: 1,
+    bundleGroupId: "pair-only",
+    nyGift: false,
+  },
+  {
+    productKey: "elf-duck-bc-45000",
+    qty: 1,
+    flavorKey: "pomegranate",
+    bundleGroupId: "pair-only",
+    nyGift: false,
+  },
+]);
+assert.equal(
+  getNy111CompletenessError(pairBundle)?.error,
+  "NY_111_NEED_GIFT",
+  "набір з двох BC 45000 без подарунка блокується"
+);
 
 const cartSource = fs.readFileSync(new URL("../../routes/api/cart.js", import.meta.url), "utf8");
 const ordersSource = fs.readFileSync(new URL("../../routes/api/orders.js", import.meta.url), "utf8");
@@ -365,8 +398,10 @@ const checkoutSource = fs.readFileSync(
 );
 assert.match(cartSource, /normalizeNyOfferTags\(cleanItemsBase/);
 assert.match(cartSource, /applyNewYearOffers/);
+assert.match(cartSource, /getNy111CompletenessError/);
 assert.match(checkoutSource, /applyNewYearOffers/);
 assert.match(ordersSource, /NY_OFFER_NO_CASHBACK/);
 assert.match(ordersSource, /NY_OFFER_NO_PROMO/);
+assert.match(ordersSource, /getNy111CompletenessError/);
 
 console.log("new year offers: ok");

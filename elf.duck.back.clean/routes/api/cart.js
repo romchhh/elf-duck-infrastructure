@@ -376,6 +376,17 @@ app.put("/cart", async (req, res) => {
     "../../lib/promos/merryOnePlusOne.js"
   );
   const nyPricedItems = applyNewYearOffers(smartPricedItemsRaw, pricingProducts);
+  const { getNy111CompletenessError } = await import(
+    "../../lib/promos/newYearOffers.js"
+  );
+  const ny111Error = getNy111CompletenessError(nyPricedItems);
+  if (ny111Error) {
+    return res.status(400).json({
+      ok: false,
+      error: ny111Error.error,
+      message: ny111Error.message,
+    });
+  }
   const smartPricedItems = applyMerryOnePlusOne(nyPricedItems);
 
   const referralFirstOrderDiscountEligibility =

@@ -4,8 +4,8 @@ import { enrichProductList } from "../lib/productImages.js";
 const CACHE_MS = 30 * 60_000;
 /** Hard TTL for sessionStorage — discard after this. */
 const SESSION_HARD_MS = 6 * 60 * 60_000;
-/** v4: bust clients that still cache NEW product stickers after badge clear. */
-const SESSION_KEY_PREFIX = "elfduck_products_cache_v4::";
+/** v5: bust clients that cached catalog-art products with blanked titles. */
+const SESSION_KEY_PREFIX = "elfduck_products_cache_v5::";
 
 /** @type {Map<string, { at: number, data: unknown[] | null, promise: Promise<unknown[]> | null }>} */
 const store = new Map();
@@ -173,7 +173,9 @@ export function invalidateProductsCache() {
         k &&
         (k.startsWith(SESSION_KEY_PREFIX) ||
           k.startsWith("elfduck_products_cache_v1::") ||
-          k.startsWith("elfduck_products_cache_v2::"))
+          k.startsWith("elfduck_products_cache_v2::") ||
+          k.startsWith("elfduck_products_cache_v3::") ||
+          k.startsWith("elfduck_products_cache_v4::"))
       ) {
         toRemove.push(k);
       }

@@ -435,10 +435,8 @@ export function enrichProductVisuals(product) {
       ? cardAsset(`${productKey}-catalog.webp`)
       : "";
     const fallbackArt = rewriteMediaUrl(String(next.cardImageUrl || "").trim());
-    const showTitle = resolveCardShowTitle({
-      ...next,
-      catalogArtOnly: true,
-    });
+    // Catalog cards hide the name with CSS. Keep title1/title2 for offer
+    // pickers, cart, product page, and any other UI that reads product titles.
     next = {
       ...next,
       catalogArtOnly: true,
@@ -448,8 +446,6 @@ export function enrichProductVisuals(product) {
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
-      title1: showTitle ? next.title1 : "",
-      title2: showTitle ? next.title2 : "",
     };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);
