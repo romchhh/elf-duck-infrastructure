@@ -322,6 +322,36 @@ function ny111GroupIsComplete(rows) {
   return gifts === Math.floor(units / 3);
 }
 
+function cartOfferLineKey(row) {
+  return [
+    String(row?.productKey || "").trim(),
+    String(row?.flavorKey || "").trim(),
+    String(row?.offerKey || "").trim(),
+    String(row?.bundleGroupId || "").trim(),
+    row?.nyGift ? "g" : "p",
+  ].join("@@");
+}
+
+/** Два однакові смаки в трійці мають лишатися двома штуками, не одним рядком. */
+export function mergeDuplicateCartOfferLines(items) {
+  const map = new Map();
+  for (const row of Array.isArray(items) ? items : []) {
+    const key = cartOfferLineKey(row);
+    const prev = map.get(key);
+    if (!prev) {
+      map.set(key, { ...row });
+      continue;
+    }
+    map.set(key, {
+      ...prev,
+      qty: Math.max(1, Number(prev.qty || 1)) + Math.max(1, Number(row.qty || 1)),
+      giftQty:
+        Math.max(0, Number(prev.giftQty || 0)) + Math.max(0, Number(row.giftQty || 0)),
+    });
+  }
+  return [...map.values()];
+}
+
 /**
  * 1+1=3 можна оформити лише повним набором: мінімум 2 оплачені + подарунок.
  * 2 шт. без третьої качки — невалідний офер.

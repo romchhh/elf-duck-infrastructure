@@ -930,9 +930,22 @@ export default function NyOfferPage() {
       }
 
       const map = new Map(existing.map((it) => [cartLineKey(it), { ...it }]));
+      const addedKeys = new Set();
 
       for (const line of lines) {
-        map.set(cartLineKey(line), { ...line });
+        const key = cartLineKey(line);
+        const prev = map.get(key);
+        // Two paid slots may share model+flavor. Keep both units instead of
+        // overwriting the first line (that used to drop the trio to 2 pcs).
+        if (prev && addedKeys.has(key)) {
+          map.set(key, {
+            ...prev,
+            qty: Math.max(1, Number(prev.qty || 1)) + Math.max(1, Number(line.qty || 1)),
+          });
+        } else {
+          map.set(key, { ...line });
+        }
+        addedKeys.add(key);
       }
 
       const merged = applyClientNyOffers(Array.from(map.values()));

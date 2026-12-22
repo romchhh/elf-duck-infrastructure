@@ -670,7 +670,9 @@ app.post("/orders/confirm", async (req, res) => {
         byProduct.set(pk, row);
       }
 
-      const flavorMapKey = `${fk}@@${offerKey}@@${bundleGroupId}`;
+      const flavorMapKey = `${fk}@@${offerKey}@@${bundleGroupId}@@${
+        nyGift ? "g" : "p"
+      }`;
       const prev = row.flavorsMap.get(flavorMapKey);
       if (!prev) {
         row.flavorsMap.set(flavorMapKey, {

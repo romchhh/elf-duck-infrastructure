@@ -5,6 +5,7 @@ import {
   normalizeNyOfferTags,
   nyOfferSheetsDiscountZl,
   getNy111CompletenessError,
+  mergeDuplicateCartOfferLines,
   orderHasNyOffer,
   NY_POD_BUNDLES,
 } from "./newYearOffers.js";
@@ -390,15 +391,56 @@ assert.equal(
   "набір з двох BC 45000 без подарунка блокується"
 );
 
+const sameFlavorTrio = mergeDuplicateCartOfferLines([
+  {
+    productKey: "elf-duck-bc-45000",
+    flavorKey: "blue-razz",
+    qty: 1,
+    offerKey: "ny-111",
+    bundleGroupId: "same-flavor",
+    nyGift: false,
+  },
+  {
+    productKey: "elf-duck-bc-45000",
+    flavorKey: "blue-razz",
+    qty: 1,
+    offerKey: "ny-111",
+    bundleGroupId: "same-flavor",
+    nyGift: false,
+  },
+  {
+    productKey: "elf-duck-bc-45000",
+    flavorKey: "blue-razz",
+    qty: 1,
+    offerKey: "ny-111",
+    bundleGroupId: "same-flavor",
+    nyGift: true,
+  },
+]);
+assert.equal(sameFlavorTrio.length, 2, "однакові платні смаки зливаються в qty");
+assert.equal(
+  sameFlavorTrio.find((row) => !row.nyGift).qty,
+  2,
+  "два однакові платні смаки = 2 шт."
+);
+const pricedSameFlavor = pipeline(sameFlavorTrio);
+assert.equal(
+  getNy111CompletenessError(pricedSameFlavor),
+  null,
+  "два однакові смаки + подарунок лишаються повним 1+1=3"
+);
+assert.equal(charge(pricedSameFlavor), 220);
+
 const cartSource = fs.readFileSync(new URL("../../routes/api/cart.js", import.meta.url), "utf8");
 const ordersSource = fs.readFileSync(new URL("../../routes/api/orders.js", import.meta.url), "utf8");
 const checkoutSource = fs.readFileSync(
   new URL("./priceCartForCheckout.js", import.meta.url),
   "utf8"
 );
-assert.match(cartSource, /normalizeNyOfferTags\(cleanItemsBase/);
+assert.match(cartSource, /normalizeNyOfferTags\(mergedItemsBase/);
 assert.match(cartSource, /applyNewYearOffers/);
 assert.match(cartSource, /getNy111CompletenessError/);
+assert.match(cartSource, /mergeDuplicateCartOfferLines/);
 assert.match(checkoutSource, /applyNewYearOffers/);
 assert.match(ordersSource, /NY_OFFER_NO_CASHBACK/);
 assert.match(ordersSource, /NY_OFFER_NO_PROMO/);

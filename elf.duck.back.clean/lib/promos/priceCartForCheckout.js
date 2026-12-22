@@ -6,14 +6,18 @@ import {
   getIsReferralFirstOrderDiscountEligible,
 } from "../server/helpers/chunk06.js";
 import { applyMerryOnePlusOne } from "./merryOnePlusOne.js";
-import { applyNewYearOffers, normalizeNyOfferTags } from "./newYearOffers.js";
+import {
+  applyNewYearOffers,
+  mergeDuplicateCartOfferLines,
+  normalizeNyOfferTags,
+} from "./newYearOffers.js";
 
 /**
  * Ціна на підтвердженні замовлення рахується тільки на сервері.
  * Клієнтські unitPrice і giftQty не використовуються.
  */
 export async function priceCartItemsForCheckout(items, telegramId, preloadedProducts) {
-  const source = Array.isArray(items) ? items : [];
+  const source = mergeDuplicateCartOfferLines(Array.isArray(items) ? items : []);
   if (!source.length) return [];
 
   const productKeys = Array.from(

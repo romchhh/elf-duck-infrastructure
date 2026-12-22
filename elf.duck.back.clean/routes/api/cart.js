@@ -317,8 +317,16 @@ app.put("/cart", async (req, res) => {
       })
       .filter((it) => it.productKey && it.flavorKey);
 
+    const {
+      applyNewYearOffers,
+      getNy111CompletenessError,
+      mergeDuplicateCartOfferLines,
+      normalizeNyOfferTags,
+    } = await import("../../lib/promos/newYearOffers.js");
+    const mergedItemsBase = mergeDuplicateCartOfferLines(cleanItemsBase);
+
     const pricingProductKeys = Array.from(
-      new Set(cleanItemsBase.map((it) => String(it.productKey || "").trim()).filter(Boolean))
+      new Set(mergedItemsBase.map((it) => String(it.productKey || "").trim()).filter(Boolean))
     );
 
     const pricingProducts = pricingProductKeys.length
@@ -339,7 +347,7 @@ app.put("/cart", async (req, res) => {
     const prodByKeyForValidation = new Map(
       pricingProducts.map((p) => [String(p.productKey), p])
     );
-    for (const it of cleanItemsBase) {
+    for (const it of mergedItemsBase) {
       const prod = prodByKeyForValidation.get(it.productKey);
       if (!prod) {
         return res.status(400).json({
@@ -361,10 +369,7 @@ app.put("/cart", async (req, res) => {
       }
     }
 
-  const { applyNewYearOffers, normalizeNyOfferTags } = await import(
-    "../../lib/promos/newYearOffers.js"
-  );
-  const taggedItems = normalizeNyOfferTags(cleanItemsBase, pricingProducts);
+  const taggedItems = normalizeNyOfferTags(mergedItemsBase, pricingProducts);
   const smartPricingSettings = await loadSmartPricingSettings();
   const { repricedItems: smartPricedItemsRaw, smartPricingMeta } =
     repriceCartItemsWithSmartPricing(
@@ -376,9 +381,6 @@ app.put("/cart", async (req, res) => {
     "../../lib/promos/merryOnePlusOne.js"
   );
   const nyPricedItems = applyNewYearOffers(smartPricedItemsRaw, pricingProducts);
-  const { getNy111CompletenessError } = await import(
-    "../../lib/promos/newYearOffers.js"
-  );
   const ny111Error = getNy111CompletenessError(nyPricedItems);
   if (ny111Error) {
     return res.status(400).json({
