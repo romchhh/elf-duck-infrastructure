@@ -9,7 +9,10 @@ import {
   fetchProductsCached,
   peekProductsCached,
 } from "../../utils/productsApiCache";
-import { resolveLocalProductCardDuckUrl } from "../../lib/productImages.js";
+import {
+  PRODUCT_CARD_ASSET_VERSION,
+  resolveLocalProductCardDuckUrl,
+} from "../../lib/productImages.js";
 import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { warmCatalogImageCache } from "../../utils/catalogImageCache";
@@ -103,13 +106,27 @@ function emptyPick() {
   return { productKey: "", flavorKey: "" };
 }
 
-function ModelThumb({ src, bg }) {
+function catalogCardUrl(product) {
+  const baked = String(
+    product?.cardImageUrl || product?.catalogArtUrl || ""
+  ).trim();
+  if (baked) return baked;
+  const key = String(product?.productKey || "").trim();
+  if (!key || !NY_111_PRODUCT_KEYS.includes(key)) return "";
+  return `/products/${key}-catalog.webp?v=${PRODUCT_CARD_ASSET_VERSION}`;
+}
+
+function ModelThumb({ src, bg, catalog = false }) {
   const duck = String(src || "").trim();
   const plate = String(bg || "").trim();
   if (!duck && !plate) return null;
   return (
-    <span className="nyOfferModelThumb">
-      {plate ? (
+    <span
+      className={`nyOfferModelThumb${
+        catalog ? " nyOfferModelThumb--catalog" : ""
+      }`}
+    >
+      {plate && !catalog ? (
         <img className="nyOfferModelThumbBg" src={plate} alt="" />
       ) : null}
       {duck ? (
@@ -133,6 +150,7 @@ function SelectTrigger({
   icon,
   thumb,
   thumbBg,
+  catalogThumb = false,
   barStyle,
   text,
   onClick,
@@ -144,7 +162,7 @@ function SelectTrigger({
       type="button"
       className={`checkoutSelect nyStepSelect ${open ? "open" : ""} ${
         disabled ? "nyStepSelectDisabled" : ""
-      }`}
+      }${catalogThumb ? " nyStepSelect--catalog" : ""}`}
       disabled={disabled}
       onClick={() => {
         if (disabled) return;
@@ -155,7 +173,7 @@ function SelectTrigger({
         {barStyle ? (
           <span className="checkoutSelectFlavorBar" style={barStyle} />
         ) : thumbUrl || String(thumbBg || "").trim() ? (
-          <ModelThumb src={thumbUrl} bg={thumbBg} />
+          <ModelThumb src={thumbUrl} bg={thumbBg} catalog={catalogThumb} />
         ) : (
           <img
             className="checkoutSelectIcon"
@@ -241,6 +259,62 @@ function OptionList({
                   : t("выбрать", "wybierz")}
             </button>
           </div>
+        );
+      })}
+    </div>
+  );
+}
+
+function ModelCardGrid({
+  items,
+  selectedKey,
+  onSelect,
+  emptyLabel,
+}) {
+  if (!items.length) {
+    return (
+      <div className="flavorDropdown">
+        <div className="flavorItem disabled">
+          <div className="flavorLeft">
+            <span className="flavorLabel">{emptyLabel}</span>
+          </div>
+        </div>
+      </div>
+    );
+  }
+
+  return (
+    <div className="nyOfferCatalogGrid">
+      {items.map((item) => {
+        const key = String(item.key);
+        const selected = key === selectedKey;
+        const art = String(item.catalogArt || item.thumb || "").trim();
+        return (
+          <button
+            key={key}
+            type="button"
+            className={`nyOfferCatalogCard${selected ? " selected" : ""}`}
+            onClick={() => {
+              haptic.light();
+              onSelect(key);
+            }}
+            aria-label={item.label || key}
+            aria-pressed={selected}
+          >
+            {art ? (
+              <img
+                className="nyOfferCatalogCardImg"
+                src={art}
+                alt=""
+                loading="lazy"
+                decoding="async"
+              />
+            ) : (
+              <span className="nyOfferCatalogCardFallback">
+                {item.label || key}
+              </span>
+            )}
+          </button>
         );
       })}
     </div>
@@ -823,18 +897,19 @@ export default function NyOfferPage() {
     setOpenSelect((cur) => (cur === key ? "" : key));
   };
 
+  const modelCatalogArt = (product) => catalogCardUrl(product);
+
   // Same PNG ducks as the completed-order screen — never the wide order banners.
   const modelThumb = (product) => {
+    const catalogArt = modelCatalogArt(product);
+    if (catalogArt) return catalogArt;
     const key = String(product?.productKey || "").trim();
     const localCard = resolveLocalProductCardDuckUrl(key);
     const remoteDuck = String(product?.cardDuckUrl || "").trim();
-    const catalogArt = String(product?.cardImageUrl || product?.catalogArtUrl || "").trim();
     const orderArt = String(product?.orderImgUrl || "").trim();
-    const candidate = String(
-      localCard || remoteDuck || catalogArt || orderArt || ""
-    ).trim();
+    const candidate = String(localCard || remoteDuck || orderArt || "").trim();
     if (/promo-card/i.test(candidate)) {
-      return String(localCard || catalogArt || orderArt || "").trim();
+      return String(localCard || orderArt || "").trim();
     }
     return candidate;
   };
@@ -854,7 +929,8 @@ export default function NyOfferPage() {
           : ""
       }`,
       thumb: modelThumb(product),
-      thumbBg: modelCardBg(product),
+      thumbBg: modelCatalogArt(product) ? "" : modelCardBg(product),
+      catalogArt: modelCatalogArt(product),
     }));
 
   const flavorOptions = (product) => {
@@ -1159,7 +1235,8 @@ export default function NyOfferPage() {
           open={openSelect === openModelKey}
           disabled={gated}
           thumb={product ? modelThumb(product) : ""}
-          thumbBg={product ? modelCardBg(product) : ""}
+          thumbBg={product && !modelCatalogArt(product) ? modelCardBg(product) : ""}
+          catalogThumb={Boolean(product && modelCatalogArt(product))}
           text={
             !stockContextId
               ? needPointFirstLabel
@@ -1170,7 +1247,7 @@ export default function NyOfferPage() {
           onClick={() => toggleSelect(openModelKey)}
         />
         {openSelect === openModelKey && !gated ? (
-          <OptionList
+          <ModelCardGrid
             selectedKey={slot.productKey}
             emptyLabel={selectEmptyLabel(
               t(

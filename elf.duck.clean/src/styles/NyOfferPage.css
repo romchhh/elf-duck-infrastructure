@@ -101,9 +101,79 @@
   display: block;
 }
 
+.nyOfferModelThumb--catalog {
+  width: 42px;
+  height: 54px;
+  border-radius: 10px;
+  background: #111;
+}
+
+.nyOfferModelThumb--catalog .nyOfferModelThumbDuck {
+  object-fit: cover;
+  object-position: center;
+  padding: 0;
+}
+
+.nyOfferSheet .nyStepSelect--catalog .nyOfferModelThumb--catalog {
+  margin-left: 0;
+}
+
+.nyOfferCatalogGrid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  width: 100%;
+}
+
+.nyOfferCatalogCard {
+  position: relative;
+  display: block;
+  width: 100%;
+  aspect-ratio: 720 / 912;
+  padding: 0;
+  margin: 0;
+  border: 1px solid rgba(206, 206, 206, 0.72);
+  border-radius: 16px;
+  overflow: hidden;
+  background: #111;
+  cursor: pointer;
+}
+
+.nyOfferCatalogCard.selected {
+  border-color: rgba(82, 255, 70, 0.9);
+  box-shadow:
+    0 0 0 2px rgba(82, 255, 70, 0.55),
+    0 0 16px rgba(82, 255, 70, 0.18);
+}
+
+.nyOfferCatalogCardImg {
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+  object-position: center;
+}
+
+.nyOfferCatalogCardFallback {
+  display: grid;
+  place-items: center;
+  width: 100%;
+  height: 100%;
+  padding: 10px;
+  box-sizing: border-box;
+  color: #fff;
+  font-family: Unbounded-Regular, Muller, sans-serif;
+  font-size: 12px;
+  text-align: center;
+}
+
 .nyOfferSheet .nyStepSelect {
   height: 56px;
   padding-left: 8px;
+}
+
+.nyOfferSheet .nyStepSelect.nyStepSelect--catalog {
+  height: 62px;
 }
 
 .nyOfferSheet .nyStepSelect .checkoutSelectLeft {
@@ -122,6 +192,12 @@
 .nyOfferSheet .nyStepSelect:has(.nyOfferModelThumb) .nyOfferModelThumbDuck {
   object-position: left bottom;
   padding: 2px 2px 2px 0;
+}
+
+.nyOfferSheet .nyStepSelect:has(.nyOfferModelThumb--catalog) .nyOfferModelThumbDuck {
+  object-fit: cover;
+  object-position: center;
+  padding: 0;
 }
 
 .nyOfferSheet .nyStepSelect:has(.nyOfferModelThumb) .nyOfferModelThumbBg {
