@@ -3,7 +3,7 @@ import {
   buildProductPerformance,
   getPeriodRange,
   loadSales,
-  loadSalesHistory,
+  loadProductFirstPurchases,
 } from "./deps.js";
 
 const router = express.Router();
@@ -76,10 +76,9 @@ router.get(
         if (tgId) historyIds.add(tgId);
       }
 
-      const salesHistory = historyIds.size
-        ? await loadSalesHistory(range.to, {
+      const productFirstPurchases = historyIds.size
+        ? await loadProductFirstPurchases(range.to, {
             telegramIds: [...historyIds],
-            slimItems: true,
           })
         : [];
 
@@ -87,7 +86,7 @@ router.get(
         await buildProductPerformance({
           currentOrders,
           previousOrders,
-          salesHistory,
+          productFirstPurchases,
           range,
           hasComparison,
         });

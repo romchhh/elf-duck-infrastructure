@@ -22,6 +22,7 @@ import {
   defaultProductForm,
   defaultCatalogArtOnly,
   resolveCatalogPricePlace,
+  resolveCatalogShowTitle,
 } from '@/lib/catalogPresets';
 import {
   deleteCategory,
@@ -203,7 +204,7 @@ function SmartPricingPanel({ open, onOpenChange }) {
   );
 }
 
-function ImageUrlField({ label, value, onChange, compact }) {
+function ImageUrlField({ label, value, onChange, compact, replaceLabel }) {
   const [uploading, setUploading] = useState(false);
 
   const onFile = async (e) => {
@@ -262,7 +263,7 @@ function ImageUrlField({ label, value, onChange, compact }) {
           />
           <label className="inline-flex cursor-pointer items-center gap-1 rounded-lg border border-border bg-background px-3 py-1.5 text-[12px] hover:bg-muted/30">
             <Upload className="h-3.5 w-3.5" />
-            {uploading ? '…' : 'Файл'}
+            {uploading ? '…' : replaceLabel || 'Файл'}
             <input type="file" accept="image/png,image/jpeg,image/webp" className="hidden" onChange={onFile} />
           </label>
         </div>
@@ -465,6 +466,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
         cardDuckUrl: initial.cardDuckUrl || '',
         catalogArtOnly: defaultCatalogArtOnly(initial),
         catalogArtUrl: initial.catalogArtUrl || '',
+        cardShowTitle: resolveCatalogShowTitle(initial),
         cardPricePlace: initial.cardPricePlace || resolveCatalogPricePlace(initial),
         orderImgUrl: initial.orderImgUrl || '',
         classCardDuck: initial.classCardDuck || '',
@@ -607,11 +609,30 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
             </div>
 
             <Section label="Карточка каталога">
-              <div className="mb-3 flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <ImageUrlField
+                label="Фото карточки в каталоге"
+                value={form.catalogArtUrl}
+                onChange={(v) =>
+                  set({
+                    catalogArtUrl: v,
+                    catalogArtOnly: v ? true : form.catalogArtOnly,
+                    cardShowTitle: v ? false : form.cardShowTitle,
+                    cardPricePlace: v
+                      ? form.cardPricePlace || 'bottom'
+                      : form.cardPricePlace,
+                  })
+                }
+                compact
+                replaceLabel="Заменить фото"
+              />
+              <p className="mt-2 text-[11px] text-muted-2">
+                Загрузите готовый макет карточки. После сохранения магазин покажет это фото в каталоге.
+              </p>
+              <div className="mt-3 flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
-                  <div className="text-[13px]">Готовое фото карточки</div>
+                  <div className="text-[13px]">Готовое фото без фона и утки</div>
                   <p className="text-[11px] text-muted-2">
-                    Название уже на макете — в магазине останется только цена.
+                    Карточка = одно загруженное фото, без отдельных слоёв.
                   </p>
                 </div>
                 <Switch
@@ -619,6 +640,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
                   onCheckedChange={(v) =>
                     set({
                       catalogArtOnly: v,
+                      cardShowTitle: v ? false : true,
                       cardPricePlace: v
                         ? form.cardPricePlace || 'bottom'
                         : form.cardPricePlace || 'top',
@@ -626,26 +648,24 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
                   }
                 />
               </div>
-              {form.catalogArtOnly ? (
-                <>
-                  <ImageUrlField
-                    label="Фото карточки каталога"
-                    value={form.catalogArtUrl}
-                    onChange={(v) => set({ catalogArtUrl: v })}
-                    compact
-                  />
-                  {!form.catalogArtUrl ? (
-                    <p className="mt-2 text-[11px] text-muted-2">
-                      Если файл не загружен, магазин оставит текущее фото карточки.
-                    </p>
-                  ) : null}
-                </>
-              ) : (
-                <div className="grid gap-3 sm:grid-cols-2">
+              {!form.catalogArtOnly ? (
+                <div className="mt-3 grid gap-3 sm:grid-cols-2">
                   <ImageUrlField label="Фон" value={form.cardBgUrl} onChange={(v) => set({ cardBgUrl: v })} compact />
                   <ImageUrlField label="Утка" value={form.cardDuckUrl} onChange={(v) => set({ cardDuckUrl: v })} compact />
                 </div>
-              )}
+              ) : null}
+              <div className="mt-3 flex items-center justify-between rounded-lg border border-border px-3 py-2">
+                <div>
+                  <div className="text-[13px]">Писать название на карточке</div>
+                  <p className="text-[11px] text-muted-2">
+                    Выключите, если название уже есть на фото.
+                  </p>
+                </div>
+                <Switch
+                  checked={form.cardShowTitle !== false}
+                  onCheckedChange={(v) => set({ cardShowTitle: v })}
+                />
+              </div>
               <div className="mt-3">
                 <div className="mb-2 text-[12px] font-medium text-foreground">Цена на карточке</div>
                 <div className="flex flex-wrap gap-2">
@@ -683,7 +703,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
 
             <p className="text-[11px] text-muted-2">
               {form.catalogArtOnly
-                ? 'Загрузите готовое фото карточки. После сохранения магазин покажет его целиком, цену можно поставить сверху или снизу.'
+                ? 'После сохранения магазин покажет загруженное фото целиком. Название и цену можно включить отдельно.'
                 : 'Після збереження фон і утка зливаються в одне WebP для картки каталогу. Сторінка товару лишає окрему «Картинку заказа» з її пропорціями.'}
             </p>
             <ImageUrlField label="Картинка заказа" value={form.orderImgUrl} onChange={(v) => set({ orderImgUrl: v })} compact />

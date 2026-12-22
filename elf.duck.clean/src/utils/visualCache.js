@@ -1,6 +1,6 @@
 import { enrichProductVisuals } from "../lib/productImages.js";
 
-const STORAGE_KEY = "product_visual_cache_v37";
+const STORAGE_KEY = "product_visual_cache_v38";
 
 const pickVisualFields = (product) => {
   if (!product || typeof product !== "object") return null;
@@ -20,6 +20,10 @@ const pickVisualFields = (product) => {
     cardImageUrl: String(product.cardImageUrl || ""),
     catalogArtOnly: product.catalogArtOnly === true,
     catalogArtUrl: String(product.catalogArtUrl || ""),
+    cardShowTitle:
+      product.cardShowTitle === true || product.cardShowTitle === false
+        ? product.cardShowTitle
+        : undefined,
     cardPricePlace: String(product.cardPricePlace || ""),
     orderImgUrl: String(product.orderImgUrl || ""),
     orderImageUrl: String(product.orderImageUrl || ""),

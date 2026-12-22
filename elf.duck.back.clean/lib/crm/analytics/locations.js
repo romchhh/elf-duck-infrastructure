@@ -99,7 +99,13 @@ export async function buildLocationPerformance({
   hasComparison,
 }) {
   const pickupPoints =
-    await PickupPoint.find({}).lean();
+    await PickupPoint.find({})
+      .select({
+        title: 1,
+        address: 1,
+        key: 1,
+      })
+      .lean();
 
   const pickupTitleById =
     new Map(

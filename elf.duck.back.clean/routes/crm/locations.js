@@ -70,6 +70,7 @@ router.get(
         ? await loadSalesHistory(range.to, {
             telegramIds: [...historyIds],
             slimItems: true,
+            includeItems: false,
           })
         : [];
 

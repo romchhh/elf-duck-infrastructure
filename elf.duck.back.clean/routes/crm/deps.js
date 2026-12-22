@@ -68,6 +68,7 @@ import {
   loadSales,
   loadSalesHistory,
   loadFirstSalesForUsers,
+  loadProductFirstPurchases,
   loadCanceledCount,
   loadCanceledOrders,
 } from "../../lib/crm/sales.js";
@@ -144,6 +145,7 @@ export {
   loadSales,
   loadSalesHistory,
   loadFirstSalesForUsers,
+  loadProductFirstPurchases,
   loadCanceledCount,
   loadCanceledOrders,
   getCrmOrderStatus,

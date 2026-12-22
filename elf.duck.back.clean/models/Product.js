@@ -90,8 +90,10 @@ const productSchema = new mongoose.Schema(
     cardImageUrl: { type: String, default: "" },
     /** Повне фото картки каталогу з CRM (назва вже на макеті). */
     catalogArtUrl: { type: String, default: "" },
-    /** true: картка = одне фото без шару утки і без overlay-назви. */
+    /** true: картка = одне фото без шару утки. */
     catalogArtOnly: { type: Boolean },
+    /** true/false: писати назву поверх картки. Порожньо: art-картки без назви. */
+    cardShowTitle: { type: Boolean },
     /** top | bottom | "" (авто: art-картки знизу, звичайні зверху). */
     cardPricePlace: { type: String, default: "" },
     orderImgUrl: { type: String, default: "" },

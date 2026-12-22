@@ -34,6 +34,7 @@ const MEDIA_FIELDS = new Set([
   "categoryKey",
   "catalogArtOnly",
   "catalogArtUrl",
+  "cardShowTitle",
   "cardImageUrl",
 ]);
 
@@ -56,6 +57,9 @@ function applyProductCardLayoutFields(target, body = {}) {
   }
   if (body.cardPricePlace !== undefined) {
     target.cardPricePlace = normalizeCardPricePlace(body.cardPricePlace);
+  }
+  if (body.cardShowTitle !== undefined) {
+    target.cardShowTitle = !!body.cardShowTitle;
   }
   if (body.cardImageUrl !== undefined && body.catalogArtOnly) {
     target.cardImageUrl = String(body.cardImageUrl || "");
@@ -268,6 +272,8 @@ router.post("/catalog/products", async (req, res) => {
       accentColor: b.accentColor || "",
       catalogArtOnly: !!b.catalogArtOnly,
       catalogArtUrl: String(b.catalogArtUrl || ""),
+      cardShowTitle:
+        b.cardShowTitle === undefined ? !b.catalogArtOnly : !!b.cardShowTitle,
       cardPricePlace: normalizeCardPricePlace(b.cardPricePlace),
       cardImageUrl: b.catalogArtOnly
         ? String(b.catalogArtUrl || b.cardImageUrl || "")
@@ -307,6 +313,7 @@ router.patch("/catalog/products/:id", async (req, res) => {
       "accentColor",
       "catalogArtOnly",
       "catalogArtUrl",
+      "cardShowTitle",
       "cardPricePlace",
       "cardImageUrl",
     ];
@@ -332,7 +339,11 @@ router.patch("/catalog/products/:id", async (req, res) => {
       return res.status(404).json({ ok: false, error: "NOT_FOUND" });
     }
 
-    if (mediaChanged(update) || update.cardPricePlace !== undefined) {
+    if (
+      mediaChanged(update) ||
+      update.cardPricePlace !== undefined ||
+      update.cardShowTitle !== undefined
+    ) {
       await syncProductCardImage(updated);
     }
 

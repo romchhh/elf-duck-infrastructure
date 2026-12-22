@@ -18,7 +18,17 @@ import {
 import { preloadImages } from "./preloadImage.js";
 
 /** Повноекранні фото карток каталогу. */
-const LOCAL_CATALOG_ART_KEYS = ["elf-duck-3000", "elf-duck-d3-25k"];
+const LOCAL_CATALOG_ART_KEYS = [
+  "elf-duck-3000",
+  "elf-duck-d3-25k",
+  "elf-duck-moon-40k",
+  "elf-duck-gh-33000-pro",
+  "elf-duck-trio-40k",
+  "elf-duck-1500-2",
+  "elf-duck-1500",
+  "merry-mi-blade-30k",
+  "elf-duck-bc-45000",
+];
 
 /** Локальні картки /products, які реально лежать у public. */
 const LOCAL_CARD_PRODUCT_KEYS = [

@@ -6,6 +6,7 @@ import {
   defaultCatalogArtOnly,
   resolveCatalogArtPreviewUrl,
   resolveCatalogPricePlace,
+  resolveCatalogShowTitle,
 } from '@/lib/catalogPresets';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -216,6 +217,7 @@ export function CategoryPreviewPanel({ form }) {
 
 function CatalogArtPreview({ imageUrl, price, pricePlace, title }) {
   const bottom = pricePlace === 'bottom';
+  const titleOnTop = Boolean(title) && !bottom;
   return (
     <div className="relative aspect-[220/290] w-full overflow-hidden rounded-t-xl bg-[hsl(232_22%_10%)]">
       {imageUrl ? (
@@ -233,7 +235,7 @@ function CatalogArtPreview({ imageUrl, price, pricePlace, title }) {
       <div
         className={cn(
           'absolute left-3 right-3 text-center text-[15px] font-bold text-white drop-shadow',
-          bottom ? 'bottom-3' : 'top-3'
+          bottom ? 'bottom-3' : titleOnTop ? 'top-10' : 'top-3'
         )}
       >
         {Number(price || 0)} zł
@@ -250,6 +252,7 @@ export function ProductPreviewPanel({ form }) {
   const artOnly = !!form.catalogArtOnly;
   const artUrl = resolveCatalogArtPreviewUrl(form);
   const pricePlace = resolveCatalogPricePlace(form);
+  const showTitle = resolveCatalogShowTitle(form);
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-[hsl(232_26%_5%)]">
       <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wider text-muted-2">
@@ -260,9 +263,25 @@ export function ProductPreviewPanel({ form }) {
           imageUrl={artUrl}
           price={form.price}
           pricePlace={pricePlace}
+          title={showTitle ? title : ''}
         />
       ) : (
-        <MediaLayer bgUrl={form.cardBgUrl} duckUrl={form.cardDuckUrl} duckRight={duckRight} />
+        <div className="relative">
+          <MediaLayer bgUrl={form.cardBgUrl} duckUrl={form.cardDuckUrl} duckRight={duckRight} />
+          {showTitle ? (
+            <div className="pointer-events-none absolute left-3 right-3 top-3 text-center text-[12px] font-semibold text-white drop-shadow">
+              {title}
+            </div>
+          ) : null}
+          <div
+            className={cn(
+              'pointer-events-none absolute left-3 right-3 text-center text-[15px] font-bold text-white drop-shadow',
+              pricePlace === 'bottom' ? 'bottom-3' : showTitle ? 'top-10' : 'top-3'
+            )}
+          >
+            {Number(form.price || 0)} zł
+          </div>
+        </div>
       )}
       <div className="p-3">
         <div className="text-[15px] font-semibold">{title}</div>

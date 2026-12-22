@@ -14,7 +14,7 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "37";
+export const PRODUCT_CARD_ASSET_VERSION = "38";
 
 /**
  * Фони карток.
@@ -58,13 +58,22 @@ const FLAVOR_GRADIENT_PRODUCT_KEYS = new Set([
 /** Локальні card+order у /public/products — завжди беремо з шопа (не stale catalog-media). */
 const FORCE_LOCAL_SHOP_MEDIA_KEYS = new Set([
   "merry-mi",
-  "merry-mi-blade-30k",
   "puffy-special",
   "lost-mary",
 ]);
 
 /** Лише картка каталогу (cardImageUrl), без зміни order hero на сторінці товару. */
-const LOCAL_CATALOG_BAKED_KEYS = new Set(["elf-duck-3000", "elf-duck-d3-25k"]);
+const LOCAL_CATALOG_BAKED_KEYS = new Set([
+  "elf-duck-3000",
+  "elf-duck-d3-25k",
+  "elf-duck-moon-40k",
+  "elf-duck-gh-33000-pro",
+  "elf-duck-trio-40k",
+  "elf-duck-1500-2",
+  "elf-duck-1500",
+  "merry-mi-blade-30k",
+  "elf-duck-bc-45000",
+]);
 
 function cardAsset(file) {
   return `/products/${file}?v=${PRODUCT_CARD_ASSET_VERSION}`;
@@ -297,10 +306,20 @@ export function resolveCardPricePlace(product) {
   return isCatalogArtOnlyCard(product) ? "bottom" : "top";
 }
 
+export function resolveCardShowTitle(product) {
+  if (product?.cardShowTitle === true) return true;
+  if (product?.cardShowTitle === false) return false;
+  return !isCatalogArtOnlyCard(product);
+}
+
 export function catalogCardPriceClass(product) {
   return resolveCardPricePlace(product) === "bottom"
     ? " productCard--priceBottom"
     : " productCard--priceTop";
+}
+
+export function catalogCardTitleClass(product) {
+  return resolveCardShowTitle(product) ? "" : " productCard--hideTitle";
 }
 
 /** Каталог: одне готове promo-фото на всю картку (без утки, без затемнення 50%). */
@@ -416,6 +435,10 @@ export function enrichProductVisuals(product) {
       ? cardAsset(`${productKey}-catalog.webp`)
       : "";
     const fallbackArt = rewriteMediaUrl(String(next.cardImageUrl || "").trim());
+    const showTitle = resolveCardShowTitle({
+      ...next,
+      catalogArtOnly: true,
+    });
     next = {
       ...next,
       catalogArtOnly: true,
@@ -425,8 +448,8 @@ export function enrichProductVisuals(product) {
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
-      title1: presetLocal.title1 ?? "",
-      title2: presetLocal.title2 ?? "",
+      title1: showTitle ? next.title1 : "",
+      title2: showTitle ? next.title2 : "",
     };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);

@@ -13,8 +13,54 @@ import {
   loadCanceledCount,
   loadCanceledOrders,
 } from "../sales.js";
+import Category from "../../../models/Category.js";
 import { getPeriodRange, getWarsawDateKey } from "../datetime.js";
 import { percentChange } from "./metrics.js";
+
+const PRODUCT_CATALOG_TTL_MS = 5 * 60_000;
+let productCatalogCache = null;
+
+export async function loadProductCatalog() {
+  if (
+    productCatalogCache &&
+    productCatalogCache.expiresAt > Date.now()
+  ) {
+    return productCatalogCache.value;
+  }
+
+  const [products, categories] = await Promise.all([
+    Product.find({
+      isActive: {
+        $ne: false,
+      },
+    })
+      .select({
+        productKey: 1,
+        categoryKey: 1,
+        title1: 1,
+        title2: 1,
+        price: 1,
+        orderImgUrl: 1,
+        isActive: 1,
+        "flavors.stockByPickupPoint.totalQty": 1,
+        "flavors.stockByPickupPoint.reservedQty": 1,
+      })
+      .lean(),
+    Category.find({})
+      .select({
+        key: 1,
+        title: 1,
+      })
+      .lean(),
+  ]);
+
+  const value = { products, categories };
+  productCatalogCache = {
+    value,
+    expiresAt: Date.now() + PRODUCT_CATALOG_TTL_MS,
+  };
+  return value;
+}
 
 
 export function getProductIdentity(item) {
@@ -140,26 +186,12 @@ export async function buildProductPerformance({
   currentOrders,
   previousOrders,
   salesHistory,
+  productFirstPurchases,
   range,
   hasComparison,
 }) {
-    const [products, categories] =
-
-    await Promise.all([
-
-        Product.find({
-
-        isActive: {
-
-            $ne: false,
-
-        },
-
-        }).lean(),
-
-        Category.find({}).lean(),
-
-    ]);
+    const { products, categories } =
+      await loadProductCatalog();
 
   const currentSales =
     collectProductSales(currentOrders);
@@ -169,49 +201,53 @@ export async function buildProductPerformance({
 
   const productPurchaseHistory = new Map();
 
+  const rememberPurchase = (
+    identity,
+    telegramId,
+    orderDate
+  ) => {
+    if (!identity || !telegramId) return;
+
+    if (!productPurchaseHistory.has(identity)) {
+      productPurchaseHistory.set(identity, new Map());
+    }
+
+    const buyers = productPurchaseHistory.get(identity);
+
+    if (!buyers.has(telegramId)) {
+      buyers.set(telegramId, []);
+    }
+
+    buyers.get(telegramId).push(orderDate);
+  };
+
+  if (Array.isArray(productFirstPurchases)) {
+    for (const row of productFirstPurchases) {
+      rememberPurchase(
+        getProductIdentity(row),
+        String(row?.userTelegramId || "").trim(),
+        new Date(row?.firstSaleAt)
+      );
+    }
+  } else {
     for (const order of salesHistory || []) {
-    const orderDate = new Date(
+      const orderDate = new Date(
         order?.crmSaleDate
-    );
+      );
 
-    const telegramId = String(
+      const telegramId = String(
         order?.userTelegramId || ""
-    ).trim();
+      ).trim();
 
-    if (!telegramId) continue;
+      if (!telegramId) continue;
 
-    for (const item of order?.items || []) {
-        const identity =
-        getProductIdentity(item);
-
-        if (!identity) continue;
-
-        if (
-        !productPurchaseHistory.has(
-            identity
-        )
-        ) {
-        productPurchaseHistory.set(
-            identity,
-            new Map()
+      for (const item of order?.items || []) {
+        rememberPurchase(
+          getProductIdentity(item),
+          telegramId,
+          orderDate
         );
-        }
-
-        const buyers =
-        productPurchaseHistory.get(
-            identity
-        );
-
-        if (!buyers.has(telegramId)) {
-        buyers.set(
-            telegramId,
-            []
-        );
-        }
-
-        buyers
-        .get(telegramId)
-        .push(orderDate);
+      }
     }
   }
 

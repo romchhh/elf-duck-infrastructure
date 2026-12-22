@@ -121,6 +121,7 @@ import {
 } from "../lib/cardMedia.js";
 import {
   catalogCardPriceClass,
+  catalogCardTitleClass,
   isCatalogArtOnlyCard,
   isPromoOnlyCatalogCard,
 } from "../lib/productImages.js";
@@ -168,7 +169,7 @@ const MainPageProductCard = React.memo(function MainPageProductCard({
         cartridgeDuck ? " productCard--cartridgeDuck" : ""
       }${promoOnlyCard ? " productCard--promoPhoto" : ""}${
         catalogArtOnly ? " productCard--catalogArtOnly" : ""
-      }${catalogCardPriceClass(product)}${isNyOfferCard ? " productCard--nyOffer" : ""}${
+      }${catalogCardPriceClass(product)}${catalogCardTitleClass(product)}${isNyOfferCard ? " productCard--nyOffer" : ""}${
         newYearDecor ? " productCard--ny" : ""
       }`}
       data-product-key={String(product?.productKey || "").trim()}

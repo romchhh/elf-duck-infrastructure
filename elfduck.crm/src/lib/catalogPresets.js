@@ -93,6 +93,13 @@ export const defaultCategoryForm = () => ({
 export const CATALOG_ART_FALLBACK_BY_KEY = {
   'elf-duck-3000': '/products/elf-duck-3000-catalog.webp',
   'elf-duck-d3-25k': '/products/elf-duck-d3-25k-catalog.webp',
+  'elf-duck-moon-40k': '/products/elf-duck-moon-40k-catalog.webp',
+  'elf-duck-gh-33000-pro': '/products/elf-duck-gh-33000-pro-catalog.webp',
+  'elf-duck-trio-40k': '/products/elf-duck-trio-40k-catalog.webp',
+  'elf-duck-1500-2': '/products/elf-duck-1500-2-catalog.webp',
+  'elf-duck-1500': '/products/elf-duck-1500-catalog.webp',
+  'merry-mi-blade-30k': '/products/merry-mi-blade-30k-catalog.webp',
+  'elf-duck-bc-45000': '/products/elf-duck-bc-45000-catalog.webp',
 };
 
 export const CATALOG_ART_DEFAULT_KEYS = new Set(Object.keys(CATALOG_ART_FALLBACK_BY_KEY));
@@ -117,6 +124,13 @@ export function resolveCatalogPricePlace(product) {
   return defaultCatalogArtOnly(product) ? 'bottom' : 'top';
 }
 
+export function resolveCatalogShowTitle(product) {
+  if (product?.cardShowTitle === true || product?.cardShowTitle === false) {
+    return product.cardShowTitle;
+  }
+  return !defaultCatalogArtOnly(product);
+}
+
 export const defaultProductForm = () => ({
   categoryKey: '',
   productKey: '',
@@ -128,6 +142,7 @@ export const defaultProductForm = () => ({
   cardDuckUrl: '',
   catalogArtOnly: false,
   catalogArtUrl: '',
+  cardShowTitle: true,
   cardPricePlace: '',
   orderImgUrl: '',
   classCardDuck: '',

@@ -16,12 +16,44 @@ import {
 import { getPeriodRange, getWarsawDateKey } from "../datetime.js";
 
 
-export async function buildTopPartners({
-  currentOrders,
-}) {
-  const [partners, invitedUsers] =
-    await Promise.all([
-      User.find({
+const PARTNER_DIRECTORY_TTL_MS = 5 * 60_000;
+let partnerDirectoryCache = null;
+
+export async function loadPartnerDirectory() {
+  if (
+    partnerDirectoryCache &&
+    partnerDirectoryCache.expiresAt > Date.now()
+  ) {
+    return partnerDirectoryCache.value;
+  }
+
+  const invitedUsers = await User.find({
+    "referral.invitedByTelegramId": {
+      $type: "string",
+      $ne: "",
+    },
+  })
+    .select({
+      telegramId: 1,
+      "referral.invitedByTelegramId": 1,
+    })
+    .lean();
+
+  const inviterIds = [
+    ...new Set(
+      invitedUsers
+        .map((user) =>
+          String(
+            user?.referral?.invitedByTelegramId || ""
+          ).trim()
+        )
+        .filter(Boolean)
+    ),
+  ];
+
+  const partners = inviterIds.length
+    ? await User.find({
+        telegramId: { $in: inviterIds },
         "referral.code": {
           $type: "string",
           $ne: "",
@@ -34,20 +66,22 @@ export async function buildTopPartners({
           lastName: 1,
           "referral.code": 1,
         })
-        .lean(),
+        .lean()
+    : [];
 
-      User.find({
-        "referral.invitedByTelegramId": {
-          $type: "string",
-          $ne: "",
-        },
-      })
-        .select({
-          telegramId: 1,
-          "referral.invitedByTelegramId": 1,
-        })
-        .lean(),
-    ]);
+  const value = { partners, invitedUsers };
+  partnerDirectoryCache = {
+    value,
+    expiresAt: Date.now() + PARTNER_DIRECTORY_TTL_MS,
+  };
+  return value;
+}
+
+export async function buildTopPartners({
+  currentOrders,
+}) {
+  const { partners, invitedUsers } =
+    await loadPartnerDirectory();
 
   const partnerByTelegramId =
     new Map(

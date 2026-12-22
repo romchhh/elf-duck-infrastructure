@@ -11,16 +11,34 @@ import {
   loadSales,
   loadSalesHistory,
   loadFirstSalesForUsers,
+  loadProductFirstPurchases,
   loadCanceledCount,
   loadCanceledOrders,
   BroadcastCampaign,
 } from "./deps.js";
+import { loadProductCatalog } from "../../lib/crm/analytics/products.js";
+import { loadPartnerDirectory } from "../../lib/crm/analytics/partners.js";
 
 const router = express.Router();
 
 const DASHBOARD_CACHE_TTL_MS = 60_000;
 const HISTORY_LOOKBACK_MS = 400 * 24 * 60 * 60 * 1000;
 const dashboardCache = new Map();
+const dashboardInflight = new Map();
+
+function saleTimeMs(order) {
+  const time = new Date(order?.crmSaleDate || 0).getTime();
+  return Number.isFinite(time) ? time : 0;
+}
+
+function ordersInRange(orders, from, to) {
+  const fromMs = from ? new Date(from).getTime() : Number.NEGATIVE_INFINITY;
+  const toMs = to ? new Date(to).getTime() : Number.POSITIVE_INFINITY;
+  return (orders || []).filter((order) => {
+    const time = saleTimeMs(order);
+    return time >= fromMs && time < toMs;
+  });
+}
 
 function getDashboardCacheKey(range) {
   const fromMs = range?.from ? new Date(range.from).getTime() : 0;
@@ -49,11 +67,72 @@ router.get(
         return res.json(cacheHit.value);
       }
 
+      const pending = dashboardInflight.get(cacheKey);
+      if (pending) {
+        return res.json(await pending);
+      }
+
+      const work = buildDashboardPayload(range);
+      dashboardInflight.set(cacheKey, work);
+
+      try {
+        const payload = await work;
+        dashboardCache.set(cacheKey, {
+          value: payload,
+          expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS,
+        });
+        if (dashboardCache.size > 12) {
+          const oldestKey = dashboardCache.keys().next().value;
+          dashboardCache.delete(oldestKey);
+        }
+        return res.json(payload);
+      } finally {
+        dashboardInflight.delete(cacheKey);
+      }
+    } catch (error) {
+      console.error(
+        "GET /crm/dashboard error:",
+        error
+      );
+
+      if (
+        String(
+          error?.message || ""
+        ) ===
+        "INVALID_CUSTOM_PERIOD"
+      ) {
+        return res
+          .status(400)
+          .json({
+            ok: false,
+            error:
+              "INVALID_CUSTOM_PERIOD",
+          });
+      }
+
+      return res
+        .status(500)
+        .json({
+          ok: false,
+          error:
+            "DASHBOARD_LOAD_FAILED",
+        });
+    }
+  }
+);
+
+async function buildDashboardPayload(range) {
         let currentOrders;
         let previousOrders = [];
 
         let currentCanceled = 0;
         let previousCanceled = 0;
+
+        const lookupPrefetch = Promise.all([
+          loadProductCatalog(),
+          loadPartnerDirectory(),
+        ]);
+        lookupPrefetch.catch(() => {});
 
         if (range.key === "all") {
         [
@@ -71,20 +150,20 @@ router.get(
             ),
         ]);
         } else {
-        [
-            currentOrders,
-            previousOrders,
-            currentCanceled,
-            previousCanceled,
+        const unionFrom =
+          range.previousFrom &&
+          range.previousFrom < range.from
+            ? range.previousFrom
+            : range.from;
+
+        const [
+            unionOrders,
+            currentCanceledCount,
+            previousCanceledCount,
         ] = await Promise.all([
             loadSales(
-            range.from,
+            unionFrom,
             range.to
-            ),
-
-            loadSales(
-            range.previousFrom,
-            range.previousTo
             ),
 
             loadCanceledCount(
@@ -97,7 +176,22 @@ router.get(
             range.previousTo
             ),
         ]);
+
+        currentCanceled = currentCanceledCount;
+        previousCanceled = previousCanceledCount;
+        currentOrders = ordersInRange(
+          unionOrders,
+          range.from,
+          range.to
+        );
+        previousOrders = ordersInRange(
+          unionOrders,
+          range.previousFrom,
+          range.previousTo
+        );
         }
+
+      await lookupPrefetch;
 
       const hasComparison = range.key !== "all";
 
@@ -128,6 +222,7 @@ router.get(
       const [
         salesHistory,
         firstSaleRows,
+        productFirstPurchases,
         currentCanceledOrdersForLocations,
         previousCanceledOrdersForLocations,
         topPartners,
@@ -138,6 +233,7 @@ router.get(
             ? loadSalesHistory(range.to, {
                 telegramIds: historyIdList,
                 slimItems: true,
+                includeItems: false,
                 from: historyFrom,
               })
             : Promise.resolve([]),
@@ -145,6 +241,14 @@ router.get(
           ? Promise.resolve(null)
           : historyIdList.length
             ? loadFirstSalesForUsers(historyIdList)
+            : Promise.resolve([]),
+        range.key === "all"
+          ? Promise.resolve(null)
+          : historyIdList.length
+            ? loadProductFirstPurchases(range.to, {
+                telegramIds: historyIdList,
+                from: historyFrom,
+              })
             : Promise.resolve([]),
         loadCanceledOrders(range.from, range.to),
         hasComparison
@@ -200,6 +304,7 @@ router.get(
           currentOrders,
           previousOrders,
           salesHistory,
+          productFirstPurchases,
           range,
           hasComparison,
         }),
@@ -783,46 +888,7 @@ router.get(
         topPartners,
       };
 
-      dashboardCache.set(cacheKey, {
-        value: payload,
-        expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS,
-      });
-      if (dashboardCache.size > 12) {
-        const oldestKey = dashboardCache.keys().next().value;
-        dashboardCache.delete(oldestKey);
-      }
-
-      return res.json(payload);
-    } catch (error) {
-      console.error(
-        "GET /crm/dashboard error:",
-        error
-      );
-
-      if (
-        String(
-          error?.message || ""
-        ) ===
-        "INVALID_CUSTOM_PERIOD"
-      ) {
-        return res
-          .status(400)
-          .json({
-            ok: false,
-            error:
-              "INVALID_CUSTOM_PERIOD",
-          });
-      }
-
-      return res
-        .status(500)
-        .json({
-          ok: false,
-          error:
-            "DASHBOARD_LOAD_FAILED",
-        });
-    }
-  }
-);
+      return payload;
+}
 
 export default router;

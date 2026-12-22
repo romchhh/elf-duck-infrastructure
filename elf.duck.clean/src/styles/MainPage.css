@@ -878,7 +878,8 @@ body {
   z-index: 1;
 }
 
-.productCard--catalogArtOnly .productTitle {
+.productCard--hideTitle .productTitle,
+.productCard--catalogArtOnly.productCard--hideTitle .productTitle {
   display: none;
 }
 
@@ -912,7 +913,7 @@ body {
   transform: none;
 }
 
-.productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop {
+.productCard--priceBottom:not(.productCard--hideTitle) .productTop {
   top: 14px;
   bottom: 16px;
   justify-content: space-between;
@@ -1213,8 +1214,8 @@ body {
   transform: none;
 }
 
-.App--ny .productCard.productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop,
-.productCard--ny.productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop {
+.App--ny .productCard.productCard--priceBottom:not(.productCard--hideTitle) .productTop,
+.productCard--ny.productCard--priceBottom:not(.productCard--hideTitle) .productTop {
   top: 12px;
   bottom: 16px;
   justify-content: space-between;
@@ -4549,9 +4550,9 @@ body {
     bottom: 12px;
   }
 
-  .productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop,
+  .productCard--priceBottom:not(.productCard--hideTitle) .productTop,
   .App--ny
-    .productCard.productCard--priceBottom:not(.productCard--catalogArtOnly)
+    .productCard.productCard--priceBottom:not(.productCard--hideTitle)
     .productTop {
     top: 12px;
     bottom: 14px;
@@ -4849,9 +4850,9 @@ body {
     bottom: 10px;
   }
 
-  .productCard--priceBottom:not(.productCard--catalogArtOnly) .productTop,
+  .productCard--priceBottom:not(.productCard--hideTitle) .productTop,
   .App--ny
-    .productCard.productCard--priceBottom:not(.productCard--catalogArtOnly)
+    .productCard.productCard--priceBottom:not(.productCard--hideTitle)
     .productTop {
     top: 12px;
     bottom: 12px;

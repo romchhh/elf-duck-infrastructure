@@ -108,6 +108,7 @@ function getSlimItemsProjection() {
             as: "fl",
             in: {
               qty: "$$fl.qty",
+              giftQty: "$$fl.giftQty",
               unitPrice: "$$fl.unitPrice",
             },
           },
@@ -152,21 +153,26 @@ function buildCompletedSalesPipeline(from, to, projectStage) {
 /**
  * @param {Date} from
  * @param {Date} to
- * @param {{ slimItems?: boolean }} [options] — default true
+ * @param {{ slimItems?: boolean, includePayment?: boolean }} [options]
+ *   slimItems default true; payment is omitted unless includePayment
  */
 export async function loadSales(from, to, options = {}) {
   const slimItems = options?.slimItems !== false;
+  const includePayment = Boolean(options?.includePayment);
 
   const projectStage = {
     userTelegramId: 1,
     totalZl: 1,
-    payment: 1,
     crmSaleDate: 1,
     deliveryType: 1,
     deliveryMethod: 1,
     pickupPointId: 1,
     items: slimItems ? getSlimItemsProjection() : 1,
   };
+
+  if (includePayment) {
+    projectStage.payment = 1;
+  }
 
   return Order.aggregate(
     buildCompletedSalesPipeline(from, to, projectStage)
@@ -414,42 +420,40 @@ export async function loadSalesHistory(to, options = {}) {
   }
 
   const slimItems = Boolean(options?.slimItems);
-  const projectStage = slimItems
-    ? {
-        userTelegramId: 1,
-        totalZl: 1,
-        crmSaleDate: 1,
-        deliveryType: 1,
-        deliveryMethod: 1,
-        pickupPointId: 1,
-        items: {
-          $map: {
-            input: { $ifNull: ["$items", []] },
-            as: "it",
-            in: {
-              productKey: "$$it.productKey",
-              productId: "$$it.productId",
-              flavors: {
-                $map: {
-                  input: { $ifNull: ["$$it.flavors", []] },
-                  as: "fl",
-                  in: { qty: "$$fl.qty" },
-                },
+  const includeItems = options?.includeItems !== false;
+  const projectStage = {
+    userTelegramId: 1,
+    totalZl: 1,
+    crmSaleDate: 1,
+    deliveryType: 1,
+    deliveryMethod: 1,
+    pickupPointId: 1,
+  };
+
+  if (includeItems) {
+    if (slimItems) {
+      projectStage.items = {
+        $map: {
+          input: { $ifNull: ["$items", []] },
+          as: "it",
+          in: {
+            productKey: "$$it.productKey",
+            productId: "$$it.productId",
+            flavors: {
+              $map: {
+                input: { $ifNull: ["$$it.flavors", []] },
+                as: "fl",
+                in: { qty: "$$fl.qty" },
               },
             },
           },
         },
-      }
-    : {
-        userTelegramId: 1,
-        totalZl: 1,
-        payment: 1,
-        crmSaleDate: 1,
-        items: 1,
-        deliveryType: 1,
-        deliveryMethod: 1,
-        pickupPointId: 1,
       };
+    } else {
+      projectStage.payment = 1;
+      projectStage.items = 1;
+    }
+  }
 
   const rows = await Order.aggregate([
     {
@@ -483,6 +487,104 @@ export async function loadSalesHistory(to, options = {}) {
   });
 
   return rows;
+}
+
+/**
+ * Перша покупка товару кожним клієнтом до `to`.
+ * Для повторних покупок товару достатньо firstSaleAt замість повної історії з items.
+ */
+export async function loadProductFirstPurchases(to, options = {}) {
+  const telegramIds = Array.isArray(options?.telegramIds)
+    ? [...new Set(
+        options.telegramIds
+          .map((id) => String(id || "").trim())
+          .filter(Boolean)
+      )]
+    : null;
+
+  if (telegramIds && telegramIds.length === 0) {
+    return [];
+  }
+
+  const matchStage = {
+    ...getCompletedOrderMatch(),
+  };
+
+  const bounds = getCompletedSaleDateBoundsMatch(
+    options?.from || null,
+    to
+  );
+  if (bounds) {
+    Object.assign(matchStage, {
+      $and: [
+        { $or: matchStage.$or },
+        bounds,
+      ],
+    });
+    delete matchStage.$or;
+  }
+
+  if (telegramIds) {
+    matchStage.userTelegramId = { $in: telegramIds };
+  }
+
+  const dateMatch = {
+    crmSaleDate: {
+      $lt: to,
+    },
+  };
+
+  if (options?.from) {
+    dateMatch.crmSaleDate.$gte = options.from;
+  }
+
+  return Order.aggregate([
+    { $match: matchStage },
+    {
+      $addFields: {
+        crmSaleDate: getSaleDateExpression(),
+      },
+    },
+    { $match: dateMatch },
+    {
+      $project: {
+        userTelegramId: 1,
+        crmSaleDate: 1,
+        items: {
+          $map: {
+            input: { $ifNull: ["$items", []] },
+            as: "it",
+            in: {
+              productKey: "$$it.productKey",
+              productId: "$$it.productId",
+            },
+          },
+        },
+      },
+    },
+    { $unwind: "$items" },
+    {
+      $group: {
+        _id: {
+          userTelegramId: "$userTelegramId",
+          productKey: { $ifNull: ["$items.productKey", ""] },
+          productId: {
+            $toString: { $ifNull: ["$items.productId", ""] },
+          },
+        },
+        firstSaleAt: { $min: "$crmSaleDate" },
+      },
+    },
+    {
+      $project: {
+        _id: 0,
+        userTelegramId: "$_id.userTelegramId",
+        productKey: "$_id.productKey",
+        productId: "$_id.productId",
+        firstSaleAt: 1,
+      },
+    },
+  ]).option({ allowDiskUse: true });
 }
 
 export async function loadCanceledCount(from, to) {
