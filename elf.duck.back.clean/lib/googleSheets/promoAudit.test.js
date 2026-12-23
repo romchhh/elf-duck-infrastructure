@@ -18,6 +18,48 @@ import {
 } from "../server/helpers/chunk08.js";
 import { repriceCartItemsWithSmartPricing } from "../server/helpers/chunk05.js";
 import { collectProductSales } from "../crm/analytics/products.js";
+
+const merrySaleOrder = {
+  items: [
+    {
+      productKey: "merry-mi",
+      categoryKey: "liquids",
+      productTitle1: "LIQUID MERRY MI",
+      productTitle2: "30 ML / 30 MG",
+      flavors: [
+        {
+          flavorKey: "green-apple",
+          qty: 1,
+          unitPrice: 45,
+          baseUnitPrice: 55,
+          smartDiscountPerItem: 10,
+          smartDiscountTotalZl: 10,
+        },
+      ],
+    },
+    {
+      productKey: "elfliq-30-ml",
+      categoryKey: "liquids",
+      productTitle1: "ELFLIQ",
+      productTitle2: "30 ML",
+      flavors: [
+        {
+          flavorKey: "strawberry-kiwi",
+          qty: 1,
+          unitPrice: 50,
+          baseUnitPrice: 60,
+          smartDiscountPerItem: 10,
+          smartDiscountTotalZl: 10,
+        },
+      ],
+    },
+  ],
+};
+assert.equal(
+  getOrderSheetsDiscountTotalZl(merrySaleOrder),
+  10,
+  "SALE Merry Mi 55→45 йде в Скидки; сходинка ELFLIQ лишається в ціні колонки"
+);
 import { buildDailyStatsMessage } from "../server/helpers/chunk10.js";
 
 function flavor(productKey, qty, unitPrice, extra = {}) {

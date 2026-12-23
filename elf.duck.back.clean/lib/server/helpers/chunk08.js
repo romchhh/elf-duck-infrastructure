@@ -124,6 +124,18 @@ function isLiquidLikeOrderItem(item = {}) {
   return /\b30\s*ml\b/i.test(title);
 }
 
+/** Merry Mi на листі завжди повна ціна (55 / 110), без сходинки 5/10/15. SALE 55→45 має йти в «Скидки». */
+function isMerryFixedSheetPriceItem(item = {}) {
+  const pk = String(item?.productKey || "")
+    .trim()
+    .toLowerCase();
+  return (
+    pk === "merry-mi" ||
+    pk === "merry-mi-30k" ||
+    pk === "merry-mi-blade-30k"
+  );
+}
+
 function isSalePromoFlavorForItem(item = {}, flavor = {}) {
   if (flavor?.salePromo === true) return true;
 
@@ -135,6 +147,12 @@ function isSalePromoFlavorForItem(item = {}, flavor = {}) {
   const unit = Number(flavor?.unitPrice || 0);
 
   if (categoryKey === "cartridges" || categoryKey === "disposables") {
+    return false;
+  }
+
+  if (isMerryFixedSheetPriceItem(item)) {
+    if (base > unit + 0.001) return true;
+    if (perItem > 0) return true;
     return false;
   }
 
