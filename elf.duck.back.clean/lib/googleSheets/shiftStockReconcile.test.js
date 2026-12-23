@@ -427,6 +427,23 @@ assert.match(
   /в ассортименте на 5 шт\. меньше\. Проверить!!!/
 );
 
+const emptyDuplicateOxva = buildShiftStockReconcile({
+  reportRows: [
+    ["23.12"],
+    ["MODEL", "СТАЛО"],
+    ["OXVA POD", "39"],
+    ["КАССА"],
+  ],
+  assortmentRows: [
+    ["OXVA POD", "КОЛ-ВО", "", "", "OXVA POD", "КОЛ-ВО"],
+    ["Light Brown Shadow", "4", "", "", "", ""],
+    ["Metal Blue", "35", "", "", "", ""],
+  ],
+  dayKey: "2026-12-23",
+});
+assert.equal(emptyDuplicateOxva.errors.length, 0, "порожній дубль блоку OXVA POD не ламає звірку");
+assert.equal(emptyDuplicateOxva.mismatches.length, 0);
+
 const stackedModels = buildShiftStockReconcile({
   reportRows: [
     ["22.10"],

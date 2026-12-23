@@ -99,7 +99,7 @@ export function listAssortmentModelStock(rows) {
   return blocks.map((block) => {
     const flavors = collectBlockFlavorRows(rows, block);
     if (!flavors.length) {
-      return { name: block.header, ok: true, qty: 0 };
+      return { name: block.header, ok: true, qty: 0, flavorCount: 0 };
     }
 
     let qty = 0;
@@ -122,11 +122,12 @@ export function listAssortmentModelStock(rows) {
       return {
         name: block.header,
         ok: false,
+        flavorCount: flavors.length,
         reason: `не удалось прочитать количество «${first}»${extra} во вкладке «Ассортимент».`,
       };
     }
 
-    return { name: block.header, ok: true, qty };
+    return { name: block.header, ok: true, qty, flavorCount: flavors.length };
   });
 }
 

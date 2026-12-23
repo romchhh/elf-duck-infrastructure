@@ -60,6 +60,40 @@ function assortmentStepId(productKey, flavorKey) {
   return `${String(productKey || "").trim().toLowerCase()}|${String(flavorKey || "").trim().toLowerCase()}`;
 }
 
+/**
+ * 1+1=3 кладе оплачений і подарунковий смак окремими рядками з тим самим flavorKey.
+ * Списання в АССОРТИМЕНТ має йти сумою, інакше другий рядок відкидається як уже застосований.
+ */
+export function aggregateOrderItemFlavors(row = {}) {
+  const byKey = new Map();
+
+  for (const flavor of row?.flavors || []) {
+    const flavorQty = Math.max(0, Number(flavor?.qty || 0));
+    if (!flavorQty) continue;
+
+    const flavorKey = String(flavor?.flavorKey || "").trim();
+    const stepId = assortmentStepId(row?.productKey, flavorKey);
+    const prev = byKey.get(stepId);
+    if (!prev) {
+      byKey.set(stepId, { ...flavor, flavorKey, qty: flavorQty });
+      continue;
+    }
+    prev.qty += flavorQty;
+  }
+
+  return Array.from(byKey.values());
+}
+
+function priorAssortmentQty(priorSteps, productKey, flavorKey) {
+  const stepId = assortmentStepId(productKey, flavorKey);
+  let qty = 0;
+  for (const step of priorSteps || []) {
+    if (assortmentStepId(step?.productKey, step?.flavorKey) !== stepId) continue;
+    qty += Math.abs(Number(step?.deltaQty || 0));
+  }
+  return qty;
+}
+
 async function syncOrderItems(order, { direction, dryRun = false }) {
   const pointKey = await resolveOrderPointKey(order);
   const spreadsheetId = resolveSpreadsheetIdForPointKey(pointKey);
@@ -103,11 +137,8 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
   const results = [];
   const newSteps = [];
   const priorSteps = Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
-    ? order.googleSheetSync.assortmentAppliedSteps
+    ? order.googleSheetSync.assortmentAppliedSteps.map((step) => ({ ...step }))
     : [];
-  const doneStepIds = new Set(
-    priorSteps.map((s) => assortmentStepId(s.productKey, s.flavorKey))
-  );
 
   if (direction === "reverse" && priorSteps.length > 0) {
     for (const step of priorSteps) {
@@ -167,12 +198,17 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
   for (const row of order?.items || []) {
     const modelName = getAssortmentSheetModelName(row);
 
-    for (const flavor of row?.flavors || []) {
+    for (const flavor of aggregateOrderItemFlavors(row)) {
       const flavorQty = Math.max(0, Number(flavor?.qty || 0));
       if (!flavorQty) continue;
 
-      const stepId = assortmentStepId(row?.productKey, flavor?.flavorKey);
-      if (direction === "apply" && doneStepIds.has(stepId)) {
+      const alreadyApplied =
+        direction === "apply"
+          ? priorAssortmentQty(priorSteps, row?.productKey, flavor?.flavorKey)
+          : 0;
+      const remainingQty =
+        direction === "apply" ? Math.max(0, flavorQty - alreadyApplied) : flavorQty;
+      if (direction === "apply" && remainingQty <= 0) {
         continue;
       }
 
@@ -181,7 +217,7 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
         row?.productKey
       );
       const flavorLabel = flavorLabels[0] || "";
-      const deltaQty = sign * flavorQty;
+      const deltaQty = sign * remainingQty;
 
       const assortmentResult = await applyAssortmentDelta({
         spreadsheetId,
@@ -205,14 +241,29 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
       });
 
       if (assortmentResult?.ok && !dryRun && direction === "apply") {
-        newSteps.push({
-          productKey: String(row?.productKey || ""),
-          flavorKey: String(flavor?.flavorKey || ""),
-          matchedFlavorLabel:
-            assortmentResult.matchedFlavorLabel || flavorLabel,
-          deltaQty,
-        });
-        doneStepIds.add(stepId);
+        const stepId = assortmentStepId(row?.productKey, flavor?.flavorKey);
+        const existing = priorSteps.find(
+          (step) => assortmentStepId(step?.productKey, step?.flavorKey) === stepId
+        );
+        if (existing) {
+          existing.deltaQty = -Math.abs(
+            Number(existing.deltaQty || 0) + deltaQty
+          );
+          existing.matchedFlavorLabel =
+            assortmentResult.matchedFlavorLabel ||
+            existing.matchedFlavorLabel ||
+            flavorLabel;
+        } else {
+          const created = {
+            productKey: String(row?.productKey || ""),
+            flavorKey: String(flavor?.flavorKey || ""),
+            matchedFlavorLabel:
+              assortmentResult.matchedFlavorLabel || flavorLabel,
+            deltaQty,
+          };
+          priorSteps.push(created);
+          newSteps.push(created);
+        }
       }
     }
   }
@@ -223,14 +274,15 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
 
   const syncResult = {
     ok: failed.length === 0,
-    partial: failed.length > 0 && newSteps.length > 0,
+    partial: failed.length > 0 && priorSteps.length > 0,
     pointKey,
     spreadsheetId,
     tabTitle,
     dayKey,
     results,
     newSteps,
-    mergedStepCount: priorSteps.length + newSteps.length,
+    assortmentAppliedSteps: priorSteps,
+    mergedStepCount: priorSteps.length,
   };
 
   if (!dryRun && failed.length > 0) {
@@ -282,12 +334,14 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
   });
 
   if (!options?.dryRun && result.ok) {
-    const mergedSteps = [
-      ...(Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
-        ? order.googleSheetSync.assortmentAppliedSteps
-        : []),
-      ...(result.newSteps || []),
-    ];
+    const mergedSteps = Array.isArray(result.assortmentAppliedSteps)
+      ? result.assortmentAppliedSteps
+      : [
+          ...(Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
+            ? order.googleSheetSync.assortmentAppliedSteps
+            : []),
+          ...(result.newSteps || []),
+        ];
     const setFields = {
       "googleSheetSync.appliedAt": new Date(),
       "googleSheetSync.reversedAt": null,
@@ -305,12 +359,14 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
       }
     );
   } else if (!options?.dryRun && !result.ok) {
-    const mergedSteps = [
-      ...(Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
-        ? order.googleSheetSync.assortmentAppliedSteps
-        : []),
-      ...(result.newSteps || []),
-    ];
+    const mergedSteps = Array.isArray(result.assortmentAppliedSteps)
+      ? result.assortmentAppliedSteps
+      : [
+          ...(Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
+            ? order.googleSheetSync.assortmentAppliedSteps
+            : []),
+          ...(result.newSteps || []),
+        ];
     await Order.updateOne(
       { _id: order._id },
       {

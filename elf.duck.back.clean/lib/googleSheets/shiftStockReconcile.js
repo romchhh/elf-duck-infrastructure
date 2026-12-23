@@ -270,7 +270,11 @@ export function compareShiftStock({ reportModels, assortmentModels }) {
     }
 
     const report = rows[0];
-    const hits = bestModelHits(name, assortmentModels);
+    let hits = bestModelHits(name, assortmentModels);
+    if (hits.length > 1) {
+      const withFlavors = hits.filter((hit) => Number(hit?.flavorCount || 0) > 0);
+      if (withFlavors.length) hits = withFlavors;
+    }
 
     if (hits.length === 0) {
       errors.push({
