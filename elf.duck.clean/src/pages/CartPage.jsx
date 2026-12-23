@@ -53,6 +53,7 @@ import {
   formatNextOpenLabel,
   getNextDayOpenInfo,
   getPointScheduleUiState,
+  getScheduleForDateKey,
   getWarsawDateKey,
   isPickupPointKey,
   isPickupScheduleDayOff,
@@ -365,7 +366,7 @@ const CartPage = () => {
 
   const getTodayScheduleForPoint = (point) => {
     const dateKey = getWarsawDateKey(scheduleNow);
-    return point?.scheduleByDate?.[dateKey] || null;
+    return getScheduleForDateKey(point, dateKey);
   };
 
   const isPointAcceptingOrders = (point) =>
@@ -1165,6 +1166,8 @@ const CartPage = () => {
   // ================= CART STATE =================
   const [pickupPoints, setPickupPoints] = useState([]);
   const [pickupPointsLoading, setPickupPointsLoading] = useState(true);
+  const pickupPointsRef = useRef([]);
+  pickupPointsRef.current = pickupPoints;
   const [cartItems, setCartItems] = useState([]);
   /** productKeys with open «Выбранные вкусы» list (closed by default) */
   const [expandedCartProductKeys, setExpandedCartProductKeys] = useState(() => new Set());
@@ -1719,28 +1722,35 @@ useEffect(() => {
   savedDeliveryFeeZl,
 ]);
 
+  const loadPickupPoints = async () => {
+    const r = await fetch(`${API_URL}/pickup-points`, {
+      headers: buildApiHeaders(),
+    });
+    const data = await r.json().catch(() => ({}));
+    const list = Array.isArray(data) ? data : (data.pickupPoints || []);
+    pickupPointsRef.current = list;
+    setPickupPoints(list);
+    return list;
+  };
+
   useEffect(() => {
     let alive = true;
 
     (async () => {
       try {
-        const r = await fetch(`${API_URL}/pickup-points`, {
-          headers: buildApiHeaders(),
-        });
-        const data = await r.json().catch(() => ({}));
+        const list = await loadPickupPoints();
         if (!alive) return;
-
-        const list = Array.isArray(data) ? data : (data.pickupPoints || []);
-        setPickupPoints(list);
+        pickupPointsRef.current = list;
       } catch (e) {
         console.error("pickup points error", e);
-        if (alive) setPickupPoints([]);
       } finally {
         if (alive) setPickupPointsLoading(false);
       }
     })();
 
     return () => { alive = false; };
+    // loadPickupPoints uses API_URL / session headers from the current render.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [API_URL, sessionTelegramId]);
 
   useEffect(() => {
@@ -7532,6 +7542,7 @@ if (pointBlob.includes("srodmiescie")) {
                         }
 
                         // 0) Проверяем заполнение обязательных полей оформления
+                        let pickupPointForConfirm = selectedPickupPoint;
                         if (deliveryType === "pickup") {
                           if (!checkoutPickupPointId) {
                             showTelegramWarning(
@@ -7546,10 +7557,32 @@ if (pointBlob.includes("srodmiescie")) {
                             });
                             return;
                           }
-                          if (
-                            selectedPickupPoint &&
-                            !isPointAcceptingOrders(selectedPickupPoint)
-                          ) {
+                          pickupPointForConfirm =
+                            pickupPointsRef.current.find(
+                              (p) => String(p?._id) === String(checkoutPickupPointId)
+                            ) || selectedPickupPoint || null;
+                          if (!pickupPointForConfirm) {
+                            try {
+                              const freshPoints = await loadPickupPoints();
+                              pickupPointForConfirm =
+                                (freshPoints || []).find(
+                                  (p) => String(p?._id) === String(checkoutPickupPointId)
+                                ) || null;
+                            } catch (e) {
+                              console.error("pickup points confirm reload error", e);
+                            }
+                          }
+                          if (!pickupPointForConfirm) {
+                            showTelegramWarning(
+                              t("⚠️ Точка ещё загружается", "⚠️ Punkt jeszcze się ładuje"),
+                              t(
+                                "Не удалось проверить график точки. Подождите секунду и нажмите ещё раз.",
+                                "Nie udało się sprawdzić grafiku punktu. Poczekaj chwilę i naciśnij jeszcze raz."
+                              )
+                            );
+                            return;
+                          }
+                          if (!isPointAcceptingOrders(pickupPointForConfirm)) {
                             showTelegramWarning(
                               t("⚠️ Точка временно закрыта", "⚠️ Punkt tymczasowo zamknięty"),
                               t(
@@ -7666,16 +7699,29 @@ if (pointBlob.includes("srodmiescie")) {
 
                         // Самовивіз: час прибуття — після оплати (OrdersPage).
                         if (deliveryType === "pickup") {
+                          const schedulePoint = pickupPointForConfirm || selectedPickupPoint;
                           const accept = canAcceptOrdersToday(
-                            selectedPickupPoint,
+                            schedulePoint,
                             new Date()
                           );
+                          const todaySchedule = getTodayScheduleForPoint(schedulePoint);
                           if (
+                            !schedulePoint ||
                             !accept.ok ||
-                            isPickupScheduleDayOff(todayPickupSchedule)
+                            isPickupScheduleDayOff(todaySchedule)
                           ) {
+                            if (!schedulePoint) {
+                              showTelegramWarning(
+                                t("⚠️ Точка ещё загружается", "⚠️ Punkt jeszcze się ładuje"),
+                                t(
+                                  "Не удалось проверить график точки. Подождите секунду и нажмите ещё раз.",
+                                  "Nie udało się sprawdzić grafiku punktu. Poczekaj chwilę i naciśnij jeszcze raz."
+                                )
+                              );
+                              return;
+                            }
                             const nextLabel = formatNextOpenLabel(
-                              getNextDayOpenInfo(selectedPickupPoint, new Date()),
+                              getNextDayOpenInfo(schedulePoint, new Date()),
                               t
                             );
                             showTelegramWarning(
