@@ -132,14 +132,14 @@ export async function sendDailyPointStatsToGoogleSheet(point, orders, dayKey) {
   }
 
   try {
-    // Absolute rewrite: після зміни правил (Merry 1+1 off → інші колонки 1/2/3-4/5)
-    // інкрементальний sync лише додає й лишає «хвости» в старих колонках → роз’їзд
-    // Отчёт vs Ассортимент і каса. Закриття зміни вирівнює лист під Mongo.
+    // Incremental: закриття зміни / північ дописують лише нову частину з Mongo.
+    // Ручні списання в ОТЧЁТ (офлайн HQD тощо) лишаються. Повний перезапис —
+    // лише явний resync --absolute.
     const apiResult = await sendDailyPointStatsToGoogleSheetsApi(
       point,
       orders,
       dayKey,
-      { forceAbsolute: true }
+      { forceAbsolute: false }
     );
 
     if (!apiResult?.ok) {

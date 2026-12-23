@@ -90,7 +90,7 @@ docker compose exec api node scripts/google-sheets-e2e-test.mjs
 
 ## Денний звіт (крон)
 
-`sendDailyPointStatsToGoogleSheet` викликає **Google Sheets API** (перезапис міні-таблиці дня з замовлень Mongo). Старий **Apps Script webhook** (`GOOGLE_STATS_WEBHOOK_URL_*`) **не викликається**, поки `GOOGLE_SHEETS_ENABLED=1` і не задано `GOOGLE_STATS_WEBHOOK_FALLBACK=1`. У кожній таблиці вручну вимкніть тригери Apps Script (якщо лишились), щоб не було подвійного запису.
+`sendDailyPointStatsToGoogleSheet` викликає **Google Sheets API** і дописує в міні-таблицю дня лише нову частину з Mongo (`SheetDayReportBotSnapshot`). Ручні правки в tier / СКИДКИ / БРАК не затираються. Повний перезапис з Mongo — лише `resync-google-sheets-day.mjs --absolute`. Старий **Apps Script webhook** (`GOOGLE_STATS_WEBHOOK_URL_*`) **не викликається**, поки `GOOGLE_SHEETS_ENABLED=1` і не задано `GOOGLE_STATS_WEBHOOK_FALLBACK=1`. У кожній таблиці вручну вимкніть тригери Apps Script (якщо лишились), щоб не було подвійного запису.
 
 ## Таблиця → Mongo / міні-додаток
 
