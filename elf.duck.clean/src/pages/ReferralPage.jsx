@@ -351,8 +351,8 @@ const ReferralPage = () => {
     }
 
     const text = `🦆 ELF DUCK\n${t(
-        "Залетай по моей ссылке — 10% скидки на первый заказ (от 65 zł)!\nА я получаю 25 zł на баланс, когда ты сделаешь покупку. 👇",
-        "Wejdź z mojego linku — masz 10% zniżki na pierwsze zamówienie (min. 65 zł)!\nA ja dostaję 25 zł na saldo, gdy zrobisz zakup. 👇"
+        "Залетай по моей ссылке — 10% скидки на первый заказ (от 65 zł), кроме акционных товаров!\nА я получаю 25 zł на баланс, когда ты сделаешь покупку. 👇",
+        "Wejdź z mojego linku — masz 10% zniżki na pierwsze zamówienie (min. 65 zł), bez produktów promocyjnych!\nA ja dostaję 25 zł na saldo, gdy zrobisz zakup. 👇"
     )}`;
     const shareLink = `https://t.me/share/url?url=${encodeURIComponent(deepLink)}&text=${encodeURIComponent(text)}`;
 
@@ -1144,7 +1144,7 @@ const claimReferralReward = async (targetGroup = null) => {
                                 <div className="refInviteInfoRow">
                                 <div className="refInfoIcon">i</div>
                                 <div className="refInviteInfoText">
-                                    {t("ТВОЙ РЕФЕРАЛ", "TWÓJ POLECONY")} <span className="refAccent">{t("ПОЛУЧИТ 10% СКИДКИ", "OTRZYMA 10% ZNIŻKI")}</span> {t("НА ПЕРВУЮ ПОКУПКУ НА СУММУ МИН.", "NA PIERWSZY ZAKUP NA KWOTĘ MIN.")} 65 ZŁ
+                                    {t("ТВОЙ РЕФЕРАЛ", "TWÓJ POLECONY")} <span className="refAccent">{t("ПОЛУЧИТ 10% СКИДКИ", "OTRZYMA 10% ZNIŻKI")}</span> {t("НА ПЕРВУЮ ПОКУПКУ НА СУММУ МИН.", "NA PIERWSZY ZAKUP NA KWOTĘ MIN.")} 65 ZŁ, {t("КРОМЕ АКЦИОННЫХ ТОВАРОВ", "BEZ PRODUKTÓW PROMOCYJNYCH")}
                                 </div>
                                 </div>
                             </div>

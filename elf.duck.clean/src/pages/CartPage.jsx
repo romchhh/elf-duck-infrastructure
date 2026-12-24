@@ -1470,8 +1470,8 @@ const selectedPickupPoint = checkoutPickupPointId
     showTelegramWarning(
       t("Реферальная скидка", "Zniżka referralowa"),
       t(
-        `Скидка на первый заказ ${percent}% уже применена к сумме корзины.`,
-        `Zniżka na pierwsze zamówienie ${percent}% jest już zastosowana do kwoty koszyka.`
+        `Скидка на первый заказ ${percent}% применена к обычным товарам. На акционные товары она не действует.`,
+        `Zniżka na pierwsze zamówienie ${percent}% dotyczy zwykłych produktów. Nie obejmuje produktów promocyjnych.`
       )
     );
   };

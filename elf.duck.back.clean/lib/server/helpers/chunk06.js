@@ -178,6 +178,22 @@ export async function getIsReferralFirstOrderDiscountEligible(telegramId, cartIt
   };
 }
 
+function isReferralExcludedCartItem(item = {}) {
+  const offerKey = String(item?.offerKey || "").trim();
+  if (offerKey === "ny-pod-liquid" || offerKey === "ny-111") return true;
+  if (item?.salePromo === true) return true;
+  return String(item?.newBadge || "").trim().toUpperCase() === "SALE";
+}
+
+function clearReferralDiscount(item = {}) {
+  return {
+    ...item,
+    referralFirstOrderDiscountPercent: 0,
+    referralFirstOrderDiscountPerItem: 0,
+    referralFirstOrderDiscountTotalZl: 0,
+  };
+}
+
 export function applyReferralFirstOrderDiscountToCartItems(items = [], percent = 0) {
   const safePercent = Math.max(0, Number(percent || 0));
   if (!safePercent) {
@@ -207,14 +223,8 @@ export function applyReferralFirstOrderDiscountToCartItems(items = [], percent =
   const factor = (100 - safePercent) / 100;
 
   const nextItems = (Array.isArray(items) ? items : []).map((it) => {
-    const offerKey = String(it?.offerKey || "").trim();
-    if (offerKey === "ny-pod-liquid" || offerKey === "ny-111") {
-      return {
-        ...it,
-        referralFirstOrderDiscountPercent: 0,
-        referralFirstOrderDiscountPerItem: 0,
-        referralFirstOrderDiscountTotalZl: 0,
-      };
+    if (isReferralExcludedCartItem(it)) {
+      return clearReferralDiscount(it);
     }
     const oldUnitPrice = Number(it?.unitPrice || 0);
     const newUnitPrice = Number((oldUnitPrice * factor).toFixed(2));
@@ -251,14 +261,17 @@ export function applyReferralFirstOrderDiscountToCartItems(items = [], percent =
     }, 0).toFixed(2)
   );
 
+  const totalDiscountZl = Number((totalBeforeDiscount - totalAfterDiscount).toFixed(2));
+  const applied = totalDiscountZl > 0;
+
   return {
     items: nextItems,
     meta: {
-      applied: true,
-      percent: safePercent,
+      applied,
+      percent: applied ? safePercent : 0,
       totalBeforeDiscount,
       totalAfterDiscount,
-      totalDiscountZl: Number((totalBeforeDiscount - totalAfterDiscount).toFixed(2)),
+      totalDiscountZl: applied ? totalDiscountZl : 0,
     },
   };
 }

@@ -467,6 +467,7 @@ export function repriceCartItemsWithSmartPricing(
     if (isNyOfferLine(it)) {
       return {
         ...it,
+        salePromo: false,
         baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
         unitPrice: Number(fallbackBasePrice.toFixed(2)),
         referralFirstOrderDiscountPercent: 0,
@@ -482,6 +483,7 @@ export function repriceCartItemsWithSmartPricing(
         listPrice > salePrice ? Number(listPrice.toFixed(2)) : salePrice;
       return {
         ...it,
+        salePromo: true,
         baseUnitPrice,
         unitPrice: salePrice,
       };
@@ -490,6 +492,7 @@ export function repriceCartItemsWithSmartPricing(
     if (isLiquidSmartPriceProduct(product)) {
       return {
         ...it,
+        salePromo: false,
         baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
         unitPrice: Number(
           Math.max(0, fallbackBasePrice - liquidDiscountPerItem).toFixed(2)
@@ -500,6 +503,7 @@ export function repriceCartItemsWithSmartPricing(
     if (isDisposableSmartPriceProduct(product)) {
       return {
         ...it,
+        salePromo: false,
         baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
         unitPrice: Number(
           Math.max(0, fallbackBasePrice - disposableDiscountPerItem).toFixed(2)
@@ -510,6 +514,7 @@ export function repriceCartItemsWithSmartPricing(
     if (isCartridgeSmartPriceProduct(product)) {
       return {
         ...it,
+        salePromo: false,
         baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
         unitPrice: Number(cartridgeUnitPrice.toFixed(2)),
       };
@@ -517,6 +522,7 @@ export function repriceCartItemsWithSmartPricing(
 
     return {
       ...it,
+      salePromo: false,
       baseUnitPrice: Number(fallbackBasePrice.toFixed(2)),
       unitPrice: Number(fallbackBasePrice.toFixed(2)),
     };

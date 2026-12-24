@@ -633,10 +633,11 @@ app.post("/orders/confirm", async (req, res) => {
         }
       }
 
-      const referralFirstOrderDiscountPerItem = offerKey
+      const skipReferralDiscount = Boolean(offerKey) || isSalePromoProduct(prod);
+      const referralFirstOrderDiscountPerItem = skipReferralDiscount
         ? 0
         : Number(it?.referralFirstOrderDiscountPerItem || 0);
-      const referralFirstOrderDiscountTotalZl = offerKey
+      const referralFirstOrderDiscountTotalZl = skipReferralDiscount
         ? 0
         : Number(it?.referralFirstOrderDiscountTotalZl || 0);
 
@@ -687,7 +688,7 @@ app.post("/orders/confirm", async (req, res) => {
           nyGift,
           smartDiscountPerItem,
           smartDiscountTotalZl,
-          referralFirstOrderDiscountPercent: offerKey
+          referralFirstOrderDiscountPercent: skipReferralDiscount
             ? 0
             : Number(it?.referralFirstOrderDiscountPercent || 0),
           referralFirstOrderDiscountPerItem,
@@ -709,7 +710,7 @@ app.post("/orders/confirm", async (req, res) => {
           (Number(prev.smartDiscountTotalZl || 0) + Number(smartDiscountTotalZl || 0)).toFixed(2)
         );
 
-        prev.referralFirstOrderDiscountPercent = offerKey
+        prev.referralFirstOrderDiscountPercent = skipReferralDiscount
           ? 0
           : Number(it?.referralFirstOrderDiscountPercent || prev.referralFirstOrderDiscountPercent || 0);
         prev.referralFirstOrderDiscountPerItem = Number(referralFirstOrderDiscountPerItem || prev.referralFirstOrderDiscountPerItem || 0);
