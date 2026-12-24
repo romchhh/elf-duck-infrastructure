@@ -14,7 +14,7 @@ import {
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "38";
+export const PRODUCT_CARD_ASSET_VERSION = "39";
 
 /**
  * Фони карток.
@@ -77,6 +77,15 @@ const LOCAL_CATALOG_BAKED_KEYS = new Set([
 
 function cardAsset(file) {
   return `/products/${file}?v=${PRODUCT_CARD_ASSET_VERSION}`;
+}
+
+function withCatalogMediaVersion(url, product) {
+  const raw = String(url || "").trim();
+  if (!raw || !raw.includes("/catalog-media/")) return raw;
+  if (/[?&]v=/.test(raw)) return raw;
+  const stamp = Date.parse(String(product?.updatedAt || ""));
+  const version = Number.isFinite(stamp) ? String(stamp) : PRODUCT_CARD_ASSET_VERSION;
+  return `${raw}${raw.includes("?") ? "&" : "?"}v=${version}`;
 }
 
 /**
@@ -408,9 +417,16 @@ export function enrichProductVisuals(product) {
     next = { ...next, cardDuckUrl: localCardDuckUrl };
   }
 
-  // Merry Mi / Puffy / Lost Mary: локальні PNG качки + стабільний фон.
-  // Mongo часто тримає stale promo-card — ігноруємо його завжди.
-  if (FORCE_LOCAL_SHOP_MEDIA_KEYS.has(productKey)) {
+  const uploadedCatalogArt = withCatalogMediaVersion(
+    rewriteMediaUrl(String(next.catalogArtUrl || "").trim()),
+    next
+  );
+
+  // Merry Mi / Puffy / Lost Mary: локальні PNG, поки в CRM немає нового catalog art.
+  if (
+    FORCE_LOCAL_SHOP_MEDIA_KEYS.has(productKey) &&
+    !uploadedCatalogArt
+  ) {
     const presetLocal = productVisualByKey[productKey] || {};
     const preferredBg = rewriteMediaUrl(
       String(presetLocal.cardBgUrl || CARD_BG_REF[productKey] || "").trim()
@@ -430,11 +446,14 @@ export function enrichProductVisuals(product) {
     (!hasExplicitCatalogArtFlag(next) && LOCAL_CATALOG_BAKED_KEYS.has(productKey))
   ) {
     const presetLocal = productVisualByKey[productKey] || {};
-    const uploadedArt = rewriteMediaUrl(String(next.catalogArtUrl || "").trim());
+    const uploadedArt = uploadedCatalogArt;
     const localArt = LOCAL_CATALOG_BAKED_KEYS.has(productKey)
       ? cardAsset(`${productKey}-catalog.webp`)
       : "";
-    const fallbackArt = rewriteMediaUrl(String(next.cardImageUrl || "").trim());
+    const fallbackArt = withCatalogMediaVersion(
+      rewriteMediaUrl(String(next.cardImageUrl || "").trim()),
+      next
+    );
     // Catalog cards hide the name with CSS. Keep title1/title2 for offer
     // pickers, cart, product page, and any other UI that reads product titles.
     next = {

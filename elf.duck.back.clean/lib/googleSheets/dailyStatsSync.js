@@ -20,6 +20,7 @@ import {
   getStatsSheetPaidQty,
   getStatsSheetReportModelKey,
   getStatsSheetTierQty,
+  listStatsSheetReportSlices,
 } from "../server/helpers/chunk09.js";
 function getStatsSheetTierKeyFromQty(qty) {
   const n = Math.max(0, Number(qty || 0));
@@ -33,7 +34,8 @@ export function buildProductAggregates(orders) {
   const productMap = new Map();
 
   for (const order of Array.isArray(orders) ? orders : []) {
-    for (const row of Array.isArray(order?.items) ? order.items : []) {
+    for (const item of Array.isArray(order?.items) ? order.items : []) {
+      for (const row of listStatsSheetReportSlices(order, item)) {
       const modelKey = getStatsSheetReportModelKey(row);
       if (!modelKey) continue;
 
@@ -49,16 +51,17 @@ export function buildProductAggregates(orders) {
         });
       }
 
-      const item = productMap.get(modelKey);
+      const bucket = productMap.get(modelKey);
       const soldQty = getStatsSheetPaidQty(row);
       const giftQty = getStatsSheetGiftQty(row);
       const tierQty = getStatsSheetTierQty(order, row);
       const tierKey = getStatsSheetTierKeyFromQty(tierQty);
 
-      item.sold += soldQty;
-      item.brak += giftQty;
+      bucket.sold += soldQty;
+      bucket.brak += giftQty;
       if (soldQty > 0) {
-        item[tierKey] = Number(item[tierKey] || 0) + soldQty;
+        bucket[tierKey] = Number(bucket[tierKey] || 0) + soldQty;
+      }
       }
     }
   }
@@ -120,7 +123,8 @@ export async function sendDailyPointStatsToGoogleSheetsApi(
   let soldUnitsTotal = 0;
 
   for (const order of Array.isArray(orders) ? orders : []) {
-    for (const row of order?.items || []) {
+    for (const item of order?.items || []) {
+      for (const row of listStatsSheetReportSlices(order, item)) {
       const soldQty = getStatsSheetPaidQty(row);
       if (soldQty <= 0) continue;
       soldUnitsTotal += soldQty;
@@ -128,6 +132,7 @@ export async function sendDailyPointStatsToGoogleSheetsApi(
         getStatsSheetTierQty(order, row)
       );
       tierTotals[tierKey] = Number(tierTotals[tierKey] || 0) + soldQty;
+      }
     }
   }
 

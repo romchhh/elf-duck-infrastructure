@@ -22,6 +22,7 @@ import {
   getStatsSheetPaidQty,
   getStatsSheetReportModelKey,
   getStatsSheetTierQty,
+  listStatsSheetReportSlices,
 } from "../server/helpers/chunk09.js";
 
 function tierKeyFromTierQty(qty) {
@@ -63,7 +64,8 @@ async function syncOrderReportItems(order, { direction, dryRun = false }) {
   const tierDeltas = { tier1: 0, tier2: 0, tier34: 0, tier5: 0 };
   const results = [];
 
-  for (const row of order?.items || []) {
+  for (const item of order?.items || []) {
+    for (const row of listStatsSheetReportSlices(order, item)) {
     const reportModelLabel = getStatsSheetReportModelKey(row);
     if (!reportModelLabel) continue;
 
@@ -130,6 +132,7 @@ async function syncOrderReportItems(order, { direction, dryRun = false }) {
         results,
         failed: brakResult,
       };
+    }
     }
   }
 

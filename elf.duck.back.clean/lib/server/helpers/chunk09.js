@@ -400,36 +400,121 @@ function isStatsSheetFullPriceRow(order, row) {
   );
 }
 
+function statsSheetFlavorOfferKey(row = {}, flavor = {}) {
+  return String(flavor?.offerKey || row?.offerKey || "").trim();
+}
+
+function isStatsSheetNyOfferKey(offerKey) {
+  return offerKey === "ny-pod-liquid" || offerKey === "ny-111";
+}
+
+function statsSheetFlavorPaidQty(flavor = {}) {
+  const qty = Math.max(0, Number(flavor?.qty || flavor?.quantity || 0));
+  const gift = Math.min(qty, Math.max(0, Number(flavor?.giftQty || 0)));
+  return Math.max(0, qty - gift);
+}
+
+/**
+ * Рядок кошика інколи змішує NY-комплект і звичайні смаки.
+ * У ОТЧЁТ комплект лишається в «1 шт.», а звичайні шт. йдуть у свою сходинку.
+ */
+export function listStatsSheetReportSlices(order, row = {}) {
+  void order;
+  const flavors = Array.isArray(row?.flavors) ? row.flavors : [];
+  if (!flavors.length) return [row];
+
+  const nyFlavors = [];
+  const regularFlavors = [];
+  for (const flavor of flavors) {
+    if (isStatsSheetNyOfferKey(statsSheetFlavorOfferKey(row, flavor))) {
+      nyFlavors.push(flavor);
+    } else {
+      regularFlavors.push(flavor);
+    }
+  }
+
+  if (!nyFlavors.length || !regularFlavors.length) return [row];
+
+  return [
+    {
+      ...row,
+      offerKey: statsSheetFlavorOfferKey(row, nyFlavors[0]),
+      flavors: nyFlavors,
+    },
+    {
+      ...row,
+      offerKey: "",
+      flavors: regularFlavors,
+    },
+  ];
+}
+
 export function getStatsSheetOrderLiquidQty(order) {
+  const merryCounts =
+    !isMerryOnePlusOneActive(statsSheetOrderDate(order));
+
   return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
     if (!isStatsSheetLiquid(row)) return sum;
-    if (isStatsSheetFullPriceRow(order, row)) return sum;
-    return sum + getStatsSheetPaidQty(row);
+
+    const flavors = Array.isArray(row?.flavors) ? row.flavors : [];
+    if (!flavors.length) {
+      if (isStatsSheetNyOfferFullPrice(row)) return sum;
+      const pk = String(row?.productKey || "").trim().toLowerCase();
+      if (pk === "merry-mi" && !merryCounts) return sum;
+      return sum + getStatsSheetPaidQty(row);
+    }
+
+    for (const flavor of flavors) {
+      if (isStatsSheetNyOfferKey(statsSheetFlavorOfferKey(row, flavor))) continue;
+      const pk = String(row?.productKey || "").trim().toLowerCase();
+      if (pk === "merry-mi" && !merryCounts) continue;
+      sum += statsSheetFlavorPaidQty(flavor);
+    }
+    return sum;
+  }, 0);
+}
+
+function countStatsSheetSmartQty(order, predicate) {
+  return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
+    if (!predicate(row)) return sum;
+    const flavors = Array.isArray(row?.flavors) ? row.flavors : [];
+    if (!flavors.length) {
+      if (isStatsSheetNyOfferFullPrice(row)) return sum;
+      return sum + getStatsSheetPaidQty(row);
+    }
+    for (const flavor of flavors) {
+      if (isStatsSheetNyOfferKey(statsSheetFlavorOfferKey(row, flavor))) continue;
+      sum += statsSheetFlavorPaidQty(flavor);
+    }
+    return sum;
   }, 0);
 }
 
 export function getStatsSheetOrderPodQty(order) {
-  return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
-    if (!isStatsSheetPod(row)) return sum;
-    if (isStatsSheetFullPriceRow(order, row)) return sum;
-    return sum + getStatsSheetPaidQty(row);
-  }, 0);
+  return countStatsSheetSmartQty(order, isStatsSheetPod);
 }
 
 export function getStatsSheetOrderDisposableQty(order) {
+  const bladeCounts = !isMerryOnePlusOneActive(statsSheetOrderDate(order));
   return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
     if (!isStatsSheetDisposable(row)) return sum;
-    if (isStatsSheetFullPriceRow(order, row)) return sum;
-    return sum + getStatsSheetPaidQty(row);
+    const pk = String(row?.productKey || "").trim().toLowerCase();
+    if (pk === "merry-mi-blade-30k" && !bladeCounts) return sum;
+    const flavors = Array.isArray(row?.flavors) ? row.flavors : [];
+    if (!flavors.length) {
+      if (isStatsSheetNyOfferFullPrice(row)) return sum;
+      return sum + getStatsSheetPaidQty(row);
+    }
+    for (const flavor of flavors) {
+      if (isStatsSheetNyOfferKey(statsSheetFlavorOfferKey(row, flavor))) continue;
+      sum += statsSheetFlavorPaidQty(flavor);
+    }
+    return sum;
   }, 0);
 }
 
 export function getStatsSheetOrderCartridgeQty(order) {
-  return (Array.isArray(order?.items) ? order.items : []).reduce((sum, row) => {
-    if (!isStatsSheetCartridge(row)) return sum;
-    if (isStatsSheetFullPriceRow(order, row)) return sum;
-    return sum + getStatsSheetPaidQty(row);
-  }, 0);
+  return countStatsSheetSmartQty(order, isStatsSheetCartridge);
 }
 
 export function getStatsSheetTierQty(order, row) {

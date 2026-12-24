@@ -62,8 +62,9 @@ export async function computeBotSheetDelta({
       // У таблиці вже є бот + ручні правки — лише фіксуємо знімок, клітинку не чіпаємо.
       delta = 0;
     } else {
-      // Ручні / часткові: додаємо повний обсяг продажів з Mongo поверх поточного значення.
-      delta = mongoTotal;
+      // Дотягуємо лише нестачу до суми бота. Ручне, яке вже стоїть у клітинці, не затираємо
+      // і не додаємо Mongo поверх уже записаного.
+      delta = mongoRounded - prevRounded;
     }
   } else {
     delta = mongoTotal - lastSynced;
@@ -95,12 +96,27 @@ export async function recordPerOrderBotSheetIncrement({
   snapshotKey,
   soldQty,
 }) {
+  await adjustBotSheetSnapshot({
+    spreadsheetId,
+    dayKey,
+    snapshotKey,
+    deltaQty: soldQty,
+  });
+}
+
+/** Зсув знімка після продажу або відміни. Ручні клітинки таблиці це не змінює. */
+export async function adjustBotSheetSnapshot({
+  spreadsheetId,
+  dayKey,
+  snapshotKey,
+  deltaQty,
+}) {
   const sid = String(spreadsheetId || "").trim();
   const dk = String(dayKey || "").trim();
   const key = String(snapshotKey || "").trim();
-  const qty = Math.max(0, Number(soldQty || 0));
+  const delta = Number(deltaQty || 0);
 
-  if (!sid || !dk || !key || qty <= 0) return;
+  if (!sid || !dk || !key || !Number.isFinite(delta) || delta === 0) return;
 
   let doc = await loadSnapshot(sid, dk);
   if (!doc) {
@@ -109,7 +125,7 @@ export async function recordPerOrderBotSheetIncrement({
 
   const tiers = tierMap(doc);
   const prev = Math.max(0, Number(tiers.get(key) || 0));
-  tiers.set(key, prev + qty);
+  tiers.set(key, Math.max(0, Number((prev + delta).toFixed(2))));
   await saveSnapshot(doc, tiers);
 }
 

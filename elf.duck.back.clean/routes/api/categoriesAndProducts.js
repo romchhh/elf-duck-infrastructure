@@ -1,4 +1,9 @@
 import { bindApiGlobals } from "./bindApiGlobals.js";
+import {
+  clearProductsPayloadCache,
+  getLastProductsPayload,
+  setLastProductsPayload,
+} from "../../lib/server/productsPayloadCache.js";
 
 export function registerRoutes(app) {
   bindApiGlobals();
@@ -136,13 +141,14 @@ app.post("/admin/cache/invalidate", requireAdmin, (req, res) => {
     return res.status(400).json({ ok: false, error: "prefix is required" });
   }
   cacheInvalidate(prefix);
+  if (prefix.startsWith("products")) {
+    clearProductsPayloadCache();
+  }
   return res.json({ ok: true, prefix });
 });
 
 // ===== Public: получить товары (с фильтром по categoryKey) =====
 
-/** Last successful payload — served immediately while Mongo rebuilds (~10s for stock trees). */
-const lastProductsPayload = new Map();
 const productsRebuildInflight = new Map();
 
 async function buildProductsPayload(onlyActive, categoryKey) {
@@ -177,7 +183,7 @@ async function buildProductsPayload(onlyActive, categoryKey) {
   const payload = { ok: true, products: withTotals };
   const cacheKey = `products:${onlyActive ? "1" : "0"}:${categoryKey}`;
   cacheSet(cacheKey, payload, 5 * 60 * 1000);
-  lastProductsPayload.set(cacheKey, payload);
+  setLastProductsPayload(cacheKey, payload);
   return payload;
 }
 
@@ -203,14 +209,14 @@ app.get("/products", async (req, res) => {
     if (!skipCache) {
       const cached = cacheGet(cacheKey);
       if (cached) return res.json(cached);
-    }
 
-    const stale = lastProductsPayload.get(cacheKey);
-    if (stale) {
-      void rebuildProductsPayload(onlyActive, categoryKey).catch((error) => {
-        console.error("GET /products background rebuild:", error);
-      });
-      return res.json(stale);
+      const stale = getLastProductsPayload(cacheKey);
+      if (stale) {
+        void rebuildProductsPayload(onlyActive, categoryKey).catch((error) => {
+          console.error("GET /products background rebuild:", error);
+        });
+        return res.json(stale);
+      }
     }
 
     const payload = await rebuildProductsPayload(onlyActive, categoryKey);

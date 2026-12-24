@@ -6,6 +6,7 @@ import {
   CRM_PUSH_MEDIA_ALLOWED_TYPES,
 } from "./deps.js";
 import { cacheInvalidate } from "../../lib/server/helpers/chunk01.js";
+import { clearProductsPayloadCache } from "../../lib/server/productsPayloadCache.js";
 import {
   ensureUniqueCategoryKey,
   ensureUniqueProductKey,
@@ -24,6 +25,7 @@ const router = express.Router();
 function invalidateCatalogCache() {
   cacheInvalidate("categories:");
   cacheInvalidate("products:");
+  clearProductsPayloadCache();
 }
 
 const MEDIA_FIELDS = new Set([

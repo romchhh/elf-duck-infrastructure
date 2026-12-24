@@ -1,5 +1,4 @@
 import {
-  batchClearValues,
   batchUpdateValues,
   clearSheetValues,
   escapeSheetTitle,
@@ -10,7 +9,7 @@ import {
   computeBotSheetDelta,
   dayKassaSnapshotKey,
   dayModelTierSnapshotKey,
-  recordPerOrderBotSheetIncrement,
+  adjustBotSheetSnapshot,
   setBotSheetSnapshotTotal,
 } from "./dayReportBotSnapshot.js";
 import { normalizeSheetModelName, toReportModelLabel } from "./normalize.js";
@@ -410,6 +409,14 @@ export async function applyDayBlockTotalsDelta({
   }
 
   const written = await writeSalesOrDiscountCell(spreadsheetId, range, nextDisc);
+  if (written?.ok !== false && !written?.skipped) {
+    await adjustBotSheetSnapshot({
+      spreadsheetId,
+      dayKey,
+      snapshotKey: dayKassaSnapshotKey("discounts"),
+      deltaQty: discAdd,
+    });
+  }
   return { ok: true, kassaRow: kassaRow + 1, updates: written.wrote ? 1 : 0, ...written };
 }
 
@@ -473,11 +480,11 @@ export async function applyReportModelDelta({
   await writeSalesOrDiscountCell(spreadsheetId, range, nextTier);
 
   if (!dryRun) {
-    await recordPerOrderBotSheetIncrement({
+    await adjustBotSheetSnapshot({
       spreadsheetId,
       dayKey,
       snapshotKey: dayModelTierSnapshotKey(reportModelLabel, tierKey),
-      soldQty,
+      deltaQty: soldQty,
     });
   }
 
@@ -540,11 +547,11 @@ export async function applyReportBrakDelta({
 
   await writeSalesOrDiscountCell(spreadsheetId, range, nextBrak);
 
-  await recordPerOrderBotSheetIncrement({
+  await adjustBotSheetSnapshot({
     spreadsheetId,
     dayKey,
     snapshotKey: dayModelTierSnapshotKey(reportModelLabel, "brak"),
-    soldQty: qty,
+    deltaQty: qty,
   });
 
   return {
@@ -632,8 +639,6 @@ export async function writeDayBlockFromAggregates({
 
     /** @type {Array<{ range: string, values: any[][] }>} */
     const writes = [];
-    /** @type {string[]} */
-    const clears = [];
     let updates = 0;
 
     const planCell = (rowIndex, colIndex, mongoTotal) => {
@@ -650,12 +655,11 @@ export async function writeDayBlockFromAggregates({
       const entered = enteredAt(rowIndex, colIndex);
       if (isFormulaText(entered)) return;
 
-      if (!Number.isFinite(next) || next === 0) {
-        if (String(entered ?? "").trim() === "") return;
-        clears.push(range);
-        updates += 1;
-        return;
-      }
+      const current = parseNumberCell(entered);
+      // Навіть --absolute не зменшує і не чистить клітинку: ручні продажі менеджера лишаються.
+      if (current > next) return;
+      if (!Number.isFinite(next) || next === 0) return;
+      if (current === next) return;
 
       writes.push({ range, values: [[next]] });
       updates += 1;
@@ -692,9 +696,6 @@ export async function writeDayBlockFromAggregates({
 
     if (writes.length) {
       await batchUpdateValues(spreadsheetId, writes);
-    }
-    if (clears.length) {
-      await batchClearValues(spreadsheetId, clears);
     }
 
     for (const modelRow of modelRows) {

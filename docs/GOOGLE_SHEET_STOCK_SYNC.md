@@ -51,7 +51,7 @@ docker compose exec api node scripts/google-sheets-e2e-test.mjs
 
 Продажі в таблиці з’являються **після підтвердження оплати менеджером** (списання складу). Помилки: `docker compose logs api | grep googleSheets`.
 
-**Денний ОТЧЁТ (tiers / СКИДКИ):** sync **не перезаписує** ручні правки — додає лише **нову частину з Mongo** (`SheetDayReportBotSnapshot`). Перший sync після деплою: якщо в клітинці вже **≥** суми з Mongo (старі записи бота + ручне), у таблицю **нічого не додається**, знімок лише фіксується. Колонки БЫЛО / СТАЛО / ПРОДАНО / КАССА zł не чіпаються.
+**Денний ОТЧЁТ (tiers / СКИДКИ):** продаж через бота додає свою кількість до поточного значення клітинки. Ручний запис менеджера лишається. Вечірнє закриття зміни дописує лише нестачу з Mongo і не зменшує клітинку. Якщо знімка ще немає і в клітинці вже ≥ суми з Mongo, бот нічого не додає. Колонки БЫЛО / СТАЛО / ПРОДАНО / КАССА zł не чіпаються.
 
 Тестовий ±1 продаж (без Mongo): `node scripts/google-sheets-mark-test-sale.mjs --point praga` / `--reverse`.
 
@@ -90,7 +90,7 @@ docker compose exec api node scripts/google-sheets-e2e-test.mjs
 
 ## Денний звіт (крон)
 
-`sendDailyPointStatsToGoogleSheet` викликає **Google Sheets API** і дописує в міні-таблицю дня лише нову частину з Mongo (`SheetDayReportBotSnapshot`). Ручні правки в tier / СКИДКИ / БРАК не затираються. Повний перезапис з Mongo — лише `resync-google-sheets-day.mjs --absolute`. Старий **Apps Script webhook** (`GOOGLE_STATS_WEBHOOK_URL_*`) **не викликається**, поки `GOOGLE_SHEETS_ENABLED=1` і не задано `GOOGLE_STATS_WEBHOOK_FALLBACK=1`. У кожній таблиці вручну вимкніть тригери Apps Script (якщо лишились), щоб не було подвійного запису.
+`sendDailyPointStatsToGoogleSheet` викликає **Google Sheets API** і дописує в міні-таблицю дня лише нову частину з Mongo (`SheetDayReportBotSnapshot`). Ручні правки менеджера в tier / СКИДКИ / БРАК не затираються і не зменшуються. Навіть `resync-google-sheets-day.mjs --absolute` більше не чистить клітинку, якщо в ній уже більше, ніж у Mongo. Старий **Apps Script webhook** (`GOOGLE_STATS_WEBHOOK_URL_*`) **не викликається**, поки `GOOGLE_SHEETS_ENABLED=1` і не задано `GOOGLE_STATS_WEBHOOK_FALLBACK=1`. У кожній таблиці вручну вимкніть тригери Apps Script (якщо лишились), щоб не було подвійного запису.
 
 ## Таблиця → Mongo / міні-додаток
 

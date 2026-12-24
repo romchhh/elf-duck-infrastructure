@@ -58,7 +58,7 @@ assert.equal(isStatsSheetLiquid(blade), false);
 assert.equal(isStatsSheetDisposable(blade), true);
 
 const mixedOrder = { items: [liquid, blade] };
-assert.equal(getStatsSheetTierQty(mixedOrder, liquid), 2);
+assert.equal(getStatsSheetTierQty(mixedOrder, liquid), 1, "Merry Mi жижа завжди колонка 1 шт.");
 assert.equal(getStatsSheetTierQty(mixedOrder, blade), 1);
 
 assert.equal(getAssortmentSheetModelName(liquid), "LIQ MERRY MI 3%");
