@@ -86,6 +86,8 @@ export const defaultCategoryForm = () => ({
   titleClass: 'cardTitle',
   cardBgUrl: '',
   cardDuckUrl: '',
+  cardImageUrl: '',
+  cardImageDirect: false,
   sortOrder: 0,
   isActive: true,
 });

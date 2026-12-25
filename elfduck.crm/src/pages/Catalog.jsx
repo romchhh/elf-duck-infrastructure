@@ -288,6 +288,8 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
         titleClass: initial.titleClass || 'cardTitle',
         cardBgUrl: initial.cardBgUrl || '',
         cardDuckUrl: initial.cardDuckUrl || '',
+        cardImageUrl: initial.cardImageUrl || '',
+        cardImageDirect: !!initial.cardImageDirect,
         sortOrder: Number(initial.sortOrder || 0),
         isActive: initial.isActive !== false,
       });
@@ -346,13 +348,15 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
               </div>
             </Section>
 
-            <div className="grid gap-3 sm:grid-cols-2">
-              <ImageUrlField label="Фон" value={form.cardBgUrl} onChange={(v) => set({ cardBgUrl: v })} compact />
-              <ImageUrlField label="Утка" value={form.cardDuckUrl} onChange={(v) => set({ cardDuckUrl: v })} compact />
-            </div>
+            <ImageUrlField
+              label="Фото карточки"
+              value={form.cardImageUrl}
+              onChange={(v) => set({ cardImageUrl: v, cardImageDirect: Boolean(String(v || '').trim()) })}
+              compact
+              replaceLabel="Заменить фото"
+            />
             <p className="text-[11px] text-muted-2">
-              Після збереження фон і утка зливаються в одне WebP (`cardImageUrl`) для швидшої
-              загрузки в мініапп.
+              Одно фото на карточку категории. После сохранения магазин покажет именно его.
             </p>
 
             <Field label="Плашка">

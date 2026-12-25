@@ -197,6 +197,9 @@ async function persistImageFields(doc, fields) {
 /** Оновлює cardImageUrl (+ orderImageUrl для товарів); не кидає назовні. */
 export async function refreshCardImageUrl(doc, { kind = "product" } = {}) {
   if (!doc) return doc;
+  if (kind === "category" && doc.cardImageDirect) {
+    return doc;
+  }
   if (kind === "product" && doc.catalogArtOnly) {
     const art = String(doc.catalogArtUrl || "").trim();
     if (art && String(doc.cardImageUrl || "").trim() !== art) {

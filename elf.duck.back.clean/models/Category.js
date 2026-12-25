@@ -18,8 +18,11 @@ const categorySchema = new mongoose.Schema(
     // персонаж/утка на карточке
     cardDuckUrl: { type: String, default: "" },
 
-    /** Готове фото картки (фон+утка) — один запит замість двох */
+    /** Готове фото картки — один запит замість фону й утки */
     cardImageUrl: { type: String, default: "" },
+
+    /** Адмін завантажив одне фото картки; bake з шарів його не перезаписує */
+    cardImageDirect: { type: Boolean, default: false },
 
     // класс позиционирования персонажа (cardImageLeft, cardImageRight, cardImageLeft2, ...)
     classCardDuck: { type: String, default: "" },

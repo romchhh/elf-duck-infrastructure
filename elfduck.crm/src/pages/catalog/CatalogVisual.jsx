@@ -26,10 +26,17 @@ export function StatusPill({ active }) {
   );
 }
 
-function MediaLayer({ bgUrl, duckUrl, duckRight }) {
+function MediaLayer({ bgUrl, duckUrl, duckRight, imageUrl }) {
+  const single = String(imageUrl || '').trim();
   return (
     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl bg-[hsl(232_22%_10%)]">
-      {bgUrl ? (
+      {single ? (
+        <img
+          src={single}
+          alt=""
+          className="absolute inset-0 h-full w-full object-cover"
+        />
+      ) : bgUrl ? (
         <img
           src={bgUrl}
           alt=""
@@ -40,7 +47,7 @@ function MediaLayer({ bgUrl, duckUrl, duckRight }) {
           <ImageIcon className="h-10 w-10 opacity-40" />
         </div>
       )}
-      {duckUrl ? (
+      {!single && duckUrl ? (
         <img
           src={duckUrl}
           alt=""
@@ -73,6 +80,7 @@ export function CategoryGridCard({
     >
       <button type="button" className="text-left" onClick={() => onEdit(category)}>
         <MediaLayer
+          imageUrl={category.cardImageUrl}
           bgUrl={category.cardBgUrl}
           duckUrl={category.cardDuckUrl}
           duckRight={duckRight}
@@ -202,7 +210,12 @@ export function CategoryPreviewPanel({ form }) {
       <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wider text-muted-2">
         Превью в магазине
       </div>
-      <MediaLayer bgUrl={form.cardBgUrl} duckUrl={form.cardDuckUrl} duckRight={duckRight} />
+      <MediaLayer
+        imageUrl={form.cardImageUrl}
+        bgUrl={form.cardBgUrl}
+        duckUrl={form.cardDuckUrl}
+        duckRight={duckRight}
+      />
       <div className="p-3">
         <div className="text-[16px] font-semibold">{form.title || 'Название'}</div>
         {form.badgeText ? (

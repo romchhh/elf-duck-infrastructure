@@ -27,15 +27,20 @@ export default function CatalogCardMedia({
 
   if (useBaked) {
     return (
-      <img
-        src={bakedUrl}
-        className="cardImageFull cardImageFull--baked"
-        alt=""
-        loading={loading}
-        decoding="async"
-        fetchpriority={fetchpriority}
-        onError={() => setBakedFailed(true)}
-      />
+      <>
+        <img
+          src={bakedUrl}
+          className="cardImageFull cardImageFull--baked"
+          alt=""
+          loading={loading}
+          decoding="async"
+          fetchpriority={fetchpriority}
+          onError={() => setBakedFailed(true)}
+        />
+        {item?.cardImageDirect && (showOverlay || item?.showOverlay) ? (
+          <div className="cardOverlay" />
+        ) : null}
+      </>
     );
   }
 

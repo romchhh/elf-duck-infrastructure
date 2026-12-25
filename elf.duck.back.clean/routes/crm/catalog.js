@@ -112,6 +112,8 @@ router.post("/catalog/categories", async (req, res) => {
       isActive: b.isActive ?? true,
       cardBgUrl: b.cardBgUrl || "",
       cardDuckUrl: b.cardDuckUrl || "",
+      cardImageUrl: String(b.cardImageUrl || ""),
+      cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrl || "").trim()),
       classCardDuck: b.classCardDuck || "",
       titleClass: b.titleClass || "cardTitle",
       showOverlay: !!b.showOverlay,
@@ -142,6 +144,8 @@ router.patch("/catalog/categories/:id", async (req, res) => {
       "isActive",
       "cardBgUrl",
       "cardDuckUrl",
+      "cardImageUrl",
+      "cardImageDirect",
       "classCardDuck",
       "titleClass",
       "showOverlay",
@@ -163,13 +167,19 @@ router.patch("/catalog/categories/:id", async (req, res) => {
     if (update.showOverlay !== undefined) {
       update.showOverlay = !!update.showOverlay;
     }
+    if (update.cardImageUrl !== undefined) {
+      update.cardImageUrl = String(update.cardImageUrl || "");
+    }
+    if (update.cardImageDirect !== undefined) {
+      update.cardImageDirect = !!update.cardImageDirect;
+    }
 
     const cat = await Category.findByIdAndUpdate(id, update, { new: true });
     if (!cat) {
       return res.status(404).json({ ok: false, error: "NOT_FOUND" });
     }
 
-    if (mediaChanged(update)) {
+    if (mediaChanged(update) || update.cardImageDirect !== undefined) {
       await refreshCardImageUrl(cat, { kind: "category" });
     }
 

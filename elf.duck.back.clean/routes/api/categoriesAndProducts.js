@@ -48,6 +48,8 @@ app.post("/admin/categories", requireAdmin, async (req, res) => {
 
       cardBgUrl: b.cardBgUrl || "",
       cardDuckUrl: b.cardDuckUrl || "",
+      cardImageUrl: String(b.cardImageUrl || ""),
+      cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrl || "").trim()),
       classCardDuck: b.classCardDuck || "",
       titleClass: b.titleClass || "cardTitle",
       showOverlay: !!b.showOverlay,
@@ -87,6 +89,8 @@ app.patch("/admin/categories/:id", requireAdmin, async (req, res) => {
       "isActive",
       "cardBgUrl",
       "cardDuckUrl",
+      "cardImageUrl",
+      "cardImageDirect",
       "classCardDuck",
       "titleClass",
       "showOverlay",
@@ -103,6 +107,12 @@ app.patch("/admin/categories/:id", requireAdmin, async (req, res) => {
     if (update.title !== undefined) update.title = String(update.title);
     if (update.sortOrder !== undefined) update.sortOrder = Number(update.sortOrder || 0);
     if (update.showOverlay !== undefined) update.showOverlay = !!update.showOverlay;
+    if (update.cardImageUrl !== undefined) {
+      update.cardImageUrl = String(update.cardImageUrl || "");
+    }
+    if (update.cardImageDirect !== undefined) {
+      update.cardImageDirect = !!update.cardImageDirect;
+    }
     if (update.badgeSide !== undefined) {
       update.badgeSide = (update.badgeSide === "right" ? "right" : "left");
     }
@@ -113,6 +123,8 @@ app.patch("/admin/categories/:id", requireAdmin, async (req, res) => {
     if (
       update.cardBgUrl !== undefined ||
       update.cardDuckUrl !== undefined ||
+      update.cardImageUrl !== undefined ||
+      update.cardImageDirect !== undefined ||
       update.classCardDuck !== undefined ||
       update.showOverlay !== undefined
     ) {
