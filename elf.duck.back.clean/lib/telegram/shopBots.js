@@ -658,10 +658,39 @@ app.locals.runCrmBroadcastCampaign =
     setImmediate(
       async () => {
         try {
+          let cancelCheckAt = 0;
           for (
             const telegramId of
             pendingTelegramIds
           ) {
+            if (processed === 0 || processed - cancelCheckAt >= 5) {
+              cancelCheckAt = processed;
+              const liveStatus = await BroadcastCampaign.findById(safeCampaignId)
+                .select({ status: 1 })
+                .lean();
+              if (String(liveStatus?.status || "") === "cancelled") {
+                await BroadcastCampaign.updateOne(
+                  { _id: safeCampaignId },
+                  {
+                    $set: {
+                      status: "cancelled",
+                      finishedAt: new Date(),
+                      processed,
+                      sent,
+                      failed,
+                      blocked,
+                      processedTelegramIds: Array.from(processedTelegramIds),
+                      sentTelegramIds: Array.from(sentTelegramIds),
+                      deliveryBotUsername: primaryBotUsername,
+                      deliveryLog,
+                      lastErrors,
+                    },
+                  }
+                );
+                console.log(`[CRM push] campaign=${safeCampaignId} cancelled by admin`);
+                return;
+              }
+            }
             try {
 const userLang = languageByTelegramId.get(telegramId) || "";
 const messageText =

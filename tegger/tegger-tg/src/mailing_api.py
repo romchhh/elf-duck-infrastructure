@@ -518,12 +518,53 @@ def register_mailing_routes(app, *, get_current_user):
             raise HTTPException(422, "За посиланням не JPEG/PNG/WebP, а інша відповідь сервера")
         dest.write_bytes(raw)
 
-    @app.post("/api/internal/mailings/from-crm")
-    async def mailing_from_crm(request: Request):
+    def _mailing_ingest_token_ok(request: Request) -> None:
         expected = str(os.environ.get("TEGGER_CRM_INGEST_TOKEN") or "").strip()
         got = str(request.headers.get("x-tegger-ingest-token") or "").strip()
         if not expected or got != expected:
             raise HTTPException(401, "Не збігається TEGGER_CRM_INGEST_TOKEN")
+
+    async def _mailing_stop_by_id(mailing_id: str):
+        item = next((x for x in _mailing_read() if x.get("id") == mailing_id), None)
+        if not item:
+            raise HTTPException(404, "Розсилка не найдена")
+        if item.get("status") not in ("running", "stopping"):
+            return {"ok": True, "id": mailing_id, "status": item.get("status") or "idle"}
+        event = _MAILING_CANCEL.get(mailing_id)
+        if event:
+            event.set()
+        async with _mailing_lock:
+            items = _mailing_read()
+            current = next((x for x in items if x.get("id") == mailing_id), None)
+            if current and current.get("status") == "running":
+                current["status"] = "stopping"
+                _mailing_write(items)
+        return {"ok": True, "id": mailing_id, "status": "stopping"}
+
+    @app.post("/api/internal/mailings/stop-active")
+    async def mailing_stop_active_internal(request: Request):
+        _mailing_ingest_token_ok(request)
+        stopped = []
+        for item in _mailing_read():
+            mailing_id = str(item.get("id") or "").strip()
+            if not mailing_id:
+                continue
+            if item.get("status") not in ("running", "stopping"):
+                continue
+            live = _MAILING_TASKS.get(mailing_id)
+            if live and not live.done():
+                result = await _mailing_stop_by_id(mailing_id)
+                stopped.append(result)
+        return {"ok": True, "stopped": stopped}
+
+    @app.post("/api/internal/mailings/{mailing_id}/stop")
+    async def mailing_stop_internal(mailing_id: str, request: Request):
+        _mailing_ingest_token_ok(request)
+        return await _mailing_stop_by_id(mailing_id)
+
+    @app.post("/api/internal/mailings/from-crm")
+    async def mailing_from_crm(request: Request):
+        _mailing_ingest_token_ok(request)
         try:
             payload = await request.json()
         except Exception as exc:

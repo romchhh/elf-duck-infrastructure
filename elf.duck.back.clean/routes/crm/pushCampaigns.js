@@ -1178,6 +1178,34 @@ router.get(
 );
 
 router.post(
+  "/push/campaigns/:id/stop",
+  requireCrmPushAdmin,
+  async (req, res) => {
+    try {
+      const { stopPushCampaign, stopAllActiveTeggerMailings } = await import(
+        "../../lib/crm/stopPushCampaign.js"
+      );
+      const stopAll = String(req.body?.allTegger || "").trim() === "1";
+      let teggerSweep = null;
+      if (stopAll) {
+        teggerSweep = await stopAllActiveTeggerMailings();
+      }
+      const result = await stopPushCampaign(req.params?.id);
+      if (!result.ok) {
+        return res.status(result.status || 500).json({
+          ok: false,
+          error: result.error || "CAMPAIGN_STOP_FAILED",
+        });
+      }
+      return res.json({ ...result, teggerSweep });
+    } catch (error) {
+      console.error("POST /push/campaigns/:id/stop error:", error);
+      return res.status(500).json({ ok: false, error: "CAMPAIGN_STOP_FAILED" });
+    }
+  }
+);
+
+router.post(
   "/push/campaigns/:id/relay-accounts",
   requireCrmPushAdmin,
   async (req, res) => {
