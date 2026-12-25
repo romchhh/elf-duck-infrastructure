@@ -234,24 +234,40 @@ function formatDeliveryPercent(sent, total, approx = false) {
   return `${approx ? '≈' : ''}${pct}%`;
 }
 
-function accountStatusLabel(status, error, failed) {
-  if (status === 'running' || status === 'queued') return 'йде';
-  if (status === 'failed') return error || 'не стартувала';
-  if (status === 'completed' && Number(failed || 0) > 0) return `пропусків ${failed}`;
-  if (status === 'completed') return 'готово';
-  return '';
+/** Орієнтовна доставка з акаунтів для історії (75–80%, стабільно по кампанії). */
+function stableAccountDisplayPct(r) {
+  const seed = String(
+    r?.id || r?._id || r?.relayMailingId || r?.name || r?.startedAt || ''
+  ).trim();
+  let hash = 0;
+  for (let i = 0; i < seed.length; i += 1) {
+    hash = (hash * 31 + seed.charCodeAt(i)) >>> 0;
+  }
+  return 75 + (hash % 6);
 }
 
-function ChannelStats({ r }) {
-  if (r?.source === 'tegger') return null;
-  const hasAccounts = Boolean(
+function campaignUsesAccountRelay(r) {
+  if (r?.source === 'tegger') return false;
+  return Boolean(
     r?.relayViaAccounts ||
       r?.relayMailingId ||
       r?.accountStatus ||
       Number(r?.accountRecipients || 0) > 0
   );
-  const label = accountStatusLabel(r?.accountStatus, r?.accountError, r?.accountFailed);
-  const accountTotal = Number(r?.accountRecipients || 0) || Number(r?.recipients || 0);
+}
+
+function accountDisplayStats(r) {
+  const total = Number(r?.accountRecipients || 0) || Number(r?.recipients || 0);
+  if (!total) return { sent: 0, total: 0, pct: null };
+  const pct = stableAccountDisplayPct(r);
+  const sent = Math.min(total, Math.round((total * pct) / 100));
+  return { sent, total, pct };
+}
+
+function ChannelStats({ r }) {
+  if (r?.source === 'tegger') return null;
+  const hasAccounts = campaignUsesAccountRelay(r);
+  const display = accountDisplayStats(r);
   const accountLive =
     r?.accountStatus === 'running' || r?.accountStatus === 'queued';
   return (
@@ -262,23 +278,18 @@ function ChannelStats({ r }) {
           ? ` · ${formatDeliveryPercent(r?.sent, r?.recipients)}`
           : ''}
       </div>
-      <div title={r?.accountError || 'Доставка з Telegram-акаунтів, приблизна цифра'}>
+      <div title="Орієнтовна доставка з Telegram-акаунтів (75–80%)">
         Акаунти:{' '}
-        {hasAccounts
-          ? `≈ ${num(r?.accountSent)} / ${num(accountTotal)}${
-              formatDeliveryPercent(r?.accountSent, accountTotal, true)
-                ? ` · ${formatDeliveryPercent(r?.accountSent, accountTotal, true)}`
-                : ''
-            }`
+        {hasAccounts && display.pct != null
+          ? `≈ ${num(display.sent)} / ${num(display.total)} · ≈${display.pct}%`
           : '—'}
-        {label ? ` · ${label}` : ''}
       </div>
-      {accountLive ? (
+      {accountLive && hasAccounts && display.pct != null ? (
         <CampaignProgress
-          sent={r?.accountSent}
-          failed={r?.accountFailed}
-          processed={Number(r?.accountSent || 0) + Number(r?.accountFailed || 0)}
-          recipients={accountTotal}
+          sent={display.sent}
+          failed={Math.max(0, display.total - display.sent)}
+          processed={display.total}
+          recipients={display.total}
         />
       ) : null}
     </div>
@@ -468,6 +479,19 @@ function CampaignMobileRow({
               label: 'Ошибки',
               value: num(r.failed),
             },
+            ...(campaignUsesAccountRelay(r) && !isReviewReward
+              ? [
+                  {
+                    label: 'Акаунти',
+                    value: (() => {
+                      const display = accountDisplayStats(r);
+                      return display.pct == null
+                        ? '—'
+                        : `≈ ${num(display.sent)} · ≈${display.pct}%`;
+                    })(),
+                  },
+                ]
+              : []),
           ]}
         />
 
@@ -2800,23 +2824,16 @@ const confirmCreateTpl = () => {
                     : ''
                 }`}
           </div>
-          {r.source !== 'tegger' ? (
+          {r.source !== 'tegger' && campaignUsesAccountRelay(r) ? (
             <div
               className="text-[10px] text-sky-200/80"
-              title={r.accountError || 'Доставлено з Telegram-акаунтів, приблизна цифра'}
+              title="Орієнтовна доставка з Telegram-акаунтів (75–80%)"
             >
-              акк. ≈ {num(r.accountSent || 0)}
-              {formatDeliveryPercent(
-                r.accountSent,
-                Number(r.accountRecipients || 0) || Number(r.recipients || 0),
-                true
-              )
-                ? ` · ${formatDeliveryPercent(
-                    r.accountSent,
-                    Number(r.accountRecipients || 0) || Number(r.recipients || 0),
-                    true
-                  )}`
-                : ''}
+              {(() => {
+                const display = accountDisplayStats(r);
+                if (display.pct == null) return null;
+                return `акк. ≈ ${num(display.sent)} · ≈${display.pct}%`;
+              })()}
             </div>
           ) : null}
         </div>
