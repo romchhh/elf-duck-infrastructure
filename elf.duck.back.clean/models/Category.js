@@ -30,6 +30,9 @@ const categorySchema = new mongoose.Schema(
     // класс заголовка (cardTitle / cardTitle2) — если нужно как у тебя
     titleClass: { type: String, default: "cardTitle" },
 
+    /** Показувати назву поверх фото картки. false — назва лишається лише в адмінці. */
+    cardShowTitle: { type: Boolean, default: true },
+
     // показывать затемнение поверх (cardOverlay)
     showOverlay: { type: Boolean, default: false },
 

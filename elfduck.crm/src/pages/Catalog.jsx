@@ -15,7 +15,6 @@ import { toast } from '@/components/ui/use-toast';
 import { cn } from '@/lib/utils';
 import { CRM_API_URL, crmFetchJson } from '@/lib/crmFetch';
 import {
-  CATEGORY_VARIANTS,
   PRODUCT_BADGE_PRESETS,
   PRODUCT_LAYOUTS,
   defaultCategoryForm,
@@ -290,6 +289,7 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
         cardDuckUrl: initial.cardDuckUrl || '',
         cardImageUrl: initial.cardImageUrl || '',
         cardImageDirect: !!initial.cardImageDirect,
+        cardShowTitle: initial.cardShowTitle !== false,
         sortOrder: Number(initial.sortOrder || 0),
         isActive: initial.isActive !== false,
       });
@@ -331,23 +331,6 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
               </Field>
             )}
 
-            <Section label="Макет">
-              <div className="flex flex-wrap gap-2">
-                {CATEGORY_VARIANTS.map((v) => (
-                  <Chip
-                    key={v.id}
-                    active={
-                      form.classCardDuck === v.value.classCardDuck &&
-                      form.titleClass === v.value.titleClass
-                    }
-                    onClick={() => set(v.value)}
-                  >
-                    {v.label}
-                  </Chip>
-                ))}
-              </div>
-            </Section>
-
             <ImageUrlField
               label="Фото карточки"
               value={form.cardImageUrl}
@@ -358,6 +341,18 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
             <p className="text-[11px] text-muted-2">
               Одно фото на карточку категории. После сохранения магазин покажет именно его.
             </p>
+            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
+              <div>
+                <div className="text-[13px]">Писать название на карточке</div>
+                <p className="text-[11px] text-muted-2">
+                  Выключите, если название уже есть на фото.
+                </p>
+              </div>
+              <Switch
+                checked={form.cardShowTitle !== false}
+                onCheckedChange={(v) => set({ cardShowTitle: v })}
+              />
+            </div>
 
             <Field label="Плашка">
               <Input value={form.badgeText} onChange={(e) => set({ badgeText: e.target.value })} />
@@ -367,10 +362,6 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
               <Chip active={form.badgeSide === 'right'} onClick={() => set({ badgeSide: 'right' })}>Справа</Chip>
             </div>
 
-            <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
-              <span className="text-[13px]">Overlay</span>
-              <Switch checked={form.showOverlay} onCheckedChange={(v) => set({ showOverlay: v })} />
-            </div>
             <Field label="Порядок">
               <Input type="number" value={form.sortOrder} onChange={(e) => set({ sortOrder: Number(e.target.value) })} />
             </Field>

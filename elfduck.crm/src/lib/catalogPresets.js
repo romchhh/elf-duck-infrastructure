@@ -17,45 +17,6 @@ export const PRODUCT_LAYOUTS = [
   },
 ];
 
-export const CATEGORY_VARIANTS = [
-  {
-    id: 1,
-    label: 'Вариант 1',
-    value: {
-      classCardDuck: 'cardImageLeft',
-      titleClass: 'cardTitle',
-      showOverlay: true,
-    },
-  },
-  {
-    id: 2,
-    label: 'Вариант 2',
-    value: {
-      classCardDuck: 'cardImageRight',
-      titleClass: 'cardTitle2',
-      showOverlay: false,
-    },
-  },
-  {
-    id: 3,
-    label: 'Вариант 3',
-    value: {
-      classCardDuck: 'cardImageLeft2',
-      titleClass: 'cardTitle2',
-      showOverlay: false,
-    },
-  },
-  {
-    id: 4,
-    label: 'Вариант 4',
-    value: {
-      classCardDuck: 'cardImageRight2',
-      titleClass: 'cardTitle',
-      showOverlay: true,
-    },
-  },
-];
-
 export const PRODUCT_BADGE_PRESETS = [
   { label: 'Без бейджа', newBadge: '', classNewBadge: '' },
   { label: 'SALE', newBadge: 'SALE', classNewBadge: 'actionBadge sale' },
@@ -88,6 +49,7 @@ export const defaultCategoryForm = () => ({
   cardDuckUrl: '',
   cardImageUrl: '',
   cardImageDirect: false,
+  cardShowTitle: true,
   sortOrder: 0,
   isActive: true,
 });

@@ -116,6 +116,7 @@ router.post("/catalog/categories", async (req, res) => {
       cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrl || "").trim()),
       classCardDuck: b.classCardDuck || "",
       titleClass: b.titleClass || "cardTitle",
+      cardShowTitle: b.cardShowTitle === undefined ? true : !!b.cardShowTitle,
       showOverlay: !!b.showOverlay,
       badgeText: b.badgeText || "",
       badgeSide: b.badgeSide === "right" ? "right" : "left",
@@ -148,6 +149,7 @@ router.patch("/catalog/categories/:id", async (req, res) => {
       "cardImageDirect",
       "classCardDuck",
       "titleClass",
+      "cardShowTitle",
       "showOverlay",
       "badgeText",
       "badgeSide",
@@ -172,6 +174,9 @@ router.patch("/catalog/categories/:id", async (req, res) => {
     }
     if (update.cardImageDirect !== undefined) {
       update.cardImageDirect = !!update.cardImageDirect;
+    }
+    if (update.cardShowTitle !== undefined) {
+      update.cardShowTitle = !!update.cardShowTitle;
     }
 
     const cat = await Category.findByIdAndUpdate(id, update, { new: true });

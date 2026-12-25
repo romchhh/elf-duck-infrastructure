@@ -210,14 +210,24 @@ export function CategoryPreviewPanel({ form }) {
       <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wider text-muted-2">
         Превью в магазине
       </div>
-      <MediaLayer
-        imageUrl={form.cardImageUrl}
-        bgUrl={form.cardBgUrl}
-        duckUrl={form.cardDuckUrl}
-        duckRight={duckRight}
-      />
+      <div className="relative">
+        <MediaLayer
+          imageUrl={form.cardImageUrl}
+          bgUrl={form.cardBgUrl}
+          duckUrl={form.cardDuckUrl}
+          duckRight={duckRight}
+        />
+        {form.cardShowTitle !== false ? (
+          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center text-[14px] font-semibold uppercase text-white drop-shadow">
+            {form.title || 'Название'}
+          </div>
+        ) : null}
+      </div>
       <div className="p-3">
         <div className="text-[16px] font-semibold">{form.title || 'Название'}</div>
+        <div className="mt-1 text-[12px] text-muted-foreground">
+          {form.cardShowTitle === false ? 'Название на карточке скрыто' : 'Название видно на карточке'}
+        </div>
         {form.badgeText ? (
           <div className="mt-2 text-[12px] text-muted-foreground">
             Плашка: {form.badgeText} ({form.badgeSide})

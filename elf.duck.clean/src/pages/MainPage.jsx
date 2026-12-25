@@ -4329,8 +4329,9 @@ navigate(resolveCartOpenPath());
                         </div>
                       ) : null}
 
-                      {/* если у тебя разные классы заголовка */}
-                      <div className={c.titleClass || "cardTitle"}>{getCategoryTitle(c)}</div>
+                      {c.cardShowTitle !== false ? (
+                        <div className={c.titleClass || "cardTitle"}>{getCategoryTitle(c)}</div>
+                      ) : null}
                     </div>
                   </div>
                   );
