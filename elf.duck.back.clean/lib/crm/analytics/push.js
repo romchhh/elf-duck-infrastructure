@@ -1,5 +1,4 @@
 import mongoose from "mongoose";
-import Order from "../../../models/Order.js";
 import Product from "../../../models/Product.js";
 import PickupPoint from "../../../models/PickupPoint.js";
 import User from "../../../models/User.js";
@@ -7,14 +6,7 @@ import BroadcastCampaign from "../../../models/BroadcastCampaign.js";
 import { PUSH_ATTRIBUTION_WINDOW_DAYS } from "../constants.js";
 import { PROMO_CODES_COLLECTION } from "../../server/runtimeState.js";
 import { normalizePromoCodeValue } from "../promoLimits.js";
-import {
-  getCompletedOrderMatch,
-  getSaleDateExpression,
-  loadSales,
-  loadSalesHistory,
-  loadCanceledCount,
-  loadCanceledOrders,
-} from "../sales.js";
+import { loadSales } from "../sales.js";
 import { getPeriodRange, getWarsawDateKey } from "../datetime.js";
 import {
   extractCampaignAttributionProductKeys,
@@ -66,6 +58,100 @@ export function getPushAttributionWindowEnd(
     : now;
 }
 
+export async function buildPushCampaignPromoApplications(
+  campaigns = []
+) {
+  const result = new Map();
+  if (!Array.isArray(campaigns) || campaigns.length === 0) {
+    return result;
+  }
+
+  const promoCampaignIds = [];
+  for (const campaign of campaigns) {
+    const id = String(campaign?._id || "");
+    const promoCodes = extractCampaignPromoCodes(campaign?.message);
+    result.set(id, { promoApplications: 0, promoCodes });
+    if (id && promoCodes.length) promoCampaignIds.push(id);
+  }
+  if (!promoCampaignIds.length) return result;
+
+  const promoRows = await BroadcastCampaign.find({
+    _id: { $in: promoCampaignIds },
+  })
+    .select({ sentTelegramIds: 1 })
+    .lean();
+  const promoSentById = new Map(
+    promoRows.map((row) => [
+      String(row?._id || ""),
+      Array.isArray(row?.sentTelegramIds) ? row.sentTelegramIds : [],
+    ])
+  );
+
+  const promoCampaignMeta = campaigns
+    .map((campaign) => {
+      const id = String(campaign?._id || "");
+      const promoCodes = result.get(id)?.promoCodes || [];
+      if (!id || !promoCodes.length) return null;
+      const startedAt = new Date(
+        campaign?.startedAt || campaign?.createdAt || ""
+      );
+      if (Number.isNaN(startedAt.getTime())) return null;
+      const sentIds = Array.isArray(campaign?.sentTelegramIds)
+        ? campaign.sentTelegramIds
+        : promoSentById.get(id) || [];
+      return {
+        id,
+        promoCodes,
+        startedAt,
+        windowEnd: getPushAttributionWindowEnd(startedAt),
+        sentSet: new Set(
+          sentIds.map((value) => String(value || "").trim()).filter(Boolean)
+        ),
+      };
+    })
+    .filter(Boolean);
+
+  if (!promoCampaignMeta.length) return result;
+
+  const allPromoCodes = [
+    ...new Set(promoCampaignMeta.flatMap((row) => row.promoCodes)),
+  ];
+  const promoDocs = await mongoose.connection
+    .collection(PROMO_CODES_COLLECTION)
+    .find({ code: { $in: allPromoCodes } })
+    .project({ code: 1, activations: 1 })
+    .toArray();
+
+  const activationsByCode = new Map();
+  for (const doc of promoDocs) {
+    const code = normalizePromoCodeValue(doc?.code);
+    if (!code) continue;
+    activationsByCode.set(
+      code,
+      Array.isArray(doc?.activations) ? doc.activations : []
+    );
+  }
+
+  for (const meta of promoCampaignMeta) {
+    const uniqueUsers = new Set();
+    for (const code of meta.promoCodes) {
+      const activations = activationsByCode.get(code) || [];
+      for (const item of activations) {
+        const telegramId = String(item?.telegramId || "").trim();
+        if (!telegramId || !meta.sentSet.has(telegramId)) continue;
+        const at = new Date(item?.activatedAt || "");
+        if (!Number.isFinite(at.getTime())) continue;
+        if (at < meta.startedAt || at >= meta.windowEnd) continue;
+        uniqueUsers.add(`${code}:${telegramId}`);
+      }
+    }
+    const current = result.get(meta.id);
+    if (current) current.promoApplications = uniqueUsers.size;
+  }
+
+  return result;
+}
+
 export async function buildPushCampaignAnalytics(
   campaigns = []
 ) {
@@ -103,6 +189,7 @@ export async function buildPushCampaignAnalytics(
           revenue: 0,
           opened: Math.max(
             Number(campaign?.opened || 0),
+            Number(campaign?.openedCount || 0),
             Array.isArray(campaign?.openedTelegramIds)
               ? campaign.openedTelegramIds.length
               : 0
@@ -336,47 +423,11 @@ export async function buildPushCampaignAnalytics(
     relevantCampaigns[0]
       .startedAt;
 
-  const sales =
-    await Order.aggregate([
-      {
-        $match:
-          getCompletedOrderMatch(),
-      },
-
-      {
-        $addFields: {
-          crmSaleDate:
-            getSaleDateExpression(),
-        },
-      },
-
-      {
-        $match: {
-          crmSaleDate: {
-            $gte:
-              earliestCampaignStartedAt,
-
-            $lt:
-              latestWindowEnd,
-          },
-        },
-      },
-
-      {
-        $project: {
-          userTelegramId: 1,
-          totalZl: 1,
-          crmSaleDate: 1,
-          items: 1,
-        },
-      },
-
-      {
-        $sort: {
-          crmSaleDate: 1,
-        },
-      },
-    ]);
+  const sales = await loadSales(
+    earliestCampaignStartedAt,
+    latestWindowEnd,
+    { attributionItems: true }
+  );
 
   for (const sale of sales) {
     const telegramId =
@@ -518,6 +569,24 @@ export async function buildPushCampaignAnalytics(
    * Застосування промокодів з розсилки
    * серед тих, хто її отримав, у вікні attribution.
    */
+  const promoCampaignIds = campaigns
+    .map((campaign) => String(campaign?._id || ""))
+    .filter((id) => (result.get(id)?.promoCodes || []).length > 0);
+  const promoSentById = new Map();
+  if (promoCampaignIds.length > 0) {
+    const promoRows = await BroadcastCampaign.find({
+      _id: { $in: promoCampaignIds },
+    })
+      .select({ sentTelegramIds: 1 })
+      .lean();
+    for (const row of promoRows) {
+      promoSentById.set(
+        String(row?._id || ""),
+        Array.isArray(row?.sentTelegramIds) ? row.sentTelegramIds : []
+      );
+    }
+  }
+
   const promoCampaignMeta = campaigns
     .map((campaign) => {
       const id = String(campaign?._id || "");
@@ -530,12 +599,11 @@ export async function buildPushCampaignAnalytics(
       );
       if (Number.isNaN(startedAt.getTime())) return null;
 
+      const sentIds = Array.isArray(campaign?.sentTelegramIds)
+        ? campaign.sentTelegramIds
+        : promoSentById.get(id) || [];
       const sentSet = new Set(
-        (
-          Array.isArray(campaign?.sentTelegramIds)
-            ? campaign.sentTelegramIds
-            : []
-        )
+        sentIds
           .map((value) => String(value || "").trim())
           .filter(Boolean)
       );
@@ -627,6 +695,7 @@ export async function buildPushCampaignAnalytics(
     analytics.opened = Math.max(
       Number(analytics.opened || 0),
       Number(campaign?.opened || 0),
+      Number(campaign?.openedCount || 0),
       Array.isArray(campaign?.openedTelegramIds)
         ? campaign.openedTelegramIds.length
         : 0

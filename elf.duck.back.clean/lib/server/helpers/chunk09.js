@@ -418,31 +418,43 @@ function statsSheetFlavorPaidQty(flavor = {}) {
  * Рядок кошика інколи змішує NY-комплект і звичайні смаки.
  * У ОТЧЁТ комплект лишається в «1 шт.», а звичайні шт. йдуть у свою сходинку.
  */
+function plainStatsSheetRow(row = {}) {
+  if (!row || typeof row !== "object") return {};
+  const src = typeof row.toObject === "function" ? row.toObject() : row;
+  const flavors = Array.isArray(src?.flavors)
+    ? src.flavors.map((flavor) =>
+        flavor && typeof flavor.toObject === "function" ? flavor.toObject() : flavor
+      )
+    : src?.flavors;
+  return { ...src, flavors };
+}
+
 export function listStatsSheetReportSlices(order, row = {}) {
   void order;
-  const flavors = Array.isArray(row?.flavors) ? row.flavors : [];
-  if (!flavors.length) return [row];
+  const plain = plainStatsSheetRow(row);
+  const flavors = Array.isArray(plain?.flavors) ? plain.flavors : [];
+  if (!flavors.length) return [plain];
 
   const nyFlavors = [];
   const regularFlavors = [];
   for (const flavor of flavors) {
-    if (isStatsSheetNyOfferKey(statsSheetFlavorOfferKey(row, flavor))) {
+    if (isStatsSheetNyOfferKey(statsSheetFlavorOfferKey(plain, flavor))) {
       nyFlavors.push(flavor);
     } else {
       regularFlavors.push(flavor);
     }
   }
 
-  if (!nyFlavors.length || !regularFlavors.length) return [row];
+  if (!nyFlavors.length || !regularFlavors.length) return [plain];
 
   return [
     {
-      ...row,
-      offerKey: statsSheetFlavorOfferKey(row, nyFlavors[0]),
+      ...plain,
+      offerKey: statsSheetFlavorOfferKey(plain, nyFlavors[0]),
       flavors: nyFlavors,
     },
     {
-      ...row,
+      ...plain,
       offerKey: "",
       flavors: regularFlavors,
     },

@@ -14,6 +14,7 @@ import { fetchCrmOrdersPage } from "../../lib/crm/ordersList.js";
 import {
   getPushAttributionWindowEnd,
   buildPushCampaignAnalytics,
+  buildPushCampaignPromoApplications,
   loadFirstSales,
   buildMetrics,
   percentChange,
@@ -99,6 +100,7 @@ export {
   fetchCrmOrdersPage,
   getPushAttributionWindowEnd,
   buildPushCampaignAnalytics,
+  buildPushCampaignPromoApplications,
   loadFirstSales,
   buildMetrics,
   percentChange,

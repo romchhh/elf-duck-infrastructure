@@ -2,6 +2,7 @@ import express from "express";
 import mongoose from "mongoose";
 import {
   buildPushCampaignAnalytics,
+  buildPushCampaignPromoApplications,
   getPeriodRange,
   BroadcastCampaign,
   User,
@@ -9,6 +10,7 @@ import {
 } from "./deps.js";
 import { getWarsawDateKey, warsawLocalToUtc } from "../../lib/crm/datetime.js";
 import { buildServiceReviewPushHistoryRows } from "../../lib/support/serviceReviewInvite.js";
+import { extractCampaignAttributionProductKeys } from "../../lib/crm/analytics/pushAttributionProducts.js";
 import { relayCampaignViaAccounts } from "../../lib/crm/relayPushViaAccounts.js";
 
 function escapeRegex(value) {
@@ -330,29 +332,66 @@ router.get(
           )
         );
 
-      const rows =
-        await BroadcastCampaign
-          .find({
+      const rows = await BroadcastCampaign.aggregate([
+        {
+          $match: {
             createdAt: {
-              $gte:
-                range.from,
-
-              $lt:
-                range.to,
+              $gte: range.from,
+              $lt: range.to,
             },
-          })
-          .sort({
-            createdAt: -1,
-          })
-          .limit(limit)
-          .lean();
+          },
+        },
+        { $sort: { createdAt: -1 } },
+        { $limit: limit },
+        {
+          $addFields: {
+            openedCount: {
+              $size: { $ifNull: ["$openedTelegramIds", []] },
+            },
+            deliveryLogCount: {
+              $size: { $ifNull: ["$deliveryLog", []] },
+            },
+          },
+        },
+        {
+          $project: {
+            deliveryLog: 0,
+            recipientTelegramIds: 0,
+            sentTelegramIds: 0,
+            processedTelegramIds: 0,
+            openedTelegramIds: 0,
+            accountTargetIds: 0,
+            accountJobs: 0,
+          },
+        },
+      ]);
 
-        const analyticsByCampaign =
-            await buildPushCampaignAnalytics(
-                rows
-            );
-
-            const analyticsUpdates = [];
+        const promoByCampaign = await buildPushCampaignPromoApplications(rows);
+        const analyticsByCampaign = new Map(
+          rows.map((row) => {
+            const id = String(row?._id || "");
+            const promo = promoByCampaign.get(id) || {
+              promoApplications: 0,
+              promoCodes: [],
+            };
+            return [
+              id,
+              {
+                purchases: Number(row?.purchases || 0),
+                buyers: Number(row?.buyers || 0),
+                revenue: Number(row?.revenue || 0),
+                conversion: Number(row?.conversion || 0),
+                opened: Math.max(
+                  Number(row?.opened || 0),
+                  Number(row?.openedCount || 0)
+                ),
+                promoApplications: Number(promo.promoApplications || 0),
+                promoCodes: Array.isArray(promo.promoCodes) ? promo.promoCodes : [],
+                attributionProductKeys: extractCampaignAttributionProductKeys(row),
+              },
+            ];
+          })
+        );
 
             for (const row of rows) {
             const id =
@@ -372,72 +411,15 @@ router.get(
                 promoApplications: 0,
                 };
 
-            const purchases =
-                Number(
-                analytics
-                    .purchases || 0
-                );
-
-            const buyers =
-
-                Number(
-
-                    analytics.buyers || 0
-
-                );
-
-            const revenue =
-                Number(
-                analytics
-                    .revenue || 0
-                );
-
-            const conversion =
-                Number(
-                analytics
-                    .conversion || 0
-                );
-
-            const storedPurchases =
-                Number(
-                row
-                    ?.purchases || 0
-                );
-
-                const storedBuyers =
-                Number(
-                    row?.buyers || 0
-                );
-
-            const storedRevenue =
-                Number(
-                row
-                    ?.revenue || 0
-                );
-
-            const storedConversion =
-                Number(
-                row
-                    ?.conversion || 0
-                );
-
-            row.purchases =
-                purchases;
-
-                row.buyers = buyers;
-
-            row.revenue =
-                revenue;
-
-            row.conversion =
-                conversion;
+            row.purchases = Number(analytics.purchases || 0);
+            row.buyers = Number(analytics.buyers || 0);
+            row.revenue = Number(analytics.revenue || 0);
+            row.conversion = Number(analytics.conversion || 0);
 
             row.opened = Math.max(
               Number(analytics.opened || 0),
               Number(row?.opened || 0),
-              Array.isArray(row?.openedTelegramIds)
-                ? row.openedTelegramIds.length
-                : 0
+              Number(row?.openedCount || 0)
             );
 
             row.promoApplications = Number(
@@ -447,51 +429,43 @@ router.get(
             row.promoCodes = Array.isArray(analytics.promoCodes)
               ? analytics.promoCodes
               : [];
-
-            if (
-                storedPurchases !==
-                purchases ||
-                storedBuyers !== buyers ||
-                storedRevenue !==
-                revenue ||
-                storedConversion !==
-                conversion
-            ) {
-                analyticsUpdates.push({
-                updateOne: {
-                    filter: {
-                    _id:
-                        row._id,
-                    },
-
-                    update: {
-                    $set: {
-                        purchases,
-                        buyers,
-                        revenue,
-                        conversion,
-                    },
-                    },
-                },
-                });
-            }
             }
 
-            if (
-            analyticsUpdates.length >
-            0
-            ) {
-            BroadcastCampaign
-                .bulkWrite(
-                analyticsUpdates
-                )
+            setImmediate(() => {
+              buildPushCampaignAnalytics(rows)
+                .then((fresh) => {
+                  const updates = [];
+                  for (const row of rows) {
+                    const analytics = fresh.get(String(row?._id || ""));
+                    if (!analytics) continue;
+                    const purchases = Number(analytics.purchases || 0);
+                    const buyers = Number(analytics.buyers || 0);
+                    const revenue = Number(analytics.revenue || 0);
+                    const conversion = Number(analytics.conversion || 0);
+                    if (
+                      Number(row?.purchases || 0) === purchases &&
+                      Number(row?.buyers || 0) === buyers &&
+                      Number(row?.revenue || 0) === revenue &&
+                      Number(row?.conversion || 0) === conversion
+                    ) {
+                      continue;
+                    }
+                    updates.push({
+                      updateOne: {
+                        filter: { _id: row._id },
+                        update: {
+                          $set: { purchases, buyers, revenue, conversion },
+                        },
+                      },
+                    });
+                  }
+                  if (!updates.length) return null;
+                  return BroadcastCampaign.bulkWrite(updates);
+                })
                 .catch((error) => {
-                console.error(
-                    "CRM push analytics persist error:",
-                    error
-                );
+                  console.error("CRM push analytics persist error:", error);
                 });
-            }
+            });
 
       const historyRows = groupHistoryRows(
           rows.map((row) => {
@@ -648,9 +622,7 @@ router.get(
                 ? row.lastErrors.slice(-10)
                 : [],
 
-              deliveryLogCount: Array.isArray(row?.deliveryLog)
-                ? row.deliveryLog.length
-                : 0,
+              deliveryLogCount: Number(row?.deliveryLogCount || 0),
             };
           })
         );

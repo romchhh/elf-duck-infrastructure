@@ -86,7 +86,8 @@ export async function relayCampaignViaAccounts(campaignId) {
     const key = raw.toLowerCase();
     if (seen.has(key)) return;
     seen.add(key);
-    targets.push(/^\d{5,20}$/.test(raw) ? raw : `@${raw}`);
+    if (/^\d{5,20}$/.test(raw)) targets.push(raw);
+    else if (/^[A-Za-z0-9_]{5,32}$/.test(raw)) targets.push(`@${raw}`);
   };
   for (const telegramId of freshIds) pushTarget(telegramId);
   const numericIds = targets.filter((item) => /^\d{5,20}$/.test(item));
@@ -104,7 +105,8 @@ export async function relayCampaignViaAccounts(campaignId) {
     const uniqueKeys = new Set();
     for (const item of targets) {
       const username = /^\d{5,20}$/.test(item) ? byId.get(item) : "";
-      const value = username ? `@${username}` : item;
+      const usernameOk = /^[A-Za-z0-9_]{5,32}$/.test(String(username || ""));
+      const value = usernameOk ? `@${username}` : item;
       const key = value.toLowerCase();
       if (uniqueKeys.has(key)) continue;
       uniqueKeys.add(key);

@@ -253,7 +253,9 @@ export async function applyOrderReportToGoogleSheets(order, options = {}) {
     }
   }
 
-  const result = await syncOrderReportItems(order, {
+  const syncOrder =
+    order && typeof order.toObject === "function" ? order.toObject() : order;
+  const result = await syncOrderReportItems(syncOrder, {
     direction: "apply",
     dryRun: options?.dryRun,
   });
@@ -308,7 +310,9 @@ export async function reverseOrderReportOnGoogleSheets(order, options = {}) {
     return { ok: true, reason: "ALREADY_REVERSED" };
   }
 
-  const result = await syncOrderReportItems(order, {
+  const syncOrder =
+    order && typeof order.toObject === "function" ? order.toObject() : order;
+  const result = await syncOrderReportItems(syncOrder, {
     direction: "reverse",
     dryRun: options?.dryRun,
   });

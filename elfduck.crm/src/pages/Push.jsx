@@ -219,6 +219,21 @@ function ServiceReviewFeedbackPanel({
   );
 }
 
+function deliveryPercent(sent, total) {
+  const base = Number(total || 0);
+  if (!base) return null;
+  return Math.min(
+    100,
+    Math.round((Math.max(0, Number(sent || 0)) / base) * 100)
+  );
+}
+
+function formatDeliveryPercent(sent, total, approx = false) {
+  const pct = deliveryPercent(sent, total);
+  if (pct == null) return '';
+  return `${approx ? '≈' : ''}${pct}%`;
+}
+
 function accountStatusLabel(status, error, failed) {
   if (status === 'running' || status === 'queued') return 'йде';
   if (status === 'failed') return error || 'не стартувала';
@@ -243,9 +258,19 @@ function ChannelStats({ r }) {
     <div className="mt-1 space-y-0.5 text-[11px] tabular-nums text-muted-2">
       <div>
         Бот: {num(r?.sent)} / {num(r?.recipients)}
+        {formatDeliveryPercent(r?.sent, r?.recipients)
+          ? ` · ${formatDeliveryPercent(r?.sent, r?.recipients)}`
+          : ''}
       </div>
-      <div title={r?.accountError || 'Доставка з Telegram-акаунтів'}>
-        Акаунти: {hasAccounts ? `${num(r?.accountSent)} / ${num(accountTotal)}` : '—'}
+      <div title={r?.accountError || 'Доставка з Telegram-акаунтів, приблизна цифра'}>
+        Акаунти:{' '}
+        {hasAccounts
+          ? `≈ ${num(r?.accountSent)} / ${num(accountTotal)}${
+              formatDeliveryPercent(r?.accountSent, accountTotal, true)
+                ? ` · ${formatDeliveryPercent(r?.accountSent, accountTotal, true)}`
+                : ''
+            }`
+          : '—'}
         {label ? ` · ${label}` : ''}
       </div>
       {accountLive ? (
@@ -370,7 +395,11 @@ function CampaignMobileRow({
               : isGroup
                 ? `${runCount} рассылок · суммарно`
                 : r.source === 'tegger'
-                  ? `Тегер · отметок ${num(r.sent)} / ${num(r.recipients)}`
+                  ? `Тегер · отметок ${num(r.sent)} / ${num(r.recipients)}${
+                      formatDeliveryPercent(r.sent, r.recipients)
+                        ? ` · ${formatDeliveryPercent(r.sent, r.recipients)}`
+                        : ''
+                    }`
                   : `Аудитория: ${r.audience}${r.promo ? ` · ${r.promo}` : ''}`}
           </div>
           {(r.status === 'running' || r.status === 'queued') && !isGroup ? (
@@ -414,7 +443,13 @@ function CampaignMobileRow({
             },
             {
               label: isReviewReward ? 'Получили 15 zł' : 'Доставлено',
-              value: num(r.sent),
+              value: isReviewReward
+                ? num(r.sent)
+                : `${num(r.sent)}${
+                    formatDeliveryPercent(r.sent, r.recipients)
+                      ? ` · ${formatDeliveryPercent(r.sent, r.recipients)}`
+                      : ''
+                  }`,
             },
             {
               label: isReviewReward ? 'Без 15 zł' : 'Не доставлено',
@@ -949,6 +984,9 @@ onSuccess: (data) => {
 
   const {
     data: campaignsData,
+    isLoading: campaignsLoading,
+    isError: campaignsError,
+    error: campaignsErrorDetail,
   } = useQuery({
     queryKey: [
       'crm-push-campaigns',
@@ -2629,6 +2667,9 @@ const confirmCreateTpl = () => {
             ) : r.source === 'tegger' ? (
               <div className="mt-0.5 truncate text-[11px] text-muted-2">
                 отметок {num(r.sent)} / аудитория {num(r.recipients)}
+                {formatDeliveryPercent(r.sent, r.recipients)
+                  ? ` · ${formatDeliveryPercent(r.sent, r.recipients)}`
+                  : ''}
               </div>
             ) : null}
             {(r.status === 'running' || r.status === 'queued') && !isGroup ? (
@@ -2747,14 +2788,35 @@ const confirmCreateTpl = () => {
                 : r.metricHints?.sent || 'Доставлено ботом'
             }
           >
-            {r.source === 'tegger' ? num(r.sent) : `бот ${num(r.sent)}`}
+            {r.source === 'tegger'
+              ? `${num(r.sent)}${
+                  formatDeliveryPercent(r.sent, r.recipients)
+                    ? ` · ${formatDeliveryPercent(r.sent, r.recipients)}`
+                    : ''
+                }`
+              : `бот ${num(r.sent)}${
+                  formatDeliveryPercent(r.sent, r.recipients)
+                    ? ` · ${formatDeliveryPercent(r.sent, r.recipients)}`
+                    : ''
+                }`}
           </div>
           {r.source !== 'tegger' ? (
             <div
               className="text-[10px] text-sky-200/80"
-              title={r.accountError || 'Доставлено з Telegram-акаунтів'}
+              title={r.accountError || 'Доставлено з Telegram-акаунтів, приблизна цифра'}
             >
-              акк. {num(r.accountSent || 0)}
+              акк. ≈ {num(r.accountSent || 0)}
+              {formatDeliveryPercent(
+                r.accountSent,
+                Number(r.accountRecipients || 0) || Number(r.recipients || 0),
+                true
+              )
+                ? ` · ${formatDeliveryPercent(
+                    r.accountSent,
+                    Number(r.accountRecipients || 0) || Number(r.recipients || 0),
+                    true
+                  )}`
+                : ''}
             </div>
           ) : null}
         </div>
@@ -3870,6 +3932,21 @@ const confirmCreateTpl = () => {
               : 'Очистить историю'}
           </button>
         </div>
+
+        {campaignsLoading ? (
+          <div className="px-4 py-6 text-[12px] text-muted-2">
+            Загружаем историю рассылок…
+          </div>
+        ) : null}
+
+        {campaignsError ? (
+          <div className="px-4 py-6 text-[12px] text-red-400">
+            Не удалось загрузить историю рассылок
+            {campaignsErrorDetail?.message
+              ? `: ${campaignsErrorDetail.message}`
+              : ''}
+          </div>
+        ) : null}
 
         <div className="hidden md:block">
           <DataTable

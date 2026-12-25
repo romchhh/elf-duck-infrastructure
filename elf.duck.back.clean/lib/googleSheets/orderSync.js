@@ -60,6 +60,39 @@ function assortmentStepId(productKey, flavorKey) {
   return `${String(productKey || "").trim().toLowerCase()}|${String(flavorKey || "").trim().toLowerCase()}`;
 }
 
+/** Mongoose subdocument не копіюється через `{ ...step }` — поля зникають і retry списує повторно. */
+export function plainAssortmentStep(step = {}) {
+  const src =
+    step && typeof step.toObject === "function" ? step.toObject() : step || {};
+  return {
+    productKey: String(src.productKey || ""),
+    flavorKey: String(src.flavorKey || ""),
+    matchedFlavorLabel: String(src.matchedFlavorLabel || ""),
+    deltaQty: Number(src.deltaQty || 0),
+  };
+}
+
+function listPlainAssortmentSteps(steps) {
+  if (!Array.isArray(steps)) return [];
+  return steps.map((step) => plainAssortmentStep(step));
+}
+
+async function loadLeanOrderForSheetSync(order) {
+  if (!order?._id) {
+    return typeof order?.toObject === "function" ? order.toObject() : order;
+  }
+  try {
+    const fresh = await Order.findById(order._id).lean();
+    if (fresh) return fresh;
+  } catch (error) {
+    console.error(
+      "[googleSheets] order reload failed:",
+      error?.message || error
+    );
+  }
+  return typeof order?.toObject === "function" ? order.toObject() : order;
+}
+
 /**
  * 1+1=3 кладе оплачений і подарунковий смак окремими рядками з тим самим flavorKey.
  * Списання в АССОРТИМЕНТ має йти сумою, інакше другий рядок відкидається як уже застосований.
@@ -84,6 +117,32 @@ export function aggregateOrderItemFlavors(row = {}) {
   return Array.from(byKey.values());
 }
 
+async function withCatalogFlavorLabel(productKey, flavor = {}) {
+  if (String(flavor?.flavorLabel || flavor?.label || "").trim()) return flavor;
+  const key = String(productKey || "").trim();
+  const flavorKey = String(flavor?.flavorKey || "").trim();
+  if (!key || !flavorKey) return flavor;
+
+  try {
+    const Product = (await import("../../models/Product.js")).default;
+    const product = await Product.findOne({ productKey: key })
+      .select({ flavors: 1 })
+      .lean();
+    const found = (product?.flavors || []).find(
+      (row) => String(row?.flavorKey || "").trim() === flavorKey
+    );
+    const label = String(found?.label || "").trim();
+    if (!label) return flavor;
+    return { ...flavor, flavorLabel: label };
+  } catch (error) {
+    console.error(
+      "[googleSheets] catalog flavor label lookup failed:",
+      error?.message || error
+    );
+    return flavor;
+  }
+}
+
 function priorAssortmentQty(priorSteps, productKey, flavorKey) {
   const stepId = assortmentStepId(productKey, flavorKey);
   let qty = 0;
@@ -102,9 +161,9 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
     return { ok: false, reason: "NO_SPREADSHEET_FOR_POINT", pointKey };
   }
 
-  const priorStepsEarly = Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
-    ? order.googleSheetSync.assortmentAppliedSteps
-    : [];
+  const priorStepsEarly = listPlainAssortmentSteps(
+    order?.googleSheetSync?.assortmentAppliedSteps
+  );
 
   if (
     isOrderAssortmentSyncDisabledForPointKey(pointKey) &&
@@ -136,9 +195,9 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
 
   const results = [];
   const newSteps = [];
-  const priorSteps = Array.isArray(order?.googleSheetSync?.assortmentAppliedSteps)
-    ? order.googleSheetSync.assortmentAppliedSteps.map((step) => ({ ...step }))
-    : [];
+  const priorSteps = listPlainAssortmentSteps(
+    order?.googleSheetSync?.assortmentAppliedSteps
+  );
 
   if (direction === "reverse" && priorSteps.length > 0) {
     for (const step of priorSteps) {
@@ -198,7 +257,8 @@ async function syncOrderItems(order, { direction, dryRun = false }) {
   for (const row of order?.items || []) {
     const modelName = getAssortmentSheetModelName(row);
 
-    for (const flavor of aggregateOrderItemFlavors(row)) {
+    for (const rawFlavor of aggregateOrderItemFlavors(row)) {
+      const flavor = await withCatalogFlavorLabel(row?.productKey, rawFlavor);
       const flavorQty = Math.max(0, Number(flavor?.qty || 0));
       if (!flavorQty) continue;
 
@@ -328,7 +388,8 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
     }
   }
 
-  const result = await syncOrderItems(order, {
+  const syncOrder = await loadLeanOrderForSheetSync(order);
+  const result = await syncOrderItems(syncOrder, {
     direction: "apply",
     dryRun: options?.dryRun,
   });
@@ -454,7 +515,8 @@ export async function reverseOrderOnGoogleSheets(order, options = {}) {
     return { ok: true, reason: "ALREADY_REVERSED" };
   }
 
-  const result = await syncOrderItems(order, {
+  const syncOrder = await loadLeanOrderForSheetSync(order);
+  const result = await syncOrderItems(syncOrder, {
     direction: "reverse",
     dryRun: options?.dryRun,
   });

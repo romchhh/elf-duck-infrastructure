@@ -120,10 +120,59 @@ const CYRILLIC_LATIN_LOOKALIKES = {
   І: "I",
 };
 
+/** Каталожні ключі на кшталт zhovta-malina мають збігатися з «Жовта Малина» на листі. */
+const CYRILLIC_FLAVOR_TRANSLIT = {
+  А: "A",
+  Б: "B",
+  В: "V",
+  Г: "G",
+  Ґ: "G",
+  Д: "D",
+  Е: "E",
+  Є: "YE",
+  Ж: "ZH",
+  З: "Z",
+  И: "I",
+  І: "I",
+  Ї: "I",
+  Й: "Y",
+  К: "K",
+  Л: "L",
+  М: "M",
+  Н: "N",
+  О: "O",
+  П: "P",
+  Р: "R",
+  С: "S",
+  Т: "T",
+  У: "U",
+  Ф: "F",
+  Х: "KH",
+  Ц: "TS",
+  Ч: "CH",
+  Ш: "SH",
+  Щ: "SHCH",
+  Ь: "",
+  Ю: "YU",
+  Я: "YA",
+  Ы: "Y",
+  Э: "E",
+  Ё: "E",
+  Ъ: "",
+};
+
+export function transliterateCyrillicFlavor(value) {
+  return String(value || "").replace(
+    /[А-ЯІЇЄҐЫЭЁЪ]/g,
+    (ch) => CYRILLIC_FLAVOR_TRANSLIT[ch] ?? ch
+  );
+}
+
 export function compactSheetFlavor(value) {
-  return normalizeSheetModelName(value)
-    .replace(/[^A-ZА-ЯІЇЄҐ0-9]+/g, "")
-    .replace(/[АВЕКМНОРСТХУІ]/g, (ch) => CYRILLIC_LATIN_LOOKALIKES[ch] || ch);
+  return transliterateCyrillicFlavor(normalizeSheetModelName(value)).replace(
+    /[^A-Z0-9]+/g,
+    ""
+  );
 }
 
 /** Report tab uses short model labels (column MODEL). */
@@ -464,6 +513,8 @@ export const ASSORTMENT_FLAVOR_ALIASES_BY_PRODUCT = {
     "lichi": ["Личи", "Лічі", "Личі", "Litchi", "Lychee"],
     "litchi": ["Личи", "Лічі", "Личі"],
     "lychee": ["Личи", "Лічі", "Личі"],
+    "k-v": ["Ківі", "Киви", "Kiwi"],
+    "por-chka": ["Порічка", "Поричка"],
     "yabloko-m-yata": ["Яблоко м’ята", "Яблуко Мʼята", "Яблоко мята"],
   },
   "vozol-prime-30-ml": {
@@ -680,9 +731,8 @@ function foldLookalikes(s) {
 }
 
 function flavorWords(value) {
-  return foldLookalikes(
-    normalizeSheetModelName(value).replace(/[^A-ZА-ЯІЇЄҐ0-9]+/g, " ")
-  )
+  return transliterateCyrillicFlavor(normalizeSheetModelName(value))
+    .replace(/[^A-Z0-9]+/g, " ")
     .trim()
     .split(" ")
     .filter((w) => w && !FLAVOR_IGNORED_WORDS.has(w))

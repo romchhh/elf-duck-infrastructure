@@ -118,6 +118,28 @@ function getSlimItemsProjection() {
   };
 }
 
+function getAttributionItemsProjection() {
+  return {
+    $map: {
+      input: { $ifNull: ["$items", []] },
+      as: "it",
+      in: {
+        productKey: "$$it.productKey",
+        flavors: {
+          $map: {
+            input: { $ifNull: ["$$it.flavors", []] },
+            as: "fl",
+            in: {
+              qty: "$$fl.qty",
+              giftQty: "$$fl.giftQty",
+            },
+          },
+        },
+      },
+    },
+  };
+}
+
 function buildCompletedSalesPipeline(from, to, projectStage) {
   const matchStage = {
     ...getCompletedOrderMatch(),
@@ -153,12 +175,17 @@ function buildCompletedSalesPipeline(from, to, projectStage) {
 /**
  * @param {Date} from
  * @param {Date} to
- * @param {{ slimItems?: boolean, includePayment?: boolean }} [options]
+ * @param {{ slimItems?: boolean, attributionItems?: boolean, includePayment?: boolean }} [options]
  *   slimItems default true; payment is omitted unless includePayment
  */
 export async function loadSales(from, to, options = {}) {
   const slimItems = options?.slimItems !== false;
   const includePayment = Boolean(options?.includePayment);
+  const itemsProjection = options?.attributionItems
+    ? getAttributionItemsProjection()
+    : slimItems
+      ? getSlimItemsProjection()
+      : 1;
 
   const projectStage = {
     userTelegramId: 1,
@@ -167,7 +194,7 @@ export async function loadSales(from, to, options = {}) {
     deliveryType: 1,
     deliveryMethod: 1,
     pickupPointId: 1,
-    items: slimItems ? getSlimItemsProjection() : 1,
+    items: itemsProjection,
   };
 
   if (includePayment) {
