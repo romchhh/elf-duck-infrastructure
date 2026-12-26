@@ -27,6 +27,10 @@ import {
 import { pushMarkdownToHtml } from "../crm/pushMessageFormat.js";
 import { getDefaultGiveawayWinnerBannerUrl } from "./winnerBannerMedia.js";
 import { publicWinnerPhotoUrl } from "./winnerPhoto.js";
+import {
+  isGiveawayExcludedTelegramId,
+  loadGiveawayExcludedTelegramIds,
+} from "./excludedTelegramIds.js";
 import { recalcUserCashbackBalanceFromLedger } from "../cashback/manualAdmin.js";
 import {
   computeGiveawayMonthRevenue,
@@ -275,6 +279,9 @@ export async function syncGiveawayEntriesForUser(monthKey, telegramId) {
 export async function joinGiveaway(monthKey, telegramId) {
   const tg = String(telegramId || "").trim();
   if (!tg) throw new Error("TELEGRAM_ID_REQUIRED");
+  if (await isGiveawayExcludedTelegramId(tg)) {
+    throw new Error("GIVEAWAY_STAFF_EXCLUDED");
+  }
 
   const month = await ensureGiveawayMonth(monthKey);
   if (!isGiveawayMonthLive(month)) {
@@ -309,6 +316,9 @@ export async function tryAddGiveawayEntryForOrder(order) {
 
   const tg = String(order.userTelegramId || "").trim();
   if (!tg) return { added: false };
+  if (await isGiveawayExcludedTelegramId(tg)) {
+    return { added: false, skipped: "staff_excluded" };
+  }
 
   const monthKey = getActiveGiveawayMonthKey(
     new Date(order.completedAt || order.shippedAt || Date.now())
@@ -470,18 +480,22 @@ export async function getGiveawayPublicState({
     countdownMs = Math.max(0, winnersUntil.getTime() - Date.now());
   }
 
-  /** Публічний список без сирих telegramId. */
-  const winners = (winnersRaw || []).map((row) => {
-    const hasPhoto = Boolean(String(row.photoUrl || "").trim());
-    return {
-      place: row.place,
-      amountZl: row.amountZl,
-      username: row.username || "",
-      firstName: row.firstName || "",
-      lastName: row.lastName || "",
-      photoUrl: publicWinnerPhotoUrl(monthKey, row.place, hasPhoto),
-    };
-  });
+  const excludedIds = await loadGiveawayExcludedTelegramIds();
+
+  /** Публічний список без сирих telegramId і без менеджерів. */
+  const winners = (winnersRaw || [])
+    .filter((row) => !excludedIds.has(String(row.telegramId || "").trim()))
+    .map((row) => {
+      const hasPhoto = Boolean(String(row.photoUrl || "").trim());
+      return {
+        place: row.place,
+        amountZl: row.amountZl,
+        username: row.username || "",
+        firstName: row.firstName || "",
+        lastName: row.lastName || "",
+        photoUrl: publicWinnerPhotoUrl(monthKey, row.place, hasPhoto),
+      };
+    });
 
   const userLang =
     tg &&
@@ -803,10 +817,233 @@ function shuffleInPlace(arr) {
   return arr;
 }
 
+export async function purgeExcludedFromGiveawayMonth(monthKey) {
+  const key = String(monthKey || "").trim();
+  const excluded = await loadGiveawayExcludedTelegramIds();
+  const ids = [...excluded];
+  if (!ids.length) return { participants: 0, entries: 0 };
+  const participants = await participantsCol().deleteMany({
+    monthKey: key,
+    telegramId: { $in: ids },
+  });
+  const entries = await entriesCol().deleteMany({
+    monthKey: key,
+    telegramId: { $in: ids },
+  });
+  return {
+    participants: participants.deletedCount || 0,
+    entries: entries.deletedCount || 0,
+  };
+}
+
+async function reverseGiveawayPrizeForUser(monthKey, telegramId, amountZl) {
+  const key = String(monthKey || "").trim();
+  const tg = String(telegramId || "").trim();
+  if (!key || !tg) return { removed: 0 };
+
+  const user = await User.findOne({ telegramId: tg });
+  if (!user) return { removed: 0 };
+
+  const before = Array.isArray(user.cashbackLedger) ? user.cashbackLedger.length : 0;
+  const wantAmt = Number(amountZl || 0);
+  user.cashbackLedger = (user.cashbackLedger || []).filter((entry) => {
+    if (String(entry?.source || "") !== "giveaway_prize") return true;
+    const entryKey = String(entry?.giveawayMonthKey || "").trim();
+    if (entryKey === key) return false;
+    if (!entryKey && Math.abs(Number(entry?.amountZl || 0) - wantAmt) < 0.02) {
+      return false;
+    }
+    return true;
+  });
+  const removed = Math.max(0, before - user.cashbackLedger.length);
+  if (removed) {
+    user.markModified("cashbackLedger");
+    recalcUserCashbackBalanceFromLedger(user);
+    await user.save();
+  }
+  return { removed };
+}
+
+/** Замінити переможців-менеджерів на випадкових клієнтів (ті самі місця). */
+export async function rerollExcludedGiveawayWinners(monthKey, options = {}) {
+  const key = String(monthKey || "").trim();
+  const credit = Boolean(options.credit);
+  const notify = Boolean(options.notify);
+
+  const month = await monthsCol().findOne({ monthKey: key });
+  if (!month) throw new Error("MONTH_NOT_FOUND");
+
+  const excluded = await loadGiveawayExcludedTelegramIds();
+  const current = await winnersCol().find({ monthKey: key }).sort({ place: 1 }).toArray();
+  const hits = current.filter((row) =>
+    excluded.has(String(row.telegramId || "").trim())
+  );
+  if (!hits.length) {
+    return { replaced: [], skipped: true };
+  }
+
+  const blockedKeys = previousGiveawayMonthKeys(key, 2);
+  const blockedRows = blockedKeys.length
+    ? await winnersCol()
+        .find({ monthKey: { $in: blockedKeys } })
+        .project({ telegramId: 1 })
+        .toArray()
+    : [];
+  const blockedUsers = new Set(
+    blockedRows.map((row) => String(row.telegramId || "").trim()).filter(Boolean)
+  );
+
+  const entries = await entriesCol().find({ monthKey: key }).toArray();
+  shuffleInPlace(entries);
+  const settings = resolveGiveawaySettings(month);
+  const replaced = [];
+
+  for (const row of hits) {
+    const place = Number(row.place || 0);
+    const oldTg = String(row.telegramId || "").trim();
+    const usedUsers = new Set(
+      current
+        .map((winner) => String(winner.telegramId || "").trim())
+        .filter(Boolean)
+    );
+
+    await reverseGiveawayPrizeForUser(key, oldTg, row.amountZl);
+
+    let picked = null;
+    for (const entry of entries) {
+      const tg = String(entry.telegramId || "").trim();
+      if (!tg || usedUsers.has(tg) || excluded.has(tg) || blockedUsers.has(tg)) {
+        continue;
+      }
+      picked = entry;
+      break;
+    }
+    if (!picked) {
+      throw new Error(`NO_REPLACEMENT_FOR_PLACE_${place}`);
+    }
+
+    const amountZl = prizeAmountForPlace(place, settings);
+    await winnersCol().updateOne(
+      { monthKey: key, place },
+      {
+        $set: {
+          telegramId: String(picked.telegramId),
+          orderId: String(picked.orderId || ""),
+          entryId: String(picked._id),
+          amountZl,
+          creditedAt: null,
+          notifiedAt: null,
+        },
+      }
+    );
+
+    usedUsers.add(String(picked.telegramId));
+    const idx = current.findIndex((winner) => Number(winner.place) === place);
+    if (idx >= 0) {
+      current[idx] = {
+        ...current[idx],
+        telegramId: String(picked.telegramId),
+        amountZl,
+      };
+    }
+
+    if (credit) {
+      const winnerRow = await winnersCol().findOne({ monthKey: key, place });
+      await creditSingleGiveawayWinner(key, winnerRow);
+    }
+    if (notify) {
+      const winnerRow = await winnersCol().findOne({ monthKey: key, place });
+      await notifySingleGiveawayWinner(key, month, winnerRow, settings);
+    }
+
+    replaced.push({
+      place,
+      fromTelegramId: oldTg,
+      toTelegramId: String(picked.telegramId),
+    });
+  }
+
+  return { replaced, skipped: false };
+}
+
+async function creditSingleGiveawayWinner(monthKey, row) {
+  if (!row || row.creditedAt) return;
+  const tg = String(row.telegramId || "").trim();
+  const amount = Number(row.amountZl || 0);
+  if (!tg || !(amount > 0)) return;
+
+  const user = await User.findOne({ telegramId: tg });
+  if (!user) return;
+
+  user.cashbackLedger = Array.isArray(user.cashbackLedger) ? user.cashbackLedger : [];
+  user.cashbackLedger.push({
+    source: "giveaway_prize",
+    amountZl: amount,
+    remainingZl: amount,
+    earnedAt: new Date(),
+    expiresAt: addDays(new Date(), 40),
+    orderId: null,
+    giveawayMonthKey: String(monthKey || "").trim(),
+    giveawayPlace: Number(row.place || 0) || null,
+    warnedAt: null,
+    expiredAt: null,
+  });
+  user.markModified("cashbackLedger");
+  recalcUserCashbackBalanceFromLedger(user);
+  await user.save();
+  await winnersCol().updateOne({ _id: row._id }, { $set: { creditedAt: new Date() } });
+}
+
+async function notifySingleGiveawayWinner(monthKey, month, row, settings) {
+  if (!row || row.notifiedAt) return;
+  const {
+    getActiveUserBots,
+    sendClientTelegramMessage,
+    sendClientTelegramPhoto,
+  } = await import("../telegram/clientBotDelivery.js");
+  if (!getActiveUserBots().length) return;
+
+  const tg = String(row.telegramId || "").trim();
+  if (!tg) return;
+
+  const user = await User.findOne({ telegramId: tg }).select({ language: 1 }).lean();
+  const lang = String(user?.language || "ru").toLowerCase() === "pl" ? "pl" : "ru";
+  const template =
+    lang === "pl"
+      ? settings.winnerMessagePl || GIVEAWAY_WINNER_MESSAGE_PL
+      : settings.winnerMessageRu || GIVEAWAY_WINNER_MESSAGE_RU;
+  const html = pushMarkdownToHtml(
+    String(template).replaceAll("{amount}", String(row.amountZl ?? ""))
+  );
+  let { photoFileId, photoUrl } = resolveWinnerPhotoForLanguage(settings, lang);
+  if (!photoFileId && !photoUrl) {
+    photoUrl = getDefaultGiveawayWinnerBannerUrl(lang);
+  }
+
+  if (photoFileId || photoUrl) {
+    const caption = html.length > 1000 ? html.slice(0, 1000) : html;
+    await sendClientTelegramPhoto(
+      tg,
+      photoFileId || { url: photoUrl },
+      { caption, parse_mode: "HTML" }
+    );
+    if (html.length > 1000) {
+      await sendClientTelegramMessage(tg, html, { parse_mode: "HTML" });
+    }
+  } else {
+    await sendClientTelegramMessage(tg, html, { parse_mode: "HTML" });
+  }
+
+  await winnersCol().updateOne({ _id: row._id }, { $set: { notifiedAt: new Date() } });
+}
+
 export async function runGiveawayDraw(monthKey, adminMeta = {}) {
   const month = await monthsCol().findOne({ monthKey });
   if (!month) throw new Error("MONTH_NOT_FOUND");
   if (month.status !== "open") throw new Error("ALREADY_DRAWN");
+
+  await purgeExcludedFromGiveawayMonth(monthKey);
+  const excluded = await loadGiveawayExcludedTelegramIds();
 
   const entries = await entriesCol().find({ monthKey }).toArray();
   if (!entries.length) throw new Error("NO_ENTRIES");
@@ -832,13 +1069,15 @@ export async function runGiveawayDraw(monthKey, adminMeta = {}) {
 
   for (const entry of entries) {
     const tg = String(entry.telegramId || "").trim();
-    if (!tg || usedUsers.has(tg) || blockedUsers.has(tg)) continue;
+    if (!tg || usedUsers.has(tg) || blockedUsers.has(tg) || excluded.has(tg)) {
+      continue;
+    }
     picked.push(entry);
     usedUsers.add(tg);
     if (picked.length >= winnerLimit) break;
   }
 
-  if (!picked.length) throw new Error("NO_UNIQUE_WINNERS");
+  if (picked.length < winnerLimit) throw new Error("NO_UNIQUE_WINNERS");
 
   const now = new Date();
   const winnerDocs = picked.map((entry, index) => ({

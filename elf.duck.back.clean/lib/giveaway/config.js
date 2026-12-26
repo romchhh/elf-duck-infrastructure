@@ -165,6 +165,7 @@ export const GIVEAWAY_RULES_RU = `Каждый месяц ELF DUCK раздаё�
 • Период участия — с 1-го по 25-е число каждого месяца.
 • 25-го числа случайным образом определяем 25 победителей.
 • Один оплаченный заказ = один шанс на победу. Сумма заказа не важна.
+• Менеджеры магазина в розыгрыше не участвуют.
 • Призы: 1–5-е места — по 150 zł, 6–10-е — по 100 zł, 11–25-е — по 50 zł.
 • Выигрыш автоматически начисляется на ваш баланс.`;
 
@@ -173,6 +174,7 @@ export const GIVEAWAY_RULES_PL = `Co miesiąc ELF DUCK rozdaje 2 000 zł wśród
 • Okres udziału — od 1. do 25. dnia każdego miesiąca.
 • 25. dnia losujemy 25 zwycięzców.
 • Jedno opłacone zamówienie = jedna szansa na wygraną. Kwota zamówienia nie ma znaczenia.
+• Menedżerowie sklepu nie biorą udziału w konkursie.
 • Nagrody: miejsca 1–5 — po 150 zł, 6–10 — po 100 zł, 11–25 — po 50 zł.
 • Wygrana jest automatycznie dodawana do Twojego salda.`;
 

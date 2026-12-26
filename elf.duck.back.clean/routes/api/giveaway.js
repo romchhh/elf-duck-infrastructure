@@ -60,7 +60,11 @@ export function registerRoutes(app) {
       return res.json({ ok: true, ...state });
     } catch (error) {
       const code = String(error?.message || "");
-      if (code === "GIVEAWAY_CLOSED" || code === "GIVEAWAY_NOT_OPEN") {
+      if (
+        code === "GIVEAWAY_CLOSED" ||
+        code === "GIVEAWAY_NOT_OPEN" ||
+        code === "GIVEAWAY_STAFF_EXCLUDED"
+      ) {
         return res.status(400).json({ ok: false, error: code });
       }
       console.error("POST /giveaway/participate error:", error);
