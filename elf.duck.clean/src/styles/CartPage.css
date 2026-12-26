@@ -2049,6 +2049,22 @@ body {
   color: rgba(255, 255, 255, 0.55);
 }
 
+.cartPickupPointBtn.is-unavailable,
+.deliveryMethodBtn-2.is-unavailable {
+  opacity: 0.48;
+  filter: grayscale(0.45);
+  color: rgba(210, 210, 218, 0.72);
+  border-color: rgba(255, 255, 255, 0.14);
+  background: rgba(18, 18, 22, 0.72);
+  box-shadow: none;
+  cursor: default;
+}
+
+.cartPickupPointBtn.is-unavailable .cartPickupPointAddress,
+.deliveryMethodBtn-2.is-unavailable .deliveryMethodText {
+  color: rgba(210, 210, 218, 0.72);
+}
+
 .cartFulfillmentHint {
   margin: 0;
   width: 100%;

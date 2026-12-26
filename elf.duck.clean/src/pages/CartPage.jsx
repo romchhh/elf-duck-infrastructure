@@ -638,11 +638,138 @@ const CartPage = () => {
     });
   };
 
+  const getCartShortagesAtContext = (contextId, items = cartItems) => {
+    const pointId = String(contextId || "").trim();
+    if (!pointId) return [];
+
+    const currentSum = new Map();
+    for (const it of Array.isArray(items) ? items : []) {
+      const pk = String(it?.productKey || "").trim();
+      const fk = String(it?.flavorKey || "").trim();
+      if (!pk || !fk) continue;
+      const key = `${pk}__${fk}`;
+      const qty = Math.max(1, Number(it?.qty || 1));
+      const prev = currentSum.get(key) || {
+        need: 0,
+        flavorLabel: String(it?.flavorLabel || "").trim(),
+      };
+      currentSum.set(key, {
+        need: prev.need + qty,
+        flavorLabel: prev.flavorLabel || String(it?.flavorLabel || "").trim(),
+      });
+    }
+
+    const missing = [];
+    for (const [key, row] of currentSum.entries()) {
+      const [productKey, flavorKey] = key.split("__");
+      const p = productsByKey[String(productKey || "")] || null;
+      const fl = getFlavorByKey(p, flavorKey);
+      const have = fl ? calcAvailableQty(getStockRow(fl, pointId)) : 0;
+      if (!p || !fl || have < row.need) {
+        missing.push({
+          productKey,
+          title1: p?.title1 || "",
+          title2: p?.title2 || "",
+          flavorKey,
+          flavorLabel: String(fl?.label || row.flavorLabel || flavorKey || "").trim(),
+          need: row.need,
+          have,
+        });
+      }
+    }
+    return missing;
+  };
+
   const showTelegramWarning = (title, message) => {
     showAppNotice({
       title: String(title || ""),
       message: String(message || ""),
     });
+  };
+
+  const formatShortageLines = (missing) => {
+    const list = Array.isArray(missing) ? missing : [];
+    const lines = list.slice(0, 8).map((m) => {
+      const title =
+        [m.title1, m.title2].filter(Boolean).join(" ").trim() || m.productKey;
+      const flavor = m.flavorLabel || m.flavorKey;
+      if (Number(m.have || 0) <= 0) {
+        return t(`• ${title} — ${flavor}`, `• ${title} — ${flavor}`);
+      }
+      return t(
+        `• ${title} — ${flavor} (нужно: ${m.need} шт., доступно: ${m.have} шт.)`,
+        `• ${title} — ${flavor} (potrzeba: ${m.need} szt., dostępne: ${m.have} szt.)`
+      );
+    });
+    const more =
+      list.length > 8
+        ? t(`\n…и ещё ${list.length - 8}`, `\n…i jeszcze ${list.length - 8}`)
+        : "";
+    return `${lines.join("\n")}${more}`;
+  };
+
+  const showClosedFulfillmentAlert = (point, kind = "pickup") => {
+    const nextLabel = formatNextOpenLabel(
+      getNextDayOpenInfo(point, scheduleNow),
+      t
+    );
+    if (kind === "delivery") {
+      showTelegramWarning(
+        t("⚠️ Доставка недоступна", "⚠️ Dostawa niedostępna"),
+        t(
+          `Сегодня этот способ доставки уже недоступен.${
+            nextLabel ? ` ${nextLabel}.` : ""
+          } Выберите другой способ или дождитесь 00:00.`,
+          `Dziś ten sposób dostawy jest już niedostępny.${
+            nextLabel ? ` ${nextLabel}.` : ""
+          } Wybierz inny sposób lub poczekaj do 00:00.`
+        )
+      );
+      return;
+    }
+    const place =
+      point?.address || point?.title || t("точка самовывоза", "punkt odbioru");
+    showTelegramWarning(
+      t("⚠️ Точка недоступна", "⚠️ Punkt niedostępny"),
+      t(
+        `Сегодня точка «${place}» уже недоступна.${
+          nextLabel ? ` ${nextLabel}.` : ""
+        } Выберите другую точку или дождитесь 00:00.`,
+        `Dziś punkt „${place}” jest już niedostępny.${
+          nextLabel ? ` ${nextLabel}.` : ""
+        } Wybierz inny punkt lub poczekaj do 00:00.`
+      )
+    );
+  };
+
+  const showMissingStockFulfillmentAlert = ({
+    kind = "pickup",
+    placeLabel,
+    contextId,
+  }) => {
+    const missing = getCartShortagesAtContext(contextId);
+    const lines = formatShortageLines(missing);
+    const place = String(placeLabel || "").trim();
+    showTelegramWarning(
+      t("Нет в наличии", "Brak w magazynie"),
+      kind === "delivery"
+        ? t(
+            `Для способа получения «${place}» нет выбранного вкуса или цвета:\n\n${
+              lines || "—"
+            }\n\nВыберите другой способ получения или измените корзину.`,
+            `Dla sposobu odbioru „${place}” nie ma wybranego smaku lub koloru:\n\n${
+              lines || "—"
+            }\n\nWybierz inny sposób odbioru lub zmień koszyk.`
+          )
+        : t(
+            `На точке самовывоза «${place}» нет выбранного вкуса или цвета:\n\n${
+              lines || "—"
+            }\n\nВыберите другую точку или измените корзину.`,
+            `W punkcie odbioru „${place}” nie ma wybranego smaku lub koloru:\n\n${
+              lines || "—"
+            }\n\nWybierz inny punkt lub zmień koszyk.`
+          )
+    );
   };
 
   const CARTRIDGES_CATEGORY_KEYS = new Set(["cartridges"]);
@@ -1175,6 +1302,7 @@ const CartPage = () => {
   const [checkoutPickupPointId, setCheckoutPickupPointId] = useState(null);
   const [isPickupOpen, setIsPickupOpen] = useState(false);
   const [isFulfillmentEditorOpen, setIsFulfillmentEditorOpen] = useState(false);
+  const [fulfillmentEditorType, setFulfillmentEditorType] = useState("");
   const fulfillmentEditorRef = useRef(null);
   const [productsByKey, setProductsByKey] = useState(() => readProductVisualCache());
 
@@ -2106,6 +2234,7 @@ useEffect(() => {
       return;
     }
     deliveryFulfillmentBootRef.current = true;
+    setFulfillmentEditorType("pickup");
     setIsFulfillmentEditorOpen(true);
   }, [isDeliveryStep, cartHydrated, deliveryType, isOrderDetailsMode]);
 
@@ -4172,6 +4301,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
     setIsFulfillmentEditorOpen((prev) => {
       const next = !prev;
       if (next) {
+        setFulfillmentEditorType(deliveryType || "pickup");
         // Keep editor in view without centering (that collapses cart + shows a white gap)
         requestAnimationFrame(() => {
           const el = fulfillmentEditorRef.current;
@@ -6245,28 +6375,14 @@ if (pointBlob.includes("srodmiescie")) {
                             <button
                               type="button"
                               className={`deliveryButton ${
-                                deliveryType === "pickup" ? "primary" : ""
-                              } ${!hasAvailablePickup ? "scheduleDimmed" : ""}`}
+                                (fulfillmentEditorType || deliveryType) ===
+                                "pickup"
+                                  ? "primary"
+                                  : ""
+                              }`}
                               onClick={() => {
                                 haptic.light();
-                                const candidates =
-                                  getPickupCandidatesForCart(cartItems);
-                                const preferredId =
-                                  candidates.some(
-                                    (p) =>
-                                      String(p?._id) ===
-                                      String(checkoutPickupPointId || "")
-                                  )
-                                    ? checkoutPickupPointId
-                                    : candidates[0]?._id || null;
-                                applyFulfillmentChange({
-                                  nextType: "pickup",
-                                  nextPickupPointId: preferredId,
-                                  targetLabel: t(
-                                    "Самовывоз",
-                                    "Odbiór osobisty"
-                                  ),
-                                });
+                                setFulfillmentEditorType("pickup");
                               }}
                             >
                               <img src={pickupIcon} alt="" />
@@ -6280,24 +6396,14 @@ if (pointBlob.includes("srodmiescie")) {
                             <button
                               type="button"
                               className={`deliveryButton ${
-                                deliveryType === "delivery" ? "primary" : ""
-                              } ${!hasAvailableDelivery ? "scheduleDimmed" : ""}`}
+                                (fulfillmentEditorType || deliveryType) ===
+                                "delivery"
+                                  ? "primary"
+                                  : ""
+                              }`}
                               onClick={() => {
                                 haptic.light();
-                                // Keep editor open — show Kurier / InPost chooser below
-                                applyFulfillmentChange({
-                                  nextType: "delivery",
-                                  nextMethod:
-                                    deliveryMethod === "inpost" ||
-                                    deliveryMethod === "courier"
-                                      ? deliveryMethod
-                                      : hasAvailableCourier
-                                        ? "courier"
-                                        : hasAvailableInpost
-                                          ? "inpost"
-                                          : "courier",
-                                  targetLabel: t("Доставка", "Dostawa"),
-                                });
+                                setFulfillmentEditorType("delivery");
                               }}
                             >
                               <img src={deliveryIcon} alt="" />
@@ -6306,7 +6412,7 @@ if (pointBlob.includes("srodmiescie")) {
                           ) : null}
                         </div>
 
-                        {deliveryType === "pickup" ? (
+                        {(fulfillmentEditorType || deliveryType) === "pickup" ? (
                           <div className="cartPickupPointList">
                             <div className="cartPickupPointListLabel">
                               {t(
@@ -6314,46 +6420,67 @@ if (pointBlob.includes("srodmiescie")) {
                                 "Wybierz punkt odbioru"
                               )}
                             </div>
-                            {(getPickupCandidatesForCart(cartItems).length
-                              ? getPickupCandidatesForCart(cartItems)
-                              : visiblePickupPoints
-                            ).map((point) => {
+                            {visiblePickupPoints.map((point) => {
                               const pointId = String(point?._id || "");
                               const active =
+                                deliveryType === "pickup" &&
                                 pointId ===
                                 String(checkoutPickupPointId || "");
                               const accepting = isPointAcceptingOrders(point);
+                              const inStock = canPickupPointFulfillCart(pointId);
+                              const unavailable = !accepting || !inStock;
+                              const placeLabel =
+                                point?.address ||
+                                point?.title ||
+                                pointId;
                               return (
                                 <button
                                   key={pointId || point?.key}
                                   type="button"
                                   className={`cartPickupPointBtn ${
                                     active ? "is-active" : ""
-                                  } ${!accepting ? "scheduleDimmed" : ""}`}
-                                  disabled={!accepting}
+                                  } ${unavailable ? "is-unavailable" : ""} ${
+                                    !accepting ? "scheduleDimmed" : ""
+                                  }`}
+                                  aria-disabled={unavailable}
                                   onClick={() => {
-                                    if (!accepting) return;
+                                    if (!accepting) {
+                                      haptic.heavy();
+                                      showClosedFulfillmentAlert(point, "pickup");
+                                      return;
+                                    }
+                                    if (!inStock) {
+                                      haptic.heavy();
+                                      showMissingStockFulfillmentAlert({
+                                        kind: "pickup",
+                                        placeLabel,
+                                        contextId: pointId,
+                                      });
+                                      return;
+                                    }
                                     haptic.light();
                                     applyFulfillmentChange({
                                       nextType: "pickup",
                                       nextPickupPointId: pointId,
-                                      targetLabel:
-                                        point?.address ||
-                                        point?.title ||
-                                        t("Самовывоз", "Odbiór osobisty"),
+                                      targetLabel: placeLabel,
                                     }).then((ok) => {
                                       if (ok) setIsFulfillmentEditorOpen(false);
                                     });
                                   }}
                                 >
                                   <span className="cartPickupPointAddress">
-                                    {point?.address ||
-                                      point?.title ||
-                                      pointId}
+                                    {placeLabel}
                                   </span>
                                   {!accepting ? (
                                     <span className="cartPickupPointMeta">
                                       {labelWithScheduleClosed("")}
+                                    </span>
+                                  ) : !inStock ? (
+                                    <span className="cartPickupPointMeta">
+                                      {t(
+                                        "Нет выбранного вкуса или цвета",
+                                        "Brak wybranego smaku lub koloru"
+                                      )}
                                     </span>
                                   ) : null}
                                 </button>
@@ -6362,7 +6489,8 @@ if (pointBlob.includes("srodmiescie")) {
                           </div>
                         ) : null}
 
-                        {deliveryType === "delivery" && hasAvailableDelivery ? (
+                        {(fulfillmentEditorType || deliveryType) ===
+                        "delivery" ? (
                           <div className="cartFulfillmentMethodBlock">
                             <div className="cartPickupPointListLabel">
                               {t(
@@ -6375,19 +6503,57 @@ if (pointBlob.includes("srodmiescie")) {
                                 <button
                                   type="button"
                                   className={`deliveryMethodBtn-2 ${
-                                    deliveryMethod === "courier" ? "active" : ""
-                                  } ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
-                                  disabled={!hasAvailableCourier}
+                                    deliveryType === "delivery" &&
+                                    deliveryMethod === "courier"
+                                      ? "active"
+                                      : ""
+                                  } ${
+                                    !hasAvailableCourier ||
+                                    !canPickupPointFulfillCart(
+                                      courierWarehouse?._id
+                                    )
+                                      ? "scheduleDimmed is-unavailable"
+                                      : ""
+                                  }`}
+                                  aria-disabled={
+                                    !hasAvailableCourier ||
+                                    !canPickupPointFulfillCart(
+                                      courierWarehouse?._id
+                                    )
+                                  }
                                   onClick={() => {
-                                    if (!hasAvailableCourier) return;
+                                    const courierId = String(
+                                      courierWarehouse?._id || ""
+                                    ).trim();
+                                    const courierLabel = t(
+                                      "Доставка — Курьер",
+                                      "Dostawa — Kurier"
+                                    );
+                                    if (!hasAvailableCourier) {
+                                      haptic.heavy();
+                                      showClosedFulfillmentAlert(
+                                        courierWarehouse,
+                                        "delivery"
+                                      );
+                                      return;
+                                    }
+                                    if (
+                                      !courierId ||
+                                      !canPickupPointFulfillCart(courierId)
+                                    ) {
+                                      haptic.heavy();
+                                      showMissingStockFulfillmentAlert({
+                                        kind: "delivery",
+                                        placeLabel: courierLabel,
+                                        contextId: courierId,
+                                      });
+                                      return;
+                                    }
                                     haptic.light();
                                     applyFulfillmentChange({
                                       nextType: "delivery",
                                       nextMethod: "courier",
-                                      targetLabel: t(
-                                        "Доставка — Курьер",
-                                        "Dostawa — Kurier"
-                                      ),
+                                      targetLabel: courierLabel,
                                     }).then((ok) => {
                                       if (ok) {
                                         setInpostStep(1);
@@ -6410,14 +6576,49 @@ if (pointBlob.includes("srodmiescie")) {
                                 <button
                                   type="button"
                                   className={`deliveryMethodBtn-2 ${
-                                    deliveryMethod === "inpost" ||
-                                    deliveryMethod === "dpd"
+                                    deliveryType === "delivery" &&
+                                    (deliveryMethod === "inpost" ||
+                                      deliveryMethod === "dpd")
                                       ? "active"
                                       : ""
-                                  } ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
-                                  disabled={!hasAvailableInpost}
+                                  } ${
+                                    !hasAvailableInpost ||
+                                    !canPickupPointFulfillCart(
+                                      inpostWarehouse?._id
+                                    )
+                                      ? "scheduleDimmed is-unavailable"
+                                      : ""
+                                  }`}
+                                  aria-disabled={
+                                    !hasAvailableInpost ||
+                                    !canPickupPointFulfillCart(
+                                      inpostWarehouse?._id
+                                    )
+                                  }
                                   onClick={() => {
-                                    if (!hasAvailableInpost) return;
+                                    const inpostId = String(
+                                      inpostWarehouse?._id || ""
+                                    ).trim();
+                                    if (!hasAvailableInpost) {
+                                      haptic.heavy();
+                                      showClosedFulfillmentAlert(
+                                        inpostWarehouse,
+                                        "delivery"
+                                      );
+                                      return;
+                                    }
+                                    if (
+                                      !inpostId ||
+                                      !canPickupPointFulfillCart(inpostId)
+                                    ) {
+                                      haptic.heavy();
+                                      showMissingStockFulfillmentAlert({
+                                        kind: "delivery",
+                                        placeLabel: "InPost",
+                                        contextId: inpostId,
+                                      });
+                                      return;
+                                    }
                                     haptic.light();
                                     applyFulfillmentChange({
                                       nextType: "delivery",
@@ -6577,17 +6778,23 @@ if (pointBlob.includes("srodmiescie")) {
 
                     {/* Courier / InPost switcher — only in delivery mode (TZ #12) */}
                     {isDeliveryStep &&
-                      deliveryType === "delivery" &&
-                      hasAvailableDelivery && (
+                      deliveryType === "delivery" && (
                       <>
                         <div className="deliveryMethodButtons">
                           {showCourierDeliveryBtn && (
                             <button
                               type="button"
-                              className={`deliveryMethodBtn-2 ${deliveryMethod === "courier" ? "active" : ""} ${!hasAvailableCourier ? "scheduleDimmed" : ""}`}
-                              disabled={!hasAvailableCourier}
+                              className={`deliveryMethodBtn-2 ${deliveryMethod === "courier" ? "active" : ""} ${
+                                !hasAvailableCourier ||
+                                !canPickupPointFulfillCart(courierWarehouse?._id)
+                                  ? "scheduleDimmed is-unavailable"
+                                  : ""
+                              }`}
+                              aria-disabled={
+                                !hasAvailableCourier ||
+                                !canPickupPointFulfillCart(courierWarehouse?._id)
+                              }
                               onPointerDown={(e) => {
-                                if (!hasAvailableCourier) return;
                                 if (isAddressEditing || isSavingAddressRef.current) {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -6595,13 +6802,40 @@ if (pointBlob.includes("srodmiescie")) {
                                 }
                                 e.preventDefault();
                                 e.stopPropagation();
+                                const courierId = String(
+                                  courierWarehouse?._id || ""
+                                ).trim();
+                                const courierLabel = t(
+                                  "Доставка — Курьер",
+                                  "Dostawa — Kurier"
+                                );
+                                if (!hasAvailableCourier) {
+                                  haptic.heavy();
+                                  showClosedFulfillmentAlert(
+                                    courierWarehouse,
+                                    "delivery"
+                                  );
+                                  return;
+                                }
+                                if (
+                                  !courierId ||
+                                  !canPickupPointFulfillCart(courierId)
+                                ) {
+                                  haptic.heavy();
+                                  showMissingStockFulfillmentAlert({
+                                    kind: "delivery",
+                                    placeLabel: courierLabel,
+                                    contextId: courierId,
+                                  });
+                                  return;
+                                }
                                 haptic.light();
 
                                 const ok = trySwitchCheckout({
                                   nextType: "delivery",
                                   nextMethod: "courier",     // явный склад
                                   nextPickupPointId: null,
-                                  targetLabel: "Доставка — Курьер",
+                                  targetLabel: courierLabel,
                                 });
 
                                 if (ok) setInpostStep(1);
@@ -6618,10 +6852,17 @@ if (pointBlob.includes("srodmiescie")) {
                           {showInpostDeliveryBtn && (
                             <button
                               type="button"
-                              className={`deliveryMethodBtn-2 ${deliveryMethod === "inpost" ? "active" : ""} ${!hasAvailableInpost ? "scheduleDimmed" : ""}`}
-                              disabled={!hasAvailableInpost}
+                              className={`deliveryMethodBtn-2 ${deliveryMethod === "inpost" ? "active" : ""} ${
+                                !hasAvailableInpost ||
+                                !canPickupPointFulfillCart(inpostWarehouse?._id)
+                                  ? "scheduleDimmed is-unavailable"
+                                  : ""
+                              }`}
+                              aria-disabled={
+                                !hasAvailableInpost ||
+                                !canPickupPointFulfillCart(inpostWarehouse?._id)
+                              }
                               onPointerDown={(e) => {
-                                if (!hasAvailableInpost) return;
                                 if (isAddressEditing || isSavingAddressRef.current) {
                                   e.preventDefault();
                                   e.stopPropagation();
@@ -6629,6 +6870,29 @@ if (pointBlob.includes("srodmiescie")) {
                                 }
                                 e.preventDefault();
                                 e.stopPropagation();
+                                const inpostId = String(
+                                  inpostWarehouse?._id || ""
+                                ).trim();
+                                if (!hasAvailableInpost) {
+                                  haptic.heavy();
+                                  showClosedFulfillmentAlert(
+                                    inpostWarehouse,
+                                    "delivery"
+                                  );
+                                  return;
+                                }
+                                if (
+                                  !inpostId ||
+                                  !canPickupPointFulfillCart(inpostId)
+                                ) {
+                                  haptic.heavy();
+                                  showMissingStockFulfillmentAlert({
+                                    kind: "delivery",
+                                    placeLabel: "InPost",
+                                    contextId: inpostId,
+                                  });
+                                  return;
+                                }
                                 haptic.light();
 
                                 const ok = trySwitchCheckout({
