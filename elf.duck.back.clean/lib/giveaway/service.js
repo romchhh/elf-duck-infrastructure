@@ -359,7 +359,7 @@ export async function listWinners(monthKey) {
 
   const tgIds = [...new Set(rows.map((r) => String(r.telegramId || "").trim()))];
   const users = await User.find({ telegramId: { $in: tgIds } })
-    .select({ telegramId: 1, username: 1, firstName: 1, lastName: 1 })
+    .select({ telegramId: 1, username: 1, firstName: 1, lastName: 1, photoUrl: 1 })
     .lean();
   const userMap = new Map(users.map((u) => [String(u.telegramId), u]));
 
@@ -413,6 +413,7 @@ export async function listWinners(monthKey) {
       username: user.username || "",
       firstName: user.firstName || "",
       lastName: user.lastName || "",
+      photoUrl: String(user.photoUrl || "").trim(),
       entriesCount: stats.entriesCount,
       testEntriesCount: stats.testEntriesCount,
       joinedAt: joinedMap.get(tg) || null,
@@ -471,6 +472,7 @@ export async function getGiveawayPublicState({
     username: row.username || "",
     firstName: row.firstName || "",
     lastName: row.lastName || "",
+    photoUrl: String(row.photoUrl || "").trim(),
   }));
 
   const userLang =
