@@ -241,10 +241,21 @@ html.ny-season .complaintSheet::before {
 }
 
 html.ny-season .paymentInputModal,
-html.ny-season .giveawayModal,
 html.ny-season .complaintSheet {
   position: relative;
   overflow: hidden;
+}
+
+html.ny-season .giveawayModal {
+  position: relative;
+  overflow: hidden;
+}
+
+html.ny-season .giveawayModal .giveawayModalScroll {
+  overflow-x: hidden;
+  overflow-y: scroll;
+  -webkit-overflow-scrolling: touch;
+  touch-action: pan-y;
 }
 
 /* Top gift scrolls with menu content */

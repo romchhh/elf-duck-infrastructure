@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useMemo, useState } from "react";
+import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { useNavigate } from "react-router-dom";
 import doneIcon from "../assets/doneIcon.webp";
@@ -101,6 +101,40 @@ function msUntilNextContestStart(now = new Date()) {
   return Math.max(0, target - now.getTime());
 }
 
+function winnerInitial(winner = {}) {
+  const fromName = String(winner.firstName || winner.username || "?")
+    .trim()
+    .replace(/^@/, "")
+    .charAt(0);
+  return (fromName || "?").toUpperCase();
+}
+
+function WinnerAvatar({ winner }) {
+  const photoUrl = String(winner?.photoUrl || "").trim();
+  const [broken, setBroken] = useState(false);
+  const showPhoto = Boolean(photoUrl) && !broken;
+
+  return (
+    <span className="giveawayWinnersAvatar" aria-hidden={!showPhoto}>
+      {showPhoto ? (
+        <img
+          src={photoUrl}
+          alt=""
+          className="giveawayWinnersAvatarImg"
+          loading="eager"
+          decoding="async"
+          referrerPolicy="no-referrer"
+          onError={() => setBroken(true)}
+        />
+      ) : (
+        <span className="giveawayWinnersAvatarFallback">
+          {winnerInitial(winner)}
+        </span>
+      )}
+    </span>
+  );
+}
+
 function formatWinnerLabel(winner = {}) {
   const username = String(winner.username || "").trim().replace(/^@/, "");
   if (username) return `@${username}`;
@@ -123,7 +157,94 @@ function formatAmountZl(value) {
   })} zł`;
 }
 
+function readGiveawayModalMaxHeightPx() {
+  if (typeof window === "undefined") return 560;
+  const tg = window.Telegram?.WebApp;
+  const h = Number(
+    tg?.viewportStableHeight ||
+      tg?.viewportHeight ||
+      window.visualViewport?.height ||
+      window.innerHeight ||
+      0
+  );
+  const usable = h > 0 ? h : 640;
+  return Math.max(280, Math.round(usable - 24));
+}
+
 function GiveawayModalShell({ open, onClose, title, children }) {
+  const scrollRef = useRef(null);
+
+  useEffect(() => {
+    if (!open || typeof document === "undefined") return undefined;
+
+    const applyHeight = () => {
+      const maxH = Math.round(readGiveawayModalMaxHeightPx() * 0.86);
+      document.documentElement.style.setProperty(
+        "--giveaway-modal-max-h",
+        `${maxH}px`
+      );
+    };
+    applyHeight();
+
+    const tg = window.Telegram?.WebApp;
+    try {
+      tg?.onEvent?.("viewportChanged", applyHeight);
+    } catch (_) {}
+    window.visualViewport?.addEventListener?.("resize", applyHeight);
+    window.addEventListener("resize", applyHeight);
+
+    const locked = [];
+    document
+      .querySelectorAll(
+        ".scrollContent, .appPageChromeScroll, .bannerScroll, .scrollCartContent"
+      )
+      .forEach((el) => {
+        locked.push([el, el.style.overflow, el.style.overflowY]);
+        el.style.overflow = "hidden";
+        el.style.overflowY = "hidden";
+      });
+
+    const scrollEl = scrollRef.current;
+    let startY = 0;
+    let startScroll = 0;
+    const onTouchStart = (event) => {
+      startY = event.touches?.[0]?.clientY || 0;
+      startScroll = scrollEl?.scrollTop || 0;
+    };
+    const onTouchMove = (event) => {
+      if (!scrollEl) return;
+      event.stopPropagation();
+      const y = event.touches?.[0]?.clientY || 0;
+      const delta = startY - y;
+      const maxScroll = scrollEl.scrollHeight - scrollEl.clientHeight;
+      if (maxScroll <= 1) return;
+      const next = Math.min(maxScroll, Math.max(0, startScroll + delta));
+      const atTop = scrollEl.scrollTop <= 0 && delta < 0;
+      const atBottom = scrollEl.scrollTop >= maxScroll - 1 && delta > 0;
+      if (!atTop && !atBottom) {
+        scrollEl.scrollTop = next;
+        if (event.cancelable) event.preventDefault();
+      }
+    };
+    scrollEl?.addEventListener("touchstart", onTouchStart, { passive: true });
+    scrollEl?.addEventListener("touchmove", onTouchMove, { passive: false });
+
+    return () => {
+      try {
+        tg?.offEvent?.("viewportChanged", applyHeight);
+      } catch (_) {}
+      window.visualViewport?.removeEventListener?.("resize", applyHeight);
+      window.removeEventListener("resize", applyHeight);
+      document.documentElement.style.removeProperty("--giveaway-modal-max-h");
+      locked.forEach(([el, overflow, overflowY]) => {
+        el.style.overflow = overflow;
+        el.style.overflowY = overflowY;
+      });
+      scrollEl?.removeEventListener("touchstart", onTouchStart);
+      scrollEl?.removeEventListener("touchmove", onTouchMove);
+    };
+  }, [open]);
+
   if (!open || typeof document === "undefined") return null;
 
   return createPortal(
@@ -148,7 +269,9 @@ function GiveawayModalShell({ open, onClose, title, children }) {
           ×
         </button>
         <h3 id="giveawayModalTitle">{title}</h3>
-        {children}
+        <div ref={scrollRef} className="giveawayModalScroll">
+          {children}
+        </div>
       </div>
     </div>,
     document.body
@@ -168,6 +291,7 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
   const [loading, setLoading] = useState(false);
   const [rulesOpen, setRulesOpen] = useState(false);
   const [winnersOpen, setWinnersOpen] = useState(false);
+  const [winnersLoading, setWinnersLoading] = useState(false);
   const [tick, setTick] = useState(Date.now());
 
   const applyState = useCallback((data) => {
@@ -206,15 +330,17 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
   const waitingNext =
     phase === "waiting_next" || phase === "awaiting_draw";
 
-  const liveMode = resultsReady
-    ? "winners"
-    : state && (waitingNext || !participationOpen)
-      ? "countdown"
-      : activelyParticipating
-        ? "joined"
-        : hasJoined
-          ? "needOrder"
-          : "join";
+  const hasPublishedWinners = winners.length > 0;
+  const liveMode =
+    resultsReady || (waitingNext && hasPublishedWinners)
+      ? "winners"
+      : state && (waitingNext || !participationOpen)
+        ? "countdown"
+        : activelyParticipating
+          ? "joined"
+          : hasJoined
+            ? "needOrder"
+            : "join";
   const mode = preview || liveMode;
 
   const goToCatalog = useCallback(() => {
@@ -327,10 +453,18 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
     setRulesOpen(true);
   };
 
-  const openWinners = (event) => {
+  const openWinners = async (event) => {
     event.stopPropagation();
     haptic.light();
     setWinnersOpen(true);
+    if (preview) return;
+    setWinnersLoading(true);
+    try {
+      const data = await fetchGiveawayCurrent({ force: true });
+      if (data?.ok) applyState(data);
+    } finally {
+      setWinnersLoading(false);
+    }
   };
 
   return (
@@ -447,8 +581,19 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
         onClose={() => setWinnersOpen(false)}
         title={t("Победители розыгрыша", "Zwycięzcy konkursu")}
       >
-        {displayWinners.length ? (
-          <ol className="giveawayWinnersList">
+        {winnersLoading ? (
+          <p className="giveawayWinnersEmpty">
+            {t("Загружаем список…", "Ładujemy listę…")}
+          </p>
+        ) : displayWinners.length ? (
+          <>
+            <p className="giveawayWinnersSummary">
+              {t(
+                `Всего победителей: ${displayWinners.length}`,
+                `Zwycięzców: ${displayWinners.length}`
+              )}
+            </p>
+            <ol className="giveawayWinnersList">
             {displayWinners.map((winner) => (
               <li
                 key={`${winner.place}-${winner.telegramId || winner.username || winner.firstName}`}
@@ -457,6 +602,7 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
                 <span className="giveawayWinnersPlace">
                   {Number(winner.place) || "—"}
                 </span>
+                <WinnerAvatar winner={winner} />
                 <span className="giveawayWinnersMeta">
                   <span className="giveawayWinnersName">
                     {formatWinnerLabel(winner)}
@@ -467,7 +613,8 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
                 </span>
               </li>
             ))}
-          </ol>
+            </ol>
+          </>
         ) : (
           <p className="giveawayWinnersEmpty">
             {t(

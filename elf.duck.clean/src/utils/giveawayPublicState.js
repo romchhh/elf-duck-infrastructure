@@ -91,6 +91,15 @@ export function subscribeGiveaway(listener) {
 /** Один in-flight запит на всі компоненти сторінки. */
 export async function fetchGiveawayCurrent({ force = false } = {}) {
   const now = Date.now();
+  if (force) {
+    try {
+      if (typeof sessionStorage !== "undefined") {
+        sessionStorage.removeItem(SESSION_KEY);
+      }
+    } catch {
+      // ignore
+    }
+  }
   if (!force && cache.data && now - cache.fetchedAt < CACHE_TTL_MS) {
     return cache.data;
   }
