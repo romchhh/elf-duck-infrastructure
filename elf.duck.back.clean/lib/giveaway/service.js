@@ -26,6 +26,7 @@ import {
 } from "./config.js";
 import { pushMarkdownToHtml } from "../crm/pushMessageFormat.js";
 import { getDefaultGiveawayWinnerBannerUrl } from "./winnerBannerMedia.js";
+import { publicWinnerPhotoUrl } from "./winnerPhoto.js";
 import { recalcUserCashbackBalanceFromLedger } from "../cashback/manualAdmin.js";
 import {
   computeGiveawayMonthRevenue,
@@ -442,22 +443,26 @@ export async function getGiveawayPublicState({
   const activelyParticipating = joined && myEntries > 0;
 
   const participationOpen = isGiveawayMonthLive(month);
-  const showWinners = isGiveawayWinnersVisible(month);
+  const showWinnersBanner = isGiveawayWinnersVisible(month);
   const winnersUntil = giveawayWinnersVisibleUntil(month.drawnAt);
+  const monthHasDrawnResults = ["drawn", "credited", "notified"].includes(
+    String(month.status || "").trim()
+  );
+  const includeWinnersList = monthHasDrawnResults || showWinnersBanner;
 
   const isCurrentMonth =
     String(month.monthKey || "") === getActiveGiveawayMonthKey();
   const bannerVisible =
     isCurrentMonth &&
     (participationOpen ||
-      showWinners ||
+      showWinnersBanner ||
       phase === "awaiting_draw" ||
       phase === "waiting_next");
 
   const [participantsCount, entriesCount, winnersRaw] = await Promise.all([
     countParticipants(monthKey),
     countEntries(monthKey),
-    showWinners ? listWinners(monthKey) : Promise.resolve([]),
+    includeWinnersList ? listWinners(monthKey) : Promise.resolve([]),
   ]);
 
   let countdownMs = msUntilNextGiveawayMonth();
@@ -466,14 +471,17 @@ export async function getGiveawayPublicState({
   }
 
   /** Публічний список без сирих telegramId. */
-  const winners = (winnersRaw || []).map((row) => ({
-    place: row.place,
-    amountZl: row.amountZl,
-    username: row.username || "",
-    firstName: row.firstName || "",
-    lastName: row.lastName || "",
-    photoUrl: String(row.photoUrl || "").trim(),
-  }));
+  const winners = (winnersRaw || []).map((row) => {
+    const hasPhoto = Boolean(String(row.photoUrl || "").trim());
+    return {
+      place: row.place,
+      amountZl: row.amountZl,
+      username: row.username || "",
+      firstName: row.firstName || "",
+      lastName: row.lastName || "",
+      photoUrl: publicWinnerPhotoUrl(monthKey, row.place, hasPhoto),
+    };
+  });
 
   const userLang =
     tg &&

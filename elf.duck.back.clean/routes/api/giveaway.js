@@ -9,9 +9,26 @@ import {
   getGiveawayReviewContext,
   submitGiveawayPromoReview,
 } from "../../lib/support/giveawayReview.js";
+import { streamGiveawayWinnerPhoto } from "../../lib/giveaway/winnerPhoto.js";
 
 export function registerRoutes(app) {
   bindApiGlobals();
+
+  app.get("/giveaway/winner-photo/:monthKey/:place", async (req, res) => {
+    try {
+      await ensureGiveawayIndexes();
+      await streamGiveawayWinnerPhoto({
+        monthKey: req.params?.monthKey,
+        place: req.params?.place,
+        res,
+      });
+    } catch (error) {
+      console.error("GET /giveaway/winner-photo error:", error);
+      if (!res.headersSent) {
+        return res.status(500).end();
+      }
+    }
+  });
 
   app.get("/giveaway/current", async (req, res) => {
     try {
