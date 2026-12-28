@@ -99,6 +99,49 @@ export function getWarsawNowMinutes() {
   return hh * 60 + mm;
 }
 
+export function getWarsawNowSeconds(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Warsaw",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const hh = Number(parts.find((p) => p.type === "hour")?.value || 0);
+  const mm = Number(parts.find((p) => p.type === "minute")?.value || 0);
+  const ss = Number(parts.find((p) => p.type === "second")?.value || 0);
+  return hh * 3600 + mm * 60 + ss;
+}
+
+export function getPickupPaymentCloseBlock(point, now = new Date()) {
+  if (!point) return { blocked: false };
+  const key = String(point?.key || "")
+    .trim()
+    .toLowerCase()
+    .replace(/,+$/, "");
+  if (point?.isTestPoint === true || key === "elfduck-test") {
+    return { blocked: false };
+  }
+
+  const openState = getPointOpenStateNow(point);
+  const periods = Array.isArray(openState?.periods) ? openState.periods : [];
+  const dayOpenTo =
+    periods[periods.length - 1]?.openTo || openState?.openTo || "";
+  if (!dayOpenTo) return { blocked: false };
+
+  const closeSeconds = timeToMinutes(dayOpenTo) * 60;
+  const secondsUntilClose = closeSeconds - getWarsawNowSeconds(now);
+  if (secondsUntilClose <= 5 * 60) {
+    return {
+      blocked: true,
+      secondsUntilClose,
+      closeLabel: dayOpenTo,
+    };
+  }
+  return { blocked: false, secondsUntilClose, closeLabel: dayOpenTo };
+}
+
 export function timeToMinutes(hhmm) {
   const [h, m] = String(hhmm || "0:0").split(":").map(Number);
   return h * 60 + m;

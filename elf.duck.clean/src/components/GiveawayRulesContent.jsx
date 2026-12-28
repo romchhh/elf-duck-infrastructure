@@ -17,17 +17,59 @@ function RuleRow({ icon, iconClassName = "", children }) {
   );
 }
 
+function formatPool(amountZl) {
+  const n = Math.round(Number(amountZl || 0));
+  if (!Number.isFinite(n) || n <= 0) return "4 000";
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
+
+function prizeLineFromTiers(prizeTiers, winnerCount) {
+  const tiers = Array.isArray(prizeTiers) ? prizeTiers : [];
+  if (!tiers.length) {
+    return t(
+      "Призы: 1–15-е места — по 100 zł, 16–65-е — по 50 zł.",
+      "Nagrody: miejsca 1–15 — po 100 zł, 16–65 — po 50 zł."
+    );
+  }
+  const ru = tiers
+    .map((tier) => {
+      const from = Number(tier.fromPlace || 0);
+      const to = Number(tier.toPlace || from);
+      const amount = Number(tier.amountZl || 0);
+      if (from === to) return `${from}-е место — ${amount} zł`;
+      return `${from}–${to}-е места — по ${amount} zł`;
+    })
+    .join(", ");
+  const pl = tiers
+    .map((tier) => {
+      const from = Number(tier.fromPlace || 0);
+      const to = Number(tier.toPlace || from);
+      const amount = Number(tier.amountZl || 0);
+      if (from === to) return `miejsce ${from} — ${amount} zł`;
+      return `miejsca ${from}–${to} — po ${amount} zł`;
+    })
+    .join(", ");
+  return t(`Призы: ${ru}.`, `Nagrody: ${pl}.`);
+}
+
 /** Структуровані правила (як у CRM); кастомний текст — plain fallback. */
-export default function GiveawayRulesContent({ rulesText = "" }) {
+export default function GiveawayRulesContent({ rulesText = "", settings = null }) {
   const custom = String(rulesText || "").trim();
   const looksLikeDefault =
     !custom ||
     /2\s*000\s*zł/i.test(custom) ||
+    /4\s*000\s*zł/i.test(custom) ||
     /Elf\s*Duck|ELF\s*DUCK/i.test(custom);
 
   if (!looksLikeDefault) {
     return <pre className="giveawayRulesText giveawayRulesText--plain">{custom}</pre>;
   }
+
+  const winnerCount = Math.max(
+    1,
+    Number(settings?.winnerCount || 65)
+  );
+  const prizePool = formatPool(settings?.prizePoolZl || 4000);
 
   return (
     <div className="giveawayRulesStructured">
@@ -38,8 +80,8 @@ export default function GiveawayRulesContent({ rulesText = "" }) {
         <div className="giveawayRulesHeroText">
           <p className="giveawayRulesHeroTitle">
             {t(
-              "Каждый месяц ELF DUCK раздаёт 2 000 zł среди 25 победителей.",
-              "Co miesiąc ELF DUCK rozdaje 2 000 zł wśród 25 zwycięzców."
+              `Каждый месяц ELF DUCK раздаёт ${prizePool} zł среди ${winnerCount} победителей.`,
+              `Co miesiąc ELF DUCK rozdaje ${prizePool} zł wśród ${winnerCount} zwycięzców.`
             )}
           </p>
         </div>
@@ -54,8 +96,8 @@ export default function GiveawayRulesContent({ rulesText = "" }) {
         </RuleRow>
         <RuleRow icon={doneIcon}>
           {t(
-            "25-го числа случайным образом определяем 25 победителей.",
-            "25. dnia losujemy 25 zwycięzców."
+            `25-го числа случайным образом определяем ${winnerCount} победителей.`,
+            `25. dnia losujemy ${winnerCount} zwycięzców.`
           )}
         </RuleRow>
         <RuleRow icon={buyIcon}>
@@ -65,10 +107,7 @@ export default function GiveawayRulesContent({ rulesText = "" }) {
           )}
         </RuleRow>
         <RuleRow icon={promoTicketIcon} iconClassName="giveawayRulesIconWrap--ticket">
-          {t(
-            "Призы: 1–5-е места — по 150 zł, 6–10-е — по 100 zł, 11–25-е — по 50 zł.",
-            "Nagrody: miejsca 1–5 — po 150 zł, 6–10 — po 100 zł, 11–25 — po 50 zł."
-          )}
+          {prizeLineFromTiers(settings?.prizeTiers, winnerCount)}
         </RuleRow>
         <RuleRow icon={cashbackCoinsIcon} iconClassName="giveawayRulesIconWrap--coins">
           {t(

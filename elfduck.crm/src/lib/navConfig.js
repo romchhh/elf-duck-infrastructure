@@ -29,7 +29,7 @@ export const groups = [
       { to: '/marketing/partners', label: 'Партнёры', icon: Handshake },
       { to: '/marketing/cashback', label: 'Кэшбэк', icon: Gift },
       { to: '/marketing/promo-codes', label: 'Промокоды', icon: TicketPercent },
-      { to: '/marketing/giveaway', label: 'Розыгрыш 2 000 zł', icon: Trophy },
+      { to: '/marketing/giveaway', label: 'Розыгрыш 4 000 zł', icon: Trophy },
       { to: '/marketing/push', label: 'Push-рассылки', icon: Send },
       ...(TEGGER_URL
         ? [{ href: TEGGER_URL, label: 'Tegger', icon: Tags, external: true }]

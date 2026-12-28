@@ -72,6 +72,7 @@ import {
   setCheckoutReturnPath,
 } from "../utils/appBackNavigation";
 import { orderNeedsArrivalConfirm } from "../utils/orderArrivalConfirm.js";
+import { guardPickupPaymentNavigation } from "../utils/pickupPaymentCloseWindow.js";
 import {
   checkoutPaymentPath,
   checkoutArrivalPath,
@@ -8456,10 +8457,30 @@ if (pointBlob.includes("srodmiescie")) {
                             });
                           }
                         } else {
-                          navigate(checkoutPaymentPath(createdId), {
-                            replace: true,
-                            state: { seedOrder: createdOrder },
-                          });
+                          const payPoint =
+                            (pickupPoints || []).find(
+                              (p) =>
+                                String(p?._id || "") ===
+                                String(
+                                  createdOrder?.pickupPointId ||
+                                    checkoutPickupPointId ||
+                                    ""
+                                )
+                            ) || selectedPickupPoint;
+                          if (
+                            !guardPickupPaymentNavigation({
+                              order: createdOrder,
+                              point: payPoint,
+                              t,
+                            })
+                          ) {
+                            navigate(appPath("/orders"), { replace: true });
+                          } else {
+                            navigate(checkoutPaymentPath(createdId), {
+                              replace: true,
+                              state: { seedOrder: createdOrder },
+                            });
+                          }
                         }
 
                         setTimeout(() => {

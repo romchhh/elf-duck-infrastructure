@@ -2205,6 +2205,18 @@ app.post("/orders/:id/payment-check", async (req, res) => {
 
     const point = await resolveOrderPaymentPoint(order);
 
+    if (String(order?.deliveryType || "").trim().toLowerCase() === "pickup") {
+      const closeBlock = getPickupPaymentCloseBlock(point);
+      if (closeBlock?.blocked) {
+        return res.status(400).json({
+          ok: false,
+          error: "POINT_CLOSING_SOON",
+          closeLabel: closeBlock.closeLabel || "",
+          secondsUntilClose: closeBlock.secondsUntilClose,
+        });
+      }
+    }
+
     const allowedMethods = Array.isArray(point?.paymentConfig?.methods)
       ? point.paymentConfig.methods
           .filter((m) => m && m.isActive !== false)

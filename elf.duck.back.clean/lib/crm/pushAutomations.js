@@ -110,6 +110,10 @@ export function registerCrmBroadcastRunner(fn) {
   broadcastRunner = typeof fn === "function" ? fn : null;
 }
 
+export function getCrmBroadcastRunner() {
+  return broadcastRunner;
+}
+
 function automationsCollection() {
   return mongoose.connection.collection(CRM_PUSH_AUTOMATIONS_COLLECTION);
 }

@@ -21,7 +21,7 @@ const meta = {
     subtitle: 'Статистика и управление промокодами',
   },
   '/marketing/giveaway': {
-    title: 'Розыгрыш 2 000 zł',
+    title: 'Розыгрыш 4 000 zł',
     subtitle: 'Участники, итоги, начисление и уведомления',
   },
   '/marketing/push': { title: 'Push-рассылки', subtitle: 'Создание и аналитика кампаний' },

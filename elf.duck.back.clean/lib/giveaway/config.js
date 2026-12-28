@@ -1,11 +1,10 @@
-export const GIVEAWAY_PRIZE_TOTAL_ZL = 2000;
-export const GIVEAWAY_WINNER_COUNT = 25;
+export const GIVEAWAY_PRIZE_TOTAL_ZL = 4000;
+export const GIVEAWAY_WINNER_COUNT = 65;
 
-/** Дефолтні тири призів (як у класичному розіграші 2 000 zł). */
+/** Дефолтні тири призів (січневий розіграш 4 000 zł). */
 export const DEFAULT_GIVEAWAY_PRIZE_TIERS = [
-  { fromPlace: 1, toPlace: 5, amountZl: 150 },
-  { fromPlace: 6, toPlace: 10, amountZl: 100 },
-  { fromPlace: 11, toPlace: 25, amountZl: 50 },
+  { fromPlace: 1, toPlace: 15, amountZl: 100 },
+  { fromPlace: 16, toPlace: 65, amountZl: 50 },
 ];
 
 export function getDefaultGiveawaySettings() {
@@ -145,9 +144,8 @@ export function prizeAmountForPlace(place, settings = null) {
     return 0;
   }
 
-  if (p >= 1 && p <= 5) return 150;
-  if (p >= 6 && p <= 10) return 100;
-  if (p >= 11 && p <= 25) return 50;
+  if (p >= 1 && p <= 15) return 100;
+  if (p >= 16 && p <= 65) return 50;
   return 0;
 }
 
@@ -160,26 +158,81 @@ export function sumPrizePoolZl(settings = null) {
   return Number(total.toFixed(2));
 }
 
-export const GIVEAWAY_RULES_RU = `Каждый месяц ELF DUCK раздаёт 2 000 zł среди 25 победителей.
+export function formatGiveawayPrizePoolLabel(amountZl) {
+  const n = Math.round(Number(amountZl || 0));
+  if (!Number.isFinite(n)) return "0";
+  return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
+}
 
-• Период участия — с 1-го по 25-е число каждого месяца.
-• 25-го числа случайным образом определяем 25 победителей.
-• Один оплаченный заказ = один шанс на победу. Сумма заказа не важна.
-• Менеджеры магазина в розыгрыше не участвуют.
-• Призы: 1–5-е места — по 150 zł, 6–10-е — по 100 zł, 11–25-е — по 50 zł.
-• Выигрыш автоматически начисляется на ваш баланс.`;
+function formatPrizeTiersLine(prizeTiers, lang) {
+  const isPl = lang === "pl";
+  const parts = (prizeTiers || []).map((tier) => {
+    const from = Number(tier.fromPlace || 0);
+    const to = Number(tier.toPlace || from);
+    const amount = Number(tier.amountZl || 0);
+    if (from === to) {
+      return isPl
+        ? `miejsce ${from} — ${amount} zł`
+        : `${from}-е место — ${amount} zł`;
+    }
+    return isPl
+      ? `miejsca ${from}–${to} — po ${amount} zł`
+      : `${from}–${to}-е места — по ${amount} zł`;
+  });
+  if (!parts.length) {
+    return isPl ? "Nagrody według zasad miesiąca." : "Призы по правилам месяца.";
+  }
+  return `${isPl ? "Nagrody" : "Призы"}: ${parts.join(isPl ? ", " : ", ")}.`;
+}
 
-export const GIVEAWAY_RULES_PL = `Co miesiąc ELF DUCK rozdaje 2 000 zł wśród 25 zwycięzców.
+/** Правила місяця з його призів, якщо в CRM не зберегли свій текст. */
+export function defaultGiveawayRulesForSettings(settings = null, language = "ru") {
+  const cfg = resolveGiveawaySettings(settings || getDefaultGiveawaySettings());
+  const lang = String(language || "ru").trim().toLowerCase() === "pl" ? "pl" : "ru";
+  const pool = formatGiveawayPrizePoolLabel(sumPrizePoolZl(cfg));
+  const winners = cfg.winnerCount;
+  const prizes = formatPrizeTiersLine(cfg.prizeTiers, lang);
+
+  if (lang === "pl") {
+    return `Co miesiąc ELF DUCK rozdaje ${pool} zł wśród ${winners} zwycięzców.
 
 • Okres udziału — od 1. do 25. dnia każdego miesiąca.
-• 25. dnia losujemy 25 zwycięzców.
+• 25. dnia losujemy ${winners} zwycięzców.
 • Jedno opłacone zamówienie = jedna szansa na wygraną. Kwota zamówienia nie ma znaczenia.
 • Menedżerowie sklepu nie biorą udziału w konkursie.
-• Nagrody: miejsca 1–5 — po 150 zł, 6–10 — po 100 zł, 11–25 — po 50 zł.
+• ${prizes}
 • Wygrana jest automatycznie dodawana do Twojego salda.`;
+  }
+
+  return `Каждый месяц ELF DUCK раздаёт ${pool} zł среди ${winners} победителей.
+
+• Период участия — с 1-го по 25-е число каждого месяца.
+• 25-го числа случайным образом определяем ${winners} победителей.
+• Один оплаченный заказ = один шанс на победу. Сумма заказа не важна.
+• Менеджеры магазина в розыгрыше не участвуют.
+• ${prizes}
+• Выигрыш автоматически начисляется на ваш баланс.`;
+}
+
+export function resolveGiveawayRulesText(settings = null, language = "ru") {
+  const cfg = resolveGiveawaySettings(settings || {});
+  const lang = String(language || "ru").trim().toLowerCase() === "pl" ? "pl" : "ru";
+  const custom = lang === "pl" ? cfg.rulesPl : cfg.rulesRu;
+  return custom || defaultGiveawayRulesForSettings(cfg, lang);
+}
+
+export const GIVEAWAY_RULES_RU = defaultGiveawayRulesForSettings(
+  getDefaultGiveawaySettings(),
+  "ru"
+);
+
+export const GIVEAWAY_RULES_PL = defaultGiveawayRulesForSettings(
+  getDefaultGiveawaySettings(),
+  "pl"
+);
 
 export const GIVEAWAY_WINNER_MESSAGE_RU =
-  "Поздравляем! Вы победили в нашей новой рубрике „ElfDuck раздаёт 2 000 zł“. Ваш выигрыш в размере {amount} zł уже начислен на баланс.";
+  "Поздравляем! Вы победили в нашей новой рубрике „ElfDuck раздаёт 4 000 zł“. Ваш выигрыш в размере {amount} zł уже начислен на баланс.";
 
 export const GIVEAWAY_WINNER_MESSAGE_PL =
-  "Gratulacje! Wygrałeś w rubryce „ElfDuck rozdaje 2 000 zł”. Twoja wygrana {amount} zł została już dodana do salda cashbacku.";
+  "Gratulacje! Wygrałeś w rubryce „ElfDuck rozdaje 4 000 zł”. Twoja wygrana {amount} zł została już dodana do salda cashbacku.";

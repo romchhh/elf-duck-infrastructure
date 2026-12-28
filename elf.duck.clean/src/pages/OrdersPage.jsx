@@ -56,6 +56,7 @@ import {
   orderNeedsArrivalConfirm,
   getOrderPaymentStepLabel,
 } from "../utils/orderArrivalConfirm.js";
+import { guardPickupPaymentNavigation } from "../utils/pickupPaymentCloseWindow.js";
 import {
   checkoutPaymentPath,
   checkoutArrivalPath,
@@ -610,6 +611,15 @@ useEffect(() => {
         }
 
         haptic.light();
+        if (
+            !guardPickupPaymentNavigation({
+                order,
+                point: getOrderPickupPoint(order),
+                t,
+            })
+        ) {
+            return;
+        }
         navigate(checkoutPaymentPath(id), {
             state: { seedOrder: order },
         });
@@ -688,6 +698,15 @@ useEffect(() => {
         const seed = targetOrder ? { seedOrder: targetOrder } : {};
         if (targetOrder && orderNeedsArrivalConfirm(targetOrder)) {
             navigate(checkoutArrivalPath(orderId), { replace: true, state: seed });
+        } else if (
+            targetOrder &&
+            !guardPickupPaymentNavigation({
+                order: targetOrder,
+                point: getOrderPickupPoint(targetOrder),
+                t,
+            })
+        ) {
+            return;
         } else {
             navigate(checkoutPaymentPath(orderId), { replace: true, state: seed });
         }

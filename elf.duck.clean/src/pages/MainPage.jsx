@@ -151,6 +151,7 @@ import {
   orderNeedsArrivalConfirm,
   getOrderPaymentStepLabel,
 } from "../utils/orderArrivalConfirm.js";
+import { guardPickupPaymentNavigation } from "../utils/pickupPaymentCloseWindow.js";
 import {
   checkoutPaymentPath,
   checkoutArrivalPath,
@@ -3969,6 +3970,20 @@ navigate(resolveCartOpenPath());
                         import("./checkout/ArrivalCheckoutPage.jsx").finally(() => {
                           navigate(checkoutArrivalPath(id), { state: seed });
                         });
+                        return;
+                      }
+                      const payPoint = (pickupPoints || []).find(
+                        (p) =>
+                          String(p?._id || "") ===
+                          String(activeOrder?.pickupPointId || "")
+                      );
+                      if (
+                        !guardPickupPaymentNavigation({
+                          order: activeOrder,
+                          point: payPoint,
+                          t,
+                        })
+                      ) {
                         return;
                       }
                       import("./checkout/PaymentCheckoutPage.jsx").finally(() => {

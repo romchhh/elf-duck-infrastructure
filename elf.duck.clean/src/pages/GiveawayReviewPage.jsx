@@ -16,7 +16,7 @@ const COPY = {
     badge: "Розыгрыш Elf Duck",
     title: "Оцени наш сервис",
     subtitle:
-      "Ты уже в розыгрыше на 2 000 zł. Короткий отзыв поможет нам стать лучше — без бонусов, просто честная оценка.",
+      "Ты уже в розыгрыше на 4 000 zł. Короткий отзыв поможет нам стать лучше — без бонусов, просто честная оценка.",
     unavailableTitle: "Оценка недоступна",
     unavailableText: "Открой ссылку из сообщения о розыгрыше в Telegram.",
     toShop: "В магазин",
@@ -45,7 +45,7 @@ const COPY = {
     badge: "Losowanie Elf Duck",
     title: "Oceń nasz serwis",
     subtitle:
-      "Już bierzesz udział w losowaniu 2 000 zł. Krótka opinia pomoże nam się poprawić — bez bonusów, tylko szczera ocena.",
+      "Już bierzesz udział w losowaniu 4 000 zł. Krótka opinia pomoże nam się poprawić — bez bonusów, tylko szczera ocena.",
     unavailableTitle: "Ocena niedostępna",
     unavailableText: "Otwórz link z wiadomości o losowaniu w Telegramie.",
     toShop: "Do sklepu",
@@ -304,10 +304,10 @@ export default function GiveawayReviewPage() {
           </div>
         ) : null}
         <div>
-          {copy.prize}: {Number(context?.prizePoolZl || 2000)} zł
+          {copy.prize}: {Number(context?.prizePoolZl || 4000)} zł
         </div>
         <div>
-          {copy.winners}: {Number(context?.winnerCount || 25)}
+          {copy.winners}: {Number(context?.winnerCount || 65)}
         </div>
       </div>
 

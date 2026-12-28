@@ -52,6 +52,25 @@ export default function AppNoticeModal() {
     clearAppNotice();
   };
 
+  const openAction = () => {
+    const url = String(notice.actionUrl || "").trim();
+    if (!url) return;
+    haptic.light();
+    const tg = window.Telegram?.WebApp;
+    try {
+      if (tg?.openTelegramLink && /t\.me\//i.test(url)) {
+        tg.openTelegramLink(url);
+      } else if (tg?.openLink) {
+        tg.openLink(url);
+      } else {
+        window.open(url, "_blank", "noopener,noreferrer");
+      }
+    } catch {
+      window.open(url, "_blank", "noopener,noreferrer");
+    }
+    clearAppNotice();
+  };
+
   return createPortal(
     <div
       className="appNoticeOverlay"
@@ -82,7 +101,19 @@ export default function AppNoticeModal() {
           </div>
         ) : null}
 
-        <button type="button" className="appNoticeOk" onClick={close}>
+        {notice.actionLabel && notice.actionUrl ? (
+          <button type="button" className="appNoticeOk" onClick={openAction}>
+            {notice.actionLabel}
+          </button>
+        ) : null}
+
+        <button
+          type="button"
+          className={`appNoticeOk${
+            notice.actionLabel && notice.actionUrl ? " appNoticeOk--secondary" : ""
+          }`}
+          onClick={close}
+        >
           {okLabel}
         </button>
       </div>

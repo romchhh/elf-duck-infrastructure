@@ -19,10 +19,9 @@ import {
   sumPrizePoolZl,
   getDefaultGiveawaySettings,
   normalizeGiveawaySettings,
-  GIVEAWAY_RULES_PL,
-  GIVEAWAY_RULES_RU,
   GIVEAWAY_WINNER_MESSAGE_PL,
   GIVEAWAY_WINNER_MESSAGE_RU,
+  resolveGiveawayRulesText,
 } from "./config.js";
 import { pushMarkdownToHtml } from "../crm/pushMessageFormat.js";
 import { getDefaultGiveawayWinnerBannerUrl } from "./winnerBannerMedia.js";
@@ -455,10 +454,7 @@ export async function getGiveawayPublicState({
   const participationOpen = isGiveawayMonthLive(month);
   const showWinnersBanner = isGiveawayWinnersVisible(month);
   const winnersUntil = giveawayWinnersVisibleUntil(month.drawnAt);
-  const monthHasDrawnResults = ["drawn", "credited", "notified"].includes(
-    String(month.status || "").trim()
-  );
-  const includeWinnersList = monthHasDrawnResults || showWinnersBanner;
+  const includeWinnersList = showWinnersBanner;
 
   const isCurrentMonth =
     String(month.monthKey || "") === getActiveGiveawayMonthKey();
@@ -504,9 +500,7 @@ export async function getGiveawayPublicState({
 
   const settings = resolveGiveawaySettings(month);
   const isPl = String(userLang || "").toLowerCase() === "pl";
-  const rules = isPl
-    ? settings.rulesPl || GIVEAWAY_RULES_PL
-    : settings.rulesRu || GIVEAWAY_RULES_RU;
+  const rules = resolveGiveawayRulesText(settings, isPl ? "pl" : "ru");
 
   return {
     monthKey,
@@ -528,8 +522,8 @@ export async function getGiveawayPublicState({
     winners,
     countdownMs,
     winnersVisibleUntil: winnersUntil ? winnersUntil.toISOString() : null,
-    rulesRu: settings.rulesRu || GIVEAWAY_RULES_RU,
-    rulesPl: settings.rulesPl || GIVEAWAY_RULES_PL,
+    rulesRu: resolveGiveawayRulesText(settings, "ru"),
+    rulesPl: resolveGiveawayRulesText(settings, "pl"),
     rules,
     drawnAt: month.drawnAt || null,
     creditedAt: month.creditedAt || null,

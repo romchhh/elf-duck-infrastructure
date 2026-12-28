@@ -2,7 +2,7 @@
  * Конвертує Frame 138/142 (RU/PL) у WebP для /giveaway-media.
  *
  *   node scripts/import-giveaway-winner-banners.mjs
- *   node scripts/import-giveaway-winner-banners.mjs --ru ../Frame\ 138.png --pl ../Frame\ 142.png
+ *   node scripts/import-giveaway-winner-banners.mjs --ru ../Frame\ 182.png --pl ../Frame\ 183.png
  */
 import sharp from "sharp";
 import { existsSync } from "fs";
@@ -21,8 +21,8 @@ function readArg(name, fallback) {
   return fallback;
 }
 
-const ruSrc = readArg("--ru", join(repoRoot, "Frame 138.png"));
-const plSrc = readArg("--pl", join(repoRoot, "Frame 142.png"));
+const ruSrc = readArg("--ru", join(repoRoot, "Frame 182.png"));
+const plSrc = readArg("--pl", join(repoRoot, "Frame 183.png"));
 
 async function convert(input, outputName) {
   if (!existsSync(input)) {

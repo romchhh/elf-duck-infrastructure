@@ -34,6 +34,8 @@ export function showAppNotice(opts = {}) {
     message,
     tone: opts.tone || inferTone(title, message),
     okLabel: opts.okLabel || "",
+    actionLabel: String(opts.actionLabel || "").trim(),
+    actionUrl: String(opts.actionUrl || "").trim(),
   };
   emit();
 }

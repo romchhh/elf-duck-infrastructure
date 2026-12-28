@@ -18,6 +18,14 @@ import { getCurrentLanguage, t } from "../../utils/i18n";
 import { API_URL } from "../../api.js";
 import { appPath } from "../../utils/appMode.js";
 import { orderNeedsArrivalConfirm } from "../../utils/orderArrivalConfirm.js";
+import {
+  formatCloseCountdown,
+  getPickupPaymentCloseWindow,
+  isPickupCheckoutOrder,
+  resolvePickupManagerUrl,
+  showPickupPaymentBlockedNotice,
+  showPickupPaymentWarnNotice,
+} from "../../utils/pickupPaymentCloseWindow.js";
 import PaymentBlikPreferCashCopy from "../../components/PaymentBlikPreferCashCopy.jsx";
 import OrderClosedModal from "../../components/OrderClosedModal.jsx";
 import duckPaymentHero from "../../assets/checkout/duck-payment.webp";
@@ -79,6 +87,10 @@ export default function PaymentCheckoutPage() {
   const { order, setOrder, loading, error } = useCheckoutOrder(orderId);
 
   const [pickupPoints, setPickupPoints] = useState([]);
+  const [pickupPointsReady, setPickupPointsReady] = useState(false);
+  const [closeWindowNow, setCloseWindowNow] = useState(() => Date.now());
+  const closeWarnShownRef = useRef("");
+  const closeBlockShownRef = useRef("");
   const [orderClosedDialog, setOrderClosedDialog] = useState(null);
 
   const activePaymentOrder = order;
@@ -101,6 +113,8 @@ export default function PaymentCheckoutPage() {
       } catch (e) {
         console.error("PaymentCheckoutPage pickup points load error", e);
         if (alive) setPickupPoints([]);
+      } finally {
+        if (alive) setPickupPointsReady(true);
       }
     })();
     return () => {
@@ -108,11 +122,66 @@ export default function PaymentCheckoutPage() {
     };
   }, []);
 
+  useEffect(() => {
+    const id = window.setInterval(() => setCloseWindowNow(Date.now()), 1000);
+    return () => window.clearInterval(id);
+  }, []);
+
   const getOrderPickupPoint = (o = {}) => {
     const id = String(o?.pickupPointId || o?.pickupPoint?._id || "").trim();
     if (!id) return null;
     return pickupPoints.find((p) => String(p?._id || "") === id) || null;
   };
+
+  const paymentClosePoint = getOrderPickupPoint(activePaymentOrder || {});
+  const paymentCloseWindow = getPickupPaymentCloseWindow(
+    paymentClosePoint,
+    new Date(closeWindowNow)
+  );
+  const pickupPaymentBlocked =
+    isPickupCheckoutOrder(activePaymentOrder) &&
+    pickupPointsReady &&
+    (paymentCloseWindow.mode === "block" || paymentCloseWindow.mode === "closed");
+  const pickupPaymentWarn =
+    isPickupCheckoutOrder(activePaymentOrder) &&
+    pickupPointsReady &&
+    paymentCloseWindow.mode === "warn";
+
+  useEffect(() => {
+    const orderId = String(activePaymentOrder?._id || "").trim();
+    if (!orderId || !pickupPointsReady) return;
+    if (!isPickupCheckoutOrder(activePaymentOrder)) return;
+
+    if (pickupPaymentBlocked) {
+      if (closeBlockShownRef.current === orderId) return;
+      closeBlockShownRef.current = orderId;
+      haptic.heavy();
+      showPickupPaymentBlockedNotice({
+        point: paymentClosePoint,
+        order: activePaymentOrder,
+        t,
+      });
+      return;
+    }
+
+    if (pickupPaymentWarn) {
+      if (closeWarnShownRef.current === orderId) return;
+      closeWarnShownRef.current = orderId;
+      haptic.warning();
+      showPickupPaymentWarnNotice({
+        point: paymentClosePoint,
+        t,
+        secondsUntilClose: paymentCloseWindow.secondsUntilClose,
+      });
+    }
+  }, [
+    activePaymentOrder,
+    pickupPointsReady,
+    pickupPaymentBlocked,
+    pickupPaymentWarn,
+    paymentClosePoint,
+    paymentCloseWindow.secondsUntilClose,
+  ]);
 
   const getOrderVisualBlob = (o = {}) => {
     const point = getOrderPickupPoint(o);
@@ -979,6 +1048,23 @@ export default function PaymentCheckoutPage() {
 
   const submitPaymentForCheck = async () => {
     if (!activePaymentOrder?._id) return;
+    const payPoint = getOrderPickupPoint(activePaymentOrder);
+    const closeWindow = getPickupPaymentCloseWindow(
+      payPoint,
+      new Date(closeWindowNow)
+    );
+    if (
+      isPickupCheckoutOrder(activePaymentOrder) &&
+      (closeWindow.mode === "block" || closeWindow.mode === "closed")
+    ) {
+      haptic.heavy();
+      showPickupPaymentBlockedNotice({
+        point: payPoint,
+        order: activePaymentOrder,
+        t,
+      });
+      return;
+    }
     if (
       !paymentDetailsVisible &&
       !shouldAllowDirectCashbackConfirm &&
@@ -1047,6 +1133,14 @@ export default function PaymentCheckoutPage() {
         if (handleOrderClosedApiResponse(data, activePaymentOrder)) {
           return;
         }
+        if (String(data?.error || "") === "POINT_CLOSING_SOON") {
+          showPickupPaymentBlockedNotice({
+            point: getOrderPickupPoint(activePaymentOrder),
+            order: activePaymentOrder,
+            t,
+          });
+          return;
+        }
         throw new Error(
           data?.error ||
             t(
@@ -1093,7 +1187,7 @@ export default function PaymentCheckoutPage() {
   // closePaymentRoll unused — back uses goOrders
   const closePaymentRoll = goOrders;
 
-  if (loading) {
+  if (loading || (isPickupCheckoutOrder(activePaymentOrder) && !pickupPointsReady)) {
     return (
       <CheckoutPageShell
         title={t("Способ оплаты", "Sposób płatności")}
@@ -1124,6 +1218,58 @@ export default function PaymentCheckoutPage() {
     );
   }
 
+  if (pickupPaymentBlocked) {
+    const managerUrl = resolvePickupManagerUrl(
+      paymentClosePoint,
+      activePaymentOrder
+    );
+    return (
+      <CheckoutPageShell
+        title={t("Способ оплаты", "Sposób płatności")}
+        onBack={goOrders}
+        footer={false}
+      >
+        <div className="paymentCloseBlockCard">
+          <p className="paymentCloseBlockTitle">
+            {t("Точка скоро закрывается", "Punkt wkrótce się zamyka")}
+          </p>
+          <p className="paymentCloseBlockText">
+            {t(
+              `До закрытия осталось меньше 5 минут${
+                paymentCloseWindow.closeLabel
+                  ? ` (до ${paymentCloseWindow.closeLabel})`
+                  : ""
+              }. Страницу оплаты сейчас открыть нельзя. Напишите менеджеру точки.`,
+              `Do zamknięcia zostało mniej niż 5 minut${
+                paymentCloseWindow.closeLabel
+                  ? ` (do ${paymentCloseWindow.closeLabel})`
+                  : ""
+              }. Strony płatności teraz nie otworzymy. Napisz do menedżera punktu.`
+            )}
+          </p>
+          {managerUrl ? (
+            <button
+              type="button"
+              className="paymentCloseBlockBtn"
+              onClick={() => {
+                haptic.light();
+                const tg = window.Telegram?.WebApp;
+                try {
+                  if (tg?.openTelegramLink) tg.openTelegramLink(managerUrl);
+                  else window.open(managerUrl, "_blank", "noopener,noreferrer");
+                } catch {
+                  window.open(managerUrl, "_blank", "noopener,noreferrer");
+                }
+              }}
+            >
+              {t("Связаться с менеджером", "Napisz do menedżera")}
+            </button>
+          ) : null}
+        </div>
+      </CheckoutPageShell>
+    );
+  }
+
   return (
     <CheckoutPageShell
       title={t("Способ оплаты", "Sposób płatności")}
@@ -1134,6 +1280,20 @@ export default function PaymentCheckoutPage() {
         className="paymentCheckoutPageInner"
         style={{ "--accent-color": paymentTheme.accent }}
       >
+            {pickupPaymentWarn ? (
+              <div className="paymentCloseWarnBanner" role="status">
+                <p>
+                  {t(
+                    "Точка скоро закрывается. Успейте оплатить и указать время прибытия.",
+                    "Punkt wkrótce się zamyka. Zdąż zapłacić i podać godzinę przybycia."
+                  )}
+                </p>
+                <b>
+                  {t("До закрытия:", "Do zamknięcia:")}{" "}
+                  {formatCloseCountdown(paymentCloseWindow.secondsUntilClose)}
+                </b>
+              </div>
+            ) : null}
 
             {blikCashInfoOpen && (
                 <div

@@ -330,9 +330,8 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
   const waitingNext =
     phase === "waiting_next" || phase === "awaiting_draw";
 
-  const hasPublishedWinners = winners.length > 0;
   const liveMode =
-    resultsReady || (waitingNext && hasPublishedWinners)
+    resultsReady
       ? "winners"
       : state && (waitingNext || !participationOpen)
         ? "countdown"
@@ -573,7 +572,7 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
         onClose={() => setRulesOpen(false)}
         title={t("Правила розыгрыша", "Zasady losowania")}
       >
-        <GiveawayRulesContent rulesText={rulesText} />
+        <GiveawayRulesContent rulesText={rulesText} settings={state?.settings} />
       </GiveawayModalShell>
 
       <GiveawayModalShell

@@ -13,6 +13,7 @@ import {
   processSleepingCustomerAutomations,
 } from "../crm/pushAutomations.js";
 import { processDueServiceReviewInvites } from "../support/serviceReviewInvite.js";
+import { processGiveawayReminderMailing } from "../giveaway/reminderMailing.js";
 import { reconcileGhostReservedStock } from "./reconcileGhostReserved.js";
 import helpers from "./helpers/index.js";
 
@@ -175,6 +176,18 @@ export function startServerIntervals() {
       console.error("service review invite initial run error:", e);
     });
   }, 20 * 1000);
+
+  setInterval(() => {
+    processGiveawayReminderMailing().catch((e) => {
+      console.error("giveaway reminder mailing error:", e);
+    });
+  }, 60 * 1000);
+
+  setTimeout(() => {
+    processGiveawayReminderMailing().catch((e) => {
+      console.error("giveaway reminder mailing initial error:", e);
+    });
+  }, 25 * 1000);
 
   setInterval(() => {
     processSleepingCustomerAutomations().catch((e) => {

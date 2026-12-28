@@ -188,10 +188,10 @@ function ImpactSummaryCard({ impact }) {
 }
 
 const DEFAULT_WINNER_MESSAGE_RU =
-  "Поздравляем! Вы победили в нашей новой рубрике „ElfDuck раздаёт 2 000 zł“. Ваш выигрыш в размере {amount} zł уже начислен на баланс.";
+  "Поздравляем! Вы победили в нашей новой рубрике „ElfDuck раздаёт 4 000 zł“. Ваш выигрыш в размере {amount} zł уже начислен на баланс.";
 
 const DEFAULT_WINNER_MESSAGE_PL =
-  "Gratulacje! Wygrałeś w rubryce „ElfDuck rozdaje 2 000 zł”. Twoja wygrana {amount} zł została już dodana do salda cashbacku.";
+  "Gratulacje! Wygrałeś w rubryce „ElfDuck rozdaje 4 000 zł”. Twoja wygrana {amount} zł została już dodana do salda cashbacku.";
 
 function defaultWinnerBannerUrl(lang) {
   if (!CRM_API_URL) return "";
@@ -214,9 +214,8 @@ function StatusPill({ status }) {
 }
 
 const DEFAULT_TIERS = [
-  { fromPlace: 1, toPlace: 5, amountZl: 150 },
-  { fromPlace: 6, toPlace: 10, amountZl: 100 },
-  { fromPlace: 11, toPlace: 25, amountZl: 50 },
+  { fromPlace: 1, toPlace: 15, amountZl: 100 },
+  { fromPlace: 16, toPlace: 65, amountZl: 50 },
 ];
 
 function tiersPrizeSum(winnerCount, tiers) {
@@ -410,7 +409,7 @@ export default function Giveaway() {
   React.useEffect(() => {
     if (!settingsSyncKey || !data?.settings) return;
     setSettingsDraft({
-      winnerCount: Number(data.settings.winnerCount || 25),
+      winnerCount: Number(data.settings.winnerCount || 65),
       prizeTiers: (data.settings.prizeTiers || DEFAULT_TIERS).map((row) => ({
         fromPlace: Number(row.fromPlace || 1),
         toPlace: Number(row.toPlace || 1),
@@ -692,7 +691,7 @@ export default function Giveaway() {
   const winners = data?.winners || [];
   const participants = data?.participants || [];
   const settingsEditable = status === "open";
-  const draftWinnerCount = Number(settingsDraft?.winnerCount || 25);
+  const draftWinnerCount = Number(settingsDraft?.winnerCount || 65);
   const draftTiers = settingsDraft?.prizeTiers || DEFAULT_TIERS;
   const draftPrizePool = tiersPrizeSum(draftWinnerCount, draftTiers);
   const tierAnalysis = useMemo(
@@ -1118,7 +1117,7 @@ export default function Giveaway() {
                             Math.max(1, Number(e.target.value || 1))
                           );
                           setSettingsDraft((prev) => {
-                            const prevCount = Number(prev?.winnerCount || 25);
+                            const prevCount = Number(prev?.winnerCount || 65);
                             const tiers = [...(prev?.prizeTiers || [])];
                             if (tiers.length && nextCount > prevCount) {
                               const last = tiers[tiers.length - 1];
@@ -1318,8 +1317,8 @@ export default function Giveaway() {
                     ) : null}
 
                     <p className="text-[10px] leading-relaxed text-muted-2">
-                      Шаблон по умолчанию: 25 победителей, 150/100/50 zł →{" "}
-                      {formatZl(tiersPrizeSum(25, DEFAULT_TIERS))}. Эти суммы
+                      Шаблон по умолчанию: 65 победителей, 100/50 zł →{" "}
+                      {formatZl(tiersPrizeSum(65, DEFAULT_TIERS))}. Эти суммы
                       можно менять; клиенты увидят итог в правилах магазина.
                     </p>
                   </div>
@@ -1384,7 +1383,7 @@ export default function Giveaway() {
                         disabled={settingsMutation.isPending}
                         onClick={() =>
                           setSettingsDraft({
-                            winnerCount: 25,
+                            winnerCount: 65,
                             prizeTiers: DEFAULT_TIERS.map((row) => ({
                               ...row,
                             })),
@@ -1394,7 +1393,7 @@ export default function Giveaway() {
                         }
                         className="rounded-lg border border-border px-4 py-2 text-[12px] text-muted-foreground hover:text-foreground"
                       >
-                        Шаблон: 25 мест, 2000 zł
+                        Шаблон: 65 мест, 4000 zł
                       </button>
                     </div>
                   ) : (

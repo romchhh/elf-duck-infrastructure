@@ -12,6 +12,10 @@ import {
   ensureGiveawayMonth,
   isGiveawayMonthLive,
 } from "../giveaway/service.js";
+import {
+  resolveGiveawaySettings,
+  sumPrizePoolZl,
+} from "../giveaway/config.js";
 import { getWebAppBaseUrl } from "../crm/pushMessageFormat.js";
 import {
   getClientDeliveryBots,
@@ -137,6 +141,9 @@ export async function getGiveawayReviewContext(telegramId, monthKey = "") {
         year: "numeric",
       });
 
+  const month = await ensureGiveawayMonth(key);
+  const settings = resolveGiveawaySettings(month);
+
   return {
     ok: true,
     eligible: true,
@@ -146,8 +153,8 @@ export async function getGiveawayReviewContext(telegramId, monthKey = "") {
     language,
     monthKey: key,
     monthLabel,
-    prizePoolZl: 2000,
-    winnerCount: 25,
+    prizePoolZl: sumPrizePoolZl(settings),
+    winnerCount: settings.winnerCount,
     ratings,
     minDetailsChars: MIN_DETAILS_CHARS,
     completedAt: existing?.createdAt || null,

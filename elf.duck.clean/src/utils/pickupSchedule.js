@@ -31,6 +31,21 @@ export function getWarsawNowMinutes(date = new Date()) {
   return hh * 60 + mm;
 }
 
+export function getWarsawNowSeconds(date = new Date()) {
+  const parts = new Intl.DateTimeFormat("en-GB", {
+    timeZone: "Europe/Warsaw",
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).formatToParts(date);
+
+  const hh = Number(parts.find((p) => p.type === "hour")?.value || 0);
+  const mm = Number(parts.find((p) => p.type === "minute")?.value || 0);
+  const ss = Number(parts.find((p) => p.type === "second")?.value || 0);
+  return hh * 3600 + mm * 60 + ss;
+}
+
 export function timeToMinutes(hhmm) {
   const [h, m] = String(hhmm || "0:0").split(":").map(Number);
   return (Number(h) || 0) * 60 + (Number(m) || 0);

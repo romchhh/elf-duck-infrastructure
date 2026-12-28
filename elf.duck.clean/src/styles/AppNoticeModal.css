@@ -125,6 +125,23 @@
   transform: scale(0.98);
 }
 
+.appNoticeOk + .appNoticeOk {
+  margin-top: 10px;
+}
+
+.appNoticeOk--secondary {
+  background: rgba(255, 255, 255, 0.08);
+  box-shadow: none;
+  color: rgba(255, 255, 255, 0.88);
+  border: 1px solid rgba(255, 255, 255, 0.16);
+}
+
+.appNoticeModal.is-warning .appNoticeOk--secondary {
+  background: rgba(255, 255, 255, 0.08);
+  color: rgba(255, 255, 255, 0.88);
+  box-shadow: none;
+}
+
 @keyframes appNoticeFadeIn {
   from {
     opacity: 0;

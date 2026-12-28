@@ -2,7 +2,13 @@ import assert from "node:assert/strict";
 import {
   prizeAmountForPlace,
   GIVEAWAY_WINNER_COUNT,
+  sumPrizePoolZl,
+  getDefaultGiveawaySettings,
 } from "./config.js";
+import {
+  isGiveawayReminderDay,
+  shouldSendGiveawayReminderNow,
+} from "./reminderMailing.js";
 import {
   getActiveGiveawayMonthKey,
   isGiveawayParticipationWindow,
@@ -13,13 +19,26 @@ import {
 import { buildWindows, prizeFromLedger } from "./winnerImpact.js";
 import { isBlikOrderPayment } from "./payment.js";
 
-assert.equal(prizeAmountForPlace(1), 150);
-assert.equal(prizeAmountForPlace(5), 150);
-assert.equal(prizeAmountForPlace(6), 100);
-assert.equal(prizeAmountForPlace(10), 100);
-assert.equal(prizeAmountForPlace(11), 50);
-assert.equal(prizeAmountForPlace(25), 50);
-assert.equal(GIVEAWAY_WINNER_COUNT, 25);
+assert.equal(prizeAmountForPlace(1), 100);
+assert.equal(prizeAmountForPlace(15), 100);
+assert.equal(prizeAmountForPlace(16), 50);
+assert.equal(prizeAmountForPlace(65), 50);
+assert.equal(prizeAmountForPlace(66), 0);
+assert.equal(GIVEAWAY_WINNER_COUNT, 65);
+assert.equal(sumPrizePoolZl(getDefaultGiveawaySettings()), 4000);
+assert.equal(isGiveawayReminderDay(new Date("2027-01-01T12:00:00+01:00")), true);
+assert.equal(isGiveawayReminderDay(new Date("2027-01-08T12:00:00+01:00")), true);
+assert.equal(isGiveawayReminderDay(new Date("2027-01-15T12:00:00+01:00")), true);
+assert.equal(isGiveawayReminderDay(new Date("2027-01-22T12:00:00+01:00")), true);
+assert.equal(isGiveawayReminderDay(new Date("2027-01-02T12:00:00+01:00")), false);
+assert.equal(
+  shouldSendGiveawayReminderNow(new Date("2027-01-01T11:00:00+01:00")),
+  false
+);
+assert.equal(
+  shouldSendGiveawayReminderNow(new Date("2027-01-01T12:00:00+01:00")),
+  true
+);
 
 assert.equal(isBlikOrderPayment({ payment: { method: "blik" } }), true);
 assert.equal(isBlikOrderPayment({ payment: { method: "cash" } }), false);

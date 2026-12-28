@@ -27,6 +27,12 @@ export function getGiveawayMediaPublicBaseUrl() {
   return `http://localhost:${port}`;
 }
 
+export function getDefaultGiveawayHomeBannerFileName(lang = "ru") {
+  return String(lang || "ru").toLowerCase() === "pl"
+    ? "giveaway-home-pl.webp"
+    : "giveaway-home-ru.webp";
+}
+
 export function getDefaultGiveawayWinnerBannerFileName(lang = "ru") {
   return String(lang || "ru").toLowerCase() === "pl"
     ? "giveaway-winner-pl.webp"
