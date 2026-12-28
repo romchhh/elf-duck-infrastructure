@@ -296,7 +296,15 @@ function ChannelStats({ r }) {
   );
 }
 
-function CampaignProgress({ sent, failed, processed, recipients }) {
+function campaignLiveStatus(row) {
+  const bot = String(row?.status || '').trim();
+  const accounts = String(row?.accountStatus || '').trim();
+  if (bot === 'running' || bot === 'queued') return bot;
+  if (accounts === 'running' || accounts === 'queued') return accounts;
+  return bot || 'running';
+}
+
+function CampaignProgress({ sent, failed, processed, recipients, wide = false }) {
   const total = Number(recipients || 0);
   const delivered = Number(sent || 0);
   const skipped = Number(failed || 0);
@@ -306,13 +314,16 @@ function CampaignProgress({ sent, failed, processed, recipients }) {
   const sentWidth = total ? (Math.min(delivered, total) / total) * 100 : 0;
   const failedWidth = total ? (Math.min(skipped, Math.max(0, total - delivered)) / total) * 100 : 0;
   return (
-    <div className="mt-2 max-w-[220px]">
+    <div className={cn('mt-2', wide ? 'w-full' : 'max-w-[220px]')}>
       <div className="mb-1 flex items-center justify-between text-[10px] tabular-nums text-muted-2">
         <span>{delivered} з {total || '—'}</span>
         <span>{percent}%</span>
       </div>
       <div
-        className="flex h-1.5 overflow-hidden rounded-full bg-[hsl(232_18%_16%)]"
+        className={cn(
+          'flex overflow-hidden rounded-full bg-[hsl(232_18%_16%)]',
+          wide ? 'h-2.5' : 'h-1.5'
+        )}
         role="progressbar"
         aria-valuemin={0}
         aria-valuemax={total || 0}
@@ -320,6 +331,104 @@ function CampaignProgress({ sent, failed, processed, recipients }) {
       >
         <div className="h-full bg-emerald-400/90 transition-[width] duration-500" style={{ width: `${sentWidth}%` }} />
         <div className="h-full bg-amber-300/90 transition-[width] duration-500" style={{ width: `${failedWidth}%` }} />
+      </div>
+    </div>
+  );
+}
+
+function ActiveCampaignsPanel({ campaigns, loading }) {
+  const rows = Array.isArray(campaigns) ? campaigns : [];
+  if (!rows.length) return null;
+
+  return (
+    <div className="rounded-2xl border border-[hsl(255_100%_68%/0.28)] bg-[hsl(255_100%_68%/0.08)] p-4">
+      <div className="mb-3 flex items-center justify-between gap-2">
+        <div>
+          <div className="text-[13px] font-medium text-foreground">
+            Активная рассылка
+          </div>
+          <p className="mt-0.5 text-[11px] text-muted-2">
+            Статус и прогресс обновляются сами, пока идёт отправка
+          </p>
+        </div>
+        {loading ? (
+          <span className="text-[11px] text-muted-2">обновляем…</span>
+        ) : null}
+      </div>
+      <div className="space-y-3">
+        {rows.map((row) => {
+          const liveStatus = campaignLiveStatus(row);
+          const botTotal = Number(row.recipients || 0);
+          const botProcessed = Math.max(
+            Number(row.processed || 0),
+            Number(row.sent || 0) + Number(row.failed || 0)
+          );
+          const accountTotal =
+            Number(row.accountRecipients || 0) ||
+            (row.relayViaAccounts ? botTotal : 0);
+          const accountLive =
+            row.accountStatus === 'running' || row.accountStatus === 'queued';
+          return (
+            <div
+              key={row.id}
+              className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3.5"
+            >
+              <div className="flex items-start justify-between gap-3">
+                <div className="min-w-0">
+                  <div className="truncate text-[13px] font-medium text-foreground">
+                    {row.name}
+                  </div>
+                  <div className="mt-0.5 text-[11px] text-muted-2">
+                    Аудитория: {row.audience || 'all'}
+                    {row.startedAt || row.createdAt
+                      ? ` · старт ${new Date(row.startedAt || row.createdAt).toLocaleString('ru-RU')}`
+                      : ''}
+                  </div>
+                </div>
+                <Badge status={liveStatus} />
+              </div>
+
+              <div className="mt-3 grid gap-3 md:grid-cols-2">
+                <div>
+                  <div className="text-[11px] tabular-nums text-muted-2">
+                    Бот: {num(row.sent)} отправлено · {num(botProcessed)} / {num(botTotal)} обработано
+                    {Number(row.failed || 0) ? ` · ошибок ${num(row.failed)}` : ''}
+                    {Number(row.blocked || 0) ? ` · блок ${num(row.blocked)}` : ''}
+                  </div>
+                  <CampaignProgress
+                    sent={row.sent}
+                    failed={row.failed}
+                    processed={row.processed}
+                    recipients={row.recipients}
+                    wide
+                  />
+                </div>
+                {row.relayViaAccounts || accountLive || accountTotal ? (
+                  <div>
+                    <div className="text-[11px] tabular-nums text-muted-2">
+                      Акаунты:{' '}
+                      {accountLive || Number(row.accountSent || 0) > 0
+                        ? `${num(row.accountSent)} / ${num(accountTotal || row.accountRecipients)}`
+                        : row.accountStatus || 'ожидание'}
+                      {Number(row.accountFailed || 0)
+                        ? ` · ошибок ${num(row.accountFailed)}`
+                        : ''}
+                    </div>
+                    <CampaignProgress
+                      sent={row.accountSent}
+                      failed={row.accountFailed}
+                      processed={
+                        Number(row.accountSent || 0) + Number(row.accountFailed || 0)
+                      }
+                      recipients={accountTotal}
+                      wide
+                    />
+                  </div>
+                ) : null}
+              </div>
+            </div>
+          );
+        })}
       </div>
     </div>
   );
@@ -1007,6 +1116,17 @@ onSuccess: (data) => {
    */
 
   const {
+    data: activeCampaignsData,
+    isLoading: activeCampaignsLoading,
+  } = useQuery({
+    queryKey: ['crm-push-campaigns-active'],
+    queryFn: () => crmFetch('/crm/push/campaigns/active'),
+    refetchInterval: 3000,
+  });
+
+  const activeCampaigns = activeCampaignsData?.campaigns || [];
+
+  const {
     data: campaignsData,
     isLoading: campaignsLoading,
     isError: campaignsError,
@@ -1031,7 +1151,7 @@ onSuccess: (data) => {
           row?.accountStatus === 'running' ||
           row?.accountStatus === 'queued'
       );
-      return live ? 4000 : false;
+      return live || activeCampaigns.length ? 4000 : false;
     },
   });
 
@@ -1848,6 +1968,9 @@ const deleteTemplate =
               queryKey: ['crm-push-campaigns'],
             }),
             queryClient.invalidateQueries({
+              queryKey: ['crm-push-campaigns-active'],
+            }),
+            queryClient.invalidateQueries({
               queryKey: ['crm-push-templates'],
             }),
           ]);
@@ -2357,6 +2480,9 @@ const confirmCreateTpl = () => {
       await Promise.all([
         queryClient.invalidateQueries({
           queryKey: ['crm-push-campaigns'],
+        }),
+        queryClient.invalidateQueries({
+          queryKey: ['crm-push-campaigns-active'],
         }),
         queryClient.invalidateQueries({
           queryKey: ['crm-push-templates'],
@@ -2967,6 +3093,11 @@ const confirmCreateTpl = () => {
 
   return (
     <div className="space-y-5">
+      <ActiveCampaignsPanel
+        campaigns={activeCampaigns}
+        loading={activeCampaignsLoading}
+      />
+
       <div className="rounded-2xl surface-card p-5">
         <div className="flex flex-wrap items-start justify-between gap-3">
           <div>

@@ -970,6 +970,69 @@ router.post("/push/tegger-ingest", async (req, res) => {
   }
 });
 
+router.get("/push/campaigns/active", async (_req, res) => {
+  try {
+    const rows = await BroadcastCampaign.find({
+      $or: [
+        { status: { $in: ["queued", "running"] } },
+        { accountStatus: { $in: ["queued", "running"] } },
+      ],
+    })
+      .sort({ createdAt: -1 })
+      .limit(20)
+      .select({
+        name: 1,
+        status: 1,
+        source: 1,
+        audience: 1,
+        automation: 1,
+        recipients: 1,
+        processed: 1,
+        sent: 1,
+        failed: 1,
+        blocked: 1,
+        relayViaAccounts: 1,
+        accountStatus: 1,
+        accountSent: 1,
+        accountFailed: 1,
+        accountRecipients: 1,
+        startedAt: 1,
+        createdAt: 1,
+      })
+      .lean();
+
+    return res.json({
+      ok: true,
+      campaigns: rows.map((row) => ({
+        id: String(row?._id || ""),
+        name: String(row?.name || "Рассылка"),
+        source: campaignSource(row),
+        audience: String(row?.audience || "all"),
+        automation: campaignSource(row) === "automation",
+        status: String(row?.status || "queued"),
+        recipients: Number(row?.recipients || 0),
+        processed: Number(row?.processed || 0),
+        sent: Number(row?.sent || 0),
+        failed: Number(row?.failed || 0),
+        blocked: Number(row?.blocked || 0),
+        relayViaAccounts: Boolean(row?.relayViaAccounts),
+        accountStatus: String(row?.accountStatus || ""),
+        accountSent: Number(row?.accountSent || 0),
+        accountFailed: Number(row?.accountFailed || 0),
+        accountRecipients: Number(row?.accountRecipients || 0),
+        startedAt: row?.startedAt || null,
+        createdAt: row?.createdAt || null,
+      })),
+    });
+  } catch (error) {
+    console.error("CRM push active campaigns error:", error);
+    return res.status(500).json({
+      ok: false,
+      error: error?.message || "CRM_PUSH_ACTIVE_FAILED",
+    });
+  }
+});
+
 router.get(
   "/push/campaigns/:id",
   requireCrmPushAdmin,
