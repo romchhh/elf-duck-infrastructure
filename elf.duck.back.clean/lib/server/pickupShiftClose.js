@@ -32,7 +32,6 @@ import {
 const DONE_STATUSES = new Set(["completed", "done"]);
 const SKIP_SHIFT_STATUSES = new Set(["canceled", "annulled"]);
 const OPEN_SHIFT_STATUSES = new Set(["processing", "assembled"]);
-const SUBMITTED_PAYMENT_STATUSES = new Set(["checking", "awaiting", "paid"]);
 
 /** За скільки хвилин до кінця зміни слати «Завершение смены» (5–10 хв). */
 const SHIFT_CLOSE_REMINDER_LEAD_MINUTES = Math.min(
@@ -88,22 +87,21 @@ function managerMessageIdOf(order) {
 }
 
 /**
- * Чек зміни — лише те, що менеджер бачить у групі.
- * Голий status=created без оплати і без повідомлення в чат не рахується:
- * клієнт відкрив оформлення і не дійшов до точки.
+ * Чек зміни — лише те, що менеджер бачить у групі або вже взяв у роботу.
+ * created + awaiting/checking без повідомлення в чат не рахується:
+ * клієнт міг підтвердити оплату і не дійти до часу прибуття, тож картки в групі немає.
  */
 export function isPickupShiftOrder(order) {
+  if (order?.isTestOrder === true) return false;
   const status = String(order?.status || "").trim().toLowerCase();
   if (!status || SKIP_SHIFT_STATUSES.has(status)) return false;
   if (DONE_STATUSES.has(status) || OPEN_SHIFT_STATUSES.has(status)) return true;
-  if (managerMessageIdOf(order) > 0) return true;
-
-  const paymentStatus = String(order?.payment?.status || "").trim().toLowerCase();
-  return SUBMITTED_PAYMENT_STATUSES.has(paymentStatus);
+  return managerMessageIdOf(order) > 0;
 }
 
 /** Курʼєрські замовлення дня, які мають потрапити в звіт після «Доставлен». */
 export function isCourierShiftOrder(order) {
+  if (order?.isTestOrder === true) return false;
   const deliveryType = String(order?.deliveryType || "").trim().toLowerCase();
   const deliveryMethod = String(order?.deliveryMethod || "").trim().toLowerCase();
   if (deliveryType !== "delivery" || deliveryMethod !== "courier") return false;
@@ -112,10 +110,7 @@ export function isCourierShiftOrder(order) {
   if (!status || SKIP_SHIFT_STATUSES.has(status)) return false;
   if (DONE_STATUSES.has(status) || OPEN_SHIFT_STATUSES.has(status)) return true;
   if (status === "shipped") return true;
-  if (managerMessageIdOf(order) > 0) return true;
-
-  const paymentStatus = String(order?.payment?.status || "").trim().toLowerCase();
-  return SUBMITTED_PAYMENT_STATUSES.has(paymentStatus);
+  return managerMessageIdOf(order) > 0;
 }
 
 export async function countPickupShiftOrders(point, dayKey, dateLike = new Date()) {
@@ -137,6 +132,7 @@ export async function countPickupShiftOrders(point, dayKey, dateLike = new Date(
     },
     {
       status: 1,
+      isTestOrder: 1,
       managerMessageId: 1,
       "payment.status": 1,
       "payment.managerMessageId": 1,
@@ -177,6 +173,7 @@ export async function countCourierShiftOrders(point, dayKey, dateLike = new Date
     },
     {
       status: 1,
+      isTestOrder: 1,
       deliveryType: 1,
       deliveryMethod: 1,
       managerMessageId: 1,

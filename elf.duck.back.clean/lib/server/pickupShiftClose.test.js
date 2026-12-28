@@ -40,4 +40,32 @@ assert.equal(
   "notification lock is not a real group message"
 );
 
+assert.equal(
+  isPickupShiftOrder({
+    status: "created",
+    payment: { status: "awaiting", method: "cash" },
+  }),
+  false,
+  "cash checkout waiting for arrival confirm is not a manager shift order"
+);
+
+assert.equal(
+  isPickupShiftOrder({
+    status: "created",
+    payment: { status: "checking" },
+  }),
+  false,
+  "submitted payment without a group card is not a manager shift order"
+);
+
+assert.equal(
+  isPickupShiftOrder({
+    status: "created",
+    isTestOrder: true,
+    payment: { status: "paid", managerMessageId: "12" },
+  }),
+  false,
+  "test orders stay out of the shift count"
+);
+
 console.log("pickupShiftClose.test.js ok");
