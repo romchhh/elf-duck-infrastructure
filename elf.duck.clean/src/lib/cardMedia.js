@@ -3,13 +3,38 @@ import {
   getLocalOrderHeroUrl,
 } from "./productLocalMedia.js";
 
-/** Є запечене одне фото картки (фон+утка). */
-export function hasBakedCardImage(item) {
-  return Boolean(String(item?.cardImageUrl || "").trim());
+function firstFilledUrl(...values) {
+  for (const value of values) {
+    const url = String(value || "").trim();
+    if (url) return url;
+  }
+  return "";
 }
 
-export function getBakedCardImageUrl(item) {
-  return String(item?.cardImageUrl || "").trim();
+/** RU / дефолтне фото картки категорії або товару. */
+export function getDefaultCardImageUrl(item) {
+  return firstFilledUrl(item?.cardImageUrlRu, item?.cardImageUrl);
+}
+
+/**
+ * Фото картки з урахуванням мови.
+ * Для PL: своє фото, інакше RU.
+ */
+export function getLocalizedCardImageUrl(item, language = "ru") {
+  const ru = getDefaultCardImageUrl(item);
+  if (String(language || "").trim().toLowerCase() === "pl") {
+    return firstFilledUrl(item?.cardImageUrlPl, ru);
+  }
+  return ru;
+}
+
+/** Є запечене одне фото картки (фон+утка). */
+export function hasBakedCardImage(item, language) {
+  return Boolean(getLocalizedCardImageUrl(item, language) || getDefaultCardImageUrl(item));
+}
+
+export function getBakedCardImageUrl(item, language) {
+  return getLocalizedCardImageUrl(item, language);
 }
 
 const PINATA_PUBLIC_GATEWAY = "https://gateway.pinata.cloud";

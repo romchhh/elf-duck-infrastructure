@@ -48,6 +48,8 @@ export const defaultCategoryForm = () => ({
   cardBgUrl: '',
   cardDuckUrl: '',
   cardImageUrl: '',
+  cardImageUrlRu: '',
+  cardImageUrlPl: '',
   cardImageDirect: false,
   cardShowTitle: true,
   sortOrder: 0,

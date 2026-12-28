@@ -18,8 +18,14 @@ const categorySchema = new mongoose.Schema(
     // персонаж/утка на карточке
     cardDuckUrl: { type: String, default: "" },
 
-    /** Готове фото картки — один запит замість фону й утки */
+    /** Готове фото картки — один запит замість фону й утки. Це RU / дефолт. */
     cardImageUrl: { type: String, default: "" },
+
+    /** RU-фото картки; якщо порожнє, береться cardImageUrl. */
+    cardImageUrlRu: { type: String, default: "" },
+
+    /** PL-фото картки; якщо порожнє, магазин показує RU. */
+    cardImageUrlPl: { type: String, default: "" },
 
     /** Адмін завантажив одне фото картки; bake з шарів його не перезаписує */
     cardImageDirect: { type: Boolean, default: false },

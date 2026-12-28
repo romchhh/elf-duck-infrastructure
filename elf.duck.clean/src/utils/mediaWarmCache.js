@@ -13,9 +13,13 @@ import {
 } from "../lib/productImages.js";
 import {
   getAllBannerAssetUrls,
+  getGiveawayBannerSrc,
   warmBannerImageCache,
 } from "./bannerImageCache.js";
 import { preloadImages } from "./preloadImage.js";
+import { isAndroidPlatform } from "./platformPerf.js";
+import { getCurrentLanguage } from "./i18n";
+import { getHomeBanners } from "./homeBanners.js";
 
 /** Повноекранні фото карток каталогу. */
 const LOCAL_CATALOG_ART_KEYS = [
@@ -70,6 +74,14 @@ function localOrderUrl(productKey) {
 
 /** Усі важливі same-origin медіа для першого заходу в шоп. */
 export function getCriticalShopMediaUrls() {
+  if (isAndroidPlatform()) {
+    const language = getCurrentLanguage();
+    return [
+      ...getHomeBanners(language),
+      getGiveawayBannerSrc(language),
+    ].filter(Boolean);
+  }
+
   const urls = [
     ...getAllBannerAssetUrls(),
     cardPodPl,
@@ -107,6 +119,10 @@ export function warmShopMediaCache() {
 
   const bannersPromise = warmBannerImageCache();
   preloadImages(list);
+
+  if (isAndroidPlatform()) {
+    return bannersPromise;
+  }
 
   const idle =
     typeof requestIdleCallback === "function"

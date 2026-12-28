@@ -1,3 +1,5 @@
+import { isAndroidPlatform } from "./platformPerf.js";
+
 const cache = new Set();
 
 export function preloadImage(src) {
@@ -6,7 +8,9 @@ export function preloadImage(src) {
   const img = new Image();
   img.src = src;
 
-  if (img.decode) {
+  // decode() кладёт полный bitmap в память. На Android WebView это часто
+  // валит renderer («Опаньки / Aw, Snap») ещё до первой отрисовки.
+  if (img.decode && !isAndroidPlatform()) {
     img.decode().catch(() => {});
   }
 

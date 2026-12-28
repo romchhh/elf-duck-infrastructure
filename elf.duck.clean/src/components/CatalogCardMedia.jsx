@@ -1,10 +1,12 @@
-import React, { useState } from "react";
+import React, { useEffect, useState } from "react";
 import {
   getBakedCardImageUrl,
   getProductHeroUrl,
   hasBakedCardImage,
+  rewriteMediaUrl,
 } from "../lib/cardMedia.js";
 import { isPromoOnlyCatalogCard } from "../lib/productImages.js";
+import { getCurrentLanguage } from "../utils/i18n";
 
 /**
  * Картка каталогу: одне запечене фото, або фон+утка.
@@ -16,12 +18,17 @@ export default function CatalogCardMedia({
   duckClassFallback = "cardImageLeft",
   showOverlay = false,
 }) {
-  const bakedUrl = getBakedCardImageUrl(item);
+  const language = getCurrentLanguage();
+  const bakedUrl = rewriteMediaUrl(getBakedCardImageUrl(item, language));
   const heroUrl = getProductHeroUrl(item);
   const [bakedFailed, setBakedFailed] = useState(false);
   const promoOnlyCard = isPromoOnlyCatalogCard(item);
   const useBaked =
-    hasBakedCardImage(item) && !bakedFailed && !promoOnlyCard;
+    hasBakedCardImage(item, language) && !bakedFailed && !promoOnlyCard;
+
+  useEffect(() => {
+    setBakedFailed(false);
+  }, [bakedUrl]);
   const loading = eager ? "eager" : "lazy";
   const fetchpriority = eager ? "high" : "auto";
 
@@ -37,9 +44,6 @@ export default function CatalogCardMedia({
           fetchpriority={fetchpriority}
           onError={() => setBakedFailed(true)}
         />
-        {item?.cardImageDirect && (showOverlay || item?.showOverlay) ? (
-          <div className="cardOverlay" />
-        ) : null}
       </>
     );
   }

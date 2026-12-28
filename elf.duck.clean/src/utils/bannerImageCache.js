@@ -6,6 +6,7 @@ import {
 } from "./homeBanners.js";
 import { getCurrentLanguage } from "./i18n";
 import { preloadImage, preloadImages } from "./preloadImage.js";
+import { isAndroidPlatform } from "./platformPerf.js";
 
 const CACHE_NAME = "elfduck-home-banners-v6";
 
@@ -82,10 +83,17 @@ async function resolveBannerBlob(src) {
  * Прогрів Cache API + blob URL, щоб наступні рендери брали з кешу,
  * а не чекали мережу при показі каруселі.
  */
-export function warmBannerImageCache(urls = getAllBannerAssetUrls()) {
+export function warmBannerImageCache(urls) {
+  const language = getCurrentLanguage();
+  const source =
+    urls == null
+      ? isAndroidPlatform()
+        ? [...getHomeBanners(language), getGiveawayBannerSrc(language)]
+        : getAllBannerAssetUrls()
+      : urls;
   const list = [
     ...new Set(
-      (Array.isArray(urls) ? urls : [])
+      (Array.isArray(source) ? source : [])
         .map((src) => String(src || "").trim())
         .filter(Boolean)
     ),
@@ -94,6 +102,11 @@ export function warmBannerImageCache(urls = getAllBannerAssetUrls()) {
   if (!list.length) return Promise.resolve();
 
   preloadImages(list);
+
+  // Blob URL тримає ще одну копію банера в пам'яті — на Android WebView це зайве.
+  if (isAndroidPlatform()) {
+    return Promise.resolve();
+  }
 
   if (warmPromise) return warmPromise;
 

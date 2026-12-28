@@ -38,7 +38,19 @@ const MEDIA_FIELDS = new Set([
   "catalogArtUrl",
   "cardShowTitle",
   "cardImageUrl",
+  "cardImageUrlRu",
+  "cardImageUrlPl",
 ]);
+
+function normalizeCategoryCardImages(target = {}) {
+  const ru = String(target.cardImageUrlRu || target.cardImageUrl || "").trim();
+  const pl = String(target.cardImageUrlPl || "").trim();
+  target.cardImageUrlRu = ru;
+  target.cardImageUrl = ru;
+  target.cardImageUrlPl = pl;
+  if (ru || pl) target.cardImageDirect = true;
+  return target;
+}
 
 function mediaChanged(update = {}) {
   return Object.keys(update).some((k) => MEDIA_FIELDS.has(k));
@@ -112,8 +124,12 @@ router.post("/catalog/categories", async (req, res) => {
       isActive: b.isActive ?? true,
       cardBgUrl: b.cardBgUrl || "",
       cardDuckUrl: b.cardDuckUrl || "",
-      cardImageUrl: String(b.cardImageUrl || ""),
-      cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrl || "").trim()),
+      ...normalizeCategoryCardImages({
+        cardImageUrl: String(b.cardImageUrl || ""),
+        cardImageUrlRu: String(b.cardImageUrlRu || b.cardImageUrl || ""),
+        cardImageUrlPl: String(b.cardImageUrlPl || ""),
+        cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrl || b.cardImageUrlRu || "").trim()),
+      }),
       classCardDuck: b.classCardDuck || "",
       titleClass: b.titleClass || "cardTitle",
       cardShowTitle: b.cardShowTitle === undefined ? true : !!b.cardShowTitle,
@@ -146,6 +162,8 @@ router.patch("/catalog/categories/:id", async (req, res) => {
       "cardBgUrl",
       "cardDuckUrl",
       "cardImageUrl",
+      "cardImageUrlRu",
+      "cardImageUrlPl",
       "cardImageDirect",
       "classCardDuck",
       "titleClass",
@@ -171,6 +189,39 @@ router.patch("/catalog/categories/:id", async (req, res) => {
     }
     if (update.cardImageUrl !== undefined) {
       update.cardImageUrl = String(update.cardImageUrl || "");
+    }
+    if (update.cardImageUrlRu !== undefined) {
+      update.cardImageUrlRu = String(update.cardImageUrlRu || "");
+    }
+    if (update.cardImageUrlPl !== undefined) {
+      update.cardImageUrlPl = String(update.cardImageUrlPl || "");
+    }
+    if (
+      update.cardImageUrl !== undefined ||
+      update.cardImageUrlRu !== undefined ||
+      update.cardImageUrlPl !== undefined
+    ) {
+      const current = await Category.findById(id).lean();
+      normalizeCategoryCardImages(
+        Object.assign(update, {
+          cardImageUrl:
+            update.cardImageUrlRu !== undefined
+              ? update.cardImageUrlRu
+              : update.cardImageUrl !== undefined
+                ? update.cardImageUrl
+                : current?.cardImageUrlRu || current?.cardImageUrl || "",
+          cardImageUrlRu:
+            update.cardImageUrlRu !== undefined
+              ? update.cardImageUrlRu
+              : update.cardImageUrl !== undefined
+                ? update.cardImageUrl
+                : current?.cardImageUrlRu || current?.cardImageUrl || "",
+          cardImageUrlPl:
+            update.cardImageUrlPl !== undefined
+              ? update.cardImageUrlPl
+              : current?.cardImageUrlPl || "",
+        })
+      );
     }
     if (update.cardImageDirect !== undefined) {
       update.cardImageDirect = !!update.cardImageDirect;

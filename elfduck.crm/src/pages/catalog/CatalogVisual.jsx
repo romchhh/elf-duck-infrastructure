@@ -57,7 +57,9 @@ function MediaLayer({ bgUrl, duckUrl, duckRight, imageUrl }) {
           )}
         />
       ) : null}
-      <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[hsl(232_31%_4%/0.85)] via-transparent to-transparent" />
+      {!single ? (
+        <div className="pointer-events-none absolute inset-0 bg-gradient-to-t from-[hsl(232_31%_4%/0.85)] via-transparent to-transparent" />
+      ) : null}
     </div>
   );
 }
@@ -80,7 +82,7 @@ export function CategoryGridCard({
     >
       <button type="button" className="text-left" onClick={() => onEdit(category)}>
         <MediaLayer
-          imageUrl={category.cardImageUrl}
+          imageUrl={category.cardImageUrlRu || category.cardImageUrl}
           bgUrl={category.cardBgUrl}
           duckUrl={category.cardDuckUrl}
           duckRight={duckRight}
@@ -205,23 +207,37 @@ export function ProductGridCard({
 
 export function CategoryPreviewPanel({ form }) {
   const duckRight = String(form.classCardDuck || '').includes('Right');
+  const ruUrl = String(form.cardImageUrlRu || form.cardImageUrl || '').trim();
+  const plUrl = String(form.cardImageUrlPl || '').trim() || ruUrl;
   return (
     <div className="overflow-hidden rounded-xl border border-border bg-[hsl(232_26%_5%)]">
       <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wider text-muted-2">
         Превью в магазине
       </div>
-      <div className="relative">
-        <MediaLayer
-          imageUrl={form.cardImageUrl}
-          bgUrl={form.cardBgUrl}
-          duckUrl={form.cardDuckUrl}
-          duckRight={duckRight}
-        />
-        {form.cardShowTitle !== false ? (
-          <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center text-[14px] font-semibold uppercase text-white drop-shadow">
-            {form.title || 'Название'}
+      <div className="grid gap-2 p-2 sm:grid-cols-2">
+        {[
+          { key: 'ru', label: 'RU', url: ruUrl },
+          { key: 'pl', label: form.cardImageUrlPl ? 'PL' : 'PL · как RU', url: plUrl },
+        ].map((preview) => (
+          <div key={preview.key} className="overflow-hidden rounded-lg">
+            <div className="mb-1 text-[10px] uppercase tracking-wider text-muted-2">
+              {preview.label}
+            </div>
+            <div className="relative">
+              <MediaLayer
+                imageUrl={preview.url}
+                bgUrl={form.cardBgUrl}
+                duckUrl={form.cardDuckUrl}
+                duckRight={duckRight}
+              />
+              {form.cardShowTitle !== false ? (
+                <div className="pointer-events-none absolute inset-0 flex items-center justify-center px-3 text-center text-[14px] font-semibold uppercase text-white drop-shadow">
+                  {form.title || 'Название'}
+                </div>
+              ) : null}
+            </div>
           </div>
-        ) : null}
+        ))}
       </div>
       <div className="p-3">
         <div className="text-[16px] font-semibold">{form.title || 'Название'}</div>

@@ -878,6 +878,13 @@ const MainPage = () => {
         if (!alive) return;
         catList = Array.isArray(data) ? data : data?.categories || [];
         setCategories(catList);
+        preloadImages(
+          catList.flatMap((c) =>
+            [c?.cardImageUrlRu, c?.cardImageUrl, c?.cardImageUrlPl]
+              .map((url) => String(url || "").trim())
+              .filter(Boolean)
+          )
+        );
         catOk = true;
       } catch (reason) {
         console.error("Failed to load categories:", reason);

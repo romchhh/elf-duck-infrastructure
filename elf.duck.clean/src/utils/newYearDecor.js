@@ -1,4 +1,5 @@
 import { getWarsawDateKey } from "./pickupSchedule";
+import { isAndroidPlatform } from "./platformPerf.js";
 
 /** Inclusive Warsaw calendar window for Elf Duck NY decor. */
 /** From deploy window through Dec 31 inclusive (Warsaw). */
@@ -24,6 +25,8 @@ export function prefersReducedMotion() {
 /** Fewer flakes on weaker phones; still enough to read as snow. */
 export function getNewYearSnowFlakeCount() {
   if (prefersReducedMotion()) return 0;
+
+  if (isAndroidPlatform()) return 0;
 
   let cores = 4;
   let memory = 4;

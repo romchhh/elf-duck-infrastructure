@@ -287,7 +287,9 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
         titleClass: initial.titleClass || 'cardTitle',
         cardBgUrl: initial.cardBgUrl || '',
         cardDuckUrl: initial.cardDuckUrl || '',
-        cardImageUrl: initial.cardImageUrl || '',
+        cardImageUrl: initial.cardImageUrlRu || initial.cardImageUrl || '',
+        cardImageUrlRu: initial.cardImageUrlRu || initial.cardImageUrl || '',
+        cardImageUrlPl: initial.cardImageUrlPl || '',
         cardImageDirect: !!initial.cardImageDirect,
         cardShowTitle: initial.cardShowTitle !== false,
         sortOrder: Number(initial.sortOrder || 0),
@@ -332,14 +334,34 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
             )}
 
             <ImageUrlField
-              label="Фото карточки"
-              value={form.cardImageUrl}
-              onChange={(v) => set({ cardImageUrl: v, cardImageDirect: Boolean(String(v || '').trim()) })}
+              label="Фото карточки RU"
+              value={form.cardImageUrlRu || form.cardImageUrl}
+              onChange={(v) =>
+                set({
+                  cardImageUrl: v,
+                  cardImageUrlRu: v,
+                  cardImageDirect: Boolean(String(v || form.cardImageUrlPl || '').trim()),
+                })
+              }
+              compact
+              replaceLabel="Заменить фото"
+            />
+            <ImageUrlField
+              label="Фото карточки PL"
+              value={form.cardImageUrlPl}
+              onChange={(v) =>
+                set({
+                  cardImageUrlPl: v,
+                  cardImageDirect: Boolean(
+                    String(v || form.cardImageUrlRu || form.cardImageUrl || '').trim()
+                  ),
+                })
+              }
               compact
               replaceLabel="Заменить фото"
             />
             <p className="text-[11px] text-muted-2">
-              Одно фото на карточку категории. После сохранения магазин покажет именно его.
+              Если PL-фото не загружено, польская версия магазина покажет RU.
             </p>
             <div className="flex items-center justify-between rounded-lg border border-border px-3 py-2">
               <div>

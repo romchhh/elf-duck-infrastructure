@@ -191,3 +191,8 @@ html.platform-android .mainHeroSkeletonShimmer,
 html.platform-ios .mainHeroSkeletonShimmer {
   animation: none !important;
 }
+
+/* Android WebView: animated snow layers often crash the renderer on Xiaomi. */
+html.platform-android .nySnowLayer {
+  display: none !important;
+}

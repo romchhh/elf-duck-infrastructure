@@ -1,5 +1,6 @@
 import { getBakedCardImageUrl, getProductHeroUrl } from "../lib/cardMedia.js";
 import { preloadImage, preloadImages } from "./preloadImage.js";
+import { isAndroidPlatform } from "./platformPerf.js";
 
 /** Old Cache API name — CORS force-cache could poison HTTP cache for CDN imgs. */
 const LEGACY_CACHE_NAME = "elfduck-catalog-images-v1";
@@ -19,14 +20,19 @@ function clearLegacyCacheApi() {
 function collectProductImageUrls(products, { limit = 80 } = {}) {
   const urls = [];
   const list = Array.isArray(products) ? products : [];
-  for (let i = 0; i < list.length && urls.length < limit * 4; i++) {
+  const android = isAndroidPlatform();
+  const maxProducts = android ? Math.min(limit, 8) : limit;
+  for (let i = 0; i < list.length && i < maxProducts && urls.length < maxProducts * 4; i++) {
     const p = list[i];
     const baked = getBakedCardImageUrl(p);
+    const bakedPl = String(p?.cardImageUrlPl || "").trim();
+    if (baked) urls.push(baked);
+    if (!android && bakedPl) urls.push(bakedPl);
+    if (android) continue;
     const hero = getProductHeroUrl(p);
     const bg = String(p?.cardBgUrl || "").trim();
     const duck = String(p?.cardDuckUrl || "").trim();
     const order = String(p?.orderImgUrl || p?.orderImageUrl || "").trim();
-    if (baked) urls.push(baked);
     if (hero) urls.push(hero);
     if (order && order !== hero && order !== baked) urls.push(order);
     // Always warm layered card art too — used in offers / cart composition.
@@ -46,12 +52,16 @@ export function warmCatalogImageCache(products, options = {}) {
   const list = collectProductImageUrls(products, options);
   if (!list.length) return Promise.resolve();
 
-  const first = Number(options.preloadFirst || 40);
+  const first = Number(options.preloadFirst || (isAndroidPlatform() ? 8 : 40));
   preloadImages(list.slice(0, first));
 
   const rest = list.slice(first).filter((src) => !warmed.has(src));
   rest.forEach((src) => warmed.add(src));
   list.slice(0, first).forEach((src) => warmed.add(src));
+
+  if (isAndroidPlatform()) {
+    return Promise.resolve();
+  }
 
   // Defer the rest so first paint isn’t starved.
   if (rest.length) {

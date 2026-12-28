@@ -48,8 +48,10 @@ app.post("/admin/categories", requireAdmin, async (req, res) => {
 
       cardBgUrl: b.cardBgUrl || "",
       cardDuckUrl: b.cardDuckUrl || "",
-      cardImageUrl: String(b.cardImageUrl || ""),
-      cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrl || "").trim()),
+      cardImageUrl: String(b.cardImageUrlRu || b.cardImageUrl || ""),
+      cardImageUrlRu: String(b.cardImageUrlRu || b.cardImageUrl || ""),
+      cardImageUrlPl: String(b.cardImageUrlPl || ""),
+      cardImageDirect: !!b.cardImageDirect || Boolean(String(b.cardImageUrlRu || b.cardImageUrl || "").trim()),
       classCardDuck: b.classCardDuck || "",
       titleClass: b.titleClass || "cardTitle",
       cardShowTitle: b.cardShowTitle === undefined ? true : !!b.cardShowTitle,
@@ -91,6 +93,8 @@ app.patch("/admin/categories/:id", requireAdmin, async (req, res) => {
       "cardBgUrl",
       "cardDuckUrl",
       "cardImageUrl",
+      "cardImageUrlRu",
+      "cardImageUrlPl",
       "cardImageDirect",
       "classCardDuck",
       "titleClass",
@@ -112,6 +116,19 @@ app.patch("/admin/categories/:id", requireAdmin, async (req, res) => {
     if (update.cardImageUrl !== undefined) {
       update.cardImageUrl = String(update.cardImageUrl || "");
     }
+    if (update.cardImageUrlRu !== undefined) {
+      update.cardImageUrlRu = String(update.cardImageUrlRu || "");
+    }
+    if (update.cardImageUrlPl !== undefined) {
+      update.cardImageUrlPl = String(update.cardImageUrlPl || "");
+    }
+    if (update.cardImageUrlRu !== undefined || update.cardImageUrl !== undefined) {
+      const ru = String(
+        update.cardImageUrlRu !== undefined ? update.cardImageUrlRu : update.cardImageUrl || ""
+      ).trim();
+      update.cardImageUrlRu = ru;
+      update.cardImageUrl = ru;
+    }
     if (update.cardImageDirect !== undefined) {
       update.cardImageDirect = !!update.cardImageDirect;
     }
@@ -129,6 +146,8 @@ app.patch("/admin/categories/:id", requireAdmin, async (req, res) => {
       update.cardBgUrl !== undefined ||
       update.cardDuckUrl !== undefined ||
       update.cardImageUrl !== undefined ||
+      update.cardImageUrlRu !== undefined ||
+      update.cardImageUrlPl !== undefined ||
       update.cardImageDirect !== undefined ||
       update.classCardDuck !== undefined ||
       update.showOverlay !== undefined
