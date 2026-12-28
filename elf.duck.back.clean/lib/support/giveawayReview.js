@@ -13,6 +13,7 @@ import {
   isGiveawayMonthLive,
 } from "../giveaway/service.js";
 import {
+  getDefaultGiveawaySettings,
   resolveGiveawaySettings,
   sumPrizePoolZl,
 } from "../giveaway/config.js";
@@ -142,7 +143,12 @@ export async function getGiveawayReviewContext(telegramId, monthKey = "") {
       });
 
   const month = await ensureGiveawayMonth(key);
-  const settings = resolveGiveawaySettings(month);
+  const drawn = ["drawn", "credited", "notified"].includes(
+    String(month.status || "").trim()
+  );
+  const settings = drawn
+    ? resolveGiveawaySettings(getDefaultGiveawaySettings())
+    : resolveGiveawaySettings(month);
 
   return {
     ok: true,

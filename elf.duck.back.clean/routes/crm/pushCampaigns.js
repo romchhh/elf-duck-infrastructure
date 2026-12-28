@@ -699,7 +699,7 @@ function isTeggerRazdaetName(name) {
     .replace(/[\u0300-\u036f]/g, "");
   return (
     /razda|rozdaje|разда|розда/.test(text) ||
-    (/elfduck/.test(text) && /2\s*000|2000/.test(text))
+    (/elfduck/.test(text) && /2\s*000|2000|4\s*000|4000/.test(text))
   );
 }
 
@@ -950,7 +950,7 @@ router.post("/push/tegger-ingest", async (req, res) => {
         source: "tegger",
         teggerJobId: { $ne: TEGGER_RAZDAET_AGGREGATE_JOB_ID },
         $or: [
-          { name: { $regex: /разда|розда|rozdaje|razda|2\s*000|2000/i } },
+          { name: { $regex: /разда|розда|rozdaje|razda|2\s*000|2000|4\s*000|4000/i } },
           { teggerJobId: { $regex: /^tegger-backfill-razdaet/i } },
         ],
       });

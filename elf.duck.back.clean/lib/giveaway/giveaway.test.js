@@ -13,6 +13,7 @@ import {
   getActiveGiveawayMonthKey,
   isGiveawayParticipationWindow,
   previousGiveawayMonthKeys,
+  nextGiveawayMonthKey,
   resolveGiveawayUiPhase,
   msUntilNextGiveawayMonth,
 } from "./schedule.js";
@@ -91,6 +92,8 @@ assert.equal(
 assert.deepEqual(previousGiveawayMonthKeys("2026-12", 2), ["2026-11", "2026-10"]);
 assert.deepEqual(previousGiveawayMonthKeys("2026-01", 2), ["2025-12", "2025-11"]);
 assert.deepEqual(previousGiveawayMonthKeys("2026-02", 2), ["2026-01", "2025-12"]);
+assert.equal(nextGiveawayMonthKey("2026-12"), "2027-01");
+assert.equal(nextGiveawayMonthKey("2027-01"), "2027-02");
 
 const mid = buildWindows(drawnAt, new Date(drawnAt.getTime() + 10.5 * 24 * 60 * 60 * 1000));
 assert.equal(mid.preliminary, true);

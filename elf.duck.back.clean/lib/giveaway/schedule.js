@@ -46,6 +46,19 @@ export function getActiveGiveawayMonthKey(date = new Date()) {
   return monthKeyFromParts(parts);
 }
 
+/** Наступний monthKey після заданого. 2026-12 → 2027-01. */
+export function nextGiveawayMonthKey(monthKey) {
+  const match = String(monthKey || "").trim().match(/^(\d{4})-(\d{2})$/);
+  if (!match) return "";
+  let year = Number(match[1]);
+  let month = Number(match[2]) + 1;
+  if (month > 12) {
+    month = 1;
+    year += 1;
+  }
+  return monthKeyFromParts({ year, month });
+}
+
 /**
  * Попередні N monthKey (YYYY-MM) від заданого.
  * Наприклад, для 2025-11 і count=2 → ["2025-10", "2025-09"].

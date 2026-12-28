@@ -8,6 +8,7 @@ import {
   isGiveawayParticipationWindow,
   isGiveawayWinnersVisible,
   msUntilNextGiveawayMonth,
+  nextGiveawayMonthKey,
   previousGiveawayMonthKeys,
   resolveGiveawayUiPhase,
 } from "./schedule.js";
@@ -498,7 +499,16 @@ export async function getGiveawayPublicState({
     (await User.findOne({ telegramId: tg }).select({ language: 1 }).lean())
       ?.language;
 
-  const settings = resolveGiveawaySettings(month);
+  let settings = resolveGiveawaySettings(month);
+  if (phase === "waiting_next") {
+    const upcomingKey = nextGiveawayMonthKey(monthKey);
+    if (upcomingKey) {
+      const upcoming = await ensureGiveawayMonth(upcomingKey);
+      settings = resolveGiveawaySettings(upcoming);
+    } else {
+      settings = resolveGiveawaySettings(getDefaultGiveawaySettings());
+    }
+  }
   const isPl = String(userLang || "").toLowerCase() === "pl";
   const rules = resolveGiveawayRulesText(settings, isPl ? "pl" : "ru");
 

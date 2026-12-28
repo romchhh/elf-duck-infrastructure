@@ -23,6 +23,24 @@ function formatPool(amountZl) {
   return String(n).replace(/\B(?=(\d{3})+(?!\d))/g, " ");
 }
 
+const CURRENT_GIVEAWAY_TIERS = [
+  { fromPlace: 1, toPlace: 15, amountZl: 100 },
+  { fromPlace: 16, toPlace: 65, amountZl: 50 },
+];
+
+function isLegacyGiveawayCopy(settings, rulesText) {
+  const pool = Number(settings?.prizePoolZl || 0);
+  const winners = Number(settings?.winnerCount || 0);
+  const text = String(rulesText || "");
+  return (
+    pool === 2000 ||
+    winners === 25 ||
+    /2\s*000\s*zł/i.test(text) ||
+    /25\s*победител/i.test(text) ||
+    /25\s*zwycięzc/i.test(text)
+  );
+}
+
 function prizeLineFromTiers(prizeTiers, winnerCount) {
   const tiers = Array.isArray(prizeTiers) ? prizeTiers : [];
   if (!tiers.length) {
@@ -65,11 +83,15 @@ export default function GiveawayRulesContent({ rulesText = "", settings = null }
     return <pre className="giveawayRulesText giveawayRulesText--plain">{custom}</pre>;
   }
 
+  const legacy = isLegacyGiveawayCopy(settings, custom);
   const winnerCount = Math.max(
     1,
-    Number(settings?.winnerCount || 65)
+    Number((legacy ? 65 : settings?.winnerCount) || 65)
   );
-  const prizePool = formatPool(settings?.prizePoolZl || 4000);
+  const prizePool = formatPool(legacy ? 4000 : settings?.prizePoolZl || 4000);
+  const prizeTiers = legacy
+    ? CURRENT_GIVEAWAY_TIERS
+    : settings?.prizeTiers;
 
   return (
     <div className="giveawayRulesStructured">
@@ -107,7 +129,7 @@ export default function GiveawayRulesContent({ rulesText = "", settings = null }
           )}
         </RuleRow>
         <RuleRow icon={promoTicketIcon} iconClassName="giveawayRulesIconWrap--ticket">
-          {prizeLineFromTiers(settings?.prizeTiers, winnerCount)}
+          {prizeLineFromTiers(prizeTiers, winnerCount)}
         </RuleRow>
         <RuleRow icon={cashbackCoinsIcon} iconClassName="giveawayRulesIconWrap--coins">
           {t(
