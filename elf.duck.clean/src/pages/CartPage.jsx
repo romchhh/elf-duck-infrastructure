@@ -5355,6 +5355,11 @@ if (pointBlob.includes("srodmiescie")) {
                           : ""
                       }${isNyBundle ? " cartCard--nyBundle" : ""}`}
                       data-side={cardIsRight && !isNyBundle ? "right" : "left"}
+                      aria-label={
+                        !isNyBundle && r.useCheckoutPhoto
+                          ? [r.title1, r.title2].filter(Boolean).join(" ")
+                          : undefined
+                      }
                     >
                       <div
                         className="cartCardInner"
@@ -5447,21 +5452,23 @@ if (pointBlob.includes("srodmiescie")) {
                                 />
                               )}
 
-                              <div className="cartCardTitle">
-                                {isNyBundle ? (
-                                  nyBundleTitle
-                                ) : (
-                                  <>
-                                    {r.title1}
-                                    {r.title2 ? (
-                                      <>
-                                        <br />
-                                        {r.title2}
-                                      </>
-                                    ) : null}
-                                  </>
-                                )}
-                              </div>
+                              {isNyBundle || !r.useCheckoutPhoto ? (
+                                <div className="cartCardTitle">
+                                  {isNyBundle ? (
+                                    nyBundleTitle
+                                  ) : (
+                                    <>
+                                      {r.title1}
+                                      {r.title2 ? (
+                                        <>
+                                          <br />
+                                          {r.title2}
+                                        </>
+                                      ) : null}
+                                    </>
+                                  )}
+                                </div>
+                              ) : null}
                             </div>
 
                             {!isOrderDetailsMode && (
