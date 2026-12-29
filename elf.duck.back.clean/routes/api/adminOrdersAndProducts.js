@@ -35,6 +35,7 @@ app.post("/admin/products", requireAdmin, async (req, res) => {
       cardBgUrl: b.cardBgUrl || "",
       cardDuckUrl: b.cardDuckUrl || "",
       orderImgUrl: b.orderImgUrl || "",
+      checkoutImgUrl: b.checkoutImgUrl || "",
 
       classCardDuck: b.classCardDuck || "",
       classActions: b.classActions || "",
@@ -78,6 +79,7 @@ app.patch("/admin/products/:id", requireAdmin, async (req, res) => {
       "cardBgUrl",
       "cardDuckUrl",
       "orderImgUrl",
+      "checkoutImgUrl",
       "classCardDuck",
       "classActions",
       "classNewBadge",
@@ -100,6 +102,7 @@ app.patch("/admin/products/:id", requireAdmin, async (req, res) => {
     if (update.cardBgUrl !== undefined) update.cardBgUrl = String(update.cardBgUrl);
     if (update.cardDuckUrl !== undefined) update.cardDuckUrl = String(update.cardDuckUrl);
     if (update.orderImgUrl !== undefined) update.orderImgUrl = String(update.orderImgUrl);
+    if (update.checkoutImgUrl !== undefined) update.checkoutImgUrl = String(update.checkoutImgUrl);
     if (update.classCardDuck !== undefined) update.classCardDuck = String(update.classCardDuck);
     if (update.classActions !== undefined) update.classActions = String(update.classActions);
     if (update.classNewBadge !== undefined) update.classNewBadge = String(update.classNewBadge);

@@ -1,4 +1,8 @@
-import { getBakedCardImageUrl, getProductHeroUrl } from "../lib/cardMedia.js";
+import {
+  getBakedCardImageUrl,
+  getProductCheckoutUrl,
+  getProductHeroUrl,
+} from "../lib/cardMedia.js";
 import { preloadImage, preloadImages } from "./preloadImage.js";
 import { isAndroidPlatform } from "./platformPerf.js";
 
@@ -33,8 +37,10 @@ function collectProductImageUrls(products, { limit = 80 } = {}) {
     const bg = String(p?.cardBgUrl || "").trim();
     const duck = String(p?.cardDuckUrl || "").trim();
     const order = String(p?.orderImgUrl || p?.orderImageUrl || "").trim();
+    const checkout = getProductCheckoutUrl(p);
     if (hero) urls.push(hero);
     if (order && order !== hero && order !== baked) urls.push(order);
+    if (checkout && checkout !== hero && checkout !== order) urls.push(checkout);
     // Always warm layered card art too — used in offers / cart composition.
     if (bg && !/promo-card/i.test(bg)) urls.push(bg);
     if (duck && !/promo-card/i.test(duck)) urls.push(duck);

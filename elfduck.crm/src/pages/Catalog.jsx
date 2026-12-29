@@ -486,6 +486,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
         cardShowTitle: resolveCatalogShowTitle(initial),
         cardPricePlace: initial.cardPricePlace || resolveCatalogPricePlace(initial),
         orderImgUrl: initial.orderImgUrl || '',
+        checkoutImgUrl: initial.checkoutImgUrl || '',
         classCardDuck: initial.classCardDuck || '',
         classActions: initial.classActions || '',
         classNewBadge: initial.classNewBadge || '',
@@ -592,6 +593,16 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
               ) : (
                 <div className="flex h-20 items-center justify-center text-[12px] text-muted-2">
                   Нет фото страницы
+                </div>
+              )}
+            </div>
+            <div className="rounded-xl border border-border p-2">
+              <div className="mb-1 text-[10px] uppercase text-muted-2">Чекаут товара</div>
+              {form.checkoutImgUrl ? (
+                <img src={form.checkoutImgUrl} alt="" className="max-h-28 w-full rounded object-contain" />
+              ) : (
+                <div className="flex h-16 items-center justify-center text-[12px] text-muted-2">
+                  Нет фото чекаута
                 </div>
               )}
             </div>
@@ -736,7 +747,19 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
                 replaceLabel="Заменить фото"
               />
               <p className="mt-2 text-[11px] text-muted-2">
-                Это фото открывается на странице товара и в оформлении. Карточка каталога не меняется.
+                Это фото открывается на странице товара. Карточка каталога не меняется. Чекаут может иметь своё фото.
+              </p>
+            </Section>
+            <Section label="Чекаут товара">
+              <ImageUrlField
+                label="Фото чекаута товара"
+                value={form.checkoutImgUrl}
+                onChange={(v) => set({ checkoutImgUrl: v })}
+                compact
+                replaceLabel="Заменить фото"
+              />
+              <p className="mt-2 text-[11px] text-muted-2">
+                Это фото открывается на странице чекаута товара. Если пусто, берётся фото страницы товара.
               </p>
             </Section>
 

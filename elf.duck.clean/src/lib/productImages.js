@@ -10,6 +10,7 @@ import { isCrmCatalogMediaUrl, rewriteMediaUrl } from "./cardMedia.js";
 import {
   getBundledCartLayers,
   getBundledOrderHeroUrl,
+  getLocalCheckoutHeroUrl,
   getLocalOrderHeroUrl,
 } from "./productLocalMedia.js";
 
@@ -77,6 +78,15 @@ const LOCAL_CATALOG_BAKED_KEYS = new Set([
 
 function cardAsset(file) {
   return `/products/${file}?v=${PRODUCT_CARD_ASSET_VERSION}`;
+}
+
+function resolveCheckoutImgUrl(product, productKey) {
+  const crm = withCatalogMediaVersion(
+    rewriteMediaUrl(String(product?.checkoutImgUrl || "").trim()),
+    product
+  );
+  if (isCrmCatalogMediaUrl(crm)) return crm;
+  return getLocalCheckoutHeroUrl(productKey) || crm;
 }
 
 function withCatalogMediaVersion(url, product) {
@@ -438,6 +448,7 @@ export function enrichProductVisuals(product) {
       orderImgUrl: isCrmCatalogMediaUrl(next.orderImgUrl)
         ? withCatalogMediaVersion(rewriteMediaUrl(next.orderImgUrl), next)
         : cardAsset(`${productKey}-order.webp`),
+      checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
@@ -476,6 +487,7 @@ export function enrichProductVisuals(product) {
         : getLocalOrderHeroUrl(productKey) ||
           getBundledOrderHeroUrl(productKey) ||
           crmOrder,
+      checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
     };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);
@@ -498,6 +510,7 @@ export function enrichProductVisuals(product) {
       orderImgUrl: isCrmCatalogMediaUrl(crmOrder)
         ? crmOrder
         : localOrder || bundledOrder || crmOrder,
+      checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
     };
   }
 

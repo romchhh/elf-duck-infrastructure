@@ -333,6 +333,7 @@ router.post("/catalog/products", async (req, res) => {
       cardBgUrl: b.cardBgUrl || "",
       cardDuckUrl: b.cardDuckUrl || "",
       orderImgUrl: b.orderImgUrl || "",
+      checkoutImgUrl: b.checkoutImgUrl || "",
       classCardDuck: b.classCardDuck || "",
       classActions: b.classActions || "",
       classNewBadge: b.classNewBadge || "",
@@ -374,6 +375,7 @@ router.patch("/catalog/products/:id", async (req, res) => {
       "cardBgUrl",
       "cardDuckUrl",
       "orderImgUrl",
+      "checkoutImgUrl",
       "classCardDuck",
       "classActions",
       "classNewBadge",
@@ -395,6 +397,12 @@ router.patch("/catalog/products/:id", async (req, res) => {
       update.sortOrder = Number(update.sortOrder || 0);
     }
     applyProductCardLayoutFields(update, update);
+    if (update.orderImgUrl !== undefined) {
+      update.orderImgUrl = String(update.orderImgUrl || "");
+    }
+    if (update.checkoutImgUrl !== undefined) {
+      update.checkoutImgUrl = String(update.checkoutImgUrl || "");
+    }
     if (update.catalogArtUrl !== undefined) {
       update.catalogArtUrl = String(update.catalogArtUrl || "");
     }

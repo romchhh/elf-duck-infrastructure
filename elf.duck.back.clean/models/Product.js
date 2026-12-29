@@ -99,6 +99,8 @@ const productSchema = new mongoose.Schema(
     orderImgUrl: { type: String, default: "" },
     /** Hero на сторінці товару: фон+утка одним WebP (пріоритет над orderImgUrl) */
     orderImageUrl: { type: String, default: "" },
+    /** Фото картки товару в кошику / чекауті. Порожньо: лишається качка+фон. */
+    checkoutImgUrl: { type: String, default: "" },
 
     // UI configuration
     classCardDuck: { type: String, default: "" },

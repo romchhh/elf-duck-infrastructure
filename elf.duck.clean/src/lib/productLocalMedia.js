@@ -66,6 +66,20 @@ export const LOCAL_ORDER_HERO_FILES = {
 /** Cache-bust query for `/public/products` order files */
 export const LOCAL_ORDER_ASSET_VERSION = "38";
 
+/** Product checkout wide art in `public/products/` */
+export const LOCAL_CHECKOUT_HERO_FILES = {
+  "lost-mary": "lost-mary-checkout.webp",
+};
+
+export const LOCAL_CHECKOUT_ASSET_VERSION = "1";
+
+export function getLocalCheckoutHeroUrl(productKey) {
+  const key = String(productKey || "").trim();
+  const file = LOCAL_CHECKOUT_HERO_FILES[key];
+  if (!file) return "";
+  return `/products/${file}?v=${LOCAL_CHECKOUT_ASSET_VERSION}`;
+}
+
 export function getBundledCartLayers(productKey) {
   const key = String(productKey || "").trim();
   return BUNDLED_CART_LAYERS[key] || null;

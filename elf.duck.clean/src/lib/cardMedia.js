@@ -1,5 +1,6 @@
 import {
   getBundledOrderHeroUrl,
+  getLocalCheckoutHeroUrl,
   getLocalOrderHeroUrl,
 } from "./productLocalMedia.js";
 
@@ -101,4 +102,34 @@ export function getProductHeroCandidates(product) {
  */
 export function getProductHeroUrl(product) {
   return getProductHeroCandidates(product)[0] || "";
+}
+
+/**
+ * Checkout photo. CRM catalog-media wins; otherwise local public file.
+ */
+export function getProductCheckoutCandidates(product) {
+  const productKey = String(product?.productKey || "").trim();
+  const local = getLocalCheckoutHeroUrl(productKey);
+  const checkout = String(product?.checkoutImgUrl || "").trim();
+  const rewritten = rewriteMediaUrl(checkout);
+  if (isCrmCatalogMediaUrl(rewritten) || isCrmCatalogMediaUrl(checkout)) {
+    return uniqUrls([rewritten, checkout, local]);
+  }
+  return uniqUrls([local, rewritten, checkout]);
+}
+
+export function getProductCheckoutUrl(product) {
+  return getProductCheckoutCandidates(product)[0] || "";
+}
+
+/** Checkout page hero: checkout photo, then the product-page order art. */
+export function getProductCheckoutHeroCandidates(product) {
+  return uniqUrls([
+    ...getProductCheckoutCandidates(product),
+    ...getProductHeroCandidates(product),
+  ]);
+}
+
+export function getProductCheckoutHeroUrl(product) {
+  return getProductCheckoutHeroCandidates(product)[0] || "";
 }

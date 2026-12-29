@@ -2321,6 +2321,7 @@ const productSnapshot = {
   cardImageUrl: String(activeProduct?.cardImageUrl || ""),
   orderImgUrl: String(activeProduct?.orderImgUrl || ""),
   orderImageUrl: String(activeProduct?.orderImageUrl || ""),
+  checkoutImgUrl: String(activeProduct?.checkoutImgUrl || ""),
   classCardDuck: String(activeProduct?.classCardDuck || ""),
   newBadge: String(activeProduct?.newBadge || ""),
 };

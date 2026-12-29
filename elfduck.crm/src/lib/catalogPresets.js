@@ -111,6 +111,7 @@ export const defaultProductForm = () => ({
   cardShowTitle: true,
   cardPricePlace: '',
   orderImgUrl: '',
+  checkoutImgUrl: '',
   classCardDuck: '',
   classActions: '',
   classNewBadge: '',
