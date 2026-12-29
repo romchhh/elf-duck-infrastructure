@@ -6,7 +6,7 @@ import {
   normalizeCardDuckClass,
   resolveProductActionsClass,
 } from "./productCardLayout.js";
-import { rewriteMediaUrl } from "./cardMedia.js";
+import { isCrmCatalogMediaUrl, rewriteMediaUrl } from "./cardMedia.js";
 import {
   getBundledCartLayers,
   getBundledOrderHeroUrl,
@@ -435,7 +435,9 @@ export function enrichProductVisuals(product) {
       ...next,
       cardBgUrl: preferredBg,
       cardDuckUrl: cardAsset(`${productKey}-card.webp`),
-      orderImgUrl: cardAsset(`${productKey}-order.webp`),
+      orderImgUrl: isCrmCatalogMediaUrl(next.orderImgUrl)
+        ? withCatalogMediaVersion(rewriteMediaUrl(next.orderImgUrl), next)
+        : cardAsset(`${productKey}-order.webp`),
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
@@ -456,6 +458,10 @@ export function enrichProductVisuals(product) {
     );
     // Catalog cards hide the name with CSS. Keep title1/title2 for offer
     // pickers, cart, product page, and any other UI that reads product titles.
+    const crmOrder = withCatalogMediaVersion(
+      rewriteMediaUrl(next.orderImgUrl || ""),
+      next
+    );
     next = {
       ...next,
       catalogArtOnly: true,
@@ -465,12 +471,21 @@ export function enrichProductVisuals(product) {
       classCardBg: "",
       classCardDuck: presetLocal.classCardDuck || "",
       classActions: presetLocal.classActions || next.classActions,
+      orderImgUrl: isCrmCatalogMediaUrl(crmOrder)
+        ? crmOrder
+        : getLocalOrderHeroUrl(productKey) ||
+          getBundledOrderHeroUrl(productKey) ||
+          crmOrder,
     };
   } else {
     const bundledLayers = getBundledCartLayers(productKey);
     const localOrder = getLocalOrderHeroUrl(productKey);
     const bundledOrder = getBundledOrderHeroUrl(productKey);
-    // Local / bundled art first; else rewrite dead dedicated Pinata → public gateway.
+    const crmOrder = withCatalogMediaVersion(
+      rewriteMediaUrl(next.orderImgUrl || ""),
+      next
+    );
+    // CRM upload wins; otherwise local / bundled art, then rewritten CRM URL.
     next = {
       ...next,
       cardDuckUrl:
@@ -480,10 +495,9 @@ export function enrichProductVisuals(product) {
       cardBgUrl:
         String(bundledLayers?.bg || "") ||
         rewriteMediaUrl(next.cardBgUrl || ""),
-      orderImgUrl:
-        localOrder ||
-        bundledOrder ||
-        rewriteMediaUrl(next.orderImgUrl || ""),
+      orderImgUrl: isCrmCatalogMediaUrl(crmOrder)
+        ? crmOrder
+        : localOrder || bundledOrder || crmOrder,
     };
   }
 

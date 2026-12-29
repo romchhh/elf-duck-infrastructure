@@ -585,12 +585,16 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
         <div className="grid gap-6 py-2 lg:grid-cols-[minmax(0,280px)_1fr]">
           <div className="space-y-3">
             <ProductPreviewPanel form={form} />
-            {form.orderImgUrl ? (
-              <div className="rounded-xl border border-border p-2">
-                <div className="mb-1 text-[10px] uppercase text-muted-2">Оформление заказа</div>
-                <img src={form.orderImgUrl} alt="" className="max-h-24 w-full rounded object-contain" />
-              </div>
-            ) : null}
+            <div className="rounded-xl border border-border p-2">
+              <div className="mb-1 text-[10px] uppercase text-muted-2">Страница товара</div>
+              {form.orderImgUrl ? (
+                <img src={form.orderImgUrl} alt="" className="max-h-36 w-full rounded object-contain" />
+              ) : (
+                <div className="flex h-20 items-center justify-center text-[12px] text-muted-2">
+                  Нет фото страницы
+                </div>
+              )}
+            </div>
           </div>
 
           <div className="space-y-4">
@@ -721,9 +725,20 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
             <p className="text-[11px] text-muted-2">
               {form.catalogArtOnly
                 ? 'После сохранения магазин покажет загруженное фото целиком. Название и цену можно включить отдельно.'
-                : 'Після збереження фон і утка зливаються в одне WebP для картки каталогу. Сторінка товару лишає окрему «Картинку заказа» з її пропорціями.'}
+                : 'Після збереження фон і утка зливаються в одне WebP для картки каталогу. Сторінка товару лишає окреме фото з її пропорціями.'}
             </p>
-            <ImageUrlField label="Картинка заказа" value={form.orderImgUrl} onChange={(v) => set({ orderImgUrl: v })} compact />
+            <Section label="Страница товара">
+              <ImageUrlField
+                label="Фото страницы товара"
+                value={form.orderImgUrl}
+                onChange={(v) => set({ orderImgUrl: v })}
+                compact
+                replaceLabel="Заменить фото"
+              />
+              <p className="mt-2 text-[11px] text-muted-2">
+                Это фото открывается на странице товара и в оформлении. Карточка каталога не меняется.
+              </p>
+            </Section>
 
             <Section label="Бейдж">
               <div className="flex flex-wrap gap-2">

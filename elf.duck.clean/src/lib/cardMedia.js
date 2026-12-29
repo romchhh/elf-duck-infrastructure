@@ -76,9 +76,13 @@ function uniqUrls(urls) {
   return out;
 }
 
+export function isCrmCatalogMediaUrl(url) {
+  return /\/catalog-media\//i.test(String(url || ""));
+}
+
 /**
  * Hero candidates — order art only (never catalog card bake).
- * Local public file → Vite bundle → rewritten Pinata → original CRM URL.
+ * CRM upload (`/catalog-media/`) wins; otherwise local public file → bundle → CRM URL.
  */
 export function getProductHeroCandidates(product) {
   const productKey = String(product?.productKey || "").trim();
@@ -86,6 +90,9 @@ export function getProductHeroCandidates(product) {
   const bundled = getBundledOrderHeroUrl(productKey);
   const order = String(product?.orderImgUrl || "").trim();
   const rewritten = rewriteMediaUrl(order);
+  if (isCrmCatalogMediaUrl(rewritten) || isCrmCatalogMediaUrl(order)) {
+    return uniqUrls([rewritten, order, local, bundled]);
+  }
   return uniqUrls([local, bundled, rewritten, order]);
 }
 
