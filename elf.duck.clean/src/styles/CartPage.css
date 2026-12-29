@@ -1338,8 +1338,8 @@ body {
 .cartCard--checkoutPhoto .cartCardInner {
   display: block;
   padding: 0;
-  min-height: 118px;
-  aspect-ratio: 2102 / 682;
+  min-height: 136px;
+  aspect-ratio: 2102 / 780;
 }
 
 .cartCard--checkoutPhoto.cartCard--orderHero .cartCardInner::after {
@@ -1428,7 +1428,7 @@ body {
 }
 
 .cartCard--checkoutPhoto.cartCard--grouped .cartCardInner {
-  min-height: 128px;
+  min-height: 146px;
 }
 
 .cartCard--checkoutPhoto .cartFlavorText {
