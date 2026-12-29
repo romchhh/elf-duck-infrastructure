@@ -22,6 +22,7 @@ import {
   defaultCatalogArtOnly,
   resolveCatalogPricePlace,
   resolveCatalogShowTitle,
+  resolveCrmMediaUrl,
 } from '@/lib/catalogPresets';
 import {
   deleteCategory,
@@ -241,7 +242,7 @@ function ImageUrlField({ label, value, onChange, compact, replaceLabel }) {
       >
         {value ? (
           <img
-            src={value}
+            src={resolveCrmMediaUrl(value)}
             alt=""
             className={cn(
               'w-full rounded-lg object-contain bg-black/30',
@@ -589,7 +590,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
             <div className="rounded-xl border border-border p-2">
               <div className="mb-1 text-[10px] uppercase text-muted-2">Страница товара</div>
               {form.orderImgUrl ? (
-                <img src={form.orderImgUrl} alt="" className="max-h-36 w-full rounded object-contain" />
+                <img src={resolveCrmMediaUrl(form.orderImgUrl)} alt="" className="max-h-36 w-full rounded object-contain" />
               ) : (
                 <div className="flex h-20 items-center justify-center text-[12px] text-muted-2">
                   Нет фото страницы
@@ -599,7 +600,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
             <div className="rounded-xl border border-border p-2">
               <div className="mb-1 text-[10px] uppercase text-muted-2">Чекаут товара</div>
               {form.checkoutImgUrl ? (
-                <img src={form.checkoutImgUrl} alt="" className="max-h-28 w-full rounded object-contain" />
+                <img src={resolveCrmMediaUrl(form.checkoutImgUrl)} alt="" className="max-h-28 w-full rounded object-contain" />
               ) : (
                 <div className="flex h-16 items-center justify-center text-[12px] text-muted-2">
                   Нет фото чекаута
@@ -759,7 +760,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
                 replaceLabel="Заменить фото"
               />
               <p className="mt-2 text-[11px] text-muted-2">
-                Это фото открывается на странице чекаута товара. Если пусто, берётся фото страницы товара.
+                Это фото показывается на карточке товара в корзине. Если пусто, остаётся обычная карточка.
               </p>
             </Section>
 

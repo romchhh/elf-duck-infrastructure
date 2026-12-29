@@ -77,11 +77,24 @@ export function defaultCatalogArtOnly(product) {
   return CATALOG_ART_DEFAULT_KEYS.has(String(product?.productKey || '').trim());
 }
 
+/** Shop now serves WebP; old Mongo URLs still point at missing PNG files. */
+export function resolveCrmMediaUrl(url) {
+  const raw = String(url || '').trim();
+  if (!raw) return '';
+  return raw.replace(
+    /(\/products\/[^/?#]+)\.(png|jpe?g)(?=$|[?#])/i,
+    '$1.webp'
+  );
+}
+
 export function resolveCatalogArtPreviewUrl(product) {
-  const uploaded = String(product?.catalogArtUrl || '').trim();
+  const uploaded = resolveCrmMediaUrl(product?.catalogArtUrl);
   if (uploaded) return uploaded;
   const key = String(product?.productKey || '').trim();
-  return CATALOG_ART_FALLBACK_BY_KEY[key] || String(product?.cardImageUrl || '').trim();
+  return (
+    resolveCrmMediaUrl(CATALOG_ART_FALLBACK_BY_KEY[key]) ||
+    resolveCrmMediaUrl(product?.cardImageUrl)
+  );
 }
 
 export function resolveCatalogPricePlace(product) {

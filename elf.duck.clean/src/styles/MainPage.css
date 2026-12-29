@@ -1875,16 +1875,6 @@ body {
   border: 1px solid rgba(206, 206, 206, 1);
 }
 
-.checkoutHero--checkoutPhoto {
-  /* Wide checkout art (Lost Mary 2102×682) — shorter than the product-page hero. */
-  aspect-ratio: 2102 / 682;
-}
-
-.checkoutHero--checkoutPhoto .heroPostAddBannerArt,
-.checkoutHero--checkoutPhoto .heroPostAddBagFront {
-  object-fit: cover;
-}
-
 /* ===== HERO POST-ADD OVERLAY (cashback) ===== */
 /* Opaque banner art (duck + bag) — not a translucent glass over the product */
 

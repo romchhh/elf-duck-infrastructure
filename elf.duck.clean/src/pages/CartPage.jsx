@@ -299,6 +299,7 @@ const CartPage = () => {
         title2: String(p?.productTitle2 || ""),
         cardBgUrl: String(p?.cardBgUrl || ""),
         orderImgUrl: String(p?.orderImgUrl || ""),
+        checkoutImgUrl: String(p?.checkoutImgUrl || ""),
       };
 
       const flavors = Array.isArray(p?.flavors) ? p.flavors : [];
@@ -2926,17 +2927,22 @@ const incQty = (key) => {
       cardBgUrl: (p?.cardBgUrl ?? snap?.cardBgUrl ?? "") || "",
       cardDuckUrl: (p?.cardDuckUrl ?? snap?.cardDuckUrl ?? "") || "",
       orderImgUrl: (p?.orderImgUrl ?? snap?.orderImgUrl ?? "") || "",
+      checkoutImgUrl: (p?.checkoutImgUrl ?? snap?.checkoutImgUrl ?? "") || "",
       cardImageUrl,
       classCardDuck: p?.classCardDuck || snap?.classCardDuck || "",
     });
 
     const localDuck = resolveLocalProductCardDuckUrl(pk) || "";
-    const cardDuckUrl =
-      String(visualBase.cardDuckUrl || "").trim() ||
-      String(localDuck || "").trim();
+    const useCheckoutPhoto = Boolean(visualBase.useCheckoutPhoto);
+    const cardDuckUrl = useCheckoutPhoto
+      ? ""
+      : String(visualBase.cardDuckUrl || "").trim() ||
+        String(localDuck || "").trim();
     const orderImgUrl = String(visualBase.orderImgUrl || "").trim();
     const useOrderHero =
-      Boolean(visualBase.useOrderHero) && Boolean(orderImgUrl) && !cardDuckUrl;
+      Boolean(visualBase.useOrderHero) &&
+      Boolean(orderImgUrl) &&
+      (useCheckoutPhoto || !cardDuckUrl);
 
     return {
       product: p,
@@ -2946,6 +2952,8 @@ const incQty = (key) => {
       cardDuckUrl,
       cardImageUrl,
       orderImgUrl,
+      checkoutImgUrl: String(visualBase.checkoutImgUrl || "").trim(),
+      useCheckoutPhoto,
       useOrderHero,
       classCardDuck: visualBase.classCardDuck || p?.classCardDuck || "",
       newBadge: p?.newBadge || "",
@@ -5336,6 +5344,10 @@ if (pointBlob.includes("srodmiescie")) {
                       className={`cartCard ${cardIsRight && !isNyBundle ? "is-right" : ""} ${
                         !isNyBundle && r.useOrderHero
                           ? "cartCard--orderHero"
+                          : ""
+                      }${
+                        !isNyBundle && r.useCheckoutPhoto
+                          ? " cartCard--checkoutPhoto"
                           : ""
                       }${multi || isNyBundle ? " cartCard--grouped" : ""}${
                         (multi || isNyBundle) && expanded

@@ -1335,6 +1335,29 @@ body {
   z-index: 1;
 }
 
+.cartCard--checkoutPhoto .cartCardInner {
+  display: flex;
+  flex-direction: column;
+  padding: 10px 16px 14px;
+  min-height: 128px;
+}
+
+.cartCard--checkoutPhoto .cartCardContent {
+  flex: 1;
+  justify-content: space-between;
+  gap: 8px;
+  min-height: 104px;
+}
+
+.cartCard--checkoutPhoto.cartCard--grouped .cartCardInner {
+  min-height: 140px;
+}
+
+.cartCard--checkoutPhoto .cartFlavorPill,
+.cartCard--checkoutPhoto .cartFlavorsBlock {
+  margin-top: auto;
+}
+
 .cartSaleBadge { z-index: 3; }
 .cartTrashBtn { z-index: 3; }
 

@@ -7,6 +7,7 @@ import {
   resolveCatalogArtPreviewUrl,
   resolveCatalogPricePlace,
   resolveCatalogShowTitle,
+  resolveCrmMediaUrl,
 } from '@/lib/catalogPresets';
 import { Switch } from '@/components/ui/switch';
 import { Button } from '@/components/ui/button';
@@ -27,7 +28,9 @@ export function StatusPill({ active }) {
 }
 
 function MediaLayer({ bgUrl, duckUrl, duckRight, imageUrl }) {
-  const single = String(imageUrl || '').trim();
+  const single = resolveCrmMediaUrl(imageUrl);
+  const bg = resolveCrmMediaUrl(bgUrl);
+  const duck = resolveCrmMediaUrl(duckUrl);
   return (
     <div className="relative aspect-[4/3] w-full overflow-hidden rounded-t-xl bg-[hsl(232_22%_10%)]">
       {single ? (
@@ -36,9 +39,9 @@ function MediaLayer({ bgUrl, duckUrl, duckRight, imageUrl }) {
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
         />
-      ) : bgUrl ? (
+      ) : bg ? (
         <img
-          src={bgUrl}
+          src={bg}
           alt=""
           className="absolute inset-0 h-full w-full object-cover"
         />
@@ -47,9 +50,9 @@ function MediaLayer({ bgUrl, duckUrl, duckRight, imageUrl }) {
           <ImageIcon className="h-10 w-10 opacity-40" />
         </div>
       )}
-      {!single && duckUrl ? (
+      {!single && duck ? (
         <img
-          src={duckUrl}
+          src={duck}
           alt=""
           className={cn(
             'absolute bottom-0 h-[72%] w-auto max-w-[55%] object-contain drop-shadow-lg',
@@ -260,7 +263,7 @@ function CatalogArtPreview({ imageUrl, price, pricePlace, title }) {
   return (
     <div className="relative aspect-[220/290] w-full overflow-hidden rounded-t-xl bg-[hsl(232_22%_10%)]">
       {imageUrl ? (
-        <img src={imageUrl} alt="" className="absolute inset-0 h-full w-full object-cover" />
+        <img src={resolveCrmMediaUrl(imageUrl)} alt="" className="absolute inset-0 h-full w-full object-cover" />
       ) : (
         <div className="flex h-full items-center justify-center text-muted-2">
           <ImageIcon className="h-10 w-10 opacity-40" />

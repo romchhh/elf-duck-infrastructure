@@ -131,11 +131,29 @@ export function resolveLocalProductOrderUrl(productKey) {
   return getLocalOrderHeroUrl(productKey) || null;
 }
 
-/** Cart/orders: always duck-left card art (never promo/order hero banners). */
+/** Cart/orders: checkout photo when set, otherwise duck-left card art. */
 export function resolveCartCardVisuals(product) {
   const productKey = String(product?.productKey || "").trim();
   const base = enrichProductVisuals({ ...product, productKey });
   const key = String(base?.productKey || productKey || "").trim();
+  const checkoutImgUrl = String(base.checkoutImgUrl || "").trim();
+  if (checkoutImgUrl) {
+    return {
+      ...base,
+      productKey: key,
+      useOrderHero: true,
+      useCheckoutPhoto: true,
+      checkoutImgUrl,
+      cardDuckUrl: "",
+      cardBgUrl: "",
+      cardImageUrl: "",
+      classCardDuck:
+        base.classCardDuck ||
+        product?.classCardDuck ||
+        "productCardImageLeft",
+      orderImgUrl: checkoutImgUrl,
+    };
+  }
   const bundled = getBundledCartLayers(key);
   const localDuck =
     resolveLocalProductCardDuckUrl(key) ||

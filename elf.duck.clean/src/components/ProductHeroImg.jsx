@@ -1,11 +1,8 @@
 import { useEffect, useMemo, useState } from "react";
-import {
-  getProductCheckoutHeroCandidates,
-  getProductHeroCandidates,
-} from "../lib/cardMedia.js";
+import { getProductHeroCandidates } from "../lib/cardMedia.js";
 
 /**
- * Product checkout hero: checkout art first, then product-page order art.
+ * Product-page hero: order art only (Pinata host rewrite + one retry URL).
  * Never falls back to catalog card photos.
  */
 export default function ProductHeroImg({
@@ -16,8 +13,8 @@ export default function ProductHeroImg({
   fetchPriority = "low",
 }) {
   const candidates = useMemo(
-    () => getProductCheckoutHeroCandidates(product),
-    [product?.checkoutImgUrl, product?.orderImgUrl, product?.productKey]
+    () => getProductHeroCandidates(product),
+    [product?.orderImgUrl, product?.productKey]
   );
   const [index, setIndex] = useState(0);
 
@@ -25,7 +22,7 @@ export default function ProductHeroImg({
     setIndex(0);
   }, [candidates.join("|")]);
 
-  const src = candidates[index] || getProductHeroCandidates(product)[0] || "";
+  const src = candidates[index] || "";
   if (!src) return null;
 
   return (

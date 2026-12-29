@@ -117,8 +117,6 @@ import {
   t,
 } from "../utils/i18n";
 import {
-  getProductCheckoutHeroUrl,
-  getProductCheckoutUrl,
   getProductHeroUrl,
 } from "../lib/cardMedia.js";
 import {
@@ -255,7 +253,7 @@ const ProductPage = () => {
   const preloadProductVisuals = useCallback((product) => {
     if (!product) return;
 
-    const hero = getProductCheckoutHeroUrl(product) || getProductHeroUrl(product);
+    const hero = getProductHeroUrl(product);
     if (hero) {
       preloadImages([hero]);
       return;
@@ -3633,13 +3631,7 @@ navigate(resolveCartOpenPath(), { replace: true });
                   <div className="checkoutContent">
                     <div className="checkoutCard">
 
-                      <div
-                        className={`checkoutHero${
-                          getProductCheckoutUrl(activeProduct)
-                            ? " checkoutHero--checkoutPhoto"
-                            : ""
-                        }`}
-                      >
+                      <div className="checkoutHero">
                         <ProductHeroImg
                           product={activeProduct}
                           className="checkoutHeroImg"

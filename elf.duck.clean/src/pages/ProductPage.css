@@ -78,19 +78,3 @@
 .productPageApp .checkoutCard {
   border-radius: 24px;
 }
-
-.productPageApp .sheetBackButton {
-  margin-bottom: 10px;
-}
-
-.productPageApp .checkoutSectionTitle {
-  margin: 10px 0;
-}
-
-.productPageApp .checkoutDeliveryButtons {
-  margin: 8px 0 12px;
-}
-
-.productPageApp .checkoutSelect:not(.pickup) {
-  margin-top: 4px;
-}
