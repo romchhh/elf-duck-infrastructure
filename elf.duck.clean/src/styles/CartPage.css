@@ -1384,9 +1384,13 @@ body {
 
 .cartCard--checkoutPhoto .cartFlavorPill,
 .cartCard--checkoutPhoto .cartFlavorsBlock {
-  width: calc(100% - 28%);
+  box-sizing: border-box;
+  width: auto;
+  max-width: calc(100% - 28%);
+  align-self: stretch;
   margin-top: 10px;
   margin-left: 28%;
+  margin-right: 0;
 }
 
 .cartCard--checkoutPhoto .cartFlavorPill {
@@ -1400,6 +1404,7 @@ body {
   -webkit-backdrop-filter: blur(12px);
   font-size: 12px;
   color: #fff;
+  overflow: hidden;
 }
 
 .cartCard--checkoutPhoto .cartFlavorBar {
@@ -1411,6 +1416,9 @@ body {
 }
 
 .cartCard--checkoutPhoto .cartFlavorsToggle {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 100%;
   min-height: 36px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
@@ -1436,7 +1444,7 @@ body {
 
   .cartCard--checkoutPhoto .cartFlavorPill,
   .cartCard--checkoutPhoto .cartFlavorsBlock {
-    width: calc(100% - 26%);
+    max-width: calc(100% - 26%);
     margin-left: 26%;
   }
 }
