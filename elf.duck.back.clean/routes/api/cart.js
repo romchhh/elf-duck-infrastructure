@@ -2,6 +2,7 @@ import { bindApiGlobals } from "./bindApiGlobals.js";
 import { loadSmartPricingSettings } from "../../lib/crm/smartPricingSettings.js";
 import { resolveSavedInpostData } from "../../lib/inpostSavedProfile.js";
 import { resolveSavedCourierData } from "../../lib/courierSavedProfile.js";
+import { normalizeInpostContact } from "../../lib/delivery/inpostContact.js";
 
 export function registerRoutes(app) {
   bindApiGlobals();
@@ -241,30 +242,13 @@ app.put("/cart", async (req, res) => {
           ? null
           : String(b.deliveryTimeWindow || "").trim();
 
-      const inpostDataRaw = b.inpostData && typeof b.inpostData === "object" ? b.inpostData : {};
-
-      const pickInpostField = (key) =>
-        inpostDataRaw[key] === null || inpostDataRaw[key] === undefined
-          ? null
-          : String(inpostDataRaw[key] || "").trim() || null;
-
-      const inpostData = {
-        fullName: pickInpostField("fullName"),
-        firstName: pickInpostField("firstName"),
-        lastName: pickInpostField("lastName"),
-        phone: pickInpostField("phone"),
-        email: pickInpostField("email"),
-        city: pickInpostField("city"),
-        postalCode: pickInpostField("postalCode"),
-        street: pickInpostField("street"),
-        houseNumber: pickInpostField("houseNumber"),
-        apartment: pickInpostField("apartment"),
-        lockerAddress: pickInpostField("lockerAddress"),
-        country: pickInpostField("country"),
-      };
+      const inpostDataProvided = Boolean(b.inpostData && typeof b.inpostData === "object");
+      const inpostData = inpostDataProvided
+        ? normalizeInpostContact(b.inpostData)
+        : null;
 
       const deliveryCountry = String(
-        b.deliveryCountry || inpostData.country || ""
+        b.deliveryCountry || inpostData?.country || ""
       )
         .trim()
         .toUpperCase();
@@ -420,6 +404,9 @@ app.put("/cart", async (req, res) => {
       };
 
     const existing = await Cart.findOne({ telegramId }).lean();
+    const inpostDataToSave = inpostDataProvided
+      ? inpostData
+      : normalizeInpostContact(existing?.inpostData || {});
 
     const prevType = existing?.checkoutDeliveryType ?? null;
     const prevMethod = existing?.checkoutDeliveryMethod ?? null;
@@ -634,7 +621,7 @@ const dpdDeliveryFeeZl =
 
           courierAddress,
           courierContactPhone,
-          inpostData,
+          inpostData: inpostDataToSave,
           deliveryCountry:
             finalCheckoutDeliveryType === "delivery"
               ? deliveryCountry || (finalCheckoutDeliveryMethod === "dpd" ? "" : "PL")

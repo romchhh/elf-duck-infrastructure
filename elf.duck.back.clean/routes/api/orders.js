@@ -29,6 +29,8 @@ import {
   releaseCartOrderConfirmLock,
   sleep,
 } from "../../lib/orders/confirmLock.js";
+import { holidayMinOrderViolation } from "../../lib/orders/holidayMinOrder.js";
+import { normalizeInpostContact } from "../../lib/delivery/inpostContact.js";
 
 async function refundAndRejectClosedOrder(order, res) {
   const status = String(order?.status || "").trim().toLowerCase();
@@ -226,6 +228,14 @@ app.post("/orders/confirm", async (req, res) => {
       return sum + lineChargeZl(it);
     }, 0);
 
+    const holidayMinViolation = holidayMinOrderViolation(itemsTotalZl);
+    if (holidayMinViolation) {
+      return res.status(400).json({
+        ok: false,
+        ...holidayMinViolation,
+      });
+    }
+
     if (cart.checkoutDeliveryType === "delivery" && cart.checkoutDeliveryMethod === "courier") {
       if (!String(cart?.courierAddress || "").trim()) {
         return res.status(400).json({
@@ -272,9 +282,10 @@ app.post("/orders/confirm", async (req, res) => {
       deliveryType === "delivery" &&
       (deliveryMethod === "inpost" || deliveryMethod === "dpd")
     ) {
-      const inpost = cart?.inpostData && typeof cart.inpostData === "object"
-        ? cart.inpostData
-        : {};
+      const inpost = normalizeInpostContact(
+        cart?.inpostData && typeof cart.inpostData === "object" ? cart.inpostData : {}
+      );
+      cart.inpostData = inpost;
       const inpostService = String(cart?.inpostService || "locker")
         .trim()
         .toLowerCase();

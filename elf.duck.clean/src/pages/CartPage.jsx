@@ -34,6 +34,11 @@ import {
   NY_OFFER_POD,
   NY_POD_BUNDLES,
 } from "../utils/nyOffers.js";
+import {
+  HOLIDAY_MIN_ORDER_TOTAL_ZL,
+  holidayMinOrderShortfallZl,
+  isHolidayMinOrderActive,
+} from "../utils/holidayMinOrder.js";
 const NY_POD_PRODUCT_KEYS = new Set(
   NY_POD_BUNDLES.map((row) => String(row.productKey || "").trim())
 );
@@ -181,6 +186,56 @@ function buildInpostFormState(raw = {}, countryFallback = "PL") {
 function inpostDataHasUsableFields(raw) {
   const f = buildInpostFormState(raw);
   return Boolean(f.fullName || f.phone || f.firstName || f.lockerAddress);
+}
+
+function resolveInpostFullName(form = {}) {
+  const fullName = String(form?.fullName || "").trim();
+  if (fullName) return fullName;
+  return [form?.firstName, form?.lastName]
+    .map((part) => String(part || "").trim())
+    .filter(Boolean)
+    .join(" ");
+}
+
+function withResolvedInpostName(form = {}, countryFallback = "PL") {
+  const next = buildInpostFormState(form, countryFallback);
+  const fullName = resolveInpostFullName({ ...form, ...next });
+  const parts = fullName.split(/\s+/).filter(Boolean);
+  return {
+    ...next,
+    ...form,
+    fullName,
+    firstName: String(form?.firstName || next.firstName || parts[0] || "").trim(),
+    lastName:
+      String(form?.lastName || next.lastName || parts.slice(1).join(" ") || "").trim(),
+    country:
+      String(form?.country || next.country || countryFallback || "PL")
+        .trim()
+        .toUpperCase() || "PL",
+  };
+}
+
+function readLiveInpostForm(form = {}, countryFallback = "PL") {
+  const next = { ...(form || {}) };
+  if (typeof document === "undefined") {
+    return withResolvedInpostName(next, countryFallback);
+  }
+  for (const key of [
+    "fullName",
+    "phone",
+    "email",
+    "city",
+    "postalCode",
+    "street",
+    "houseNumber",
+    "apartment",
+    "lockerAddress",
+  ]) {
+    const el = document.getElementById(`inpost-field-${key}`);
+    const live = String(el?.value || "").trim();
+    if (live) next[key] = live;
+  }
+  return withResolvedInpostName(next, countryFallback);
 }
 
 /** Contact + street from profile — never auto-fill paczkomat number. */
@@ -1372,11 +1427,18 @@ const CartPage = () => {
   const [cartHydrated, setCartHydrated] = useState(false);
 
   const isSavingCartRef = useRef(false);
+  const cartSavePendingRef = useRef(false);
+  const cartSaveQueuedRef = useRef(false);
+  const checkoutCartLockRef = useRef(false);
+  const [cartSaveNonce, setCartSaveNonce] = useState(0);
 
   const waitForCartSaveIdle = async (maxMs = 4000) => {
     const started = Date.now();
-    while (isSavingCartRef.current && Date.now() - started < maxMs) {
-      await new Promise((resolve) => setTimeout(resolve, 100));
+    while (
+      (isSavingCartRef.current || cartSavePendingRef.current) &&
+      Date.now() - started < maxMs
+    ) {
+      await new Promise((resolve) => setTimeout(resolve, 50));
     }
   };
 
@@ -2296,11 +2358,17 @@ useEffect(() => {
     if (!telegramId && !isGuestBrowser) return;
     if (!cartHydratedRef.current) return;
 
+    cartSavePendingRef.current = true;
     const t = setTimeout(() => {
+      cartSavePendingRef.current = false;
       if (isOrderDetailsMode) return;
+      if (checkoutCartLockRef.current) return;
 
       // не запускаем параллельные сохранения
-      if (isSavingCartRef.current) return;
+      if (isSavingCartRef.current) {
+        cartSaveQueuedRef.current = true;
+        return;
+      }
 
       const canLockCheckout =
         deliveryType === "delivery" || (deliveryType === "pickup" && !!checkoutPickupPointId);
@@ -2327,14 +2395,7 @@ useEffect(() => {
               courierAddress,
               courierDistrict: editableDeliveryPricing?.districtLabel || null,
               deliveryFeeZl: editableDeliveryFeeZl,
-              inpostData: {
-                ...inpostForm,
-                country: deliveryCountry,
-                fullName: [inpostForm.firstName, inpostForm.lastName]
-                  .map((p) => String(p || "").trim())
-                  .filter(Boolean)
-                  .join(" "),
-              },
+              inpostData: withResolvedInpostName(inpostForm, deliveryCountry),
               deliveryCountry,
               inpostService:
                 effectiveParcelDeliveryMethod === "inpost"
@@ -2420,12 +2481,19 @@ useEffect(() => {
           console.error("cart save failed", e);
         } finally {
           isSavingCartRef.current = false;
+          if (cartSaveQueuedRef.current && !checkoutCartLockRef.current) {
+            cartSaveQueuedRef.current = false;
+            setCartSaveNonce((n) => n + 1);
+          }
         }
       })();
     }, 200);
 
-    return () => clearTimeout(t);
-  }, [cartItems, checkoutPickupPointId, deliveryType, deliveryMethod, courierAddress, courierContactPhone, inpostForm, arrivalTime, deliveryTimeWindow, orderComment, user?.telegramId, isGuestBrowser, isOrderDetailsMode, cartHydrated]);
+    return () => {
+      cartSavePendingRef.current = false;
+      clearTimeout(t);
+    };
+  }, [cartItems, checkoutPickupPointId, deliveryType, deliveryMethod, courierAddress, courierContactPhone, inpostForm, arrivalTime, deliveryTimeWindow, orderComment, user?.telegramId, isGuestBrowser, isOrderDetailsMode, cartHydrated, cartSaveNonce]);
 
 
   /* ================= SIDE MENU STATE ================= */
@@ -2720,7 +2788,7 @@ const incQty = (key) => {
           courierAddress,
           courierDistrict: editableDeliveryPricing?.districtLabel || null,
           deliveryFeeZl: editableDeliveryFeeZl,
-          inpostData: inpostForm,
+          inpostData: withResolvedInpostName(inpostForm, deliveryCountry),
           arrivalTime,
           deliveryTimeWindow,
           comment: normalizedOrderComment,
@@ -2866,7 +2934,7 @@ const incQty = (key) => {
           courierAddress,
           courierDistrict: editableDeliveryPricing?.districtLabel || null,
           deliveryFeeZl: editableDeliveryFeeZl,
-          inpostData: inpostForm,
+          inpostData: withResolvedInpostName(inpostForm, deliveryCountry),
           arrivalTime,
           deliveryTimeWindow,
           comment: normalizedOrderComment,
@@ -3309,7 +3377,7 @@ const commitCourierAddress = (rawValue) => {
               deliveryFeeZl: result?.matched
                 ? Number(result?.deliveryFeeZl || 0)
                 : 0,
-              inpostData: inpostForm,
+              inpostData: withResolvedInpostName(inpostForm, deliveryCountry),
               arrivalTime,
               deliveryTimeWindow,
               comment: normalizedOrderComment,
@@ -4233,7 +4301,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
           courierAddress,
           courierDistrict: savedCourierDistrict || null,
           deliveryFeeZl: Number(savedDeliveryFeeZl || 0),
-          inpostData: inpostForm,
+          inpostData: withResolvedInpostName(inpostForm, deliveryCountry),
           arrivalTime: nextType === "pickup" ? arrivalTime : "",
           deliveryTimeWindow:
             nextType === "delivery" && nextMethod === "courier"
@@ -4329,7 +4397,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
     deliveryFeeZl: Number(editableDeliveryFeeZl || savedDeliveryFeeZl || 0),
     inpostDeliveryFeeZl: Number(savedCartData?.inpostDeliveryFeeZl || 0),
     inpostPackageUnits: Number(savedCartData?.inpostPackageUnits || 0),
-    inpostData: inpostForm,
+    inpostData: readLiveInpostForm(inpostForm, deliveryCountry),
     arrivalTime,
     deliveryTimeWindow,
     comment: normalizedOrderComment,
@@ -4339,7 +4407,7 @@ const trySwitchCheckout = ({ nextType, nextMethod, nextPickupPointId, targetLabe
   const resolveGuestContactForOrder = () => {
     if (deliveryType === "delivery" && deliveryMethod === "inpost") {
       return {
-        fullName: String(inpostForm.fullName || "").trim(),
+        fullName: resolveInpostFullName(inpostForm),
         phone: String(inpostForm.phone || "").trim(),
         email: String(inpostForm.email || "").trim(),
       };
@@ -7706,6 +7774,20 @@ if (pointBlob.includes("srodmiescie")) {
 
                 {!isOrderDetailsMode && cartItems.length > 0 ? (
                   <div className="cartConfirmDock">
+                  {isHolidayMinOrderActive() ? (
+                    <div className="cartHolidayMinNotice">
+                      {t(
+                        `Только 31.12: заказ от ${HOLIDAY_MIN_ORDER_TOTAL_ZL} zł. Это ограничение действует только в этот день.`,
+                        `Tylko 31.12: zamówienie od ${HOLIDAY_MIN_ORDER_TOTAL_ZL} zł. To ograniczenie obowiązuje tylko tego dnia.`
+                      )}
+                      {holidayMinOrderShortfallZl(cartItemsSubtotalZl) > 0
+                        ? ` ${t(
+                            `До минимума ещё ${holidayMinOrderShortfallZl(cartItemsSubtotalZl).toFixed(2)} zł.`,
+                            `Do minimum brakuje jeszcze ${holidayMinOrderShortfallZl(cartItemsSubtotalZl).toFixed(2)} zł.`
+                          )}`
+                        : ""}
+                    </div>
+                  ) : null}
                   <button
                     ref={cartCheckoutBtnRef}
                     type="button"
@@ -7718,6 +7800,20 @@ if (pointBlob.includes("srodmiescie")) {
                       haptic.heavy();
 
                       if (orderSubmittingRef.current || orderSubmitting) return;
+
+                      if (
+                        isHolidayMinOrderActive() &&
+                        Number(cartItemsSubtotalZl || 0) < HOLIDAY_MIN_ORDER_TOTAL_ZL
+                      ) {
+                        haptic.heavy();
+                        showTgAlert(
+                          t(
+                            `31.12 заказ можно оформить минимум на ${HOLIDAY_MIN_ORDER_TOTAL_ZL} zł. Это ограничение действует только в этот день.`,
+                            `31.12 zamówienie można złożyć na minimum ${HOLIDAY_MIN_ORDER_TOTAL_ZL} zł. To ograniczenie obowiązuje tylko tego dnia.`
+                          )
+                        );
+                        return;
+                      }
 
                       // Cart step → delivery page only for courier/InPost (pickup confirms here)
                       if (!isDeliveryStep && deliveryType !== "pickup") {
@@ -7885,11 +7981,29 @@ if (pointBlob.includes("srodmiescie")) {
                           deliveryType === "delivery" &&
                           (deliveryMethod === "inpost" || deliveryMethod === "dpd")
                         ) {
-                          const missingField = parcelFormSteps.find(
-                            (f) =>
-                              !f.optional &&
-                              !String(inpostForm?.[f.key] || "").trim()
+                          const checkoutInpostForm = readLiveInpostForm(
+                            inpostForm,
+                            deliveryCountry
                           );
+                          if (
+                            checkoutInpostForm.fullName !==
+                              String(inpostForm.fullName || "").trim() ||
+                            checkoutInpostForm.phone !==
+                              String(inpostForm.phone || "").trim() ||
+                            checkoutInpostForm.email !==
+                              String(inpostForm.email || "").trim() ||
+                            checkoutInpostForm.lockerAddress !==
+                              String(inpostForm.lockerAddress || "").trim()
+                          ) {
+                            setInpostForm(checkoutInpostForm);
+                          }
+                          const missingField = parcelFormSteps.find((f) => {
+                            const value =
+                              f.key === "fullName"
+                                ? resolveInpostFullName(checkoutInpostForm)
+                                : String(checkoutInpostForm?.[f.key] || "").trim();
+                            return !f.optional && !value;
+                          });
 
                           if (missingField) {
                             showTelegramWarning(
@@ -7906,7 +8020,7 @@ if (pointBlob.includes("srodmiescie")) {
                           if (
                             deliveryMethod === "inpost" &&
                             inpostService === "locker" &&
-                            !String(inpostForm?.lockerAddress || "").trim()
+                            !String(checkoutInpostForm?.lockerAddress || "").trim()
                           ) {
                             showTelegramWarning(
                               t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
@@ -7977,6 +8091,8 @@ if (pointBlob.includes("srodmiescie")) {
                         }
 
                         // 1) Дожидаемся фонового PUT /cart (debounce)
+                        checkoutCartLockRef.current = true;
+                        cartSavePendingRef.current = false;
                         await waitForCartSaveIdle();
 
                         // 2) Наличие: текущий каталог в памяти. Полный /products (~1 МБ)
@@ -8034,14 +8150,10 @@ if (pointBlob.includes("srodmiescie")) {
                                 courierDistrict:
                                   editableDeliveryPricing?.districtLabel || null,
                                 deliveryFeeZl: editableDeliveryFeeZl,
-                                inpostData: {
-                                  ...inpostForm,
-                                  country: deliveryCountry,
-                                  fullName: [inpostForm.firstName, inpostForm.lastName]
-                                    .map((p) => String(p || "").trim())
-                                    .filter(Boolean)
-                                    .join(" "),
-                                },
+                                inpostData: readLiveInpostForm(
+                                  inpostForm,
+                                  deliveryCountry
+                                ),
                                 deliveryCountry,
                                 inpostService:
                                   checkoutMethodToSend === "inpost"
@@ -8087,14 +8199,10 @@ if (pointBlob.includes("srodmiescie")) {
                               courierDistrict:
                                 editableDeliveryPricing?.districtLabel || null,
                               deliveryFeeZl: editableDeliveryFeeZl,
-                              inpostData: {
-                                ...inpostForm,
-                                country: deliveryCountry,
-                                fullName: [inpostForm.firstName, inpostForm.lastName]
-                                  .map((p) => String(p || "").trim())
-                                  .filter(Boolean)
-                                  .join(" "),
-                              },
+                              inpostData: readLiveInpostForm(
+                                inpostForm,
+                                deliveryCountry
+                              ),
                               deliveryCountry,
                               inpostService:
                                 checkoutMethodToSend === "inpost"
@@ -8265,6 +8373,17 @@ if (pointBlob.includes("srodmiescie")) {
                             showTelegramWarning(
                               t("⚠️ Не заполнены данные", "⚠️ Dane nie zostały uzupełnione"),
                               t("Выберите способ доставки перед подтверждением заказа.", "Wybierz metodę dostawy przed potwierdzeniem zamówienia.")
+                            );
+                            return;
+                          }
+
+                          if (field === "holidayMinOrder") {
+                            showTelegramWarning(
+                              t("⚠️ Минимум заказа 31.12", "⚠️ Minimalne zamówienie 31.12"),
+                              t(
+                                "31.12 заказ можно оформить минимум на 80 zł. Это ограничение действует только в этот день.",
+                                "31.12 zamówienie można złożyć na minimum 80 zł. To ograniczenie obowiązuje tylko tego dnia."
+                              )
                             );
                             return;
                           }
@@ -8472,6 +8591,7 @@ if (pointBlob.includes("srodmiescie")) {
                             e?.message || t("Не удалось оформить заказ", "Nie udało się złożyć zamówienia")
                           );
                         } finally {
+                          checkoutCartLockRef.current = false;
                           orderSubmittingRef.current = false;
                           setOrderSubmitting(false);
                         }

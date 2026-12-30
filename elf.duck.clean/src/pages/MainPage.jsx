@@ -87,6 +87,10 @@ import {
   prependNyOfferCards,
   productsWithNyOffersForCategory,
 } from "../utils/nyOffers.js";
+import {
+  HOLIDAY_MIN_ORDER_TOTAL_ZL,
+  isHolidayMinOrderActive,
+} from "../utils/holidayMinOrder.js";
 import { useCachedHomeBanners } from "../hooks/useCachedHomeBanners.js";
 import GiveawayBannerSlide from "../components/GiveawayBannerSlide.jsx";
 import FlavorRestockNotifyModal from "../components/FlavorRestockNotifyModal.jsx";
@@ -4131,6 +4135,15 @@ navigate(resolveCartOpenPath());
                 ))}
               </div>
             </div>
+
+          {isHolidayMinOrderActive() ? (
+            <div className="homeHolidayMinNotice">
+              {t(
+                `Только 31.12: заказ в боте от ${HOLIDAY_MIN_ORDER_TOTAL_ZL} zł. Это ограничение действует только в этот день.`,
+                `Tylko 31.12: zamówienie w bocie od ${HOLIDAY_MIN_ORDER_TOTAL_ZL} zł. To ograniczenie obowiązuje tylko tego dnia.`
+              )}
+            </div>
+          ) : null}
 
           {showActiveOrderArrivalBlock && (
               <div className="mainActiveOrderArrivalCard"

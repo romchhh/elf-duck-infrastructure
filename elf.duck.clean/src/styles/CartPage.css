@@ -2938,11 +2938,27 @@ body {
   width: 100%;
   box-sizing: border-box;
   display: flex;
+  flex-direction: column;
+  align-items: stretch;
   justify-content: center;
+  gap: 8px;
   flex-shrink: 0;
   padding: 10px 12px calc(10px + env(safe-area-inset-bottom, 0px));
   margin-top: 0;
   background: transparent;
+}
+
+.cartHolidayMinNotice {
+  width: 100%;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 196, 74, 0.14);
+  color: #ffe7b0;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
 }
 
 .mainCartPageContainer > .cartConfirmDock {

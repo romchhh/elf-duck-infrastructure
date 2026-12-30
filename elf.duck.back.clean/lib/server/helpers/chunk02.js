@@ -463,11 +463,24 @@ export function normalizeGuestCartPayload(raw) {
     inpostDeliveryFeeZl: Number(c.inpostDeliveryFeeZl || 0),
     inpostPackageUnits: Number(c.inpostPackageUnits || 0),
     inpostData: {
-      fullName: inpost.fullName ?? null,
+      fullName:
+        String(inpost.fullName || "").trim() ||
+        [inpost.firstName, inpost.lastName]
+          .map((part) => String(part || "").trim())
+          .filter(Boolean)
+          .join(" ") ||
+        null,
+      firstName: inpost.firstName ?? null,
+      lastName: inpost.lastName ?? null,
       phone: inpost.phone ?? null,
       email: inpost.email ?? null,
       city: inpost.city ?? null,
+      postalCode: inpost.postalCode ?? null,
+      street: inpost.street ?? null,
+      houseNumber: inpost.houseNumber ?? null,
+      apartment: inpost.apartment ?? null,
       lockerAddress: inpost.lockerAddress ?? null,
+      country: inpost.country ?? null,
     },
     arrivalTime: c.arrivalTime ?? null,
     deliveryTimeWindow: c.deliveryTimeWindow ?? null,

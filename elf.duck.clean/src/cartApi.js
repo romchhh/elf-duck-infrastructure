@@ -20,12 +20,25 @@ function notifyCartUpdated() {
 
 function normalizeInpostData(raw) {
   const d = raw && typeof raw === "object" ? raw : {};
+  const firstName = String(d.firstName || "").trim() || null;
+  const lastName = String(d.lastName || "").trim() || null;
+  const fullName =
+    String(d.fullName || "").trim() ||
+    [firstName, lastName].filter(Boolean).join(" ") ||
+    null;
   return {
-    fullName: d.fullName ?? null,
+    fullName,
+    firstName,
+    lastName,
     phone: d.phone ?? null,
     email: d.email ?? null,
     city: d.city ?? null,
+    postalCode: d.postalCode ?? null,
+    street: d.street ?? null,
+    houseNumber: d.houseNumber ?? null,
+    apartment: d.apartment ?? null,
     lockerAddress: d.lockerAddress ?? null,
+    country: d.country ?? null,
   };
 }
 

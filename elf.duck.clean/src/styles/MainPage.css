@@ -491,6 +491,20 @@ body {
 
 /* ================= BANNER SECTION ================= */
 
+.homeHolidayMinNotice {
+  width: calc(100% - 24px);
+  margin: 12px auto 0;
+  box-sizing: border-box;
+  padding: 10px 12px;
+  border-radius: 14px;
+  background: rgba(255, 196, 74, 0.14);
+  color: #ffe7b0;
+  font-family: Unbounded-Medium, sans-serif;
+  font-size: 12px;
+  line-height: 1.4;
+  text-align: center;
+}
+
 .bannerSection {
   width: 100%;
   /* height: 22%; РАЗМЕР БАНЕРА К ОБСУЖДЕИНИЮ🚨 */
