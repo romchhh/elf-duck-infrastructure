@@ -25,6 +25,20 @@ import {
   listStatsSheetReportSlices,
 } from "../server/helpers/chunk09.js";
 
+async function waitForReportSyncIdle(orderId, timeoutMs = 25000) {
+  const started = Date.now();
+  let fresh = null;
+
+  while (Date.now() - started < timeoutMs) {
+    fresh = await Order.findById(orderId).lean();
+    if (!fresh) return null;
+    if (!fresh?.googleSheetSync?.reportSyncInProgress) return fresh;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+
+  return Order.findById(orderId).lean();
+}
+
 function tierKeyFromTierQty(qty) {
   const n = Math.max(0, Number(qty || 0));
   if (n >= 5) return "tier5";
@@ -223,7 +237,19 @@ export async function applyOrderReportToGoogleSheets(order, options = {}) {
     };
   }
 
-  if (order?.googleSheetSync?.reportAppliedAt && !options?.force) {
+  if (!options?.dryRun && order?._id) {
+    const idle = await waitForReportSyncIdle(order._id);
+    if (idle) order = idle;
+    if (order?.googleSheetSync?.reportSyncInProgress && !options?.force) {
+      return { ok: false, reason: "REPORT_SYNC_IN_PROGRESS" };
+    }
+  }
+
+  if (
+    order?.googleSheetSync?.reportAppliedAt &&
+    !order?.googleSheetSync?.reportReversedAt &&
+    !options?.force
+  ) {
     return { ok: true, reason: "ALREADY_APPLIED" };
   }
 
@@ -234,6 +260,7 @@ export async function applyOrderReportToGoogleSheets(order, options = {}) {
         $or: [
           { "googleSheetSync.reportAppliedAt": { $exists: false } },
           { "googleSheetSync.reportAppliedAt": null },
+          { "googleSheetSync.reportReversedAt": { $ne: null } },
         ],
         "googleSheetSync.reportSyncInProgress": { $ne: true },
       },
@@ -246,15 +273,35 @@ export async function applyOrderReportToGoogleSheets(order, options = {}) {
     );
     if (!claimed) {
       const fresh = await Order.findById(order._id).lean();
-      if (fresh?.googleSheetSync?.reportAppliedAt) {
+      if (
+        fresh?.googleSheetSync?.reportAppliedAt &&
+        !fresh?.googleSheetSync?.reportReversedAt
+      ) {
         return { ok: true, reason: "ALREADY_APPLIED" };
       }
       return { ok: false, reason: "REPORT_SYNC_IN_PROGRESS_OR_CLAIM_FAILED" };
     }
   }
 
+  const freshForApply = order?._id
+    ? await Order.findById(order._id).lean()
+    : order;
+  if (
+    !options?.force &&
+    !options?.dryRun &&
+    !orderQualifiesForAssortmentGoogleSync(freshForApply)
+  ) {
+    await Order.updateOne(
+      { _id: order._id },
+      { $set: { "googleSheetSync.reportSyncInProgress": false } }
+    );
+    return { ok: true, skipped: true, reason: "ORDER_NOT_FULFILLED" };
+  }
+
   const syncOrder =
-    order && typeof order.toObject === "function" ? order.toObject() : order;
+    freshForApply && typeof freshForApply.toObject === "function"
+      ? freshForApply.toObject()
+      : freshForApply;
   const result = await syncOrderReportItems(syncOrder, {
     direction: "apply",
     dryRun: options?.dryRun,
@@ -302,16 +349,49 @@ export async function reverseOrderReportOnGoogleSheets(order, options = {}) {
     return { ok: false, reason: "DISABLED" };
   }
 
-  if (!order?.googleSheetSync?.reportAppliedAt) {
+  let current = order;
+  if (!options?.dryRun && order?._id) {
+    current = (await waitForReportSyncIdle(order._id)) || order;
+  }
+
+  if (current?.googleSheetSync?.reportSyncInProgress && !options?.force) {
+    return { ok: false, reason: "REPORT_SYNC_IN_PROGRESS" };
+  }
+
+  if (!current?.googleSheetSync?.reportAppliedAt) {
     return { ok: true, reason: "NOT_APPLIED" };
   }
 
-  if (order?.googleSheetSync?.reportReversedAt && !options?.force) {
+  if (current?.googleSheetSync?.reportReversedAt && !options?.force) {
     return { ok: true, reason: "ALREADY_REVERSED" };
   }
 
+  if (!options?.dryRun && current?._id) {
+    const claimed = await Order.findOneAndUpdate(
+      {
+        _id: current._id,
+        "googleSheetSync.reportAppliedAt": { $ne: null },
+        $or: [
+          { "googleSheetSync.reportReversedAt": null },
+          { "googleSheetSync.reportReversedAt": { $exists: false } },
+        ],
+        "googleSheetSync.reportSyncInProgress": { $ne: true },
+      },
+      { $set: { "googleSheetSync.reportSyncInProgress": true } }
+    );
+    if (!claimed) {
+      const fresh = await Order.findById(current._id).lean();
+      if (fresh?.googleSheetSync?.reportReversedAt) {
+        return { ok: true, reason: "ALREADY_REVERSED" };
+      }
+      return { ok: false, reason: "REPORT_SYNC_IN_PROGRESS" };
+    }
+  }
+
   const syncOrder =
-    order && typeof order.toObject === "function" ? order.toObject() : order;
+    current && typeof current.toObject === "function"
+      ? current.toObject()
+      : current;
   const result = await syncOrderReportItems(syncOrder, {
     direction: "reverse",
     dryRun: options?.dryRun,
@@ -324,7 +404,18 @@ export async function reverseOrderReportOnGoogleSheets(order, options = {}) {
         $set: {
           "googleSheetSync.reportAppliedAt": null,
           "googleSheetSync.reportReversedAt": new Date(),
+          "googleSheetSync.reportSyncInProgress": false,
           "googleSheetSync.reportLastError": "",
+        },
+      }
+    );
+  } else if (!options?.dryRun) {
+    await Order.updateOne(
+      { _id: order._id },
+      {
+        $set: {
+          "googleSheetSync.reportSyncInProgress": false,
+          "googleSheetSync.reportLastError": JSON.stringify(result).slice(0, 500),
         },
       }
     );
@@ -361,6 +452,9 @@ export function queueGoogleSheetReportApplyForOrder(order) {
     Order.findById(order._id)
       .then(async (fresh) => {
         if (!fresh) return null;
+        if (!orderQualifiesForAssortmentGoogleSync(fresh)) {
+          return { ok: true, skipped: true, reason: "ORDER_NOT_FULFILLED" };
+        }
         const pointKey = await resolveOrderPointKey(fresh);
         if (isOrderReportSyncDisabledForPointKey(pointKey)) {
           return {

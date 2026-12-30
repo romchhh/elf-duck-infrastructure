@@ -15,6 +15,24 @@ import { getAssortmentSheetModelName } from "../server/helpers/chunk09.js";
 import { queueStockPullForPointKey } from "./stockPull.js";
 import { logOrderAssortmentSyncSummary } from "./syncErrorsLog.js";
 
+export function assortmentApplyAlreadyDone(sync) {
+  return Boolean(sync?.appliedAt) && !sync?.reversedAt;
+}
+
+async function waitForSheetSyncIdle(orderId, field, timeoutMs = 25000) {
+  const started = Date.now();
+  let fresh = null;
+
+  while (Date.now() - started < timeoutMs) {
+    fresh = await Order.findById(orderId).lean();
+    if (!fresh) return null;
+    if (!fresh?.googleSheetSync?.[field]) return fresh;
+    await new Promise((resolve) => setTimeout(resolve, 400));
+  }
+
+  return Order.findById(orderId).lean();
+}
+
 export async function resolveOrderPointKey(order) {
   if (!order) return "";
 
@@ -357,7 +375,15 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
     return { ok: false, reason: "DISABLED" };
   }
 
-  if (order?.googleSheetSync?.appliedAt && !options?.force) {
+  if (!options?.dryRun && order?._id) {
+    const idle = await waitForSheetSyncIdle(order._id, "syncInProgress");
+    if (idle) order = idle;
+    if (order?.googleSheetSync?.syncInProgress && !options?.force) {
+      return { ok: false, reason: "SYNC_IN_PROGRESS" };
+    }
+  }
+
+  if (assortmentApplyAlreadyDone(order?.googleSheetSync) && !options?.force) {
     return { ok: true, reason: "ALREADY_APPLIED" };
   }
 
@@ -369,6 +395,7 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
           { googleSheetSync: { $exists: false } },
           { "googleSheetSync.appliedAt": { $exists: false } },
           { "googleSheetSync.appliedAt": null },
+          { "googleSheetSync.reversedAt": { $ne: null } },
         ],
         "googleSheetSync.syncInProgress": { $ne: true },
       },
@@ -381,7 +408,7 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
     );
     if (!claimed) {
       const fresh = await Order.findById(order._id).lean();
-      if (fresh?.googleSheetSync?.appliedAt) {
+      if (assortmentApplyAlreadyDone(fresh?.googleSheetSync)) {
         return { ok: true, reason: "ALREADY_APPLIED" };
       }
       return { ok: false, reason: "SYNC_IN_PROGRESS_OR_CLAIM_FAILED" };
@@ -389,6 +416,17 @@ export async function applyOrderToGoogleSheets(order, options = {}) {
   }
 
   const syncOrder = await loadLeanOrderForSheetSync(order);
+  if (
+    !options?.force &&
+    !options?.dryRun &&
+    !orderQualifiesForAssortmentGoogleSync(syncOrder)
+  ) {
+    await Order.updateOne(
+      { _id: order._id },
+      { $set: { "googleSheetSync.syncInProgress": false } }
+    );
+    return { ok: true, skipped: true, reason: "ORDER_NOT_FULFILLED" };
+  }
   const result = await syncOrderItems(syncOrder, {
     direction: "apply",
     dryRun: options?.dryRun,
@@ -485,7 +523,7 @@ export function ensureGoogleSheetAssortmentForFulfilledOrder(order) {
           return queueStockPullForOrder(order);
         }
 
-        if (order?.googleSheetSync?.appliedAt && !order?.googleSheetSync?.reversedAt) {
+        if (assortmentApplyAlreadyDone(order?.googleSheetSync)) {
           return;
         }
 
@@ -507,15 +545,46 @@ export async function reverseOrderOnGoogleSheets(order, options = {}) {
     return { ok: false, reason: "DISABLED" };
   }
 
-  if (!order?.googleSheetSync?.appliedAt) {
+  let current = order;
+  if (!options?.dryRun && order?._id) {
+    current = (await waitForSheetSyncIdle(order._id, "syncInProgress")) || order;
+  }
+
+  if (current?.googleSheetSync?.syncInProgress && !options?.force) {
+    return { ok: false, reason: "SYNC_IN_PROGRESS" };
+  }
+
+  if (!current?.googleSheetSync?.appliedAt) {
     return { ok: true, reason: "NOT_APPLIED" };
   }
 
-  if (order?.googleSheetSync?.reversedAt && !options?.force) {
+  if (current?.googleSheetSync?.reversedAt && !options?.force) {
     return { ok: true, reason: "ALREADY_REVERSED" };
   }
 
-  const syncOrder = await loadLeanOrderForSheetSync(order);
+  if (!options?.dryRun && current?._id) {
+    const claimed = await Order.findOneAndUpdate(
+      {
+        _id: current._id,
+        "googleSheetSync.appliedAt": { $ne: null },
+        $or: [
+          { "googleSheetSync.reversedAt": null },
+          { "googleSheetSync.reversedAt": { $exists: false } },
+        ],
+        "googleSheetSync.syncInProgress": { $ne: true },
+      },
+      { $set: { "googleSheetSync.syncInProgress": true } }
+    );
+    if (!claimed) {
+      const fresh = await Order.findById(current._id).lean();
+      if (fresh?.googleSheetSync?.reversedAt) {
+        return { ok: true, reason: "ALREADY_REVERSED" };
+      }
+      return { ok: false, reason: "SYNC_IN_PROGRESS" };
+    }
+  }
+
+  const syncOrder = await loadLeanOrderForSheetSync(current);
   const result = await syncOrderItems(syncOrder, {
     direction: "reverse",
     dryRun: options?.dryRun,
@@ -527,28 +596,34 @@ export async function reverseOrderOnGoogleSheets(order, options = {}) {
       {
         $set: {
           "googleSheetSync.reversedAt": new Date(),
+          "googleSheetSync.syncInProgress": false,
           "googleSheetSync.lastError": "",
           "googleSheetSync.assortmentAppliedSteps": [],
         },
       }
     );
-  } else if (!options?.dryRun && !result.ok && result.spreadsheetId) {
+  } else if (!options?.dryRun) {
     await Order.updateOne(
       { _id: order._id },
       {
         $set: {
-          "googleSheetSync.lastError": JSON.stringify({
-            ok: false,
-            direction: "reverse",
-            failed: (result.results || [])
-              .filter((r) => r.assortmentResult?.ok === false)
-              .map((r) => ({
-                productKey: r.productKey,
-                flavorKey: r.flavorKey,
-                reason: r.assortmentResult?.reason,
-              })),
-            orderNo: order?.orderNo,
-          }).slice(0, 2000),
+          "googleSheetSync.syncInProgress": false,
+          ...(result.ok
+            ? {}
+            : {
+                "googleSheetSync.lastError": JSON.stringify({
+                  ok: false,
+                  direction: "reverse",
+                  failed: (result.results || [])
+                    .filter((r) => r.assortmentResult?.ok === false)
+                    .map((r) => ({
+                      productKey: r.productKey,
+                      flavorKey: r.flavorKey,
+                      reason: r.assortmentResult?.reason,
+                    })),
+                  orderNo: order?.orderNo,
+                }).slice(0, 2000),
+              }),
         },
       }
     );
@@ -562,7 +637,12 @@ export function queueGoogleSheetApplyForOrder(order) {
 
   setImmediate(() => {
     Order.findById(order._id)
-      .then((fresh) => applyOrderToGoogleSheets(fresh))
+      .then((fresh) => {
+        if (!fresh || !orderQualifiesForAssortmentGoogleSync(fresh)) {
+          return { ok: true, skipped: true, reason: "ORDER_NOT_FULFILLED" };
+        }
+        return applyOrderToGoogleSheets(fresh);
+      })
       .catch((e) => {
         console.error("[googleSheets] applyOrder error:", e);
       })

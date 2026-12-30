@@ -22,6 +22,21 @@ assert.equal(
   "created >12h releases"
 );
 assert.equal(
+  orderStillHoldsReserve(order({ status: "created", ageH: 2 }), now, "delivery"),
+  true,
+  "courier created uses the same 12h hold as pickup points"
+);
+assert.equal(
+  orderStillHoldsReserve(order({ status: "created", ageH: 13 }), now, "delivery"),
+  false,
+  "courier created >12h releases like other points"
+);
+assert.equal(
+  orderStillHoldsReserve(order({ status: "assembled", ageH: 24 }), now, "delivery"),
+  true,
+  "courier assembled uses the same 48h hold as pickup points"
+);
+assert.equal(
   orderStillHoldsReserve(order({ status: "assembled", ageH: 24 }), now, "mokot-w"),
   true,
   "assembled <48h holds"

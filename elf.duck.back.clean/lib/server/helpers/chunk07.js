@@ -1203,15 +1203,33 @@ export async function restoreCommittedOrderStock(
   cacheInvalidate("products:");
 
   try {
-    const { queueGoogleSheetReverseForOrder } = await import(
+    const { reverseOrderOnGoogleSheets, queueStockPullForOrder } = await import(
       "../../googleSheets/orderSync.js"
     );
-    queueGoogleSheetReverseForOrder(order);
-
-    const { queueGoogleSheetReportReverseForOrder } = await import(
+    const { reverseOrderReportOnGoogleSheets } = await import(
       "../../googleSheets/reportOrderSync.js"
     );
-    queueGoogleSheetReportReverseForOrder(order);
+    const freshForSheets = (await Order.findById(order._id)) || order;
+
+    const assortmentReverse = await reverseOrderOnGoogleSheets(freshForSheets);
+    if (assortmentReverse?.ok === false) {
+      console.error("[googleSheets] cancel assortment reverse failed:", {
+        orderNo: String(order?.orderNo || ""),
+        assortmentReverse,
+      });
+    }
+
+    const reportReverse = await reverseOrderReportOnGoogleSheets(
+      (await Order.findById(order._id)) || freshForSheets
+    );
+    if (reportReverse?.ok === false) {
+      console.error("[googleSheets] cancel report reverse failed:", {
+        orderNo: String(order?.orderNo || ""),
+        reportReverse,
+      });
+    }
+
+    await queueStockPullForOrder(order);
   } catch (e) {
     console.error(
       "restoreCommittedOrderStock googleSheets hook error:",

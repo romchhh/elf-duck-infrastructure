@@ -96,23 +96,14 @@ export async function reconcileGhostReservedStock({ limitFixes = 2000 } = {}) {
 
   const nowMs = Date.now();
   const releaseOrderIds = [];
+  const reholdOrderIds = [];
 
   const openOrders = await Order.find({
     status: { $nin: OPEN_ORDER_STATUSES_EXCLUDED },
     stockReservedAt: { $type: "date" },
-    $and: [
-      {
-        $or: [
-          { stockReleasedAt: null },
-          { stockReleasedAt: { $exists: false } },
-        ],
-      },
-      {
-        $or: [
-          { stockCommittedAt: null },
-          { stockCommittedAt: { $exists: false } },
-        ],
-      },
+    $or: [
+      { stockCommittedAt: null },
+      { stockCommittedAt: { $exists: false } },
     ],
   })
     .select({
@@ -123,6 +114,7 @@ export async function reconcileGhostReservedStock({ limitFixes = 2000 } = {}) {
       deliveryType: 1,
       deliveryMethod: 1,
       googleSheetSync: 1,
+      stockReleasedAt: 1,
     })
     .lean();
 
@@ -139,9 +131,11 @@ export async function reconcileGhostReservedStock({ limitFixes = 2000 } = {}) {
 
     const pointKey = pointKeyOf(pointById, holdPointId);
     if (!orderStillHoldsReserve(order, nowMs, pointKey)) {
-      releaseOrderIds.push(order._id);
+      if (!order.stockReleasedAt) releaseOrderIds.push(order._id);
       continue;
     }
+
+    if (order.stockReleasedAt) reholdOrderIds.push(order._id);
 
     const linked = await linkedIdsFor(holdPointId);
     for (const it of order.items || []) {
@@ -159,8 +153,23 @@ export async function reconcileGhostReservedStock({ limitFixes = 2000 } = {}) {
 
   // Кошики більше не резервують stock — очікуваний reserved лише з відкритих замовлень.
 
+  const expectedProductKeys = Array.from(
+    new Set(
+      Array.from(expected.keys())
+        .map((key) => String(key.split("\0")[0] || "").trim())
+        .filter(Boolean)
+    )
+  );
+
   const products = await Product.find(
-    { "flavors.stockByPickupPoint.reservedQty": { $gt: 0 } },
+    {
+      $or: [
+        { "flavors.stockByPickupPoint.reservedQty": { $gt: 0 } },
+        ...(expectedProductKeys.length
+          ? [{ productKey: { $in: expectedProductKeys } }]
+          : []),
+      ],
+    },
     { productKey: 1, flavors: 1 }
   ).lean();
 
@@ -178,16 +187,18 @@ export async function reconcileGhostReservedStock({ limitFixes = 2000 } = {}) {
       for (const stock of flavor.stockByPickupPoint || []) {
         const pointId = String(stock.pickupPointId || "").trim();
         const reserved = Math.max(0, Number(stock.reservedQty || 0));
-        if (!pointId || reserved <= 0) continue;
+        if (!pointId) continue;
 
-        scanned += 1;
         const total = Math.max(0, Number(stock.totalQty || 0));
         const key = `${productKey}\0${flavorKey}\0${pointId}`;
         const wantRaw = Math.max(0, Number(expected.get(key) || 0));
         const want = Math.min(wantRaw, total);
+        if (reserved <= 0 && want <= 0) continue;
 
-        // Лише знімаємо зайве. Не нарощуємо резерв — інакше живий залишок знову зникає.
-        if (want >= reserved) continue;
+        scanned += 1;
+
+        // Вирівнюємо reservedQty по відкритих замовленнях: і зайве, і втрачену бронь.
+        if (want === reserved) continue;
         if (fixed >= limitFixes) continue;
 
         fixed += 1;
@@ -231,6 +242,13 @@ export async function reconcileGhostReservedStock({ limitFixes = 2000 } = {}) {
     await Order.updateMany(
       { _id: { $in: releaseOrderIds } },
       { $set: { stockReleasedAt: new Date() } }
+    );
+  }
+
+  if (reholdOrderIds.length) {
+    await Order.updateMany(
+      { _id: { $in: reholdOrderIds } },
+      { $set: { stockReleasedAt: null } }
     );
   }
 
