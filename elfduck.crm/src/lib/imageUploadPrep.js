@@ -1,6 +1,18 @@
+const PURPOSE_LIMITS = {
+  card: { maxWidth: 720, maxHeight: 900, skipBytes: 70 * 1024 },
+  category: { maxWidth: 960, maxHeight: 700, skipBytes: 80 * 1024 },
+  order: { maxWidth: 960, maxHeight: 560, skipBytes: 70 * 1024 },
+  checkout: { maxWidth: 960, maxHeight: 400, skipBytes: 55 * 1024 },
+  layer: { maxWidth: 640, maxHeight: 720, skipBytes: 40 * 1024 },
+  catalog: { maxWidth: 1200, maxHeight: 1200, skipBytes: 180 * 1024 },
+};
+
 const MAX_OUTPUT_BYTES = 1.2 * 1024 * 1024;
-const MAX_EDGE_PX = 1200;
-const SKIP_BYTES = 180 * 1024;
+
+function resolvePurposeLimits(purpose) {
+  const key = String(purpose || 'catalog').trim().toLowerCase();
+  return PURPOSE_LIMITS[key] || PURPOSE_LIMITS.catalog;
+}
 
 function loadImageFromFile(file) {
   return new Promise((resolve, reject) => {
@@ -32,23 +44,29 @@ function canvasToBlob(canvas, type, quality) {
 }
 
 /**
- * Стискає каталожні фото перед upload: WebP, до 1200px, ціль ~1.2 МБ.
+ * Стискає каталожні фото перед upload під розмір картки / сторінки / чекауту.
  */
-export async function prepareCatalogImageFile(file) {
+export async function prepareCatalogImageFile(file, purpose = 'catalog') {
   if (!file || !String(file.type || '').startsWith('image/')) {
     throw new Error('INVALID_FILE');
   }
 
+  const limits = resolvePurposeLimits(purpose);
   const img = await loadImageFromFile(file);
   const srcW = img.naturalWidth || img.width || 1;
   const srcH = img.naturalHeight || img.height || 1;
   const alreadySmall =
-    file.size <= SKIP_BYTES &&
-    Math.max(srcW, srcH) <= MAX_EDGE_PX &&
+    file.size <= limits.skipBytes &&
+    srcW <= limits.maxWidth &&
+    srcH <= limits.maxHeight &&
     /image\/webp/i.test(file.type);
   if (alreadySmall) return file;
 
-  const scale = Math.min(1, MAX_EDGE_PX / Math.max(srcW, srcH, 1));
+  const scale = Math.min(
+    1,
+    limits.maxWidth / Math.max(srcW, 1),
+    limits.maxHeight / Math.max(srcH, 1)
+  );
   const width = Math.max(1, Math.round(srcW * scale));
   const height = Math.max(1, Math.round(srcH * scale));
 
@@ -61,7 +79,7 @@ export async function prepareCatalogImageFile(file) {
 
   const preferWebp = typeof canvas.toBlob === 'function';
   const type = preferWebp ? 'image/webp' : 'image/jpeg';
-  const qualities = preferWebp ? [0.82, 0.74, 0.66, 0.58] : [0.84, 0.76, 0.68];
+  const qualities = preferWebp ? [0.8, 0.74, 0.66, 0.58] : [0.84, 0.76, 0.68];
 
   let best = null;
   for (const q of qualities) {

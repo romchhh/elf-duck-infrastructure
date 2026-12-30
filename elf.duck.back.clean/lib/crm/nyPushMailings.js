@@ -21,8 +21,8 @@ const ASSET_DIR = path.join(
 );
 
 const NY_111_BANNERS = {
-  ru: "ny-111-ru.png",
-  pl: "ny-111-pl.png",
+  ru: "ny-111-ru.jpg",
+  pl: "ny-111-pl.jpg",
 };
 
 export const NY_111_TEXT_RU_V1 = [
@@ -232,7 +232,7 @@ function ny111TemplateFields(banners) {
 function photoLooksSeeded(value) {
   const raw = String(value || "").trim();
   if (!raw) return true;
-  return /\/push-media\/ny-111-(ru|pl)\.png(?:\?|$)/i.test(raw);
+  return /\/push-media\/ny-111-(ru|pl)\.(png|jpe?g)(?:\?|$)/i.test(raw);
 }
 
 /** Створює або оновлює фото NY-шаблону. Текст, який уже правили в CRM, не затирає. */

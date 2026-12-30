@@ -585,9 +585,8 @@ router.post(
       let outType = contentType;
       try {
         const optimized = await optimizeUploadBuffer(buffer, contentType, {
+          purpose: String(req.body?.purpose || "catalog").trim() || "catalog",
           format: "webp",
-          maxEdge: 1200,
-          quality: 80,
         });
         buffer = optimized.buffer;
         outType = optimized.contentType || contentType;

@@ -566,14 +566,14 @@ useEffect(() => {
             const product = it?.product || null;
 
             return [
-                it?.cardBgUrl,
-                it?.cardDuckUrl,
+                it?.checkoutImgUrl,
+                it?.cardImageUrl,
                 it?.orderImgUrl,
-                snapshot?.cardBgUrl,
-                snapshot?.cardDuckUrl,
+                snapshot?.checkoutImgUrl,
+                snapshot?.cardImageUrl,
                 snapshot?.orderImgUrl,
-                product?.cardBgUrl,
-                product?.cardDuckUrl,
+                product?.checkoutImgUrl,
+                product?.cardImageUrl,
                 product?.orderImgUrl,
             ];
         });
@@ -773,11 +773,14 @@ useEffect(() => {
                 it?.unitPrice || it?.price || it?.snapshot?.unitPrice || 0
             );
             const thumb =
+                it?.checkoutImgUrl ||
+                it?.cardImageUrl ||
                 it?.orderImgUrl ||
-                it?.cardDuckUrl ||
-                it?.cardBgUrl ||
+                it?.snapshot?.checkoutImgUrl ||
+                it?.snapshot?.cardImageUrl ||
                 it?.snapshot?.orderImgUrl ||
-                it?.snapshot?.cardDuckUrl ||
+                it?.product?.checkoutImgUrl ||
+                it?.product?.cardImageUrl ||
                 it?.product?.orderImgUrl ||
                 "";
             const gradient = Array.isArray(it?.flavor?.gradient)
@@ -799,10 +802,12 @@ useEffect(() => {
                         fl?.unitPrice || it?.unitPrice || it?.price || 0
                     ),
                     thumb:
+                        fl?.checkoutImgUrl ||
+                        fl?.cardImageUrl ||
                         fl?.orderImgUrl ||
-                        fl?.cardDuckUrl ||
+                        it?.checkoutImgUrl ||
+                        it?.cardImageUrl ||
                         it?.orderImgUrl ||
-                        it?.cardDuckUrl ||
                         "",
                     gradient: Array.isArray(fl?.gradient)
                         ? fl.gradient.slice(0, 2)

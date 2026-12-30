@@ -131,7 +131,7 @@ export async function handleServiceReviewTestCommand(ctx) {
       reason === "WEBAPP_URL_MISSING"
         ? "\n\nПроверь WEBAPP_URL / APP_URL на сервере."
         : reason.startsWith("SERVICE_REVIEW_IMAGE_MISSING")
-          ? "\n\nНет promo-ru.png / promo-pl.png в assets/service-review."
+          ? "\n\nНет promo-ru.jpg / promo-pl.jpg в assets/service-review."
           : "";
     await ctx.reply(`Не удалось отправить тест: ${reason}${hint}`);
     return;

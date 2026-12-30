@@ -174,7 +174,7 @@ export async function bakeCardComposite({
     base = await sharp(base).composite(layers).png().toBuffer();
   }
 
-  const webp = await sharp(base).webp({ quality: 82 }).toBuffer();
+  const webp = await sharp(base).webp({ quality: 78, effort: 5 }).toBuffer();
   const saved = await saveCatalogMediaBuffer({
     buffer: webp,
     contentType: "image/webp",
@@ -237,44 +237,82 @@ export async function refreshCardImageUrl(doc, { kind = "product" } = {}) {
   return doc;
 }
 
+/** Розміри під реальний UI Mini App / Telegram, з запасом під retina. */
+export const MEDIA_OPTIMIZE_PRESETS = {
+  card: { maxWidth: 720, maxHeight: 900, quality: 78, format: "webp" },
+  category: { maxWidth: 960, maxHeight: 700, quality: 78, format: "webp" },
+  order: { maxWidth: 960, maxHeight: 560, quality: 78, format: "webp" },
+  checkout: { maxWidth: 960, maxHeight: 400, quality: 78, format: "webp" },
+  layer: { maxWidth: 640, maxHeight: 720, quality: 80, format: "webp" },
+  catalog: { maxWidth: 1200, maxHeight: 1200, quality: 80, format: "webp" },
+  push: { maxWidth: 1280, maxHeight: 1280, quality: 80, format: "jpeg" },
+};
+
+export function resolveMediaOptimizePreset(purpose, options = {}) {
+  const key = String(purpose || options.purpose || "")
+    .trim()
+    .toLowerCase();
+  const preset = MEDIA_OPTIMIZE_PRESETS[key] || null;
+  const format =
+    options.format === "jpeg" || options.format === "webp"
+      ? options.format
+      : preset?.format || "webp";
+  const maxWidth = Math.max(
+    320,
+    Number(options.maxWidth || options.maxEdge || preset?.maxWidth || 1200) || 1200
+  );
+  const maxHeight = Math.max(
+    240,
+    Number(options.maxHeight || options.maxEdge || preset?.maxHeight || maxWidth) ||
+      maxWidth
+  );
+  const quality = Math.min(
+    90,
+    Math.max(60, Number(options.quality || preset?.quality || 80) || 80)
+  );
+  return { purpose: key || "catalog", format, maxWidth, maxHeight, quality };
+}
+
 export async function optimizeUploadBuffer(buffer, contentType, options = {}) {
   const type = String(contentType || "").toLowerCase();
   if (!type.startsWith("image/")) {
     return { buffer, contentType };
   }
 
-  const format = options.format === "jpeg" ? "jpeg" : "webp";
-  const maxEdge = Math.max(320, Number(options.maxEdge || 1200) || 1200);
-  const quality = Math.min(90, Math.max(60, Number(options.quality || 80) || 80));
+  const preset = resolveMediaOptimizePreset(options.purpose, options);
 
   try {
     const image = sharp(buffer).rotate();
     const meta = await image.metadata();
     const width = Number(meta.width || 0);
     const height = Number(meta.height || 0);
-    const needsResize = Math.max(width, height) > maxEdge;
+    const needsResize = width > preset.maxWidth || height > preset.maxHeight;
 
     let pipeline = sharp(buffer).rotate();
     if (needsResize) {
       pipeline = pipeline.resize({
-        width: maxEdge,
-        height: maxEdge,
+        width: preset.maxWidth,
+        height: preset.maxHeight,
         fit: "inside",
         withoutEnlargement: true,
       });
     }
 
     const outBuffer =
-      format === "jpeg"
+      preset.format === "jpeg"
         ? await pipeline
             .flatten({ background: { r: 18, g: 18, b: 22 } })
-            .jpeg({ quality, mozjpeg: true })
+            .jpeg({ quality: preset.quality, mozjpeg: true })
             .toBuffer()
         : await pipeline
-            .webp({ quality, alphaQuality: 82, effort: 5 })
+            .webp({
+              quality: preset.quality,
+              alphaQuality: Math.min(86, preset.quality + 4),
+              effort: 5,
+            })
             .toBuffer();
 
-    const outType = format === "jpeg" ? "image/jpeg" : "image/webp";
+    const outType = preset.format === "jpeg" ? "image/jpeg" : "image/webp";
     if (outBuffer.length < buffer.length || needsResize || type !== outType) {
       return { buffer: outBuffer, contentType: outType };
     }

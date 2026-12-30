@@ -57,7 +57,6 @@ export const defaultCategoryForm = () => ({
 });
 
 export const CATALOG_ART_FALLBACK_BY_KEY = {
-  'elf-duck-3000': '/products/elf-duck-3000-catalog.webp',
   'elf-duck-d3-25k': '/products/elf-duck-d3-25k-catalog.webp',
   'elf-duck-moon-40k': '/products/elf-duck-moon-40k-catalog.webp',
   'elf-duck-gh-33000-pro': '/products/elf-duck-gh-33000-pro-catalog.webp',
@@ -70,11 +69,8 @@ export const CATALOG_ART_FALLBACK_BY_KEY = {
 
 export const CATALOG_ART_DEFAULT_KEYS = new Set(Object.keys(CATALOG_ART_FALLBACK_BY_KEY));
 
-export function defaultCatalogArtOnly(product) {
-  if (product?.catalogArtOnly === true || product?.catalogArtOnly === false) {
-    return product.catalogArtOnly;
-  }
-  return CATALOG_ART_DEFAULT_KEYS.has(String(product?.productKey || '').trim());
+export function defaultCatalogArtOnly() {
+  return true;
 }
 
 /** Shop now serves WebP; old Mongo URLs still point at missing PNG files. */
@@ -119,7 +115,7 @@ export const defaultProductForm = () => ({
   price: 0,
   cardBgUrl: '',
   cardDuckUrl: '',
-  catalogArtOnly: false,
+  catalogArtOnly: true,
   catalogArtUrl: '',
   cardShowTitle: true,
   cardPricePlace: '',

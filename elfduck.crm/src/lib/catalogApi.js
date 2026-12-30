@@ -89,17 +89,17 @@ export async function deleteFlavor(productId, flavorId) {
   return json.product;
 }
 
-export async function uploadCatalogImage(file) {
+export async function uploadCatalogImage(file, purpose = 'catalog') {
   const { prepareCatalogImageFile, fileToDataUrl } = await import(
     '@/lib/imageUploadPrep'
   );
-  const prepared = await prepareCatalogImageFile(file);
+  const prepared = await prepareCatalogImageFile(file, purpose);
   const dataUrl = await fileToDataUrl(prepared);
 
   const res = await crmFetch('/crm/catalog/upload-media', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ dataUrl }),
+    body: JSON.stringify({ dataUrl, purpose }),
   });
   const json = await parseJson(res);
   return json.url || json.photoPreviewUrl || '';

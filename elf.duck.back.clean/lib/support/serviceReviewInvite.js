@@ -73,7 +73,7 @@ function assetDir() {
 
 function promoImagePath(language) {
   const lang = language === "pl" ? "pl" : "ru";
-  return path.join(assetDir(), lang === "pl" ? "promo-pl.png" : "promo-ru.png");
+  return path.join(assetDir(), lang === "pl" ? "promo-pl.jpg" : "promo-ru.jpg");
 }
 
 function randomRunAt() {

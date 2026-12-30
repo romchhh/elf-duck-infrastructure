@@ -73,9 +73,8 @@ router.post(
 
       try {
         const optimized = await optimizeUploadBuffer(buffer, contentType, {
+          purpose: "push",
           format: "jpeg",
-          maxEdge: 1280,
-          quality: 82,
         });
         buffer = optimized.buffer;
         contentType = optimized.contentType || contentType;

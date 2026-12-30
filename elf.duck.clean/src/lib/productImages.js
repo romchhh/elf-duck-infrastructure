@@ -6,38 +6,15 @@ import {
   normalizeCardDuckClass,
   resolveProductActionsClass,
 } from "./productCardLayout.js";
-import { isCrmCatalogMediaUrl, rewriteMediaUrl } from "./cardMedia.js";
+import { rewriteMediaUrl } from "./cardMedia.js";
 import {
-  getBundledCartLayers,
   getBundledOrderHeroUrl,
   getLocalCheckoutHeroUrl,
   getLocalOrderHeroUrl,
 } from "./productLocalMedia.js";
 
 /** Версія файлів у /public/products — збільшуй після заміни PNG (обхід кешу Telegram). */
-export const PRODUCT_CARD_ASSET_VERSION = "39";
-
-/**
- * Фони карток.
- * Merry / Puffy / Lost Mary — catalog-media на API (Pinata у Telegram часто не вантажиться).
- * Інші — public Pinata gateway.
- */
-const CARD_BG_REF = {
-  "xros-6-mini-pod":
-    "https://gateway.pinata.cloud/ipfs/bafkreiadl2zshbsy52wm5aaskodzrcjsdsjmbz3alnm5tt5rjgqwxlwfaa",
-  "xros-6-pod":
-    "https://gateway.pinata.cloud/ipfs/bafkreidcqyy44a3zkf3ag2fnvopn5syqzct6notpayx5hpeokdhxe3nk34",
-  "oxva-30-ml-20-mg":
-    "https://gateway.pinata.cloud/ipfs/bafkreig3wqn55dlr5uo4uvwng4xxzygh3proyxx553zsbeizk5tbotj3qa",
-  "merry-mi":
-    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864563-729096e7b8.webp",
-  "merry-mi-blade-30k":
-    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864762-922509c823.webp",
-  "puffy-special":
-    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864563-729096e7b8.webp",
-  "lost-mary":
-    "https://elfduck-api.telebots.site/catalog-media/cat-1797528864563-729096e7b8.webp",
-};
+export const PRODUCT_CARD_ASSET_VERSION = "41";
 
 /** Відтінок checkout-сторінки (sheet), як на order hero — не змінюється від смаку. */
 const PAGE_ACCENT_HEX = {
@@ -56,16 +33,8 @@ const FLAVOR_GRADIENT_PRODUCT_KEYS = new Set([
   "oxva-30-ml-20-mg",
 ]);
 
-/** Локальні card+order у /public/products — завжди беремо з шопа (не stale catalog-media). */
-const FORCE_LOCAL_SHOP_MEDIA_KEYS = new Set([
-  "merry-mi",
-  "puffy-special",
-  "lost-mary",
-]);
-
-/** Лише картка каталогу (cardImageUrl), без зміни order hero на сторінці товару. */
+/** Каталожні картки без CRM-фото: лишаємо локальний fallback. */
 const LOCAL_CATALOG_BAKED_KEYS = new Set([
-  "elf-duck-3000",
   "elf-duck-d3-25k",
   "elf-duck-moon-40k",
   "elf-duck-gh-33000-pro",
@@ -85,8 +54,17 @@ function resolveCheckoutImgUrl(product, productKey) {
     rewriteMediaUrl(String(product?.checkoutImgUrl || "").trim()),
     product
   );
-  if (isCrmCatalogMediaUrl(crm)) return crm;
-  return getLocalCheckoutHeroUrl(productKey) || crm;
+  if (crm) return crm;
+  return getLocalCheckoutHeroUrl(productKey) || "";
+}
+
+function resolveCrmCardUrl(product) {
+  return withCatalogMediaVersion(
+    rewriteMediaUrl(
+      String(product?.catalogArtUrl || product?.cardImageUrl || "").trim()
+    ),
+    product
+  );
 }
 
 function withCatalogMediaVersion(url, product) {
@@ -98,32 +76,8 @@ function withCatalogMediaVersion(url, product) {
   return `${raw}${raw.includes("?") ? "&" : "?"}v=${version}`;
 }
 
-/**
- * Локальні duck-PNG у `public/products/`.
- * Конвенція: `{productKey}-card.webp` (див. scripts/update-product-card-images.mjs).
- */
-const LOCAL_PRODUCT_CARD_KEYS = new Set([
-  "puffy-30-ml",
-  "puffy-30-ml-70-mg",
-  "elf-duck-bc-45000",
-  "yami-30ml",
-  "elf-duck-d3-25k",
-  "oxva-30-ml-20-mg",
-  "xros-6-mini-pod",
-  "xros-6-pod",
-  "merry-mi",
-  "merry-mi-blade-30k",
-  "puffy-special",
-  "lost-mary",
-  "chaser-black-30-ml",
-]);
-
-export function resolveLocalProductCardDuckUrl(productKey) {
-  if (!LOCAL_PRODUCT_CARD_KEYS.has(productKey)) {
-    return null;
-  }
-
-  return cardAsset(`${productKey}-card.webp`);
+export function resolveLocalProductCardDuckUrl() {
+  return null;
 }
 
 /** Local wide order/hero in `public/products/` (png/jpg/webp). */
@@ -131,97 +85,36 @@ export function resolveLocalProductOrderUrl(productKey) {
   return getLocalOrderHeroUrl(productKey) || null;
 }
 
-/** Cart/orders: checkout photo when set, otherwise duck-left card art. */
+/** Cart/orders: checkout photo, otherwise catalog card. */
 export function resolveCartCardVisuals(product) {
   const productKey = String(product?.productKey || "").trim();
   const base = enrichProductVisuals({ ...product, productKey });
   const key = String(base?.productKey || productKey || "").trim();
   const checkoutImgUrl = String(base.checkoutImgUrl || "").trim();
-  if (checkoutImgUrl) {
-    return {
-      ...base,
-      productKey: key,
-      useOrderHero: true,
-      useCheckoutPhoto: true,
-      checkoutImgUrl,
-      cardDuckUrl: "",
-      cardBgUrl: "",
-      cardImageUrl: "",
-      classCardDuck:
-        base.classCardDuck ||
-        product?.classCardDuck ||
-        "productCardImageLeft",
-      orderImgUrl: checkoutImgUrl,
-    };
-  }
-  const bundled = getBundledCartLayers(key);
-  const localDuck =
-    resolveLocalProductCardDuckUrl(key) ||
-    String(bundled?.duck || "").trim() ||
-    null;
-  const remoteDuck = rewriteMediaUrl(
-    product?.cardDuckUrl || base.cardDuckUrl || ""
-  );
-  const cardDuckUrl = String(localDuck || remoteDuck || "").trim();
-
-  const rawBg = String(
-    CARD_BG_REF[key] ||
-      bundled?.bg ||
-      product?.cardBgUrl ||
-      base.cardBgUrl ||
-      ""
-  ).trim();
-  // Avoid promo-only baked banners in cart (they hide the duck composition).
-  const bgSource = /promo-card/i.test(rawBg)
-    ? String(CARD_BG_REF[key] || bundled?.bg || "").trim()
-    : rawBg;
-  // Bundled bg is already a local URL — don't run through Pinata rewrite.
-  const cardBgUrl = String(bundled?.bg || "").trim()
-    ? String(bundled.bg)
-    : rewriteMediaUrl(bgSource);
-
-  const baked = String(
+  const cardImageUrl = String(
     product?.cardImageUrl || base.cardImageUrl || ""
   ).trim();
-
-  // No duck layer at all → show hosted baked card so cart isn't blank.
-  if (!cardDuckUrl && baked) {
-    return {
-      ...base,
-      productKey: key,
-      useOrderHero: true,
-      cardDuckUrl: "",
-      cardBgUrl: "",
-      cardImageUrl: baked,
-      classCardDuck:
-        base.classCardDuck ||
-        product?.classCardDuck ||
-        "productCardImageLeft",
-      orderImgUrl: baked,
-    };
-  }
-
+  const fallback = checkoutImgUrl || cardImageUrl || String(base.orderImgUrl || "").trim();
   return {
     ...base,
     productKey: key,
-    useOrderHero: false,
-    cardDuckUrl,
-    cardBgUrl,
-    cardImageUrl: baked,
+    useOrderHero: Boolean(fallback),
+    useCheckoutPhoto: Boolean(checkoutImgUrl),
+    checkoutImgUrl,
+    cardDuckUrl: "",
+    cardBgUrl: "",
+    cardImageUrl: checkoutImgUrl ? "" : cardImageUrl,
     classCardDuck:
       base.classCardDuck ||
       product?.classCardDuck ||
       "productCardImageLeft",
-    orderImgUrl: rewriteMediaUrl(base.orderImgUrl || ""),
+    orderImgUrl: fallback,
   };
 }
 
 /** Локальні превʼю (дизайн) + назви для окремих productKey. */
 export const productVisualByKey = {
   "xros-6-mini-pod": {
-    cardBgUrl: CARD_BG_REF["xros-6-mini-pod"],
-    cardDuckUrl: cardAsset("xros-6-mini-pod-card.webp"),
-    orderImgUrl: cardAsset("xros-6-mini-pod-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["xros-6-mini-pod"]),
     classCardBg: "",
     classCardDuck: "productCardImageLeft",
@@ -231,9 +124,6 @@ export const productVisualByKey = {
     titleModal: "XROS 6 MINI POD",
   },
   "xros-6-pod": {
-    cardBgUrl: CARD_BG_REF["xros-6-pod"],
-    cardDuckUrl: cardAsset("xros-6-pod-card.webp"),
-    orderImgUrl: cardAsset("xros-6-pod-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["xros-6-pod"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -243,9 +133,6 @@ export const productVisualByKey = {
     titleModal: "XROS 6 POD",
   },
   "oxva-30-ml-20-mg": {
-    cardBgUrl: CARD_BG_REF["oxva-30-ml-20-mg"],
-    cardDuckUrl: cardAsset("oxva-30-ml-20-mg-card.webp"),
-    orderImgUrl: cardAsset("oxva-30-ml-20-mg-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["oxva-30-ml-20-mg"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -255,9 +142,6 @@ export const productVisualByKey = {
     titleModal: "OXVA 30 ML / 20 MG",
   },
   "merry-mi": {
-    cardBgUrl: CARD_BG_REF["merry-mi"],
-    cardDuckUrl: cardAsset("merry-mi-card.webp"),
-    orderImgUrl: cardAsset("merry-mi-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["merry-mi"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -267,9 +151,6 @@ export const productVisualByKey = {
     titleModal: "LIQUID MERRY MI 30 ML / 30 MG",
   },
   "merry-mi-blade-30k": {
-    cardBgUrl: CARD_BG_REF["merry-mi-blade-30k"],
-    cardDuckUrl: cardAsset("merry-mi-blade-30k-card.webp"),
-    orderImgUrl: cardAsset("merry-mi-blade-30k-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["merry-mi-blade-30k"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -279,9 +160,6 @@ export const productVisualByKey = {
     titleModal: "MERRY MI BLADE 30K",
   },
   "puffy-special": {
-    cardBgUrl: CARD_BG_REF["puffy-special"],
-    cardDuckUrl: cardAsset("puffy-special-card.webp"),
-    orderImgUrl: cardAsset("puffy-special-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["puffy-special"]),
     classCardBg: "",
     classCardDuck: "productCardImageRight",
@@ -291,12 +169,8 @@ export const productVisualByKey = {
     titleModal: "PUFFY SPECIAL 30 ML / 50 MG",
   },
   "lost-mary": {
-    cardBgUrl: CARD_BG_REF["lost-mary"],
-    cardDuckUrl: cardAsset("lost-mary-card.webp"),
-    orderImgUrl: cardAsset("lost-mary-order.webp"),
     pageAccentRgb: hexToRgbTriplet(PAGE_ACCENT_HEX["lost-mary"]),
     classCardBg: "",
-    // Як yami/puffy: прозорий PNG (пляшка зліва + качур) поверх cardBg.
     classCardDuck: "productCardImageLeft",
     classActions: "productActionsLeft",
     title1: "LIQUID LOST MARY",
@@ -381,15 +255,6 @@ function hasCatalogVisual(value) {
 function applyPreset(product, preset) {
   const next = { ...product };
 
-  if (preset.cardBgUrl && !hasCatalogVisual(product.cardBgUrl)) {
-    next.cardBgUrl = preset.cardBgUrl;
-  }
-  if (
-    preset.cardDuckUrl !== undefined &&
-    !hasCatalogVisual(product.cardDuckUrl)
-  ) {
-    next.cardDuckUrl = preset.cardDuckUrl;
-  }
   if (preset.orderImgUrl && !hasCatalogVisual(product.orderImgUrl)) {
     next.orderImgUrl = preset.orderImgUrl;
   }
@@ -440,97 +305,34 @@ export function enrichProductVisuals(product) {
 
   next = { ...next, classActions: resolveProductActionsClass(next) };
 
-  const localCardDuckUrl = resolveLocalProductCardDuckUrl(productKey);
-  if (localCardDuckUrl && !hasCatalogVisual(next.cardDuckUrl)) {
-    next = { ...next, cardDuckUrl: localCardDuckUrl };
-  }
-
-  const uploadedCatalogArt = withCatalogMediaVersion(
-    rewriteMediaUrl(String(next.catalogArtUrl || "").trim()),
+  const crmCard = resolveCrmCardUrl(next);
+  const localCard = LOCAL_CATALOG_BAKED_KEYS.has(productKey)
+    ? cardAsset(`${productKey}-catalog.webp`)
+    : "";
+  const cardImageUrl = crmCard || localCard;
+  const crmOrder = withCatalogMediaVersion(
+    rewriteMediaUrl(String(next.orderImgUrl || "").trim()),
     next
   );
+  const presetLocal = productVisualByKey[productKey] || {};
 
-  // Merry Mi / Puffy / Lost Mary: локальні PNG, поки в CRM немає нового catalog art.
-  if (
-    FORCE_LOCAL_SHOP_MEDIA_KEYS.has(productKey) &&
-    !uploadedCatalogArt
-  ) {
-    const presetLocal = productVisualByKey[productKey] || {};
-    const preferredBg = rewriteMediaUrl(
-      String(presetLocal.cardBgUrl || CARD_BG_REF[productKey] || "").trim()
-    );
-    next = {
-      ...next,
-      cardBgUrl: preferredBg,
-      cardDuckUrl: cardAsset(`${productKey}-card.webp`),
-      orderImgUrl: isCrmCatalogMediaUrl(next.orderImgUrl)
-        ? withCatalogMediaVersion(rewriteMediaUrl(next.orderImgUrl), next)
-        : cardAsset(`${productKey}-order.webp`),
-      checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
-      classCardBg: "",
-      classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
-      classActions: presetLocal.classActions || next.classActions,
-      cardImageUrl: "",
-    };
-  } else if (
-    next.catalogArtOnly === true ||
-    (!hasExplicitCatalogArtFlag(next) && LOCAL_CATALOG_BAKED_KEYS.has(productKey))
-  ) {
-    const presetLocal = productVisualByKey[productKey] || {};
-    const uploadedArt = uploadedCatalogArt;
-    const localArt = LOCAL_CATALOG_BAKED_KEYS.has(productKey)
-      ? cardAsset(`${productKey}-catalog.webp`)
-      : "";
-    const fallbackArt = withCatalogMediaVersion(
-      rewriteMediaUrl(String(next.cardImageUrl || "").trim()),
-      next
-    );
-    // Catalog cards hide the name with CSS. Keep title1/title2 for offer
-    // pickers, cart, product page, and any other UI that reads product titles.
-    const crmOrder = withCatalogMediaVersion(
-      rewriteMediaUrl(next.orderImgUrl || ""),
-      next
-    );
-    next = {
-      ...next,
-      catalogArtOnly: true,
-      cardImageUrl: uploadedArt || localArt || fallbackArt,
-      cardBgUrl: "",
-      cardDuckUrl: "",
-      classCardBg: "",
-      classCardDuck: presetLocal.classCardDuck || "",
-      classActions: presetLocal.classActions || next.classActions,
-      orderImgUrl: isCrmCatalogMediaUrl(crmOrder)
-        ? crmOrder
-        : getLocalOrderHeroUrl(productKey) ||
-          getBundledOrderHeroUrl(productKey) ||
-          crmOrder,
-      checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
-    };
-  } else {
-    const bundledLayers = getBundledCartLayers(productKey);
-    const localOrder = getLocalOrderHeroUrl(productKey);
-    const bundledOrder = getBundledOrderHeroUrl(productKey);
-    const crmOrder = withCatalogMediaVersion(
-      rewriteMediaUrl(next.orderImgUrl || ""),
-      next
-    );
-    // CRM upload wins; otherwise local / bundled art, then rewritten CRM URL.
-    next = {
-      ...next,
-      cardDuckUrl:
-        localCardDuckUrl ||
-        String(bundledLayers?.duck || "") ||
-        rewriteMediaUrl(next.cardDuckUrl || ""),
-      cardBgUrl:
-        String(bundledLayers?.bg || "") ||
-        rewriteMediaUrl(next.cardBgUrl || ""),
-      orderImgUrl: isCrmCatalogMediaUrl(crmOrder)
-        ? crmOrder
-        : localOrder || bundledOrder || crmOrder,
-      checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
-    };
-  }
+  next = {
+    ...next,
+    catalogArtOnly: Boolean(cardImageUrl) || next.catalogArtOnly === true,
+    catalogArtUrl: crmCard || String(next.catalogArtUrl || "").trim(),
+    cardImageUrl,
+    cardBgUrl: "",
+    cardDuckUrl: "",
+    classCardBg: "",
+    classCardDuck: presetLocal.classCardDuck || next.classCardDuck || "",
+    classActions: presetLocal.classActions || next.classActions,
+    orderImgUrl:
+      crmOrder ||
+      getLocalOrderHeroUrl(productKey) ||
+      getBundledOrderHeroUrl(productKey) ||
+      "",
+    checkoutImgUrl: resolveCheckoutImgUrl(next, productKey),
+  };
 
   return next;
 }

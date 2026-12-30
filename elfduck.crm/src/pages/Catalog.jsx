@@ -16,7 +16,6 @@ import { cn } from '@/lib/utils';
 import { CRM_API_URL, crmFetchJson } from '@/lib/crmFetch';
 import {
   PRODUCT_BADGE_PRESETS,
-  PRODUCT_LAYOUTS,
   defaultCategoryForm,
   defaultProductForm,
   defaultCatalogArtOnly,
@@ -204,7 +203,7 @@ function SmartPricingPanel({ open, onOpenChange }) {
   );
 }
 
-function ImageUrlField({ label, value, onChange, compact, replaceLabel }) {
+function ImageUrlField({ label, value, onChange, compact, replaceLabel, purpose = 'catalog' }) {
   const [uploading, setUploading] = useState(false);
 
   const onFile = async (e) => {
@@ -212,7 +211,7 @@ function ImageUrlField({ label, value, onChange, compact, replaceLabel }) {
     if (!file) return;
     setUploading(true);
     try {
-      const url = await uploadCatalogImage(file);
+      const url = await uploadCatalogImage(file, purpose);
       onChange(url);
       toast({ title: 'Загружено' });
     } catch (err) {
@@ -336,6 +335,7 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
 
             <ImageUrlField
               label="Фото карточки RU"
+              purpose="category"
               value={form.cardImageUrlRu || form.cardImageUrl}
               onChange={(v) =>
                 set({
@@ -349,6 +349,7 @@ function CategoryEditorDialog({ open, onOpenChange, initial, onSaved }) {
             />
             <ImageUrlField
               label="Фото карточки PL"
+              purpose="category"
               value={form.cardImageUrlPl}
               onChange={(v) =>
                 set({
@@ -506,7 +507,13 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
   const set = (patch) => setForm((f) => ({ ...f, ...patch }));
 
   const saveMut = useMutation({
-    mutationFn: () => saveProduct(initial?._id, form),
+    mutationFn: () =>
+      saveProduct(initial?._id, {
+        ...form,
+        catalogArtOnly: true,
+        cardBgUrl: '',
+        cardDuckUrl: '',
+      }),
     onSuccess: () => {
       toast({ title: 'Товар сохранён' });
       onSaved();
@@ -644,6 +651,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
             <Section label="Карточка каталога">
               <ImageUrlField
                 label="Фото карточки в каталоге"
+                purpose="card"
                 value={form.catalogArtUrl}
                 onChange={(v) =>
                   set({
@@ -661,32 +669,6 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
               <p className="mt-2 text-[11px] text-muted-2">
                 Загрузите готовый макет карточки. После сохранения магазин покажет это фото в каталоге.
               </p>
-              <div className="mt-3 flex items-center justify-between rounded-lg border border-border px-3 py-2">
-                <div>
-                  <div className="text-[13px]">Готовое фото без фона и утки</div>
-                  <p className="text-[11px] text-muted-2">
-                    Карточка = одно загруженное фото, без отдельных слоёв.
-                  </p>
-                </div>
-                <Switch
-                  checked={!!form.catalogArtOnly}
-                  onCheckedChange={(v) =>
-                    set({
-                      catalogArtOnly: v,
-                      cardShowTitle: v ? false : true,
-                      cardPricePlace: v
-                        ? form.cardPricePlace || 'bottom'
-                        : form.cardPricePlace || 'top',
-                    })
-                  }
-                />
-              </div>
-              {!form.catalogArtOnly ? (
-                <div className="mt-3 grid gap-3 sm:grid-cols-2">
-                  <ImageUrlField label="Фон" value={form.cardBgUrl} onChange={(v) => set({ cardBgUrl: v })} compact />
-                  <ImageUrlField label="Утка" value={form.cardDuckUrl} onChange={(v) => set({ cardDuckUrl: v })} compact />
-                </div>
-              ) : null}
               <div className="mt-3 flex items-center justify-between rounded-lg border border-border px-3 py-2">
                 <div>
                   <div className="text-[13px]">Писать название на карточке</div>
@@ -718,30 +700,13 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
               </div>
             </Section>
 
-            {!form.catalogArtOnly ? (
-              <Section label="Расположение">
-                <div className="flex flex-wrap gap-2">
-                  {PRODUCT_LAYOUTS.map((l) => (
-                    <Chip
-                      key={l.id}
-                      active={form.classCardDuck === l.value.classCardDuck}
-                      onClick={() => set(l.value)}
-                    >
-                      {l.id === 1 ? 'Утка справа' : 'Утка слева'}
-                    </Chip>
-                  ))}
-                </div>
-              </Section>
-            ) : null}
-
             <p className="text-[11px] text-muted-2">
-              {form.catalogArtOnly
-                ? 'После сохранения магазин покажет загруженное фото целиком. Название и цену можно включить отдельно.'
-                : 'Після збереження фон і утка зливаються в одне WebP для картки каталогу. Сторінка товару лишає окреме фото з її пропорціями.'}
+              После сохранения магазин покажет загруженное фото целиком. Название и цену можно включить отдельно.
             </p>
             <Section label="Страница товара">
               <ImageUrlField
                 label="Фото страницы товара"
+                purpose="order"
                 value={form.orderImgUrl}
                 onChange={(v) => set({ orderImgUrl: v })}
                 compact
@@ -754,6 +719,7 @@ function ProductEditorDialog({ open, onOpenChange, initial, categories, onSaved 
             <Section label="Чекаут товара">
               <ImageUrlField
                 label="Фото чекаута товара"
+                purpose="checkout"
                 value={form.checkoutImgUrl}
                 onChange={(v) => set({ checkoutImgUrl: v })}
                 compact

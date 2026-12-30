@@ -72,10 +72,7 @@ function resolveLocalOrderPhotoPath(productKey) {
   if (!key) return "";
   const names = [
     `${key}-order.webp`,
-    `${key}-order.png`,
-    `${key}-order.jpg`,
-    `${key}-card.webp`,
-    `${key}-card.png`,
+    `${key}-catalog.webp`,
     `${key}.webp`,
   ];
   const roots = [
@@ -100,8 +97,9 @@ function resolveRestockPhoto(product) {
   const fromDb = [
     product?.orderImageUrl,
     product?.orderImgUrl,
+    product?.checkoutImgUrl,
+    product?.catalogArtUrl,
     product?.cardImageUrl,
-    product?.cardDuckUrl,
   ]
     .map((value) => toAbsoluteMediaUrl(value))
     .find(Boolean);
@@ -113,7 +111,7 @@ function resolveRestockPhoto(product) {
 
   const base = getClientWebAppBaseUrl();
   if (key && base) {
-    return { kind: "url", value: `${base}/products/${key}-order.webp` };
+    return { kind: "url", value: `${base}/products/${key}-catalog.webp` };
   }
   return null;
 }

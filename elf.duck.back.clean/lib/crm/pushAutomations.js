@@ -22,7 +22,7 @@ import {
   getPushUploadDir,
 } from "./pushMediaStorage.js";
 
-const SLEEPING_COURIER_BANNER_NAME = "sleeping-courier-welcome.png";
+const SLEEPING_COURIER_BANNER_NAME = "sleeping-courier-welcome.jpg";
 const SLEEPING_COURIER_BANNER_ASSET = path.join(
   path.dirname(fileURLToPath(import.meta.url)),
   "../../assets/push",

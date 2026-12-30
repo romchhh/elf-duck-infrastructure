@@ -41,11 +41,7 @@ const NY_POD_PRODUCT_KEYS = new Set(
 function applyCartPromos(items) {
   return applyClientNyOffers(applyMerryOnePlusOne(items));
 }
-import {
-  PRODUCT_CARD_ASSET_VERSION,
-  resolveCartCardVisuals,
-  resolveLocalProductCardDuckUrl,
-} from "../lib/productImages";
+import { resolveCartCardVisuals } from "../lib/productImages";
 import nyBundleCartPod from "../assets/ny/cart-pod-liquid.webp";
 import nyBundleCart111 from "../assets/ny/cart-111.webp";
 import {
@@ -2932,17 +2928,11 @@ const incQty = (key) => {
       classCardDuck: p?.classCardDuck || snap?.classCardDuck || "",
     });
 
-    const localDuck = resolveLocalProductCardDuckUrl(pk) || "";
     const useCheckoutPhoto = Boolean(visualBase.useCheckoutPhoto);
-    const cardDuckUrl = useCheckoutPhoto
-      ? ""
-      : String(visualBase.cardDuckUrl || "").trim() ||
-        String(localDuck || "").trim();
+    const cardDuckUrl = "";
     const orderImgUrl = String(visualBase.orderImgUrl || "").trim();
     const useOrderHero =
-      Boolean(visualBase.useOrderHero) &&
-      Boolean(orderImgUrl) &&
-      (useCheckoutPhoto || !cardDuckUrl);
+      Boolean(visualBase.useOrderHero) && Boolean(orderImgUrl);
 
     return {
       product: p,
@@ -5407,35 +5397,14 @@ if (pointBlob.includes("srodmiescie")) {
                                 decoding="async"
                               />
                             ) : null}
-                            {cardVisual.cardDuckUrl || duckProductKey ? (
+                            {cardVisual.cardImageUrl ? (
                               <img
-                                className="cartCardDuck"
-                                data-side={cardIsRight ? "right" : "left"}
-                                src={
-                                  cardVisual.cardDuckUrl ||
-                                  `/products/${duckProductKey}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`
-                                }
+                                className="cartCardOrderHero"
+                                src={cardVisual.cardImageUrl}
                                 alt=""
                                 loading={priorityVisuals ? "eager" : "lazy"}
                                 fetchpriority={priorityVisuals ? "high" : "low"}
                                 decoding="async"
-                                onError={(e) => {
-                                  const img = e.currentTarget;
-                                  const pk = duckProductKey;
-                                  const local = pk
-                                    ? `/products/${pk}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`
-                                    : "";
-                                  if (
-                                    local &&
-                                    img.dataset.mediaRetry !== "1" &&
-                                    img.src.indexOf(`/${pk}-card.webp`) === -1
-                                  ) {
-                                    img.dataset.mediaRetry = "1";
-                                    img.src = local;
-                                    return;
-                                  }
-                                  img.style.display = "none";
-                                }}
                               />
                             ) : null}
                           </>
@@ -5690,16 +5659,13 @@ if (pointBlob.includes("srodmiescie")) {
                                   line.colorLabel ||
                                   "";
                                 const pk = String(line?.productKey || "").trim();
-                                const localCard = resolveLocalProductCardDuckUrl(pk);
-                                const remoteDuck = String(lr.cardDuckUrl || "").trim();
-                                const duckPng = String(localCard || remoteDuck || "").trim();
-                                const thumb = /promo-card/i.test(duckPng)
-                                  ? String(localCard || "").trim()
-                                  : duckPng ||
-                                    (pk
-                                      ? `/products/${pk}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`
-                                      : "");
-                                const thumbBg = String(lr.cardBgUrl || "").trim();
+                                const thumb = String(
+                                  lr.checkoutImgUrl ||
+                                    lr.cardImageUrl ||
+                                    lr.orderImgUrl ||
+                                    ""
+                                ).trim();
+                                const thumbBg = "";
                                 return (
                                   <li key={lineKey} className="cartFlavorRow">
                                     <div className="cartFlavorRowMain cartNyBundleRowMain">
@@ -5722,16 +5688,7 @@ if (pointBlob.includes("srodmiescie")) {
                                               loading="lazy"
                                               decoding="async"
                                               onError={(e) => {
-                                                const img = e.currentTarget;
-                                                if (
-                                                  pk &&
-                                                  img.dataset.mediaRetry !== "1"
-                                                ) {
-                                                  img.dataset.mediaRetry = "1";
-                                                  img.src = `/products/${pk}-card.webp?v=${PRODUCT_CARD_ASSET_VERSION}`;
-                                                  return;
-                                                }
-                                                img.style.display = "none";
+                                                e.currentTarget.style.display = "none";
                                               }}
                                             />
                                           ) : null}

@@ -16,10 +16,7 @@ import googlePinIcon from "../../assets/googlePinIcon.webp";
 import telegramIcon from "../../assets/telegramIcon.webp";
 import supportIcon from "../../assets/supportIcon.webp";
 import zlotyIcon from "../../assets/zlotyIcon.webp";
-import {
-  enrichProductVisuals,
-  resolveLocalProductCardDuckUrl,
-} from "../../lib/productImages.js";
+import { enrichProductVisuals } from "../../lib/productImages.js";
 import { buildOrderDisplayRows } from "../../utils/orderDisplayLines.js";
 import nyBundleCartPod from "../../assets/ny/cart-pod-liquid.webp";
 import nyBundleCart111 from "../../assets/ny/cart-111.webp";
@@ -207,34 +204,20 @@ export default function OrderThanksPage() {
     const product = productsByKey[pk] || null;
     const visual =
       product || enrichProductVisuals({ productKey: pk, ...(item || {}) });
-    const localCard = resolveLocalProductCardDuckUrl(pk);
-    const remoteDuck = String(
-      visual?.cardDuckUrl ||
-        item?.cardDuckUrl ||
-        item?.snapshot?.cardDuckUrl ||
-        ""
-    ).trim();
-    // #9.2: square product thumb — prefer local duck PNG (full character), never promo banners
-    let duck =
-      String(localCard || "").trim() ||
-      remoteDuck ||
-      String(
+    const duck = String(
+      visual?.checkoutImgUrl ||
+        item?.checkoutImgUrl ||
+        visual?.cardImageUrl ||
+        visual?.catalogArtUrl ||
+        visual?.orderImgUrl ||
+        item?.orderImgUrl ||
         item?.imageUrl ||
-          item?.photoUrl ||
-          visual?.imageUrl ||
-          visual?.productImageUrl ||
-          ""
-      ).trim();
-    if (/promo-card/i.test(duck)) {
-      duck = String(localCard || remoteDuck || "").trim();
-    }
-    const bg = String(
-      visual?.cardBgUrl ||
-        item?.cardBgUrl ||
-        item?.snapshot?.cardBgUrl ||
+        item?.photoUrl ||
+        visual?.imageUrl ||
+        visual?.productImageUrl ||
         ""
     ).trim();
-    return { duck, bg };
+    return { duck, bg: "" };
   };
 
   const thanksItems = useMemo(() => {

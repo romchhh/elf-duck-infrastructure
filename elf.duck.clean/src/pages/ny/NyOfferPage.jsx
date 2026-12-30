@@ -9,10 +9,7 @@ import {
   fetchProductsCached,
   peekProductsCached,
 } from "../../utils/productsApiCache";
-import {
-  PRODUCT_CARD_ASSET_VERSION,
-  resolveLocalProductCardDuckUrl,
-} from "../../lib/productImages.js";
+import { PRODUCT_CARD_ASSET_VERSION } from "../../lib/productImages.js";
 import { getProductHeroUrl } from "../../lib/cardMedia.js";
 import { isLiquidsCategory } from "../../lib/productCategories.js";
 import { warmCatalogImageCache } from "../../utils/catalogImageCache";
@@ -847,26 +844,15 @@ export default function NyOfferPage() {
 
   const modelCatalogArt = (product) => catalogCardUrl(product);
 
-  // Same PNG ducks as the completed-order screen — never the wide order banners.
   const modelThumb = (product) => {
     const catalogArt = modelCatalogArt(product);
     if (catalogArt) return catalogArt;
-    const key = String(product?.productKey || "").trim();
-    const localCard = resolveLocalProductCardDuckUrl(key);
-    const remoteDuck = String(product?.cardDuckUrl || "").trim();
-    const orderArt = String(product?.orderImgUrl || "").trim();
-    const candidate = String(localCard || remoteDuck || orderArt || "").trim();
-    if (/promo-card/i.test(candidate)) {
-      return String(localCard || orderArt || "").trim();
-    }
-    return candidate;
+    return String(
+      product?.checkoutImgUrl || product?.orderImgUrl || ""
+    ).trim();
   };
 
-  const modelCardBg = (product) => {
-    const bg = String(product?.cardBgUrl || "").trim();
-    if (!bg || /promo-card/i.test(bg)) return "";
-    return bg;
-  };
+  const modelCardBg = () => "";
 
   const modelOptions = (list, { showPrice = true } = {}) =>
     list.map((product) => ({

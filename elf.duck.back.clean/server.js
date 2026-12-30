@@ -163,7 +163,8 @@ fs.mkdirSync(catalogUploadDir, { recursive: true });
 app.use(
   "/catalog-media",
   express.static(catalogUploadDir, {
-    maxAge: "7d",
+    maxAge: "365d",
+    immutable: true,
     fallthrough: true,
   })
 );
@@ -173,7 +174,8 @@ fs.mkdirSync(pushUploadDir, { recursive: true });
 app.use(
   "/push-media",
   express.static(pushUploadDir, {
-    maxAge: "7d",
+    maxAge: "365d",
+    immutable: true,
     fallthrough: true,
   })
 );

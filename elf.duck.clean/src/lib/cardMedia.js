@@ -83,7 +83,7 @@ export function isCrmCatalogMediaUrl(url) {
 
 /**
  * Hero candidates — order art only (never catalog card bake).
- * CRM upload (`/catalog-media/`) wins; otherwise local public file → bundle → CRM URL.
+ * Product-page photo from CRM wins; local files stay only as fallback.
  */
 export function getProductHeroCandidates(product) {
   const productKey = String(product?.productKey || "").trim();
@@ -91,10 +91,7 @@ export function getProductHeroCandidates(product) {
   const bundled = getBundledOrderHeroUrl(productKey);
   const order = String(product?.orderImgUrl || "").trim();
   const rewritten = rewriteMediaUrl(order);
-  if (isCrmCatalogMediaUrl(rewritten) || isCrmCatalogMediaUrl(order)) {
-    return uniqUrls([rewritten, order, local, bundled]);
-  }
-  return uniqUrls([local, bundled, rewritten, order]);
+  return uniqUrls([rewritten, order, local, bundled]);
 }
 
 /**
@@ -112,10 +109,7 @@ export function getProductCheckoutCandidates(product) {
   const local = getLocalCheckoutHeroUrl(productKey);
   const checkout = String(product?.checkoutImgUrl || "").trim();
   const rewritten = rewriteMediaUrl(checkout);
-  if (isCrmCatalogMediaUrl(rewritten) || isCrmCatalogMediaUrl(checkout)) {
-    return uniqUrls([rewritten, checkout, local]);
-  }
-  return uniqUrls([local, rewritten, checkout]);
+  return uniqUrls([rewritten, checkout, local]);
 }
 
 export function getProductCheckoutUrl(product) {

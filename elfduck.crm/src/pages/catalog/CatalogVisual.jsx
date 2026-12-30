@@ -3,7 +3,6 @@ import { ImageIcon, Pencil, Trash2 } from 'lucide-react';
 import { cn } from '@/lib/utils';
 import { parseRgbTriplet, rgbToHex } from '@/lib/catalogColorUtils';
 import {
-  defaultCatalogArtOnly,
   resolveCatalogArtPreviewUrl,
   resolveCatalogPricePlace,
   resolveCatalogShowTitle,
@@ -140,9 +139,7 @@ export function ProductGridCard({
   onToggleActive,
   toggling,
 }) {
-  const duckRight = String(product.classCardDuck || '').includes('Right');
   const title = [product.title1, product.title2].filter(Boolean).join(' ');
-  const artOnly = defaultCatalogArtOnly(product);
   const artUrl = resolveCatalogArtPreviewUrl(product);
   const pricePlace = resolveCatalogPricePlace(product);
 
@@ -154,19 +151,11 @@ export function ProductGridCard({
       )}
     >
       <button type="button" className="text-left" onClick={() => onEdit(product)}>
-        {artOnly ? (
-          <CatalogArtPreview
-            imageUrl={artUrl}
-            price={product.price}
-            pricePlace={pricePlace}
-          />
-        ) : (
-          <MediaLayer
-            bgUrl={product.cardBgUrl}
-            duckUrl={product.cardDuckUrl}
-            duckRight={duckRight}
-          />
-        )}
+        <CatalogArtPreview
+          imageUrl={artUrl}
+          price={product.price}
+          pricePlace={pricePlace}
+        />
         <div className="relative px-3 pb-2 pt-2">
           {product.newBadge ? (
             <span className="absolute -top-8 left-3 z-10 rounded-md bg-[hsl(0_72%_58%)] px-2 py-0.5 text-[10px] font-bold text-white">
@@ -287,11 +276,9 @@ function CatalogArtPreview({ imageUrl, price, pricePlace, title }) {
 }
 
 export function ProductPreviewPanel({ form }) {
-  const duckRight = String(form.classCardDuck || '').includes('Right');
   const title = [form.title1, form.title2].filter(Boolean).join(' ') || 'Товар';
   const accentRgb = parseRgbTriplet(form.accentColor);
   const accentCss = accentRgb ? rgbToHex(accentRgb.r, accentRgb.g, accentRgb.b) : null;
-  const artOnly = !!form.catalogArtOnly;
   const artUrl = resolveCatalogArtPreviewUrl(form);
   const pricePlace = resolveCatalogPricePlace(form);
   const showTitle = resolveCatalogShowTitle(form);
@@ -300,31 +287,12 @@ export function ProductPreviewPanel({ form }) {
       <div className="border-b border-border px-3 py-2 text-[11px] uppercase tracking-wider text-muted-2">
         Карточка товара
       </div>
-      {artOnly ? (
-        <CatalogArtPreview
-          imageUrl={artUrl}
-          price={form.price}
-          pricePlace={pricePlace}
-          title={showTitle ? title : ''}
-        />
-      ) : (
-        <div className="relative">
-          <MediaLayer bgUrl={form.cardBgUrl} duckUrl={form.cardDuckUrl} duckRight={duckRight} />
-          {showTitle ? (
-            <div className="pointer-events-none absolute left-3 right-3 top-3 text-center text-[12px] font-semibold text-white drop-shadow">
-              {title}
-            </div>
-          ) : null}
-          <div
-            className={cn(
-              'pointer-events-none absolute left-3 right-3 text-center text-[15px] font-bold text-white drop-shadow',
-              pricePlace === 'bottom' ? 'bottom-3' : showTitle ? 'top-10' : 'top-3'
-            )}
-          >
-            {Number(form.price || 0)} zł
-          </div>
-        </div>
-      )}
+      <CatalogArtPreview
+        imageUrl={artUrl}
+        price={form.price}
+        pricePlace={pricePlace}
+        title={showTitle ? title : ''}
+      />
       <div className="p-3">
         <div className="text-[15px] font-semibold">{title}</div>
         <div className="mt-1 text-[18px] font-bold text-[hsl(255_100%_75%)]">

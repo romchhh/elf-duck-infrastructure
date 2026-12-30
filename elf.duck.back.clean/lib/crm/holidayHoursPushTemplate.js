@@ -22,8 +22,8 @@ const ASSET_DIR = path.join(
 );
 
 const HOLIDAY_HOURS_BANNERS = {
-  ru: "holiday-hours-ru.png",
-  pl: "holiday-hours-pl.png",
+  ru: "holiday-hours-ru.jpg",
+  pl: "holiday-hours-pl.jpg",
 };
 
 export const HOLIDAY_HOURS_TEXT_RU = [
@@ -112,7 +112,7 @@ function holidayHoursTemplateFields(banners) {
 function photoLooksSeeded(value) {
   const raw = String(value || "").trim();
   if (!raw) return true;
-  return /\/push-media\/holiday-hours-(ru|pl)\.png(?:\?|$)/i.test(raw);
+  return /\/push-media\/holiday-hours-(ru|pl)\.(png|jpe?g)(?:\?|$)/i.test(raw);
 }
 
 /** Створює святковий шаблон. Текст, який уже правили в CRM, не затирає. */

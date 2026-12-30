@@ -17,8 +17,8 @@ const MAX_W = 1280;
 const TARGET_H = 480;
 
 async function buildPair(lang, outName) {
-  const rightName = lang === "pl" ? "card-pod-pl.png" : "card-pod-ru.png";
-  const left = path.join(SRC, "card-111.png");
+  const rightName = lang === "pl" ? "card-pod-pl.webp" : "card-pod-ru.webp";
+  const left = path.join(SRC, "card-111.webp");
   const right = path.join(SRC, rightName);
 
   let leftBuf = await sharp(left)
@@ -56,7 +56,7 @@ async function buildPair(lang, outName) {
       { input: leftBuf, left: 0, top: 0 },
       { input: rightBuf, left: (lm.width || 0) + GAP, top: 0 },
     ])
-    .png({ compressionLevel: 9 })
+    .jpeg({ quality: 80, mozjpeg: true })
     .toBuffer();
 
   const outPath = path.join(OUT, outName);
@@ -66,5 +66,5 @@ async function buildPair(lang, outName) {
   console.log(outName, totalW, nh, `${Math.round(st.size / 1024)}KB`);
 }
 
-await buildPair("ru", "ny-111-ru.png");
-await buildPair("pl", "ny-111-pl.png");
+await buildPair("ru", "ny-111-ru.jpg");
+await buildPair("pl", "ny-111-pl.jpg");

@@ -12,8 +12,8 @@ console.log("=== service review static checks ===");
 const ru = buildServiceReviewTelegramPayload("ru");
 const pl = buildServiceReviewTelegramPayload("pl");
 
-assert.equal(ru.imageExists, true, "promo-ru.png missing");
-assert.equal(pl.imageExists, true, "promo-pl.png missing");
+assert.equal(ru.imageExists, true, "promo-ru.jpg missing");
+assert.equal(pl.imageExists, true, "promo-pl.jpg missing");
 assert.match(ru.caption, /15 zł/i);
 assert.match(pl.caption, /15 zł/i);
 assert.equal(ru.buttonText, "ОЦЕНИ НАШУ РАБОТУ");
