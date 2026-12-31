@@ -1315,6 +1315,12 @@ body {
   transform: none;
 }
 
+.cartCard--checkoutPhoto .cartCardOrderHero {
+  object-fit: contain;
+  object-position: center center;
+  background: #111;
+}
+
 .cartCard--orderHero .cartCardInner {
   padding: 16px 16px;
   min-height: 152px;
@@ -1338,8 +1344,8 @@ body {
 .cartCard--checkoutPhoto .cartCardInner {
   display: block;
   padding: 0;
-  min-height: 136px;
-  aspect-ratio: 2102 / 780;
+  min-height: 0;
+  aspect-ratio: 960 / 311;
 }
 
 .cartCard--checkoutPhoto.cartCard--orderHero .cartCardInner::after {
@@ -1358,12 +1364,12 @@ body {
   display: flex;
   flex-direction: column;
   gap: 0;
-  padding: 10px 12px 12px;
+  padding: 6px 10px 8px;
   box-sizing: border-box;
 }
 
 .cartCard--checkoutPhoto .cartCardTopRow {
-  min-height: 26px;
+  min-height: 22px;
   justify-content: flex-end;
 }
 
@@ -1382,27 +1388,57 @@ body {
   margin-left: 0;
 }
 
+.cartCard--checkoutPhoto .cartPricePill {
+  font-size: 15px;
+  padding: 4px 10px;
+  gap: 4px;
+}
+
+.cartCard--checkoutPhoto .cartPriceCoin {
+  width: 15px;
+  height: 15px;
+}
+
+.cartCard--checkoutPhoto .cartQty {
+  gap: 8px;
+}
+
+.cartCard--checkoutPhoto .cartQtyBtn {
+  width: 26px;
+  height: 26px;
+}
+
+.cartCard--checkoutPhoto .cartQtyValue {
+  font-size: 15px;
+}
+
+.cartCard--checkoutPhoto .cartQtyTotalOnly {
+  min-height: 26px;
+  padding: 4px 10px;
+  font-size: 12px;
+}
+
 .cartCard--checkoutPhoto .cartFlavorPill,
 .cartCard--checkoutPhoto .cartFlavorsBlock {
   box-sizing: border-box;
   width: auto;
   max-width: calc(100% - 28%);
   align-self: stretch;
-  margin-top: 10px;
+  margin-top: 6px;
   margin-left: 28%;
   margin-right: 0;
 }
 
 .cartCard--checkoutPhoto .cartFlavorPill {
   position: relative;
-  min-height: 36px;
-  padding: 8px 16px 8px 22px;
+  min-height: 28px;
+  padding: 5px 12px 5px 18px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(28, 34, 38, 0.52);
   backdrop-filter: blur(12px);
   -webkit-backdrop-filter: blur(12px);
-  font-size: 12px;
+  font-size: 11px;
   color: #fff;
   overflow: hidden;
 }
@@ -1419,7 +1455,8 @@ body {
   box-sizing: border-box;
   width: 100%;
   max-width: 100%;
-  min-height: 36px;
+  min-height: 28px;
+  padding: 5px 10px;
   border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, 0.2);
   background: rgba(28, 34, 38, 0.52);
@@ -1428,7 +1465,7 @@ body {
 }
 
 .cartCard--checkoutPhoto.cartCard--grouped .cartCardInner {
-  min-height: 146px;
+  min-height: 0;
 }
 
 .cartCard--checkoutPhoto .cartFlavorText {
