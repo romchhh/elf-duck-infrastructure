@@ -337,7 +337,7 @@ function applyLocationMatch(matchStage, locationId) {
   };
 }
 
-function buildCompletedSalesPipeline(from, to, projectStage, locationId) {
+export function getCompletedSalesStages(from, to, locationId) {
   let matchStage = {
     ...getCompletedOrderMatch(),
   };
@@ -367,6 +367,12 @@ function buildCompletedSalesPipeline(from, to, projectStage, locationId) {
       },
     },
     { $match: dateMatch },
+  ];
+}
+
+function buildCompletedSalesPipeline(from, to, projectStage, locationId) {
+  return [
+    ...getCompletedSalesStages(from, to, locationId),
     { $project: projectStage },
   ];
 }
