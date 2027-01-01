@@ -67,11 +67,12 @@ export default function Dashboard() {
     return params.toString();
   }, [period, customRange?.start, customRange?.end, locationId]);
 
-  const { data, isLoading, isError, error } = useQuery({
+  const { data, isLoading, isFetching, isError, error } = useQuery({
     queryKey: ['crm-dashboard', period, queryString, locationId],
     enabled: Boolean(queryString),
-    staleTime: 60_000,
-    gcTime: 5 * 60_000,
+    staleTime: 3 * 60_000,
+    gcTime: 15 * 60_000,
+    placeholderData: (previous) => previous,
     queryFn: async () => {
       if (!CRM_API_URL) {
         throw new Error('VITE_CRM_API_URL is not configured');
@@ -92,10 +93,6 @@ export default function Dashboard() {
     ? data.businessDynamics
     : [];
 
-  const selectedLocation = (data?.locationOptions || []).find(
-    (item) => item.id === locationId
-  );
-
   return (
     <div className="space-y-5">
       {isError && (
@@ -104,35 +101,37 @@ export default function Dashboard() {
         </div>
       )}
 
-      <LocationFilter
-        options={data?.locationOptions}
-        value={locationId}
-        onChange={setLocationId}
-        loading={isLoading}
-      />
-
-      {locationId !== 'all' && (
-        <div className="rounded-2xl border border-[hsl(255_100%_68%/0.2)] bg-[hsl(255_100%_68%/0.08)] px-4 py-3 text-[13px] text-foreground">
-          Сейчас показаны продажи точки{' '}
-          <span className="font-semibold">
-            {selectedLocation?.name || 'выбранной точки'}
-          </span>
-          . Нажмите точку ещё раз или «Все точки», чтобы вернуть общий обзор.
+      <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
+        <div>
+          <div className="text-[13px] font-semibold text-foreground">
+            Обзор продаж
+          </div>
+          <div className="text-[12px] text-muted-foreground">
+            {isFetching && !isLoading
+              ? 'Обновляем цифры…'
+              : 'Чистая выручка и показатели за выбранный период'}
+          </div>
         </div>
-      )}
+        <LocationFilter
+          options={data?.locationOptions}
+          value={locationId}
+          onChange={setLocationId}
+          loading={isLoading && !data}
+        />
+      </div>
 
       <div className="grid grid-cols-12 gap-5">
         <div className="col-span-12 xl:col-span-5">
           <RevenuePanel
-            revenue={data?.revenue}
+            netRevenue={data?.netRevenue}
             breakdown={data?.revenueBreakdown}
             series={dynamics}
-            loading={isLoading}
+            loading={isLoading && !data}
           />
         </div>
 
         <div className="col-span-12 xl:col-span-7">
-          <KpiGrid data={data} series={dynamics} loading={isLoading} />
+          <KpiGrid data={data} series={dynamics} loading={isLoading && !data} />
         </div>
       </div>
 
@@ -140,31 +139,31 @@ export default function Dashboard() {
         locations={data?.locations?.rows}
         selectedId={locationId}
         onSelect={setLocationId}
-        loading={isLoading}
+        loading={isLoading && !data}
       />
 
-      <InsightsRow data={data} loading={isLoading} locationId={locationId} />
+      <InsightsRow data={data} loading={isLoading && !data} locationId={locationId} />
 
       <div className="grid grid-cols-12 gap-5">
         <div className="col-span-12 lg:col-span-8">
-          <RevenueChart data={dynamics} loading={isLoading} />
+          <RevenueChart data={dynamics} loading={isLoading && !data} />
         </div>
 
         <div className="col-span-12 lg:col-span-4">
-          <RetentionPanel data={data?.retention} loading={isLoading} />
+          <RetentionPanel data={data?.retention} loading={isLoading && !data} />
         </div>
       </div>
 
-      <ProductPerformance data={data?.products} loading={isLoading} />
+      <ProductPerformance data={data?.products} loading={isLoading && !data} />
 
       <LocationPerformance
         data={data?.locations}
-        loading={isLoading}
+        loading={isLoading && !data}
         selectedId={locationId}
         onSelect={setLocationId}
       />
 
-      <TopPartners data={data?.topPartners} loading={isLoading} />
+      <TopPartners data={data?.topPartners} loading={isLoading && !data} />
     </div>
   );
 }

@@ -7,6 +7,17 @@ export const CRM_API_URL = String(
   import.meta.env.VITE_CRM_API_URL || ''
 ).replace(/\/+$/, '');
 
+let crmFreshUntil = 0;
+
+export function markCrmRefresh() {
+  crmFreshUntil = Date.now() + 8_000;
+}
+
+function withFreshFlag(path) {
+  if (Date.now() > crmFreshUntil) return path;
+  return path.includes('?') ? `${path}&fresh=1` : `${path}?fresh=1`;
+}
+
 export async function crmFetch(path, options = {}) {
   if (!CRM_API_URL) {
     throw new Error('VITE_CRM_API_URL is not configured');
@@ -23,7 +34,7 @@ export async function crmFetch(path, options = {}) {
     options.body !== null &&
     !(options.body instanceof FormData);
 
-  return fetch(`${CRM_API_URL}${path}`, {
+  return fetch(`${CRM_API_URL}${withFreshFlag(path)}`, {
     ...options,
     credentials: 'include',
     headers: {

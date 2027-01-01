@@ -3,6 +3,7 @@ import { Menu, RefreshCw } from 'lucide-react';
 import { useLocation } from 'react-router-dom';
 import { useQueryClient } from '@tanstack/react-query';
 import PeriodControl from './PeriodControl';
+import { markCrmRefresh } from '@/lib/crmFetch';
 
 const HIDE_PERIOD_PATHS = new Set([
   '/sales/customers',
@@ -24,6 +25,7 @@ export default function TopHeader({ title, subtitle, onMenu }) {
   const refreshSystem = async () => {
     if (refreshing) return;
     setRefreshing(true);
+    markCrmRefresh();
 
     try {
       await queryClient.invalidateQueries({ refetchType: 'active' });

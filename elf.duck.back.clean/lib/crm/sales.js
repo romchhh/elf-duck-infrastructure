@@ -1,5 +1,10 @@
 import mongoose from "mongoose";
 import Order from "../../models/Order.js";
+import {
+  crmCacheTtlMs,
+  hashCacheParts,
+  withCrmCache,
+} from "./queryCache.js";
 
 const PARCEL_METHODS = ["inpost", "dpd"];
 
@@ -375,53 +380,75 @@ function buildCompletedSalesPipeline(from, to, projectStage, locationId) {
 export async function loadSales(from, to, options = {}) {
   const slimItems = options?.slimItems !== false;
   const includePayment = Boolean(options?.includePayment);
-  const itemsProjection = options?.attributionItems
-    ? getAttributionItemsProjection()
-    : slimItems
-      ? getSlimItemsProjection()
-      : 1;
+  const cacheKey = hashCacheParts([
+    "sales",
+    from,
+    to,
+    slimItems,
+    includePayment,
+    Boolean(options?.attributionItems),
+    options?.location || "all",
+  ]);
 
-  const projectStage = {
-    userTelegramId: 1,
-    totalZl: 1,
-    crmSaleDate: 1,
-    deliveryType: 1,
-    deliveryMethod: 1,
-    pickupPointId: 1,
-    items: itemsProjection,
-  };
+  return withCrmCache(
+    cacheKey,
+    async () => {
+      const itemsProjection = options?.attributionItems
+        ? getAttributionItemsProjection()
+        : slimItems
+          ? getSlimItemsProjection()
+          : 1;
 
-  if (includePayment) {
-    projectStage.payment = 1;
-    projectStage.deliveryFeeZl = 1;
-    projectStage.inpostDeliveryFeeZl = 1;
-    projectStage.dpdDeliveryFeeZl = 1;
-  }
+      const projectStage = {
+        userTelegramId: 1,
+        totalZl: 1,
+        crmSaleDate: 1,
+        deliveryType: 1,
+        deliveryMethod: 1,
+        pickupPointId: 1,
+        items: itemsProjection,
+      };
 
-  return Order.aggregate(
-    buildCompletedSalesPipeline(from, to, projectStage, options?.location)
-  ).option({ allowDiskUse: true });
+      if (includePayment) {
+        projectStage.payment = 1;
+        projectStage.deliveryFeeZl = 1;
+        projectStage.inpostDeliveryFeeZl = 1;
+        projectStage.dpdDeliveryFeeZl = 1;
+      }
+
+      return Order.aggregate(
+        buildCompletedSalesPipeline(from, to, projectStage, options?.location)
+      ).option({ allowDiskUse: true });
+    },
+    crmCacheTtlMs(to)
+  );
 }
 
 /** KPI без items — для списка заказов. */
 export async function loadSalesKpis(from, to) {
-  const rows = await Order.aggregate([
-    ...buildCompletedSalesPipeline(from, to, {
-      totalZl: 1,
-    }),
-    {
-      $group: {
-        _id: null,
-        count: { $sum: 1 },
-        revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
-      },
+  return withCrmCache(
+    hashCacheParts(["sales-kpis", from, to]),
+    async () => {
+      const rows = await Order.aggregate([
+        ...buildCompletedSalesPipeline(from, to, {
+          totalZl: 1,
+        }),
+        {
+          $group: {
+            _id: null,
+            count: { $sum: 1 },
+            revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
+          },
+        },
+      ]).option({ allowDiskUse: true });
+
+      const count = Number(rows?.[0]?.count || 0);
+      const revenue = Number(Number(rows?.[0]?.revenue || 0).toFixed(2));
+
+      return { count, revenue };
     },
-  ]).option({ allowDiskUse: true });
-
-  const count = Number(rows?.[0]?.count || 0);
-  const revenue = Number(Number(rows?.[0]?.revenue || 0).toFixed(2));
-
-  return { count, revenue };
+    crmCacheTtlMs(to)
+  );
 }
 
 /**
@@ -570,6 +597,22 @@ export async function loadFirstSalesForUsers(telegramIds = [], options = {}) {
     return [];
   }
 
+  if (!options?._uncached) {
+    return withCrmCache(
+      hashCacheParts([
+        "first-sales",
+        ids,
+        options?.location || "all",
+      ]),
+      () =>
+        loadFirstSalesForUsers(ids, {
+          ...options,
+          _uncached: true,
+        }),
+      5 * 60_000
+    );
+  }
+
   const matchStage = applyLocationMatch(
     {
       ...getCompletedOrderMatch(),
@@ -622,6 +665,26 @@ export async function loadSalesHistory(to, options = {}) {
 
   if (telegramIds && telegramIds.length === 0) {
     return [];
+  }
+
+  if (!options?._uncached) {
+    return withCrmCache(
+      hashCacheParts([
+        "sales-history",
+        to,
+        options?.from || null,
+        telegramIds,
+        Boolean(options?.slimItems),
+        options?.includeItems !== false,
+        options?.location || "all",
+      ]),
+      () =>
+        loadSalesHistory(to, {
+          ...options,
+          _uncached: true,
+        }),
+      crmCacheTtlMs(to)
+    );
   }
 
   let matchStage = {
@@ -751,6 +814,24 @@ export async function loadProductFirstPurchases(to, options = {}) {
     return [];
   }
 
+  if (!options?._uncached) {
+    return withCrmCache(
+      hashCacheParts([
+        "product-first",
+        to,
+        options?.from || null,
+        telegramIds,
+        options?.location || "all",
+      ]),
+      () =>
+        loadProductFirstPurchases(to, {
+          ...options,
+          _uncached: true,
+        }),
+      crmCacheTtlMs(to)
+    );
+  }
+
   let matchStage = {
     ...getCompletedOrderMatch(),
   };
@@ -841,6 +922,14 @@ export async function loadProductFirstPurchases(to, options = {}) {
 }
 
 export async function loadCanceledCount(from, to) {
+  return withCrmCache(
+    hashCacheParts(["canceled-count", from, to]),
+    () => loadCanceledCountUncached(from, to),
+    crmCacheTtlMs(to)
+  );
+}
+
+async function loadCanceledCountUncached(from, to) {
   const rows = await Order.aggregate([
     {
       $match: {
@@ -897,7 +986,10 @@ export async function loadCanceledOrders(
   from,
   to
 ) {
-  return Order.aggregate([
+  return withCrmCache(
+    hashCacheParts(["canceled-orders", from, to]),
+    () =>
+      Order.aggregate([
     {
       $match: {
         ...getCrmCountableOrderMatch(),
@@ -961,5 +1053,6 @@ export async function loadCanceledOrders(
         pickupPointId: 1,
       },
     },
-  ]);
+      ])
+  );
 }

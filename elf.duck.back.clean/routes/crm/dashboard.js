@@ -23,10 +23,15 @@ import {
   filterOrdersByLocation,
   normalizeDashboardLocationId,
 } from "../../lib/crm/sales.js";
+import {
+  crmCacheTtlMs,
+  beginCrmCacheBypass,
+  shouldBypassCrmCache,
+} from "../../lib/crm/queryCache.js";
 
 const router = express.Router();
 
-const DASHBOARD_CACHE_TTL_MS = 60_000;
+const DASHBOARD_CACHE_TTL_MS = 3 * 60_000;
 const HISTORY_LOOKBACK_MS = 400 * 24 * 60 * 60 * 1000;
 const dashboardCache = new Map();
 const dashboardInflight = new Map();
@@ -164,7 +169,9 @@ router.get(
       );
 
       const cacheKey = getDashboardCacheKey(range, locationId);
-      const cacheHit = dashboardCache.get(cacheKey);
+      const bypassCache = shouldBypassCrmCache(req);
+      if (bypassCache) beginCrmCacheBypass();
+      const cacheHit = bypassCache ? null : dashboardCache.get(cacheKey);
       if (cacheHit && cacheHit.expiresAt > Date.now()) {
         return res.json(cacheHit.value);
       }
@@ -181,9 +188,12 @@ router.get(
         const payload = await work;
         dashboardCache.set(cacheKey, {
           value: payload,
-          expiresAt: Date.now() + DASHBOARD_CACHE_TTL_MS,
+          expiresAt: Date.now() + Math.max(
+            DASHBOARD_CACHE_TTL_MS,
+            crmCacheTtlMs(range.to)
+          ),
         });
-        if (dashboardCache.size > 12) {
+        if (dashboardCache.size > 40) {
           const oldestKey = dashboardCache.keys().next().value;
           dashboardCache.delete(oldestKey);
         }
@@ -808,6 +818,11 @@ async function buildDashboardPayload(range, locationId = "all") {
                 row.repeatCustomers.size,
             }));
 
+      const currentBreakdown = buildRevenueBreakdown(currentOrders);
+      const previousBreakdown = hasComparison
+        ? buildRevenueBreakdown(previousOrders)
+        : null;
+
       const payload = {
         ok: true,
 
@@ -1009,7 +1024,21 @@ async function buildDashboardPayload(range, locationId = "all") {
         locationOptions: Array.isArray(locationOptions)
           ? locationOptions
           : [],
-        revenueBreakdown: buildRevenueBreakdown(currentOrders),
+        revenueBreakdown: currentBreakdown,
+        previousRevenueBreakdown: previousBreakdown,
+        netRevenue: {
+          value: currentBreakdown.collected,
+          previousValue: previousBreakdown
+            ? previousBreakdown.collected
+            : null,
+          changeValue: hasComparison
+            ? valueDifference(
+                currentBreakdown.collected,
+                previousBreakdown.collected,
+                2
+              )
+            : null,
+        },
         pushOpens: await (async () => {
           const rows = await BroadcastCampaign.find({
             startedAt: { $gte: range.from, $lt: range.to },
