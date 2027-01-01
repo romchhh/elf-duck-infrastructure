@@ -31,7 +31,7 @@ function periodPickerKeyboard(mode, ctx) {
 
   if (CRM_WEB_URL) {
     rows.push([
-      Markup.button.url("🌐 Веб-CRM", CRM_WEB_URL),
+      Markup.button.webApp("🌐 Веб-CRM", CRM_WEB_URL),
     ]);
   }
 

@@ -8,9 +8,9 @@ import {
   setCrmSessionToken,
 } from '@/lib/crmSession';
 import {
-  getTelegramInitData,
   isTelegramMiniApp,
   useCrmSession,
+  waitForTelegramInitData,
 } from '@/lib/crmMiniApp';
 
 export default function CrmAuthGate({ children }) {
@@ -18,7 +18,8 @@ export default function CrmAuthGate({ children }) {
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
-  const [telegramLoading, setTelegramLoading] = useState(isTelegramMiniApp());
+  const [telegramMiniApp, setTelegramMiniApp] = useState(() => isTelegramMiniApp());
+  const [telegramLoading, setTelegramLoading] = useState(() => isTelegramMiniApp());
   const [telegramError, setTelegramError] = useState('');
 
   const { data, isLoading, isError, refetch } = useCrmSession();
@@ -33,10 +34,15 @@ export default function CrmAuthGate({ children }) {
         /* ignore */
       }
     }
+
+    if (isTelegramMiniApp()) {
+      setTelegramMiniApp(true);
+      setTelegramLoading(true);
+    }
   }, []);
 
   useEffect(() => {
-    if (!isTelegramMiniApp()) {
+    if (!telegramMiniApp) {
       setTelegramLoading(false);
       return undefined;
     }
@@ -47,17 +53,26 @@ export default function CrmAuthGate({ children }) {
       try {
         setTelegramLoading(true);
         setTelegramError('');
+        const initData = await waitForTelegramInitData();
+        if (!initData) {
+          throw new Error(
+            'Не удалось получить данные Telegram. Закройте окно и нажмите «Дашборд» ещё раз.'
+          );
+        }
+
         const response = await crmFetch('/crm/auth/telegram', {
           method: 'POST',
           headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ initData: getTelegramInitData() }),
+          body: JSON.stringify({ initData }),
         });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result?.ok === false) {
           throw new Error(
             result?.error === 'CRM_TELEGRAM_ACCESS_DENIED'
               ? 'Нет доступа к CRM этой точки'
-              : result?.error || 'TELEGRAM_LOGIN_FAILED'
+              : result?.error === 'INVALID_TELEGRAM_INIT_DATA'
+                ? 'Не удалось подтвердить вход через Telegram'
+                : result?.error || 'TELEGRAM_LOGIN_FAILED'
           );
         }
         if (result?.sessionToken) {
@@ -80,7 +95,7 @@ export default function CrmAuthGate({ children }) {
     return () => {
       cancelled = true;
     };
-  }, [queryClient, refetch]);
+  }, [queryClient, refetch, telegramMiniApp]);
 
   useEffect(() => {
     if (data?.authenticated === false && getCrmSessionToken()) {
@@ -129,16 +144,17 @@ export default function CrmAuthGate({ children }) {
   };
 
   const hasSessionToken = Boolean(getCrmSessionToken());
+  const inTelegramMiniApp = telegramMiniApp || isTelegramMiniApp();
 
-  if (telegramLoading || (isLoading && !hasSessionToken && !isTelegramMiniApp())) {
+  if (telegramLoading || (isLoading && !hasSessionToken && !inTelegramMiniApp)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
-        {isTelegramMiniApp() ? 'Входим через Telegram…' : 'Проверка доступа…'}
+        {inTelegramMiniApp ? 'Входим через Telegram…' : 'Проверка доступа…'}
       </div>
     );
   }
 
-  if (isTelegramMiniApp() && (telegramError || isError || !data?.authenticated)) {
+  if (inTelegramMiniApp && (telegramError || isError || !data?.authenticated)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
@@ -148,7 +164,7 @@ export default function CrmAuthGate({ children }) {
     );
   }
 
-  if (!isLoading && (isError || !data?.authenticated)) {
+  if (!inTelegramMiniApp && !isLoading && (isError || !data?.authenticated)) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background px-4">
         <form
