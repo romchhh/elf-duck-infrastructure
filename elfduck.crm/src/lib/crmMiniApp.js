@@ -22,17 +22,32 @@ function readStashedTelegramInitData() {
   }
 }
 
+function decodeInitDataValue(raw) {
+  const value = String(raw || '').trim();
+  if (!value) return '';
+  try {
+    return decodeURIComponent(value.replace(/\+/g, '%20')).trim();
+  } catch {
+    return value;
+  }
+}
+
 function readInitDataFromBlob(raw) {
   const text = String(raw || '')
     .replace(/^#/, '')
     .replace(/^\?/, '')
     .trim();
   if (!text) return '';
+
   try {
-    return String(new URLSearchParams(text).get('tgWebAppData') || '').trim();
+    const fromParams = String(new URLSearchParams(text).get('tgWebAppData') || '').trim();
+    if (fromParams) return fromParams;
   } catch {
-    return '';
+    /* ignore */
   }
+
+  const match = text.match(/(?:^|[&#?])tgWebAppData=([^&]*)/);
+  return match ? decodeInitDataValue(match[1]) : '';
 }
 
 function readInitDataFromLocation() {
@@ -41,6 +56,17 @@ function readInitDataFromLocation() {
     readInitDataFromBlob(window.location.hash) ||
     readInitDataFromBlob(window.location.search)
   );
+}
+
+function readTelegramStoredInitParams() {
+  if (typeof window === 'undefined') return '';
+  try {
+    const raw = window.sessionStorage.getItem('__telegram__initParams');
+    const parsed = raw ? JSON.parse(raw) : null;
+    return String(parsed?.tgWebAppData || '').trim();
+  } catch {
+    return '';
+  }
 }
 
 function locationLooksLikeTelegramMiniApp() {
@@ -70,10 +96,24 @@ export function getTelegramInitData() {
     return fromApp;
   }
 
+  const fromWebView = String(
+    window?.Telegram?.WebView?.initParams?.tgWebAppData || ''
+  ).trim();
+  if (fromWebView) {
+    stashTelegramInitData(fromWebView);
+    return fromWebView;
+  }
+
   const fromLocation = readInitDataFromLocation();
   if (fromLocation) {
     stashTelegramInitData(fromLocation);
     return fromLocation;
+  }
+
+  const fromTelegramStorage = readTelegramStoredInitParams();
+  if (fromTelegramStorage) {
+    stashTelegramInitData(fromTelegramStorage);
+    return fromTelegramStorage;
   }
 
   return readStashedTelegramInitData();
@@ -90,9 +130,15 @@ export function isTelegramMiniApp() {
   return Boolean(platform && platform !== 'unknown');
 }
 
-export async function waitForTelegramInitData({ timeoutMs = 2500 } = {}) {
+export async function waitForTelegramInitData({ timeoutMs = 4000 } = {}) {
   const started = Date.now();
   captureTelegramMiniAppLaunch();
+
+  try {
+    window?.Telegram?.WebApp?.ready?.();
+  } catch {
+    /* ignore */
+  }
 
   while (Date.now() - started < timeoutMs) {
     const initData = getTelegramInitData();

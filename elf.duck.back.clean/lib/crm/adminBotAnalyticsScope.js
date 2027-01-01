@@ -24,6 +24,7 @@ export async function resolveManagerAnalyticsScope(telegramId) {
 
   const pickupPointIds = [];
   let includeDelivery = false;
+  let includeInpost = false;
   const labels = [];
 
   for (const p of points) {
@@ -33,6 +34,8 @@ export async function resolveManagerAnalyticsScope(telegramId) {
     labels.push(String(p.title || p.key || "Точка").trim());
     if (key === "delivery") {
       includeDelivery = true;
+    } else if (key === "delivery-2") {
+      includeInpost = true;
     } else {
       pickupPointIds.push(String(p._id));
     }
@@ -41,6 +44,7 @@ export async function resolveManagerAnalyticsScope(telegramId) {
   return {
     pickupPointIds,
     includeDelivery,
+    includeInpost,
     labels: labels.filter(Boolean),
   };
 }
@@ -55,9 +59,13 @@ export function orderMatchesAnalyticsScope(order, scope) {
     return scope.pickupPointIds.includes(pid);
   }
 
+  if (scope.includeDelivery && identity === "delivery:courier") {
+    return true;
+  }
+
   if (
-    scope.includeDelivery &&
-    (identity === "delivery:courier" || identity === "delivery:inpost")
+    (scope.includeInpost || scope.includeDelivery) &&
+    identity === "delivery:inpost"
   ) {
     return true;
   }

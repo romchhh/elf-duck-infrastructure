@@ -11,6 +11,7 @@ import {
   filterLocationOptionsForScope,
   filterLocationRowsForScope,
   getCrmRequestScope,
+  locationIdsFromAnalyticsScope,
   resolveScopedDashboardLocation,
 } from "../../lib/crm/miniAppScope.js";
 import {
@@ -50,17 +51,19 @@ function getDashboardCacheKey(range, locationId = "all", scope = null) {
   return `${range?.key || "custom"}:${fromMs}:${toBucket}:${locationId || "all"}:${scopeKey}`;
 }
 
-async function loadDashboardLocationOptions() {
+async function loadDashboardLocationOptions(scope = null) {
   const points = await PickupPoint.find({})
     .select({ title: 1, key: 1, address: 1 })
     .lean();
 
   const options = [{ id: "all", name: "Все точки", type: "all" }];
+  const allowedLocationIds = new Set(locationIdsFromAnalyticsScope(scope) || []);
 
   for (const point of points) {
     const title = String(point?.title || point?.address || point?.key || "").trim();
     const key = String(point?.key || "").trim().toLowerCase();
     const lowered = title.toLowerCase();
+    const locationId = `pickup:${String(point._id)}`;
     const isDeliveryPoint =
       lowered === "курьер" ||
       lowered === "courier" ||
@@ -68,10 +71,11 @@ async function loadDashboardLocationOptions() {
       key === "delivery" ||
       key === "delivery-2";
     const isTestPoint = key === "elfduck-test" || lowered.includes("test");
-    if (isDeliveryPoint || isTestPoint) continue;
+    if (isDeliveryPoint) continue;
+    if (isTestPoint && !allowedLocationIds.has(locationId)) continue;
 
     options.push({
-      id: `pickup:${String(point._id)}`,
+      id: locationId,
       name: title || "Точка самовывоза",
       type: "pickup",
     });
@@ -217,7 +221,7 @@ async function buildDashboardPayload(range, locationId = "all", scope = null) {
       ? aggregateCanceledPeriod(range.previousFrom, range.previousTo, locationId)
       : Promise.resolve(null),
     aggregateRetention(range.from, range.to, locationId),
-    loadDashboardLocationOptions(),
+    loadDashboardLocationOptions(scope),
   ]);
 
   const scopedAll = Boolean(scope) && String(locationId).startsWith("scope:");

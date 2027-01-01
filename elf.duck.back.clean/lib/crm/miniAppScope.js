@@ -1,9 +1,9 @@
+import PickupPoint from "../../models/PickupPoint.js";
 import {
   encodeDashboardLocationIds,
   listDashboardLocationIds,
   normalizeDashboardLocationId,
 } from "./sales.js";
-import { resolveManagerAnalyticsScope } from "./adminBotAnalyticsScope.js";
 import { isServerSuperAdminTelegramId } from "../server/helpers/chunk13.js";
 import { readCrmSessionFromRequest } from "./session.js";
 
@@ -25,13 +25,57 @@ export function isServerAdminTelegramId(telegramId) {
 
 export function locationIdsFromAnalyticsScope(scope) {
   if (!scope) return null;
+  if (Array.isArray(scope.locationIds) && scope.locationIds.length) {
+    return Array.from(
+      new Set(scope.locationIds.map((id) => String(id || "").trim()).filter(Boolean))
+    );
+  }
+
   const ids = (Array.isArray(scope.pickupPointIds) ? scope.pickupPointIds : [])
     .map((id) => `pickup:${String(id || "").trim()}`)
     .filter((id) => id !== "pickup:");
-  if (scope.includeDelivery) {
-    ids.push("delivery:courier", "delivery:inpost");
-  }
+  if (scope.includeDelivery) ids.push("delivery:courier");
+  if (scope.includeInpost) ids.push("delivery:inpost");
   return Array.from(new Set(ids));
+}
+
+function normalizePointKey(value) {
+  return String(value || "")
+    .trim()
+    .toLowerCase()
+    .replace(/,+$/, "");
+}
+
+export function buildCrmScopeFromPickupPoints(points) {
+  const pickupPointIds = [];
+  const locationIds = [];
+  const labels = [];
+
+  for (const point of Array.isArray(points) ? points : []) {
+    const key = normalizePointKey(point?.key);
+    const id = String(point?._id || "").trim();
+    labels.push(String(point?.title || point?.key || "Точка").trim());
+
+    if (key === "delivery") {
+      locationIds.push("delivery:courier");
+      continue;
+    }
+    if (key === "delivery-2") {
+      locationIds.push("delivery:inpost");
+      continue;
+    }
+    if (!id) continue;
+    pickupPointIds.push(id);
+    locationIds.push(`pickup:${id}`);
+  }
+
+  return {
+    pickupPointIds,
+    includeDelivery: locationIds.includes("delivery:courier"),
+    includeInpost: locationIds.includes("delivery:inpost"),
+    labels: labels.filter(Boolean),
+    locationIds: Array.from(new Set(locationIds)),
+  };
 }
 
 export async function resolveCrmTelegramAccess(telegramId) {
@@ -40,29 +84,21 @@ export async function resolveCrmTelegramAccess(telegramId) {
     return { allowed: false, scope: null, miniApp: true };
   }
 
-  if (isServerSuperAdminTelegramId(id)) {
+  const points = await PickupPoint.find({
+    allowedAdminTelegramIds: id,
+  })
+    .select({ _id: 1, title: 1, key: 1 })
+    .lean();
+
+  if (points.length) {
     return {
       allowed: true,
       miniApp: true,
-      scope: null,
+      scope: buildCrmScopeFromPickupPoints(points),
     };
   }
 
-  const analyticsScope = await resolveManagerAnalyticsScope(id);
-  if (analyticsScope) {
-    return {
-      allowed: true,
-      miniApp: true,
-      scope: {
-        pickupPointIds: analyticsScope.pickupPointIds || [],
-        includeDelivery: Boolean(analyticsScope.includeDelivery),
-        labels: analyticsScope.labels || [],
-        locationIds: locationIdsFromAnalyticsScope(analyticsScope) || [],
-      },
-    };
-  }
-
-  if (isServerAdminTelegramId(id)) {
+  if (isServerSuperAdminTelegramId(id) || isServerAdminTelegramId(id)) {
     return {
       allowed: true,
       miniApp: true,
