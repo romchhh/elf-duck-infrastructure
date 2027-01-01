@@ -22,6 +22,7 @@ import CrmAvatar from '@/components/shared/CrmAvatar';
 import { CustomerListSkeleton } from '@/components/shared/ListSkeletons';
 import LocationFilter from '@/components/dashboard/LocationFilter';
 import { useCrmLocation } from '@/lib/useCrmLocation';
+import { usePeriod } from '@/lib/PeriodContext';
 
 const statusFilters = [
   { key: 'all', label: 'Все' },
@@ -76,13 +77,14 @@ export default function Customers() {
   const { data: session } = useCrmSession();
   const miniApp = isMiniAppSession(session);
   const { locationId, setLocationId, syncLocationOptions } = useCrmLocation();
+  const { period, range } = usePeriod();
 
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
   const [debouncedQuery, setDebouncedQuery] = useState('');
   const [page, setPage] = useState(1);
   const { sortKey, sortDirection, toggleSort, appendSortParams } =
-    useTableSort();
+    useTableSort('purchases', 'desc');
   const [authOpen, setAuthOpen] = useState(false);
   const [authPassword, setAuthPassword] = useState('');
   const [authError, setAuthError] = useState('');
@@ -101,7 +103,28 @@ export default function Customers() {
 
   const requestQuery = useMemo(() => {
     const params = new URLSearchParams();
-    params.set('period', 'all');
+    const periodMap = {
+      Сегодня: 'today',
+      Неделя: 'week',
+      Месяц: 'month',
+      '3 мес': '3m',
+      '3 месяца': '3m',
+      '6 мес': '6m',
+      '6 месяцев': '6m',
+      Всё: 'all',
+      'Всё время': 'all',
+      'Все время': 'all',
+    };
+
+    if (range?.start && range?.end) {
+      params.set('from', formatDateOnly(range.start));
+      params.set('to', formatDateOnly(range.end));
+    } else if (period === 'Свой период') {
+      return '';
+    } else {
+      params.set('period', periodMap[period] || 'month');
+    }
+
     params.set('page', String(page));
     params.set('limit', String(PAGE_SIZE));
     params.set('status', status);
@@ -117,11 +140,20 @@ export default function Customers() {
     }
 
     return params.toString();
-  }, [page, status, debouncedQuery, appendSortParams, locationId]);
+  }, [
+    page,
+    status,
+    debouncedQuery,
+    appendSortParams,
+    locationId,
+    period,
+    range?.start,
+    range?.end,
+  ]);
 
   useEffect(() => {
     setPage(1);
-  }, [status, debouncedQuery, sortKey, sortDirection, locationId]);
+  }, [status, debouncedQuery, sortKey, sortDirection, locationId, period, range?.start, range?.end]);
 
   const {
     data,
@@ -379,7 +411,7 @@ const summary = [
   },
 
   {
-    label: 'Top LTV',
+    label: data?.periodScoped ? 'Топ сумма' : 'Top LTV',
     value:
       formatMoney(
         summaryData.topLtv
@@ -530,7 +562,7 @@ const handleOpenInTegger = async () => {
     },
     {
       key: 'ltv',
-      header: 'LTV',
+      header: data?.periodScoped ? 'Сумма' : 'LTV',
       align: 'right',
       render: (r) => (
         <span className="font-medium text-foreground">
@@ -540,7 +572,7 @@ const handleOpenInTegger = async () => {
     },
     {
       key: 'purchases',
-      header: 'Покупки',
+      header: data?.periodScoped ? 'Приходы' : 'Покупки',
       align: 'right',
       render: (r) => (
         <span className="text-muted-foreground">{r.purchases}</span>
@@ -590,7 +622,10 @@ const handleOpenInTegger = async () => {
 
   return (
     <div className="space-y-5">
-      <div className="flex justify-end">
+      <div className="flex flex-col gap-2 sm:flex-row sm:items-center sm:justify-between">
+        <p className="text-[12px] text-muted-foreground">
+          Сначала кто чаще приходил, затем сумма заказов за выбранный период
+        </p>
         <LocationFilter
           options={data?.locationOptions}
           value={locationId}
@@ -840,11 +875,11 @@ function CustomerMobileRow({
       <div className="mt-3 border-t border-border-soft pt-3">
         <MetricGrid cols={3} items={[
           {
-            label: 'LTV',
+            label: data?.periodScoped ? 'Сумма' : 'LTV',
             value: formatMoney(r.ltv),
             className: 'text-foreground',
           },
-          { label: 'Покупки', value: r.purchases },
+          { label: data?.periodScoped ? 'Приходы' : 'Покупки', value: r.purchases },
           {
             label: 'Ср. чек',
             value: formatMoney(r.avgCheck),

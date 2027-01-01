@@ -12,13 +12,26 @@ const catIcon = {
   'Картриджи': Layers,
 };
 
+function formatDays(value) {
+  if (value === null || value === undefined || !Number.isFinite(Number(value))) {
+    return '—';
+  }
+
+  const number = Number(value);
+  return Number.isInteger(number) ? String(number) : number.toFixed(1);
+}
+
 export default function ProductMobileRow({ p }) {
-  const lowStock = p.days <= 2;
+  const lowStock =
+    p.days !== null &&
+    p.days !== undefined &&
+    Number(p.days) <= 2;
   const Icon = catIcon[p.category] || Package;
   const imageSrc = resolveProductImage(
     p.productKey,
     p.imageUrl
   );
+  const repeatValue = p.repeat ?? p.repeatPercent;
 
   return (
     <div className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3.5">
@@ -41,18 +54,30 @@ export default function ProductMobileRow({ p }) {
         </div>
         <div className="shrink-0 text-right">
           <div className="whitespace-nowrap text-[14px] font-semibold tabular-nums text-foreground">{currency(p.revenue)}</div>
-          <div className="flex justify-end"><Delta value={p.trend} suffix="%" /></div>
+          <div className="flex justify-end">
+            {p.trend === null || p.trend === undefined ? (
+              <span className="text-[12px] text-muted-2">—</span>
+            ) : (
+              <Delta value={p.trend} suffix="%" />
+            )}
+          </div>
         </div>
       </div>
       <div className="mt-3 border-t border-border-soft pt-3">
         <MetricGrid cols={3} items={[
           { label: 'Продано', value: `${num(p.sold)} шт.` },
-          { label: 'Остаток', value: `${p.stock} шт.`, className: lowStock ? 'text-[hsl(36_90%_62%)]' : 'text-muted-foreground' },
-          { label: 'Дн. запаса', value: p.days, className: lowStock ? 'text-[hsl(36_90%_62%)]' : 'text-muted-foreground' },
+          { label: 'Остаток', value: `${num(p.stock)} шт.`, className: lowStock ? 'text-[hsl(36_90%_62%)]' : 'text-muted-foreground' },
+          { label: 'Дн. запаса', value: formatDays(p.days), className: lowStock ? 'text-[hsl(36_90%_62%)]' : 'text-muted-foreground' },
         ]} />
         <div className="mt-2.5">
           <MetricGrid cols={1} items={[
-            { label: 'Повторные', value: `${p.repeat}%` },
+            {
+              label: 'Повторные',
+              value:
+                repeatValue === null || repeatValue === undefined
+                  ? '—'
+                  : `${repeatValue}%`,
+            },
           ]} />
         </div>
       </div>

@@ -11,6 +11,7 @@ import {
   mongoose,
   Order,
   User,
+  PickupPoint,
 } from "./deps.js";
 import { buildCustomerSalesStats } from "../../lib/crm/sales.js";
 import {
@@ -32,6 +33,32 @@ import {
 import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
 import { loadCrmLocationOptions } from "../../lib/crm/locationOptions.js";
 import { crmPreviewItems } from "../../lib/crm/orderPreview.js";
+import { listDashboardLocationIds } from "../../lib/crm/sales.js";
+
+async function loadPointAdminTelegramIds(locationId = "all") {
+  const points = await PickupPoint.find({})
+    .select({ _id: 1, allowedAdminTelegramIds: 1 })
+    .lean();
+  const requested = listDashboardLocationIds(locationId);
+  const allowedPointIds = requested.length
+    ? new Set(
+        requested
+          .filter((id) => String(id).startsWith("pickup:"))
+          .map((id) => String(id).slice("pickup:".length))
+      )
+    : null;
+
+  const ids = new Set();
+  for (const point of points) {
+    const pointId = String(point?._id || "").trim();
+    if (allowedPointIds && !allowedPointIds.has(pointId)) continue;
+    for (const telegramId of point?.allowedAdminTelegramIds || []) {
+      const value = String(telegramId || "").trim();
+      if (value) ids.add(value);
+    }
+  }
+  return ids;
+}
 
 const router = express.Router();
 
@@ -51,7 +78,7 @@ async function loadCustomerSalesStatsCached(range, options = {}) {
   const hasSearchScope = Array.isArray(options?.telegramIds);
   const key = `${getCustomerStatsCacheKey(range)}:${location}:${
     options?.includeTestOrders ? "test" : "live"
-  }`;
+  }:collected`;
 
   if (!hasSearchScope) {
     const hit = customerStatsCache.get(key);
@@ -229,11 +256,20 @@ router.get(
         includeTestOrders,
       });
 
-      const telegramIds = scopedTelegramIds
-        ? scopedTelegramIds.filter((telegramId) =>
-            salesByCustomer.has(telegramId)
-          )
-        : Array.from(salesByCustomer.keys());
+      const staffTelegramIds = await loadPointAdminTelegramIds(customerLocation);
+      const periodScoped = String(range.key || "") !== "all";
+
+      const telegramIds = (
+        scopedTelegramIds
+          ? scopedTelegramIds.filter((telegramId) =>
+              salesByCustomer.has(telegramId)
+            )
+          : Array.from(salesByCustomer.keys())
+      ).filter((telegramId) => {
+        if (staffTelegramIds.has(String(telegramId))) return false;
+        if (!periodScoped) return true;
+        return Number(salesByCustomer.get(telegramId)?.purchasesInPeriod || 0) > 0;
+      });
 
       // Build stats-only rows first so sort/filter/page do not wait on User.find
       // for the whole customer base (~2k docs).
@@ -249,8 +285,12 @@ router.get(
 
         const firstSaleAt = stats.firstSaleAt || null;
         const lastSaleAt = stats.lastSaleAt || null;
-        const purchases = Number(stats.purchases || 0);
-        const ltv = Number(stats.ltv || 0);
+        const lifetimePurchases = Number(stats.purchases || 0);
+        const lifetimeLtv = Number(stats.ltv || 0);
+        const purchasesInPeriod = Number(stats.purchasesInPeriod || 0);
+        const revenueInPeriod = Number(stats.revenueInPeriod || 0);
+        const purchases = periodScoped ? purchasesInPeriod : lifetimePurchases;
+        const ltv = periodScoped ? revenueInPeriod : lifetimeLtv;
 
         return {
           id: telegramId,
@@ -259,11 +299,11 @@ router.get(
           name: telegramId,
           username: "",
           handle: telegramId,
-          segment: getCustomerSegment(purchases),
+          segment: getCustomerSegment(lifetimePurchases),
           ltv,
           purchases,
-          purchasesInPeriod: Number(stats.purchasesInPeriod || 0),
-          revenueInPeriod: Number(stats.revenueInPeriod || 0),
+          purchasesInPeriod,
+          revenueInPeriod,
           interval: getCustomerIntervalDays(firstSaleAt, lastSaleAt, purchases),
           avgCheck:
             purchases > 0
@@ -399,14 +439,11 @@ router.get(
             return a.isFavorite ? -1 : 1;
           }
 
-          const aDate = a.lastOrder
-            ? new Date(a.lastOrder).getTime()
-            : 0;
-          const bDate = b.lastOrder
-            ? new Date(b.lastOrder).getTime()
-            : 0;
+          const purchasesDiff =
+            Number(b.purchases || 0) - Number(a.purchases || 0);
+          if (purchasesDiff) return purchasesDiff;
 
-          return bDate - aDate;
+          return Number(b.ltv || 0) - Number(a.ltv || 0);
         });
       }
 
@@ -484,6 +521,7 @@ router.get(
         },
         location: customerLocation,
         locationOptions,
+        periodScoped,
       });
     } catch (error) {
       console.error("GET /crm/customers error:", error);

@@ -223,6 +223,7 @@ async function buildDashboardPayload(range, locationId = "all", scope = null) {
       currentRepeats: currentProductRepeats,
       range,
       hasComparison,
+      locationId,
     }),
     buildLocationPerformanceFromAgg({
       currentAgg: locationsCurrent,
@@ -339,8 +340,8 @@ async function buildDashboardPayload(range, locationId = "all", scope = null) {
       previousTo: range.previousTo,
     },
     revenue: metricBlock(
-      current.revenue,
-      previous?.revenue,
+      currentTotals.collected,
+      previousTotals?.collected,
       hasComparison,
       2
     ),

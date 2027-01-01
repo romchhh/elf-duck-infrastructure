@@ -8,6 +8,35 @@ import {
 
 const PARCEL_METHODS = ["inpost", "dpd"];
 
+export function collectedRevenueExpression() {
+  return {
+    $max: [
+      0,
+      {
+        $subtract: [
+          { $ifNull: ["$totalZl", 0] },
+          {
+            $add: [
+              {
+                $ifNull: [
+                  "$cashbackAppliedZl",
+                  { $ifNull: ["$payment.cashbackAppliedZl", 0] },
+                ],
+              },
+              {
+                $ifNull: [
+                  "$promoDiscountZl",
+                  { $ifNull: ["$payment.promoDiscountZl", 0] },
+                ],
+              },
+            ],
+          },
+        ],
+      },
+    ],
+  };
+}
+
 export function getCrmCountableOrderMatch(options = {}) {
   const match = {
     orderNo: {
@@ -507,7 +536,7 @@ export async function loadSalesKpis(from, to, locationId = "all") {
     await shouldIncludeTestOrdersForLocation(scopedLocation);
   return withCrmCache(
     hashCacheParts([
-      "sales-kpis",
+      "sales-kpis-collected",
       from,
       to,
       scopedLocation,
@@ -520,15 +549,21 @@ export async function loadSalesKpis(from, to, locationId = "all") {
           to,
           {
             totalZl: 1,
+            payment: 1,
           },
           scopedLocation,
           { includeTestOrders }
         ),
         {
+          $addFields: {
+            collectedZl: collectedRevenueExpression(),
+          },
+        },
+        {
           $group: {
             _id: null,
             count: { $sum: 1 },
-            revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
+            revenue: { $sum: "$collectedZl" },
           },
         },
       ]).option({ allowDiskUse: true });
@@ -600,14 +635,20 @@ export async function buildCustomerSalesStats(to, options = {}) {
       $project: {
         userTelegramId: 1,
         totalZl: 1,
+        payment: 1,
         crmSaleDate: 1,
+      },
+    },
+    {
+      $addFields: {
+        collectedZl: collectedRevenueExpression(),
       },
     },
     {
       // No $sort / $push saleDates — interval = (last−first)/(n−1).
       $group: {
         _id: "$userTelegramId",
-        ltv: { $sum: { $ifNull: ["$totalZl", 0] } },
+        ltv: { $sum: "$collectedZl" },
         purchases: { $sum: 1 },
         firstSaleAt: { $min: "$crmSaleDate" },
         lastSaleAt: { $max: "$crmSaleDate" },
@@ -621,7 +662,7 @@ export async function buildCustomerSalesStats(to, options = {}) {
                       { $lt: ["$crmSaleDate", to] },
                     ],
                   },
-                  { $ifNull: ["$totalZl", 0] },
+                  "$collectedZl",
                   0,
                 ],
               },

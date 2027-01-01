@@ -8,13 +8,16 @@ import { PUSH_ATTRIBUTION_WINDOW_DAYS } from "../constants.js";
 import {
   getCompletedOrderMatch,
   getSaleDateExpression,
+  listDashboardLocationIds,
   loadSales,
   loadSalesHistory,
   loadCanceledCount,
   loadCanceledOrders,
+  normalizeDashboardLocationId,
 } from "../sales.js";
 import Category from "../../../models/Category.js";
 import { getPeriodRange, getWarsawDateKey } from "../datetime.js";
+import { getElfduckTestPickupPointId } from "../testPointLocation.js";
 import { percentChange } from "./metrics.js";
 
 const PRODUCT_CATALOG_TTL_MS = 5 * 60_000;
@@ -42,6 +45,7 @@ export async function loadProductCatalog() {
         price: 1,
         orderImgUrl: 1,
         isActive: 1,
+        "flavors.stockByPickupPoint.pickupPointId": 1,
         "flavors.stockByPickupPoint.totalQty": 1,
         "flavors.stockByPickupPoint.reservedQty": 1,
       })
@@ -153,15 +157,124 @@ export function collectProductSales(orders = []) {
   return map;
 }
 
-export function getProductStock(product) {
+const FIRST_SALE_TTL_MS = 10 * 60_000;
+let firstCrmSaleCache = null;
+
+function pickupPointIdString(value) {
+  if (!value) return "";
+  if (typeof value === "object" && value._id) {
+    return String(value._id).trim();
+  }
+  return String(value).trim();
+}
+
+export async function resolveCrmStockPickupPointIds(locationId = "all") {
+  const points = await PickupPoint.find({})
+    .select({ _id: 1, key: 1, title: 1 })
+    .lean();
+  const testPointId = await getElfduckTestPickupPointId();
+  const courierPoint = points.find((point) => {
+    const key = String(point?.key || "").trim().toLowerCase();
+    const title = String(point?.title || "").trim().toLowerCase();
+    return key === "delivery" || title === "курьер" || title === "courier";
+  });
+  const inpostPoint = points.find((point) => {
+    const key = String(point?.key || "").trim().toLowerCase();
+    const title = String(point?.title || "").trim().toLowerCase();
+    return key === "delivery-2" || title === "inpost";
+  });
+
+  const livePointIds = points
+    .map((point) => String(point?._id || "").trim())
+    .filter((id) => id && id !== testPointId);
+
+  const requested = listDashboardLocationIds(
+    normalizeDashboardLocationId(locationId)
+  );
+  if (!requested.length) {
+    return new Set(livePointIds);
+  }
+
+  const allowed = new Set();
+  for (const id of requested) {
+    if (id.startsWith("pickup:")) {
+      allowed.add(id.slice("pickup:".length));
+      continue;
+    }
+    if (id === "delivery:courier" && courierPoint?._id) {
+      allowed.add(String(courierPoint._id));
+      continue;
+    }
+    if (id === "delivery:inpost" && inpostPoint?._id) {
+      allowed.add(String(inpostPoint._id));
+    }
+  }
+
+  return allowed;
+}
+
+async function loadFirstCrmSaleAt() {
+  if (
+    firstCrmSaleCache &&
+    firstCrmSaleCache.expiresAt > Date.now()
+  ) {
+    return firstCrmSaleCache.value;
+  }
+
+  const rows = await Order.aggregate([
+    { $match: getCompletedOrderMatch() },
+    {
+      $addFields: {
+        crmSaleDate: getSaleDateExpression(),
+      },
+    },
+    {
+      $group: {
+        _id: null,
+        min: { $min: "$crmSaleDate" },
+      },
+    },
+  ]);
+
+  const value = rows?.[0]?.min ? new Date(rows[0].min) : null;
+  firstCrmSaleCache = {
+    value: value && !Number.isNaN(value.getTime()) ? value : null,
+    expiresAt: Date.now() + FIRST_SALE_TTL_MS,
+  };
+  return firstCrmSaleCache.value;
+}
+
+export async function getStockCoverPeriodDays(range) {
+  const toMs = range?.to instanceof Date ? range.to.getTime() : Date.now();
+  let fromMs =
+    range?.from instanceof Date ? range.from.getTime() : toMs;
+
+  if (String(range?.key || "") === "all") {
+    const firstSaleAt = await loadFirstCrmSaleAt();
+    if (firstSaleAt) {
+      fromMs = Math.max(fromMs, firstSaleAt.getTime());
+    }
+  }
+
+  return Math.max(1, Math.ceil((toMs - fromMs) / 86400000));
+}
+
+export function getProductStock(product, allowedPointIds = null) {
   let totalQty = 0;
   let reservedQty = 0;
+  const allowed =
+    allowedPointIds instanceof Set ? allowedPointIds : null;
 
   for (const flavor of product?.flavors || []) {
     for (
       const stockRow of
       flavor?.stockByPickupPoint || []
     ) {
+      const pointId = pickupPointIdString(stockRow?.pickupPointId);
+      if (allowed) {
+        if (!pointId || !allowed.has(pointId)) continue;
+      }
+
       totalQty += Number(
         stockRow?.totalQty || 0
       );
@@ -189,9 +302,12 @@ export async function buildProductPerformance({
   productFirstPurchases,
   range,
   hasComparison,
+  locationId = "all",
 }) {
     const { products, categories } =
       await loadProductCatalog();
+    const allowedPointIds =
+      await resolveCrmStockPickupPointIds(locationId);
 
   const currentSales =
     collectProductSales(currentOrders);
@@ -316,21 +432,8 @@ export async function buildProductPerformance({
     }
   }
 
-  const periodDays = Math.max(
-    1,
-    Math.ceil(
-      (
-        range.to.getTime() -
-        range.from.getTime()
-      ) /
-        (
-          24 *
-          60 *
-          60 *
-          1000
-        )
-    )
-  );
+  const periodDays =
+    await getStockCoverPeriodDays(range);
 
   const rows = Array.from(
     identities
@@ -384,7 +487,7 @@ export async function buildProductPerformance({
     }
 
     const stock =
-      getProductStock(product);
+      getProductStock(product, allowedPointIds);
 
     const revenue = Number(
       Number(

@@ -1,6 +1,7 @@
 import Order from "../../../models/Order.js";
 import PickupPoint from "../../../models/PickupPoint.js";
 import {
+  collectedRevenueExpression,
   getCompletedOrderMatch,
   getCompletedSalesStages,
   getCrmCountableOrderMatch,
@@ -15,7 +16,12 @@ import {
 } from "../queryCache.js";
 import { shouldIncludeTestOrdersForLocation } from "../testPointLocation.js";
 import { percentChange, percentagePoints } from "./metrics.js";
-import { loadProductCatalog, getProductStock } from "./products.js";
+import {
+  loadProductCatalog,
+  getProductStock,
+  resolveCrmStockPickupPointIds,
+  getStockCoverPeriodDays,
+} from "./products.js";
 import { loadPartnerDirectory } from "./partners.js";
 
 function money(value) {
@@ -202,6 +208,14 @@ function saleFieldsStage() {
   };
 }
 
+function collectedSaleStage() {
+  return {
+    $addFields: {
+      collectedZl: collectedRevenueExpression(),
+    },
+  };
+}
+
 async function locationSaleOptions(locationId) {
   return {
     includeTestOrders: await shouldIncludeTestOrdersForLocation(locationId),
@@ -227,13 +241,14 @@ function completedSaleItemStages(from, to, locationId, options = {}) {
 
 export async function aggregateDashboardPeriod(from, to, locationId = "all") {
   return withCrmCache(
-    hashCacheParts(["dash-period", from, to, locationId || "all"]),
+    hashCacheParts(["dash-period-collected", from, to, locationId || "all"]),
     async () => {
       const saleOptions = await locationSaleOptions(locationId);
       const rows = await Order.aggregate([
         ...getCompletedSalesStages(from, to, locationId, saleOptions),
         slimCompletedSaleStage(),
         saleFieldsStage(),
+        collectedSaleStage(),
         {
           $facet: {
             totals: [
@@ -242,6 +257,7 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
                   _id: null,
                   orders: { $sum: 1 },
                   revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
+                  collected: { $sum: "$collectedZl" },
                   products: { $sum: "$productRevenue" },
                   cashback: { $sum: "$cashbackAppliedZl" },
                   promo: { $sum: "$promoDiscountZl" },
@@ -252,7 +268,7 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
               {
                 $group: {
                   _id: "$dateKey",
-                  revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
+                  revenue: { $sum: "$collectedZl" },
                   orders: { $sum: 1 },
                   customers: { $addToSet: "$userTelegramId" },
                 },
@@ -263,7 +279,7 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
               {
                 $group: {
                   _id: "$locationKey",
-                  revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
+                  revenue: { $sum: "$collectedZl" },
                   orders: { $sum: 1 },
                   customers: { $addToSet: "$userTelegramId" },
                 },
@@ -274,7 +290,7 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
                 $group: {
                   _id: "$userTelegramId",
                   orders: { $sum: 1 },
-                  revenue: { $sum: { $ifNull: ["$totalZl", 0] } },
+                  revenue: { $sum: "$collectedZl" },
                 },
               },
             ],
@@ -819,6 +835,9 @@ export function readTotals(periodAgg) {
   const products = money(row.products);
   const cashback = money(row.cashback);
   const promo = money(row.promo);
+  const collected = money(
+    row.collected != null ? row.collected : revenue - cashback - promo
+  );
   return {
     orders,
     revenue,
@@ -826,8 +845,8 @@ export function readTotals(periodAgg) {
     cashback,
     promo,
     delivery: money(revenue - products),
-    collected: money(revenue - cashback - promo),
-    averageCheck: orders > 0 ? money(revenue / orders) : 0,
+    collected,
+    averageCheck: orders > 0 ? money(collected / orders) : 0,
   };
 }
 
@@ -979,8 +998,10 @@ export async function buildProductPerformanceFromAgg({
   currentRepeats,
   range,
   hasComparison,
+  locationId = "all",
 }) {
   const { products, categories } = await loadProductCatalog();
+  const allowedPointIds = await resolveCrmStockPickupPointIds(locationId);
   const currentSales = collectProductAgg(currentProducts);
   const previousSales = collectProductAgg(previousProducts);
   const repeatByProduct = collectProductRepeats(currentRepeats);
@@ -1008,10 +1029,7 @@ export async function buildProductPerformanceFromAgg({
     else if (productId) identities.add(`id:${productId}`);
   }
 
-  const periodDays = Math.max(
-    1,
-    Math.ceil((range.to.getTime() - range.from.getTime()) / 86400000)
-  );
+  const periodDays = await getStockCoverPeriodDays(range);
 
   const rows = Array.from(identities)
     .map((identity) => {
@@ -1030,7 +1048,7 @@ export async function buildProductPerformanceFromAgg({
         if (!product) return null;
       }
 
-      const stock = getProductStock(product);
+      const stock = getProductStock(product, allowedPointIds);
       const revenue = money(currentRow?.revenue);
       const previousRevenue = money(previousRow?.revenue);
       const sold = Number(currentRow?.sold || 0);

@@ -288,12 +288,12 @@ export default function Orders() {
 
         {
           label: 'Средний чек',
-          value: `${Math.round(
-            Number(
-              apiSummary.averageCheck ||
-                0
-            )
-          )} zł`,
+          value: `${Number(
+            apiSummary.averageCheck || 0
+          ).toLocaleString('pl-PL', {
+            minimumFractionDigits: 2,
+            maximumFractionDigits: 2,
+          })} zł`,
         },
 
         {

@@ -198,7 +198,7 @@ export default function ProductPerformance({ data, loading = false }) {
                         )}
                       </div>
                     </td>
-                    <td className={cn('px-3 py-3 text-right', lowStock ? 'text-[hsl(36_90%_62%)]' : 'text-muted-foreground')}>{p.stock} шт.</td>
+                    <td className={cn('px-3 py-3 text-right', lowStock ? 'text-[hsl(36_90%_62%)]' : 'text-muted-foreground')}>{num(p.stock)} шт.</td>
                     <td className={cn('px-3 py-3 text-right', lowStock ? 'font-medium text-[hsl(36_90%_62%)]' : 'text-muted-foreground')}>{formatDays(p.days)}</td>
                   </tr>
                 );

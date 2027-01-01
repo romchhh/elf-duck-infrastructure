@@ -7,7 +7,6 @@ import { markCrmRefresh } from '@/lib/crmFetch';
 import { isMiniAppSession, useCrmSession } from '@/lib/crmMiniApp';
 
 const HIDE_PERIOD_PATHS = new Set([
-  '/sales/customers',
   '/catalog',
   '/marketing/push',
 ]);
