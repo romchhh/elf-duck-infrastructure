@@ -12,6 +12,57 @@ import {
   resolveCrmTelegramAccess,
   sessionPublicScope,
 } from "../../lib/crm/miniAppScope.js";
+import {
+  consumeCrmMiniAppTicket,
+  issueCrmMiniAppTicket,
+} from "../../lib/crm/miniAppTicket.js";
+
+function readAdminApiToken(req) {
+  return String(req.headers?.["x-admin-token"] || "").trim();
+}
+
+function isValidAdminApiToken(req) {
+  const expected = String(process.env.ADMIN_API_TOKEN || "").trim();
+  const provided = readAdminApiToken(req);
+  return Boolean(expected && provided && provided === expected);
+}
+
+async function issueMiniAppSession(res, telegramId) {
+  const access = await resolveCrmTelegramAccess(telegramId);
+  if (!access.allowed) {
+    return res.status(403).json({
+      ok: false,
+      error: "CRM_TELEGRAM_ACCESS_DENIED",
+    });
+  }
+
+  const token = signCrmSession({
+    exp: Date.now() + CRM_SESSION_TTL_MS,
+    telegramId,
+    miniApp: true,
+    scope: access.scope,
+  });
+
+  if (!token) {
+    return res.status(503).json({
+      ok: false,
+      error: "CRM_SESSION_SECRET_NOT_CONFIGURED",
+    });
+  }
+
+  setCrmSessionCookie(res, token);
+
+  return res.json({
+    ok: true,
+    sessionToken: token,
+    expiresInMs: CRM_SESSION_TTL_MS,
+    ...sessionPublicScope({
+      miniApp: true,
+      telegramId,
+      scope: access.scope,
+    }),
+  });
+}
 
 function setCrmSessionCookie(res, token) {
   res.cookie(CRM_SESSION_COOKIE, token, {
@@ -148,7 +199,34 @@ router.post("/auth/telegram", express.json(), async (req, res) => {
       });
     }
 
-    const access = await resolveCrmTelegramAccess(verified.telegramId);
+    return issueMiniAppSession(res, verified.telegramId);
+  } catch (error) {
+    console.error("POST /crm/auth/telegram error:", error);
+    return res.status(500).json({
+      ok: false,
+      error: "CRM_TELEGRAM_LOGIN_FAILED",
+    });
+  }
+});
+
+router.post("/auth/miniapp-ticket", express.json(), async (req, res) => {
+  try {
+    if (!isValidAdminApiToken(req)) {
+      return res.status(401).json({
+        ok: false,
+        error: "UNAUTHORIZED",
+      });
+    }
+
+    const telegramId = String(req.body?.telegramId || "").trim();
+    if (!telegramId) {
+      return res.status(400).json({
+        ok: false,
+        error: "TELEGRAM_ID_REQUIRED",
+      });
+    }
+
+    const access = await resolveCrmTelegramAccess(telegramId);
     if (!access.allowed) {
       return res.status(403).json({
         ok: false,
@@ -156,37 +234,45 @@ router.post("/auth/telegram", express.json(), async (req, res) => {
       });
     }
 
-    const token = signCrmSession({
-      exp: Date.now() + CRM_SESSION_TTL_MS,
-      telegramId: verified.telegramId,
-      miniApp: true,
-      scope: access.scope,
-    });
-
-    if (!token) {
+    const issued = await issueCrmMiniAppTicket(telegramId);
+    if (!issued?.ticket) {
       return res.status(503).json({
         ok: false,
         error: "CRM_SESSION_SECRET_NOT_CONFIGURED",
       });
     }
 
-    setCrmSessionCookie(res, token);
-
     return res.json({
       ok: true,
-      sessionToken: token,
-      expiresInMs: CRM_SESSION_TTL_MS,
-      ...sessionPublicScope({
-        miniApp: true,
-        telegramId: verified.telegramId,
-        scope: access.scope,
-      }),
+      ticket: issued.ticket,
+      expiresInMs: issued.expiresInMs,
     });
   } catch (error) {
-    console.error("POST /crm/auth/telegram error:", error);
+    console.error("POST /crm/auth/miniapp-ticket error:", error);
     return res.status(500).json({
       ok: false,
-      error: "CRM_TELEGRAM_LOGIN_FAILED",
+      error: "CRM_MINIAPP_TICKET_FAILED",
+    });
+  }
+});
+
+router.post("/auth/miniapp-ticket/redeem", express.json(), async (req, res) => {
+  try {
+    const ticket = String(req.body?.ticket || "").trim();
+    const payload = await consumeCrmMiniAppTicket(ticket);
+    if (!payload?.telegramId) {
+      return res.status(401).json({
+        ok: false,
+        error: "INVALID_CRM_MINIAPP_TICKET",
+      });
+    }
+
+    return issueMiniAppSession(res, payload.telegramId);
+  } catch (error) {
+    console.error("POST /crm/auth/miniapp-ticket/redeem error:", error);
+    return res.status(500).json({
+      ok: false,
+      error: "CRM_MINIAPP_TICKET_REDEEM_FAILED",
     });
   }
 });

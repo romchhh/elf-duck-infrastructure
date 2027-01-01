@@ -2,6 +2,7 @@ import { bot } from "../bot/single.js";
 import { Markup } from "./_telegraf.js";
 import { api } from "../api.js";
 import { CRM_WEB_URL } from "../config.js";
+import { buildCrmMiniAppUrl } from "../crmMiniAppLink.js";
 import { isAdmin, isSuperAdmin } from "../auth.js";
 import { clearState } from "../state.js";
 import { mainMenu } from "./menu.js";
@@ -21,7 +22,7 @@ export const adminPanelMenu = () =>
     .resize()
     .persistent();
 
-function periodPickerKeyboard(mode, ctx) {
+async function periodPickerKeyboard(mode, ctx) {
   const prefix = mode === "analytics" ? "admin_analytics" : "admin_stats";
   const rows = [
     PERIOD_BUTTONS.map(([key, label]) =>
@@ -30,8 +31,14 @@ function periodPickerKeyboard(mode, ctx) {
   ];
 
   if (CRM_WEB_URL) {
+    let crmUrl = CRM_WEB_URL;
+    try {
+      crmUrl = (await buildCrmMiniAppUrl(ctx?.from?.id)) || CRM_WEB_URL;
+    } catch (error) {
+      console.error("admin panel CRM ticket error:", error);
+    }
     rows.push([
-      Markup.button.webApp("🌐 Веб-CRM", CRM_WEB_URL),
+      Markup.button.webApp("🌐 Веб-CRM", crmUrl),
     ]);
   }
 
@@ -220,7 +227,7 @@ async function sendStats(ctx, period = "today") {
       formatStatsMessage(data),
       {
         parse_mode: "HTML",
-        ...periodPickerKeyboard("stats", ctx),
+        ...(await periodPickerKeyboard("stats", ctx)),
       }
     );
   } catch (e) {
@@ -248,7 +255,7 @@ async function sendAnalytics(ctx, period = "today") {
       formatAnalyticsMessage(data),
       {
         parse_mode: "HTML",
-        ...periodPickerKeyboard("analytics", ctx),
+        ...(await periodPickerKeyboard("analytics", ctx)),
       }
     );
   } catch (e) {

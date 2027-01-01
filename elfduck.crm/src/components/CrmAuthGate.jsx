@@ -8,6 +8,8 @@ import {
   setCrmSessionToken,
 } from '@/lib/crmSession';
 import {
+  clearMiniAppLoginTicket,
+  getMiniAppLoginTicket,
   isTelegramMiniApp,
   useCrmSession,
   waitForTelegramInitData,
@@ -53,18 +55,28 @@ export default function CrmAuthGate({ children }) {
       try {
         setTelegramLoading(true);
         setTelegramError('');
-        const initData = await waitForTelegramInitData();
-        if (!initData) {
-          throw new Error(
-            'Не удалось получить данные Telegram. Закройте окно и нажмите «Дашборд» ещё раз.'
-          );
+        const ticket = getMiniAppLoginTicket();
+        let response;
+        if (ticket) {
+          response = await crmFetch('/crm/auth/miniapp-ticket/redeem', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ ticket }),
+          });
+        } else {
+          const initData = await waitForTelegramInitData();
+          if (!initData) {
+            throw new Error(
+              'Не удалось получить данные Telegram. Закройте окно и нажмите «Дашборд» ещё раз.'
+            );
+          }
+          response = await crmFetch('/crm/auth/telegram', {
+            method: 'POST',
+            headers: { 'Content-Type': 'application/json' },
+            body: JSON.stringify({ initData }),
+          });
         }
 
-        const response = await crmFetch('/crm/auth/telegram', {
-          method: 'POST',
-          headers: { 'Content-Type': 'application/json' },
-          body: JSON.stringify({ initData }),
-        });
         const result = await response.json().catch(() => ({}));
         if (!response.ok || result?.ok === false) {
           throw new Error(
@@ -72,9 +84,12 @@ export default function CrmAuthGate({ children }) {
               ? 'Нет доступа к CRM этой точки'
               : result?.error === 'INVALID_TELEGRAM_INIT_DATA'
                 ? 'Не удалось подтвердить вход через Telegram'
-                : result?.error || 'TELEGRAM_LOGIN_FAILED'
+                : result?.error === 'INVALID_CRM_MINIAPP_TICKET'
+                  ? 'Ссылка входа устарела. Нажмите «Дашборд» ещё раз.'
+                  : result?.error || 'TELEGRAM_LOGIN_FAILED'
           );
         }
+        clearMiniAppLoginTicket();
         if (result?.sessionToken) {
           setCrmSessionToken(result.sessionToken);
         }

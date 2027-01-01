@@ -1,10 +1,11 @@
 import { Markup } from "./_telegraf.js";
 import { API_URL, CRM_WEB_URL } from "../config.js";
 import { isAdmin, isSuperAdmin } from "../auth.js";
+import { buildCrmMiniAppUrl } from "../crmMiniAppLink.js";
 
 function dashboardMenuButton() {
   if (!CRM_WEB_URL) return null;
-  return Markup.button.webApp("📊 Дашборд", CRM_WEB_URL);
+  return "📊 Дашборд";
 }
 
 // =====================================================
@@ -62,6 +63,7 @@ export const DELEGATED_REPLY_KEYBOARD_TEXTS = new Set([
   "📊 Статистика",
   "📈 Аналитика",
   "🔄 Обновить данные",
+  "📊 Дашборд",
 ]);
 
 export function isDelegatedReplyKeyboardText(text) {
@@ -69,6 +71,25 @@ export function isDelegatedReplyKeyboardText(text) {
 }
 
 export function registerMainMenuHandlers(bot) {
+  bot.hears("📊 Дашборд", async (ctx) => {
+    if (!isAdmin(ctx)) return;
+    if (!CRM_WEB_URL) {
+      return ctx.reply("CRM URL не задан.");
+    }
+
+    try {
+      const url = await buildCrmMiniAppUrl(ctx.from?.id);
+      return ctx.reply("Открыть дашборд CRM:", {
+        reply_markup: Markup.inlineKeyboard([
+          [Markup.button.webApp("📊 Дашборд", url)],
+        ]).reply_markup,
+      });
+    } catch (error) {
+      console.error("dashboard miniapp link error:", error);
+      return ctx.reply("Не удалось открыть CRM. Попробуйте ещё раз.");
+    }
+  });
+
   bot.hears(
   Array.from(MAIN_MENU_TEXT_TO_CALLBACK.keys()),
   async (ctx) => {

@@ -3,6 +3,7 @@ import { crmFetch } from '@/lib/crmFetch';
 import { groups, miniAppGroups } from '@/lib/navConfig';
 
 const INIT_DATA_STORAGE_KEY = 'elfduck.crm.tgInitData';
+const LOGIN_TICKET_STORAGE_KEY = 'elfduck.crm.loginTicket';
 
 function stashTelegramInitData(initData) {
   const value = String(initData || '').trim();
@@ -83,7 +84,58 @@ function locationLooksLikeTelegramMiniApp() {
   );
 }
 
+function readLoginTicketFromLocation() {
+  if (typeof window === 'undefined') return '';
+  try {
+    return String(new URLSearchParams(window.location.search).get('crm_ticket') || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+function stashLoginTicket(ticket) {
+  const value = String(ticket || '').trim();
+  if (!value) return;
+  try {
+    sessionStorage.setItem(LOGIN_TICKET_STORAGE_KEY, value);
+  } catch {
+    /* ignore */
+  }
+}
+
+export function getMiniAppLoginTicket() {
+  const fromLocation = readLoginTicketFromLocation();
+  if (fromLocation) {
+    stashLoginTicket(fromLocation);
+    return fromLocation;
+  }
+  try {
+    return String(sessionStorage.getItem(LOGIN_TICKET_STORAGE_KEY) || '').trim();
+  } catch {
+    return '';
+  }
+}
+
+export function clearMiniAppLoginTicket() {
+  try {
+    sessionStorage.removeItem(LOGIN_TICKET_STORAGE_KEY);
+  } catch {
+    /* ignore */
+  }
+
+  if (typeof window === 'undefined') return;
+  try {
+    const url = new URL(window.location.href);
+    if (!url.searchParams.has('crm_ticket')) return;
+    url.searchParams.delete('crm_ticket');
+    window.history.replaceState({}, '', `${url.pathname}${url.search}${url.hash}`);
+  } catch {
+    /* ignore */
+  }
+}
+
 export function captureTelegramMiniAppLaunch() {
+  getMiniAppLoginTicket();
   const initData = getTelegramInitData();
   if (initData) stashTelegramInitData(initData);
   return initData;
@@ -120,6 +172,7 @@ export function getTelegramInitData() {
 }
 
 export function isTelegramMiniApp() {
+  if (getMiniAppLoginTicket()) return true;
   if (getTelegramInitData()) return true;
   if (locationLooksLikeTelegramMiniApp()) return true;
   if (typeof window !== 'undefined' && window.TelegramWebviewProxy) return true;
