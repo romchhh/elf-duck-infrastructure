@@ -5,7 +5,12 @@ import { sortOptions } from '@/lib/locationMetrics';
 import { usePeriod } from '@/lib/PeriodContext';
 import { cn } from '@/lib/utils';
 
-export default function LocationPerformance({ data, loading = false }) {
+export default function LocationPerformance({
+  data,
+  loading = false,
+  selectedId = 'all',
+  onSelect,
+}) {
   const { range } = usePeriod();
   const [metric, setMetric] = useState('revenue');
   const days = useMemo(() => {
@@ -60,7 +65,12 @@ const rows =
   return (
     <div className="rounded-2xl surface-card p-6">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h3 className="font-heading text-[15px] font-semibold text-foreground">Точки продаж</h3>
+        <div>
+          <h3 className="font-heading text-[15px] font-semibold text-foreground">Точки продаж</h3>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            Нажмите карточку, чтобы отфильтровать весь дашборд
+          </p>
+        </div>
         <div className="inline-flex max-w-full items-center gap-0.5 overflow-x-auto rounded-lg border border-border bg-[hsl(232_26%_7%)] p-0.5 no-scrollbar">
           {sortOptions.map((s) => (
             <button
@@ -99,6 +109,8 @@ const rows =
             metric={metric}
             location={l}
             days={days}
+            selected={selectedId === l.id}
+            onSelect={(id) => onSelect?.(selectedId === id ? 'all' : id)}
           />
         ))}
       </div>

@@ -194,7 +194,9 @@ export default function KpiGrid({
 
     {
       key: 'pushOpens',
-      label: 'Переходы в апку',
+      label: data?.pushOpens?.shopWide
+        ? 'Переходы · весь магазин'
+        : 'Переходы в апку',
       value: data?.pushOpens?.value,
       delta: null,
       fmt: num,

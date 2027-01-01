@@ -12,7 +12,7 @@ function formatNumber(value, digits = 0) {
 }
 
 function formatCurrency(value) {
-  return `${formatNumber(value, 0)} zł`;
+  return `${formatNumber(value, 2)} zł`;
 }
 
 function Trend({ value, invert = false }) {
@@ -243,6 +243,8 @@ function getMetricView(
 export default function LocationCard({
   metric,
   location,
+  selected = false,
+  onSelect,
 }) {
   const view = getMetricView(
     metric,
@@ -250,7 +252,14 @@ export default function LocationCard({
   );
 
   return (
-    <div className="rounded-2xl surface-card p-5 transition-colors hover:border-[hsl(255_100%_68%/0.25)]">
+    <button
+      type="button"
+      onClick={() => onSelect?.(location?.id)}
+      className={cn(
+        'w-full rounded-2xl surface-card p-5 text-left transition-colors hover:border-[hsl(255_100%_68%/0.25)]',
+        selected && 'border-[hsl(255_100%_68%/0.45)] shadow-[0_0_0_1px_hsl(255_100%_68%/0.16)]'
+      )}
+    >
       <div className="flex items-start justify-between gap-3">
         <span className="text-[14px] font-semibold text-foreground">
           {location.name}
@@ -301,7 +310,8 @@ export default function LocationCard({
 
         <span className="text-center text-muted-2">
           {formatNumber(
-            location.averageCheck
+            location.averageCheck,
+            2
           )} zł чек
         </span>
 
@@ -320,9 +330,11 @@ export default function LocationCard({
               ? 'Курьерская доставка'
               : location.type === 'inpost'
                 ? 'Доставка InPost'
+                : location.type === 'dpd'
+                ? 'Доставка DPD'
                 : 'Канал продаж'}
         </div>
       </div>
-    </div>
+    </button>
   );
 }

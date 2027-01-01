@@ -33,6 +33,7 @@ const toneMap = {
 export default function InsightsRow({
   data,
   loading = false,
+  locationId = 'all',
 }) {
   if (loading || !data) {
     return null;
@@ -126,7 +127,7 @@ export default function InsightsRow({
     });
   }
 
-  if (topLocation) {
+  if (topLocation && locationId === 'all') {
     cards.push({
       id: "location",
       icon: MapPin,
@@ -138,7 +139,8 @@ export default function InsightsRow({
         `${Number(
           topLocation.revenue
         ).toLocaleString(
-          "pl-PL"
+          "pl-PL",
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
         )} zł`,
     });
   }
@@ -155,7 +157,8 @@ export default function InsightsRow({
         `${Number(
           topProduct.revenue
         ).toLocaleString(
-          "pl-PL"
+          "pl-PL",
+          { minimumFractionDigits: 2, maximumFractionDigits: 2 }
         )} zł`,
     });
   }

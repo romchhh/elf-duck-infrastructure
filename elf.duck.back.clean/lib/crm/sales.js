@@ -1,10 +1,87 @@
+import mongoose from "mongoose";
 import Order from "../../models/Order.js";
+
+const PARCEL_METHODS = ["inpost", "dpd"];
+
+export function getCrmCountableOrderMatch() {
+  return {
+    isTestOrder: { $ne: true },
+    orderNo: {
+      $not: /^ED-REFDEMO/i,
+    },
+  };
+}
+
+function isParcelMethod(method) {
+  return PARCEL_METHODS.includes(
+    String(method || "").trim().toLowerCase()
+  );
+}
+
+function asDate(value) {
+  if (!value) return null;
+  const date = value instanceof Date ? value : new Date(value);
+  return Number.isNaN(date.getTime()) ? null : date;
+}
+
+export function resolveCrmSaleDate(order) {
+  if (!order) return null;
+
+  if (
+    order.deliveryType === "delivery" &&
+    isParcelMethod(order.deliveryMethod)
+  ) {
+    return (
+      asDate(order.shippedAt) ||
+      asDate(order.inpostTrackingAddedAt) ||
+      asDate(order.completedAt) ||
+      asDate(order.stockCommittedAt) ||
+      asDate(order.updatedAt) ||
+      asDate(order.createdAt)
+    );
+  }
+
+  return asDate(order.completedAt);
+}
+
+export function isCompletedSale(order) {
+  if (!order) return false;
+  if (order.isTestOrder === true) return false;
+  if (/^ED-REFDEMO/i.test(String(order.orderNo || ""))) {
+    return false;
+  }
+
+  const status = String(order.status || "").trim().toLowerCase();
+
+  if (order.deliveryType === "pickup") {
+    return status === "completed" && Boolean(asDate(order.completedAt));
+  }
+
+  if (
+    order.deliveryType === "delivery" &&
+    order.deliveryMethod === "courier"
+  ) {
+    return status === "completed" && Boolean(asDate(order.completedAt));
+  }
+
+  if (
+    order.deliveryType === "delivery" &&
+    isParcelMethod(order.deliveryMethod)
+  ) {
+    if (status === "shipped") {
+      return Boolean(resolveCrmSaleDate(order));
+    }
+
+    return status === "completed" && Boolean(asDate(order.completedAt));
+  }
+
+  return false;
+}
 
 export function getCompletedOrderMatch() {
   return {
-    isTestOrder: { $ne: true },
+    ...getCrmCountableOrderMatch(),
     $or: [
-      // Самовывоз
       {
         deliveryType: "pickup",
         status: "completed",
@@ -12,8 +89,6 @@ export function getCompletedOrderMatch() {
           $type: "date",
         },
       },
-
-      // Курьер
       {
         deliveryType: "delivery",
         deliveryMethod: "courier",
@@ -22,13 +97,16 @@ export function getCompletedOrderMatch() {
           $type: "date",
         },
       },
-
-      // InPost
       {
         deliveryType: "delivery",
-        deliveryMethod: "inpost",
+        deliveryMethod: { $in: PARCEL_METHODS },
         status: "shipped",
-        shippedAt: {
+      },
+      {
+        deliveryType: "delivery",
+        deliveryMethod: { $in: PARCEL_METHODS },
+        status: "completed",
+        completedAt: {
           $type: "date",
         },
       },
@@ -53,6 +131,9 @@ export function getCompletedSaleDateBoundsMatch(from, to) {
     $or: [
       { completedAt: bounds },
       { shippedAt: bounds },
+      { inpostTrackingAddedAt: bounds },
+      { stockCommittedAt: bounds },
+      { updatedAt: bounds },
     ],
   };
 }
@@ -63,31 +144,128 @@ export function getSaleDateExpression() {
       {
         $and: [
           {
-            $eq: [
-              "$deliveryType",
-              "delivery",
-            ],
+            $eq: ["$deliveryType", "delivery"],
           },
           {
-            $eq: [
-              "$deliveryMethod",
-              "inpost",
-            ],
+            $in: ["$deliveryMethod", PARCEL_METHODS],
           },
+        ],
+      },
+      {
+        $ifNull: [
+          "$shippedAt",
           {
-            $eq: [
-              "$status",
-              "shipped",
+            $ifNull: [
+              "$inpostTrackingAddedAt",
+              {
+                $ifNull: [
+                  "$completedAt",
+                  {
+                    $ifNull: [
+                      "$stockCommittedAt",
+                      {
+                        $ifNull: ["$updatedAt", "$createdAt"],
+                      },
+                    ],
+                  },
+                ],
+              },
             ],
           },
         ],
       },
-
-      "$shippedAt",
-
       "$completedAt",
     ],
   };
+}
+
+export function normalizeDashboardLocationId(value) {
+  const raw = String(value || "").trim();
+  if (!raw || raw === "all") return "all";
+  if (raw === "delivery:courier" || raw === "delivery:inpost" || raw === "delivery:dpd") {
+    return raw;
+  }
+  if (raw.startsWith("pickup:")) {
+    const id = raw.slice("pickup:".length);
+    if (mongoose.Types.ObjectId.isValid(id)) {
+      return `pickup:${id}`;
+    }
+  }
+  return "all";
+}
+
+export function getLocationMongoMatch(locationId) {
+  const id = normalizeDashboardLocationId(locationId);
+  if (id === "all") return null;
+
+  if (id === "delivery:courier") {
+    return {
+      deliveryType: "delivery",
+      deliveryMethod: "courier",
+    };
+  }
+
+  if (id === "delivery:inpost") {
+    return {
+      deliveryType: "delivery",
+      deliveryMethod: "inpost",
+    };
+  }
+
+  if (id === "delivery:dpd") {
+    return {
+      deliveryType: "delivery",
+      deliveryMethod: "dpd",
+    };
+  }
+
+  if (id.startsWith("pickup:")) {
+    return {
+      deliveryType: "pickup",
+      pickupPointId: new mongoose.Types.ObjectId(
+        id.slice("pickup:".length)
+      ),
+    };
+  }
+
+  return null;
+}
+
+export function filterOrdersByLocation(orders = [], locationId) {
+  const id = normalizeDashboardLocationId(locationId);
+  if (id === "all") return orders || [];
+
+  return (orders || []).filter((order) => {
+    if (id.startsWith("pickup:")) {
+      return (
+        order?.deliveryType === "pickup" &&
+        String(order?.pickupPointId || "") === id.slice("pickup:".length)
+      );
+    }
+
+    if (id === "delivery:courier") {
+      return (
+        order?.deliveryType === "delivery" &&
+        order?.deliveryMethod === "courier"
+      );
+    }
+
+    if (id === "delivery:inpost") {
+      return (
+        order?.deliveryType === "delivery" &&
+        order?.deliveryMethod === "inpost"
+      );
+    }
+
+    if (id === "delivery:dpd") {
+      return (
+        order?.deliveryType === "delivery" &&
+        order?.deliveryMethod === "dpd"
+      );
+    }
+
+    return false;
+  });
 }
 
 /** Slim items: product identity + qty/price only (без stock/labels). */
@@ -140,21 +318,37 @@ function getAttributionItemsProjection() {
   };
 }
 
-function buildCompletedSalesPipeline(from, to, projectStage) {
-  const matchStage = {
+function applyLocationMatch(matchStage, locationId) {
+  const locationMatch = getLocationMongoMatch(locationId);
+  if (!locationMatch) return matchStage;
+
+  if (matchStage.$and) {
+    matchStage.$and.push(locationMatch);
+    return matchStage;
+  }
+
+  return {
+    $and: [matchStage, locationMatch],
+  };
+}
+
+function buildCompletedSalesPipeline(from, to, projectStage, locationId) {
+  let matchStage = {
     ...getCompletedOrderMatch(),
   };
 
   const bounds = getCompletedSaleDateBoundsMatch(from, to);
   if (bounds) {
-    Object.assign(matchStage, {
+    matchStage = {
       $and: [
         { $or: matchStage.$or },
         bounds,
+        getCrmCountableOrderMatch(),
       ],
-    });
-    delete matchStage.$or;
+    };
   }
+
+  matchStage = applyLocationMatch(matchStage, locationId);
 
   const dateMatch = { crmSaleDate: {} };
   if (from) dateMatch.crmSaleDate.$gte = from;
@@ -199,10 +393,13 @@ export async function loadSales(from, to, options = {}) {
 
   if (includePayment) {
     projectStage.payment = 1;
+    projectStage.deliveryFeeZl = 1;
+    projectStage.inpostDeliveryFeeZl = 1;
+    projectStage.dpdDeliveryFeeZl = 1;
   }
 
   return Order.aggregate(
-    buildCompletedSalesPipeline(from, to, projectStage)
+    buildCompletedSalesPipeline(from, to, projectStage, options?.location)
   ).option({ allowDiskUse: true });
 }
 
@@ -242,24 +439,32 @@ export async function buildCustomerSalesStats(to, options = {}) {
 
   const from = options?.from || null;
 
-  const matchStage = {
+  let matchStage = {
     ...getCompletedOrderMatch(),
   };
 
   const bounds = getCompletedSaleDateBoundsMatch(null, to);
   if (bounds) {
-    Object.assign(matchStage, {
+    matchStage = {
       $and: [
         { $or: matchStage.$or },
         bounds,
+        getCrmCountableOrderMatch(),
       ],
-    });
-    delete matchStage.$or;
+    };
   }
 
   if (telegramIds?.length) {
-    matchStage.userTelegramId = { $in: telegramIds };
+    if (matchStage.$and) {
+      matchStage.$and.push({
+        userTelegramId: { $in: telegramIds },
+      });
+    } else {
+      matchStage.userTelegramId = { $in: telegramIds };
+    }
   }
+
+  matchStage = applyLocationMatch(matchStage, options?.location);
 
   const pipeline = [
     { $match: matchStage },
@@ -352,7 +557,7 @@ export async function buildCustomerSalesStats(to, options = {}) {
 /**
  * Перші продажі лише для заданих telegramId (дешево vs повний loadFirstSales).
  */
-export async function loadFirstSalesForUsers(telegramIds = []) {
+export async function loadFirstSalesForUsers(telegramIds = [], options = {}) {
   const ids = [
     ...new Set(
       (telegramIds || [])
@@ -365,12 +570,17 @@ export async function loadFirstSalesForUsers(telegramIds = []) {
     return [];
   }
 
+  const matchStage = applyLocationMatch(
+    {
+      ...getCompletedOrderMatch(),
+      userTelegramId: { $in: ids },
+    },
+    options?.location
+  );
+
   return Order.aggregate([
     {
-      $match: {
-        ...getCompletedOrderMatch(),
-        userTelegramId: { $in: ids },
-      },
+      $match: matchStage,
     },
     {
       $addFields: {
@@ -414,7 +624,7 @@ export async function loadSalesHistory(to, options = {}) {
     return [];
   }
 
-  const matchStage = {
+  let matchStage = {
     ...getCompletedOrderMatch(),
   };
 
@@ -423,18 +633,26 @@ export async function loadSalesHistory(to, options = {}) {
     to
   );
   if (bounds) {
-    Object.assign(matchStage, {
+    matchStage = {
       $and: [
         { $or: matchStage.$or },
         bounds,
+        getCrmCountableOrderMatch(),
       ],
-    });
-    delete matchStage.$or;
+    };
   }
 
   if (telegramIds) {
-    matchStage.userTelegramId = { $in: telegramIds };
+    if (matchStage.$and) {
+      matchStage.$and.push({
+        userTelegramId: { $in: telegramIds },
+      });
+    } else {
+      matchStage.userTelegramId = { $in: telegramIds };
+    }
   }
+
+  matchStage = applyLocationMatch(matchStage, options?.location);
 
   const dateMatch = {
     crmSaleDate: {
@@ -533,7 +751,7 @@ export async function loadProductFirstPurchases(to, options = {}) {
     return [];
   }
 
-  const matchStage = {
+  let matchStage = {
     ...getCompletedOrderMatch(),
   };
 
@@ -542,18 +760,26 @@ export async function loadProductFirstPurchases(to, options = {}) {
     to
   );
   if (bounds) {
-    Object.assign(matchStage, {
+    matchStage = {
       $and: [
         { $or: matchStage.$or },
         bounds,
+        getCrmCountableOrderMatch(),
       ],
-    });
-    delete matchStage.$or;
+    };
   }
 
   if (telegramIds) {
-    matchStage.userTelegramId = { $in: telegramIds };
+    if (matchStage.$and) {
+      matchStage.$and.push({
+        userTelegramId: { $in: telegramIds },
+      });
+    } else {
+      matchStage.userTelegramId = { $in: telegramIds };
+    }
   }
+
+  matchStage = applyLocationMatch(matchStage, options?.location);
 
   const dateMatch = {
     crmSaleDate: {
@@ -618,6 +844,7 @@ export async function loadCanceledCount(from, to) {
   const rows = await Order.aggregate([
     {
       $match: {
+        ...getCrmCountableOrderMatch(),
         status: {
           $in: ["canceled", "annulled"],
         },
@@ -673,6 +900,7 @@ export async function loadCanceledOrders(
   return Order.aggregate([
     {
       $match: {
+        ...getCrmCountableOrderMatch(),
         status: {
           $in: [
             "canceled",

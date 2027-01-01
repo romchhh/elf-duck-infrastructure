@@ -203,7 +203,7 @@ export default function RevenueChart({
           </h3>
 
           <p className="mt-0.5 text-[12px] text-muted-foreground">
-            Тренд ключевых метрик во времени
+            Выручка, заказы и клиенты по дням выбранного периода
           </p>
         </div>
 

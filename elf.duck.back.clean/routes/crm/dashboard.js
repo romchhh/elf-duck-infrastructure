@@ -18,6 +18,11 @@ import {
 } from "./deps.js";
 import { loadProductCatalog } from "../../lib/crm/analytics/products.js";
 import { loadPartnerDirectory } from "../../lib/crm/analytics/partners.js";
+import PickupPoint from "../../models/PickupPoint.js";
+import {
+  filterOrdersByLocation,
+  normalizeDashboardLocationId,
+} from "../../lib/crm/sales.js";
 
 const router = express.Router();
 
@@ -40,11 +45,104 @@ function ordersInRange(orders, from, to) {
   });
 }
 
-function getDashboardCacheKey(range) {
+function getDashboardCacheKey(range, locationId = "all") {
   const fromMs = range?.from ? new Date(range.from).getTime() : 0;
   const toMs = range?.to ? new Date(range.to).getTime() : 0;
   const toBucket = Math.floor(toMs / 60_000);
-  return `${range?.key || "custom"}:${fromMs}:${toBucket}`;
+  return `${range?.key || "custom"}:${fromMs}:${toBucket}:${locationId || "all"}`;
+}
+
+function collectProductRevenue(order) {
+  let revenue = 0;
+  for (const item of order?.items || []) {
+    for (const flavor of item?.flavors || []) {
+      const qty = Number(flavor?.qty || 0);
+      const giftQty = Math.min(
+        qty,
+        Math.max(0, Number(flavor?.giftQty || 0))
+      );
+      revenue += (qty - giftQty) * Number(flavor?.unitPrice || 0);
+    }
+  }
+  return revenue;
+}
+
+function buildRevenueBreakdown(orders = []) {
+  let gross = 0;
+  let products = 0;
+  let cashback = 0;
+  let promo = 0;
+
+  for (const order of orders) {
+    const total = Number(order?.totalZl || 0);
+    gross += total;
+    products += collectProductRevenue(order);
+    cashback += Number(order?.payment?.cashbackAppliedZl || 0);
+    promo += Number(order?.payment?.promoDiscountZl || 0);
+  }
+
+  const delivery = Number((gross - products).toFixed(2));
+  const collected = Number((gross - cashback - promo).toFixed(2));
+
+  return {
+    gross: Number(gross.toFixed(2)),
+    products: Number(products.toFixed(2)),
+    delivery,
+    cashback: Number(cashback.toFixed(2)),
+    promo: Number(promo.toFixed(2)),
+    collected,
+  };
+}
+
+async function loadDashboardLocationOptions() {
+  const points = await PickupPoint.find({})
+    .select({ title: 1, key: 1, address: 1 })
+    .lean();
+
+  const options = [
+    {
+      id: "all",
+      name: "Все точки",
+      type: "all",
+    },
+  ];
+
+  for (const point of points) {
+    const title = String(point?.title || point?.address || point?.key || "").trim();
+    const key = String(point?.key || "").trim().toLowerCase();
+    const lowered = title.toLowerCase();
+    const isDeliveryPoint =
+      lowered === "курьер" ||
+      lowered === "courier" ||
+      lowered === "inpost" ||
+      key === "delivery" ||
+      key === "delivery-2";
+    const isTestPoint =
+      key === "elfduck-test" || lowered.includes("test");
+
+    if (isDeliveryPoint || isTestPoint) continue;
+
+    options.push({
+      id: `pickup:${String(point._id)}`,
+      name: title || "Точка самовывоза",
+      type: "pickup",
+    });
+  }
+
+  options.push(
+    {
+      id: "delivery:courier",
+      name: "Доставка — Варшава",
+      type: "courier",
+    },
+    {
+      id: "delivery:inpost",
+      name: "InPost / Польша",
+      type: "inpost",
+    }
+  );
+
+  return options;
 }
 
 router.get(
@@ -61,7 +159,11 @@ router.get(
           req.query?.to || ""
         );
 
-      const cacheKey = getDashboardCacheKey(range);
+      const locationId = normalizeDashboardLocationId(
+        req.query?.location || "all"
+      );
+
+      const cacheKey = getDashboardCacheKey(range, locationId);
       const cacheHit = dashboardCache.get(cacheKey);
       if (cacheHit && cacheHit.expiresAt > Date.now()) {
         return res.json(cacheHit.value);
@@ -72,7 +174,7 @@ router.get(
         return res.json(await pending);
       }
 
-      const work = buildDashboardPayload(range);
+      const work = buildDashboardPayload(range, locationId);
       dashboardInflight.set(cacheKey, work);
 
       try {
@@ -121,7 +223,7 @@ router.get(
   }
 );
 
-async function buildDashboardPayload(range) {
+async function buildDashboardPayload(range, locationId = "all") {
         let currentOrders;
         let previousOrders = [];
 
@@ -131,6 +233,7 @@ async function buildDashboardPayload(range) {
         const lookupPrefetch = Promise.all([
           loadProductCatalog(),
           loadPartnerDirectory(),
+          loadDashboardLocationOptions(),
         ]);
         lookupPrefetch.catch(() => {});
 
@@ -141,7 +244,8 @@ async function buildDashboardPayload(range) {
         ] = await Promise.all([
             loadSales(
             range.from,
-            range.to
+            range.to,
+            { includePayment: true }
             ),
 
             loadCanceledCount(
@@ -163,7 +267,8 @@ async function buildDashboardPayload(range) {
         ] = await Promise.all([
             loadSales(
             unionFrom,
-            range.to
+            range.to,
+            { includePayment: true }
             ),
 
             loadCanceledCount(
@@ -191,15 +296,27 @@ async function buildDashboardPayload(range) {
         );
         }
 
-      await lookupPrefetch;
+      const allCurrentOrders = currentOrders || [];
+      const allPreviousOrders = previousOrders || [];
+
+      const [, , locationOptions] = await lookupPrefetch;
 
       const hasComparison = range.key !== "all";
+
+      currentOrders = filterOrdersByLocation(
+        allCurrentOrders,
+        locationId
+      );
+      previousOrders = filterOrdersByLocation(
+        allPreviousOrders,
+        locationId
+      );
 
       const historyIds = new Set();
       if (range.key !== "all") {
         for (const order of [
-          ...(currentOrders || []),
-          ...(previousOrders || []),
+          ...(allCurrentOrders || []),
+          ...(allPreviousOrders || []),
         ]) {
           const tgId = String(order?.userTelegramId || "").trim();
           if (tgId) historyIds.add(tgId);
@@ -228,7 +345,7 @@ async function buildDashboardPayload(range) {
         topPartners,
       ] = await Promise.all([
         range.key === "all"
-          ? Promise.resolve(currentOrders)
+          ? Promise.resolve(allCurrentOrders)
           : historyIdList.length
             ? loadSalesHistory(range.to, {
                 telegramIds: historyIdList,
@@ -240,7 +357,9 @@ async function buildDashboardPayload(range) {
         range.key === "all"
           ? Promise.resolve(null)
           : historyIdList.length
-            ? loadFirstSalesForUsers(historyIdList)
+            ? loadFirstSalesForUsers(historyIdList, {
+                location: locationId,
+              })
             : Promise.resolve([]),
         range.key === "all"
           ? Promise.resolve(null)
@@ -248,6 +367,7 @@ async function buildDashboardPayload(range) {
             ? loadProductFirstPurchases(range.to, {
                 telegramIds: historyIdList,
                 from: historyFrom,
+                location: locationId,
               })
             : Promise.resolve([]),
         loadCanceledOrders(range.from, range.to),
@@ -257,9 +377,28 @@ async function buildDashboardPayload(range) {
         buildTopPartners({ currentOrders }),
       ]);
 
+      const currentCanceledOrders = filterOrdersByLocation(
+        currentCanceledOrdersForLocations,
+        locationId
+      );
+      const previousCanceledOrders = filterOrdersByLocation(
+        previousCanceledOrdersForLocations,
+        locationId
+      );
+
+      if (locationId !== "all") {
+        currentCanceled = currentCanceledOrders.length;
+        previousCanceled = previousCanceledOrders.length;
+      }
+
       const firstSaleByUser = new Map();
+      const kpiSalesHistory = filterOrdersByLocation(
+        salesHistory || [],
+        locationId
+      );
+
       if (range.key === "all") {
-        for (const order of salesHistory || []) {
+        for (const order of kpiSalesHistory) {
           const tgId = String(order?.userTelegramId || "").trim();
           if (!tgId || !order?.crmSaleDate) continue;
           const saleAt = new Date(order.crmSaleDate);
@@ -303,15 +442,18 @@ async function buildDashboardPayload(range) {
         buildProductPerformance({
           currentOrders,
           previousOrders,
-          salesHistory,
+          salesHistory: kpiSalesHistory,
           productFirstPurchases,
           range,
           hasComparison,
         }),
         buildLocationPerformance({
-          currentOrders,
-          previousOrders,
-          salesHistory,
+          currentOrders: allCurrentOrders,
+          previousOrders: allPreviousOrders,
+          salesHistory:
+            range.key === "all"
+              ? allCurrentOrders
+              : salesHistory,
           currentCanceledOrders: currentCanceledOrdersForLocations,
           previousCanceledOrders: previousCanceledOrdersForLocations,
           hasComparison,
@@ -322,7 +464,7 @@ async function buildDashboardPayload(range) {
         new Map();
 
         for (
-        const order of salesHistory
+        const order of kpiSalesHistory
         ) {
         const telegramId =
             String(
@@ -565,7 +707,7 @@ async function buildDashboardPayload(range) {
 
             for (
             const order of
-            currentCanceledOrdersForLocations || []
+            currentCanceledOrders || []
             ) {
             const dateKey =
                 new Intl.DateTimeFormat(
@@ -863,6 +1005,11 @@ async function buildDashboardPayload(range) {
             : null,
         },
         businessDynamics,
+        location: locationId,
+        locationOptions: Array.isArray(locationOptions)
+          ? locationOptions
+          : [],
+        revenueBreakdown: buildRevenueBreakdown(currentOrders),
         pushOpens: await (async () => {
           const rows = await BroadcastCampaign.find({
             startedAt: { $gte: range.from, $lt: range.to },
@@ -880,7 +1027,11 @@ async function buildDashboardPayload(range) {
             );
             purchases += Number(row?.purchases || 0);
           }
-          return { value: opens, purchases };
+          return {
+            value: opens,
+            purchases,
+            shopWide: locationId !== "all",
+          };
         })(),
         retention,
         products: productPerformance,

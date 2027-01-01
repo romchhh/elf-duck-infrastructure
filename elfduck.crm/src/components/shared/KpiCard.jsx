@@ -4,7 +4,7 @@ import Delta from '@/components/shared/Delta';
 
 export default function KpiCard({ label, value, delta, series, color = 'hsl(255 100% 68%)', suffix, invert }) {
   return (
-    <div className="min-w-0 rounded-2xl surface-card p-4 transition-colors hover:border-[hsl(255_100%_68%/0.25)]">
+    <div className="min-w-0 rounded-2xl surface-card p-4 transition-all hover:border-[hsl(255_100%_68%/0.28)] hover:bg-[hsl(234_22%_10%/0.55)]">
       <div className="flex items-center justify-between gap-2">
         <span className="truncate text-[11px] font-medium uppercase tracking-[0.1em] text-muted-2">{label}</span>
         {delta !== undefined && (

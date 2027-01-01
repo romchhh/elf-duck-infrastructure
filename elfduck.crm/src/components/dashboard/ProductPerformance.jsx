@@ -97,7 +97,12 @@ export default function ProductPerformance({ data, loading = false }) {
   return (
     <div className="rounded-2xl surface-card p-6">
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <h3 className="font-heading text-[15px] font-semibold text-foreground">Товары</h3>
+        <div>
+          <h3 className="font-heading text-[15px] font-semibold text-foreground">Товары</h3>
+          <p className="mt-0.5 text-[12px] text-muted-foreground">
+            Выручка товаров считается без стоимости доставки
+          </p>
+        </div>
         <div className="flex w-full flex-col gap-2 sm:w-auto sm:flex-row sm:items-center">
           <div className="flex w-full items-center gap-0.5 rounded-lg border border-border bg-[hsl(232_26%_7%)] p-0.5 sm:w-auto">
             {segments.map((s) => (

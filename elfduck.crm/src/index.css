@@ -82,9 +82,12 @@
 
 @layer utilities {
   .surface-card {
-    background: hsl(var(--card));
+    background:
+      linear-gradient(180deg, hsl(234 22% 9% / 0.92), hsl(var(--card)));
     border: 1px solid hsl(var(--border));
-    box-shadow: 0 1px 2px 0 rgba(0, 0, 0, 0.14);
+    box-shadow:
+      0 1px 0 hsl(0 0% 100% / 0.03) inset,
+      0 10px 28px -18px rgba(0, 0, 0, 0.55);
   }
   .surface-elevated {
     background: hsl(var(--card-2));

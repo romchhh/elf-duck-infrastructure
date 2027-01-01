@@ -41,6 +41,13 @@ export function getLocationIdentity(order) {
     return "delivery:inpost";
   }
 
+  if (
+    order?.deliveryType === "delivery" &&
+    order?.deliveryMethod === "dpd"
+  ) {
+    return "delivery:dpd";
+  }
+
   return "other";
 }
 
@@ -238,13 +245,22 @@ export async function buildLocationPerformance({
     )
       .trim()
       .toLowerCase();
+    const pointKey = String(point?.key || "")
+      .trim()
+      .toLowerCase();
 
     const isDeliveryPoint =
       pointTitle === "курьер" ||
       pointTitle === "courier" ||
-      pointTitle === "inpost";
+      pointTitle === "inpost" ||
+      pointKey === "delivery" ||
+      pointKey === "delivery-2";
 
-    if (isDeliveryPoint) {
+    const isTestPoint =
+      pointKey === "elfduck-test" ||
+      pointTitle.includes("test");
+
+    if (isDeliveryPoint || isTestPoint) {
       continue;
     }
 
@@ -525,6 +541,15 @@ export async function buildLocationPerformance({
 
           type =
             "inpost";
+        } else if (
+          identity ===
+          "delivery:dpd"
+        ) {
+          name =
+            "DPD";
+
+          type =
+            "dpd";
         }
 
         return {

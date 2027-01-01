@@ -57,6 +57,7 @@ function formatChartDate(value) {
 
 export default function RevenuePanel({
   revenue,
+  breakdown,
   series = [],
   loading = false,
 }) {
@@ -192,6 +193,27 @@ const renderXAxisTick = ({
           <span className="mb-1 text-[12px] text-muted-foreground">
             к предыдущему периоду
           </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-2 gap-2 sm:grid-cols-4">
+          {[
+            { label: 'Товары', value: breakdown?.products },
+            { label: 'Доставка', value: breakdown?.delivery },
+            { label: 'Кэшбэк', value: breakdown?.cashback },
+            { label: 'К оплате', value: breakdown?.collected },
+          ].map((item) => (
+            <div
+              key={item.label}
+              className="rounded-xl border border-border-soft bg-[hsl(232_26%_7%/0.8)] px-3 py-2"
+            >
+              <div className="text-[10px] uppercase tracking-[0.08em] text-muted-2">
+                {item.label}
+              </div>
+              <div className="mt-1 text-[12px] font-medium tabular-nums text-foreground">
+                {loading ? '—' : currency(item.value)}
+              </div>
+            </div>
+          ))}
         </div>
 
         <div className="mt-5 h-[140px] min-w-0">
