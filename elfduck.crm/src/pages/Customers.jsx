@@ -18,6 +18,8 @@ import { setCrmSessionToken } from '@/lib/crmSession';
 import { TEGGER_URL } from '@/lib/navConfig';
 import { isMiniAppSession, useCrmSession } from '@/lib/crmMiniApp';
 import { useTableSort } from '@/lib/tableSort';
+import CrmAvatar from '@/components/shared/CrmAvatar';
+import { CustomerListSkeleton } from '@/components/shared/ListSkeletons';
 
 const statusFilters = [
   { key: 'all', label: 'Все' },
@@ -65,20 +67,6 @@ const formatLastOrder = (value) => {
     }
   ).format(new Date(value));
 };
-
-function Avatar({ name }) {
-  const initials = String(name || '—')
-    .split(' ')
-    .map((p) => p[0])
-    .filter(Boolean)
-    .slice(0, 2)
-    .join('');
-  return (
-    <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[hsl(234_22%_18%)] to-[hsl(234_22%_10%)] text-[11px] font-semibold text-foreground">
-      {initials}
-    </div>
-  );
-}
 
 export default function Customers() {
   const queryClient = useQueryClient();
@@ -495,7 +483,7 @@ const handleOpenInTegger = async () => {
               className={cn('h-4 w-4', r.isFavorite && 'fill-current')}
             />
           </button>
-          <Avatar name={r.name} />
+          <CrmAvatar name={r.name} photoUrl={r.photoUrl} size="sm" />
           <button
             type="button"
             onClick={(event) => {
@@ -653,21 +641,7 @@ const handleOpenInTegger = async () => {
       ) : null}
 
       <div className="rounded-2xl surface-card p-2">
-        {isLoading ? (
-          <>
-            <div className="space-y-2.5 p-2 md:hidden">
-              {[0, 1, 2, 3].map((key) => (
-                <div
-                  key={key}
-                  className="h-[148px] animate-pulse rounded-2xl border border-white/6 bg-white/[0.03]"
-                />
-              ))}
-            </div>
-            <div className="hidden px-4 py-10 text-center text-[13px] text-muted-foreground md:block">
-              Загружаем клиентов…
-            </div>
-          </>
-        ) : null}
+        {isLoading ? <CustomerListSkeleton /> : null}
 
         {isError ? (
           <div className="px-4 py-10 text-center text-[13px] text-red-400">
@@ -830,7 +804,7 @@ function CustomerMobileRow({
           />
         </button>
 
-        <Avatar name={r.name} />
+        <CrmAvatar name={r.name} photoUrl={r.photoUrl} />
         <div className="min-w-0 flex-1 text-left">
           <div className="truncate text-[13px] font-medium text-foreground">
             {r.name}

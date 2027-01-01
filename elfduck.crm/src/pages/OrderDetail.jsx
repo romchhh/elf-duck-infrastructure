@@ -3,6 +3,9 @@ import { Link, useNavigate, useParams } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft } from 'lucide-react';
 import Badge from '@/components/shared/Badge';
+import CrmAvatar from '@/components/shared/CrmAvatar';
+import ProductThumbs from '@/components/shared/ProductThumbs';
+import { DetailSkeleton } from '@/components/shared/ListSkeletons';
 import { crmFetchJson } from '@/lib/crmFetch';
 
 const statusMap = {
@@ -66,11 +69,7 @@ export default function OrderDetail() {
         К заказам
       </button>
 
-      {query.isLoading ? (
-        <div className="rounded-2xl surface-card p-4 text-[13px] text-muted-2">
-          Загружаем заказ…
-        </div>
-      ) : null}
+      {query.isLoading ? <DetailSkeleton /> : null}
 
       {query.isError ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-100">
@@ -100,14 +99,21 @@ export default function OrderDetail() {
             {order.customer?.telegramId ? (
               <Link
                 to={`/sales/customers/${encodeURIComponent(order.customer.telegramId)}`}
-                className="mt-1 block"
+                className="mt-2 flex items-center gap-3"
               >
-                <div className="text-[16px] font-semibold text-foreground">
-                  {order.customer.name}
-                </div>
-                <div className="text-[12px] text-muted-2">
-                  {order.customer.handle}
-                  {order.customer.telegramId ? ` · ID ${order.customer.telegramId}` : ''}
+                <CrmAvatar
+                  name={order.customer.name}
+                  photoUrl={order.customer.photoUrl}
+                  size="lg"
+                />
+                <div className="min-w-0">
+                  <div className="text-[16px] font-semibold text-foreground">
+                    {order.customer.name}
+                  </div>
+                  <div className="text-[12px] text-muted-2">
+                    {order.customer.handle}
+                    {order.customer.telegramId ? ` · ID ${order.customer.telegramId}` : ''}
+                  </div>
                 </div>
               </Link>
             ) : (
@@ -165,8 +171,19 @@ export default function OrderDetail() {
                     key={`${item.productKey}-${index}`}
                     className="rounded-2xl border border-white/6 bg-black/15 p-3"
                   >
-                    <div className="text-[13px] font-medium">
-                      {item.title || item.productKey || 'Товар'}
+                    <div className="flex items-center gap-3">
+                      <ProductThumbs
+                        items={[{
+                          productKey: item.productKey,
+                          title: item.title,
+                          image: item.image,
+                        }]}
+                        max={1}
+                        size="lg"
+                      />
+                      <div className="text-[13px] font-medium">
+                        {item.title || item.productKey || 'Товар'}
+                      </div>
                     </div>
                     <ul className="mt-2 space-y-1">
                       {(item.flavors || []).map((flavor, flavorIndex) => (

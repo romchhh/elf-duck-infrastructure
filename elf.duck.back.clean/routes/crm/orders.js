@@ -19,6 +19,7 @@ import {
   resolveScopedDashboardLocation,
 } from "../../lib/crm/miniAppScope.js";
 import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
+import { crmPreviewItems } from "../../lib/crm/orderPreview.js";
 
 const router = express.Router();
 
@@ -115,6 +116,7 @@ router.get(
                 username: 1,
                 firstName: 1,
                 lastName: 1,
+                photoUrl: 1,
               })
               .lean()
           : [];
@@ -204,8 +206,10 @@ router.get(
           username,
           handle,
           telegramId,
+          photoUrl: String(user?.photoUrl || "").trim(),
           date: order?.crmOrderDate,
           items,
+          previewItems: crmPreviewItems(order?.items || []),
           amount: Number(order?.totalZl || 0),
           payment: getCrmPaymentLabel(order?.payment?.method),
           delivery: getCrmDeliveryLabel(order),
@@ -378,6 +382,7 @@ router.get("/orders/:orderId", async (req, res) => {
             username: 1,
             firstName: 1,
             lastName: 1,
+            photoUrl: 1,
           })
           .lean()
       : null;
@@ -435,6 +440,7 @@ router.get("/orders/:orderId", async (req, res) => {
           name: fullName || (username ? `@${username}` : telegramId),
           username,
           handle: username ? `@${username}` : telegramId,
+          photoUrl: String(user?.photoUrl || "").trim(),
         },
       },
     });

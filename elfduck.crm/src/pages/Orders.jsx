@@ -11,6 +11,9 @@ import MetricGrid from '@/components/shared/MetricGrid';
 import { usePeriod } from '@/lib/PeriodContext';
 import { crmFetch, CRM_API_URL } from '@/lib/crmFetch';
 import { useTableSort } from '@/lib/tableSort';
+import CrmAvatar from '@/components/shared/CrmAvatar';
+import ProductThumbs from '@/components/shared/ProductThumbs';
+import { OrderListSkeleton } from '@/components/shared/ListSkeletons';
 
 const statusMap = {
   done: 'done',
@@ -311,12 +314,15 @@ export default function Orders() {
       header: 'Клиент',
       sortable: false,
       render: (r) => (
-        <div>
-          <div className="font-medium text-foreground">
-            {getCustomerName(r)}
-          </div>
-          <div className="text-[11px] text-muted-2">
-            {getCustomerHandle(r)}
+        <div className="flex items-center gap-2">
+          <CrmAvatar name={getCustomerName(r)} photoUrl={r.photoUrl} size="sm" />
+          <div className="min-w-0">
+            <div className="font-medium text-foreground">
+              {getCustomerName(r)}
+            </div>
+            <div className="text-[11px] text-muted-2">
+              {getCustomerHandle(r)}
+            </div>
           </div>
         </div>
       ),
@@ -339,9 +345,12 @@ export default function Orders() {
       header: 'Товары',
       sortable: false,
       render: (r) => (
-        <span className="text-muted-foreground">
-          {r.items}
-        </span>
+        <div className="flex min-w-0 items-center gap-2">
+          <ProductThumbs items={r.previewItems} />
+          <span className="min-w-0 truncate text-muted-foreground">
+            {r.items}
+          </span>
+        </div>
       ),
     },
 
@@ -434,11 +443,7 @@ export default function Orders() {
 
       <div className="rounded-2xl surface-card p-2">
 
-        {isLoading && (
-          <div className="px-4 py-10 text-center text-[13px] text-muted-foreground">
-            Загружаем заказы…
-          </div>
-        )}
+        {isLoading && <OrderListSkeleton />}
 
         {isError && (
           <div className="px-4 py-10 text-center text-[13px] text-red-400">
@@ -532,27 +537,24 @@ function OrderMobileRow({
 
       <div className="flex items-start justify-between gap-2">
 
-        <div className="min-w-0">
-
-          <div className="font-mono text-[11px] text-muted-foreground">
-            {r.orderNo}
-          </div>
-
-          <div className="min-w-0 truncate">
-            <div className="font-medium text-foreground">
+        <div className="flex min-w-0 items-start gap-2.5">
+          <CrmAvatar name={getCustomerName(r)} photoUrl={r.photoUrl} />
+          <div className="min-w-0">
+            <div className="font-mono text-[11px] text-muted-foreground">
+              {r.orderNo}
+            </div>
+            <div className="truncate font-medium text-foreground">
               {getCustomerName(r)}
             </div>
-            <div className="text-[11px] text-muted-2">
+            <div className="truncate text-[11px] text-muted-2">
               {getCustomerHandle(r)}
             </div>
+            <div className="text-[11px] text-muted-2">
+              {formatOrderDate(
+                r.date
+              )}
+            </div>
           </div>
-
-          <div className="text-[11px] text-muted-2">
-            {formatOrderDate(
-              r.date
-            )}
-          </div>
-
         </div>
 
         <Badge
@@ -563,8 +565,11 @@ function OrderMobileRow({
 
       </div>
 
-      <div className="mt-2 text-[12px] text-muted-foreground">
-        {r.items}
+      <div className="mt-3 flex items-center gap-2">
+        <ProductThumbs items={r.previewItems} />
+        <div className="min-w-0 truncate text-[12px] text-muted-foreground">
+          {r.items}
+        </div>
       </div>
 
       <div className="mt-3 border-t border-border-soft pt-3">

@@ -30,6 +30,7 @@ import {
   resolveScopedDashboardLocation,
 } from "../../lib/crm/miniAppScope.js";
 import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
+import { crmPreviewItems } from "../../lib/crm/orderPreview.js";
 
 const router = express.Router();
 
@@ -441,6 +442,7 @@ router.get(
                 firstName: 1,
                 lastName: 1,
                 cashbackBalance: 1,
+                photoUrl: 1,
               })
               .lean()
           : [];
@@ -468,6 +470,7 @@ router.get(
           username,
           handle: username ? `@${username}` : row.telegramId,
           cashback: Number(user?.cashbackBalance || row.cashback || 0),
+          photoUrl: String(user?.photoUrl || "").trim(),
         };
       });
 
@@ -576,6 +579,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
         firstName: 1,
         lastName: 1,
         languageCode: 1,
+        photoUrl: 1,
       })
       .lean();
 
@@ -610,6 +614,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
           createdAt: 1,
           pickupPointId: 1,
           isTestOrder: 1,
+          items: 1,
         })
         .populate("pickupPointId", "title key")
         .lean(),
@@ -677,6 +682,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
         date: order.createdAt || purchaseAt,
         point: pointTitle,
         finished: finishedPurchase,
+        previewItems: crmPreviewItems(order.items || []),
       };
     });
 
@@ -715,6 +721,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
         username,
         displayName,
         handle: username ? `@${username}` : telegramId,
+        photoUrl: String(user.photoUrl || "").trim(),
       },
       stats: {
         completedOrders: finishedCount,

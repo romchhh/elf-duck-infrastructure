@@ -4,6 +4,9 @@ import { useQuery } from '@tanstack/react-query';
 import { ArrowLeft, Search } from 'lucide-react';
 
 import PageHeader from '@/components/shared/PageHeader';
+import CrmAvatar from '@/components/shared/CrmAvatar';
+import ProductThumbs from '@/components/shared/ProductThumbs';
+import { DetailSkeleton } from '@/components/shared/ListSkeletons';
 import { crmFetchJson } from '@/lib/crmFetch';
 
 function formatDateTime(value) {
@@ -174,7 +177,17 @@ export function CustomerCheckPanel({ embedded = false }) {
             </div>
           ) : null}
           {searchResultsQuery.isFetching ? (
-            <div className="text-[13px] text-muted-2">Ищем…</div>
+            <div className="space-y-2">
+              {[0, 1, 2].map((key) => (
+                <div key={key} className="flex items-center gap-3 py-2">
+                  <div className="h-10 w-10 animate-pulse rounded-full bg-white/10" />
+                  <div className="min-w-0 flex-1 space-y-2">
+                    <div className="h-3 w-2/3 animate-pulse rounded bg-white/10" />
+                    <div className="h-2.5 w-1/3 animate-pulse rounded bg-white/8" />
+                  </div>
+                </div>
+              ))}
+            </div>
           ) : searchRows.length === 0 ? null : (
             <ul className="divide-y divide-border">
               {searchRows.map((row) => {
@@ -192,15 +205,21 @@ export function CustomerCheckPanel({ embedded = false }) {
                         }
                         navigate(`/sales/customers/${encodeURIComponent(id)}`);
                       }}
-                      className="flex w-full items-start justify-between gap-3 px-1 py-2.5 text-left hover:bg-white/[0.03]"
+                      className="flex w-full items-center justify-between gap-3 px-1 py-2.5 text-left hover:bg-white/[0.03]"
                     >
-                      <div className="min-w-0">
-                        <div className="truncate text-[13px] font-medium">
-                          {name || (username ? `@${username}` : id)}
-                        </div>
-                        <div className="mt-0.5 text-[11px] text-muted-2">
-                          {username ? `@${username} · ` : null}
-                          ID {id}
+                      <div className="flex min-w-0 items-center gap-3">
+                        <CrmAvatar
+                          name={name || username || id}
+                          photoUrl={row.photoUrl}
+                        />
+                        <div className="min-w-0">
+                          <div className="truncate text-[13px] font-medium">
+                            {name || (username ? `@${username}` : id)}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-muted-2">
+                            {username ? `@${username} · ` : null}
+                            ID {id}
+                          </div>
                         </div>
                       </div>
                       <span className="shrink-0 text-right text-[11px] text-muted-2">
@@ -223,9 +242,7 @@ export function CustomerCheckPanel({ embedded = false }) {
           отзывов.
         </div>
       ) : cardQuery.isLoading ? (
-        <div className="rounded-2xl surface-card p-4 text-[13px] text-muted-2">
-          Загрузка карточки…
-        </div>
+        <DetailSkeleton />
       ) : cardQuery.isError ? (
         <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-4 text-[13px] text-amber-100">
           {cardQuery.error?.message ||
@@ -240,12 +257,25 @@ export function CustomerCheckPanel({ embedded = false }) {
           ) : null}
 
           <div className="rounded-2xl surface-card p-4">
-            <div className="text-[18px] font-semibold text-foreground">
-              {card.client?.displayName ||
-                card.client?.handle ||
-                card.client?.telegramId}
+            <div className="flex items-center gap-3">
+              <CrmAvatar
+                name={
+                  card.client?.displayName ||
+                  card.client?.handle ||
+                  card.client?.telegramId
+                }
+                photoUrl={card.client?.photoUrl}
+                size="lg"
+              />
+              <div className="min-w-0">
+                <div className="text-[18px] font-semibold text-foreground">
+                  {card.client?.displayName ||
+                    card.client?.handle ||
+                    card.client?.telegramId}
+                </div>
+              </div>
             </div>
-            <div className="mt-1 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted-2">
+            <div className="mt-3 flex flex-wrap gap-x-3 gap-y-1 text-[12px] text-muted-2">
               {card.client?.username ? (
                 <a
                   href={`https://t.me/${encodeURIComponent(card.client.username)}`}
@@ -335,6 +365,11 @@ export function CustomerCheckPanel({ embedded = false }) {
                       <div className="mt-1 text-[12px] text-muted-2">
                         {o.point || '—'}
                       </div>
+                      {Array.isArray(o.previewItems) && o.previewItems.length > 0 ? (
+                        <div className="mt-2">
+                          <ProductThumbs items={o.previewItems} />
+                        </div>
+                      ) : null}
                     </>
                   );
 
