@@ -17,47 +17,43 @@ export default function MobileNav({ open, onClose }) {
     <div className={cn('fixed inset-0 z-50 lg:hidden', open ? 'pointer-events-auto' : 'pointer-events-none')}>
       <div
         onClick={onClose}
-        className={cn('absolute inset-0 bg-black/60 backdrop-blur-sm transition-opacity duration-300', open ? 'opacity-100' : 'opacity-0')}
+        className={cn('absolute inset-0 bg-black/65 backdrop-blur-sm transition-opacity duration-300', open ? 'opacity-100' : 'opacity-0')}
       />
       <aside
         className={cn(
-          'absolute left-0 top-0 flex h-full w-[280px] max-w-[85vw] flex-col border-r border-border bg-[hsl(232_28%_5%)] transition-transform duration-300',
-          open ? 'translate-x-0' : '-translate-x-full'
+          'absolute inset-x-0 bottom-0 flex max-h-[86dvh] flex-col rounded-t-[28px] border border-white/8 bg-[hsl(232_28%_6%)] pb-[max(1rem,env(safe-area-inset-bottom))] shadow-[0_-20px_60px_-24px_rgba(0,0,0,0.8)] transition-transform duration-300',
+          open ? 'translate-y-0' : 'translate-y-full'
         )}
       >
-        {/* Logo + close */}
-        <div className="flex items-center justify-between px-5 py-5">
+        <div className="mx-auto mt-2 h-1.5 w-12 rounded-full bg-white/15" />
+        <div className="flex items-center justify-between px-5 py-4">
           <div className="flex items-center gap-2.5">
-<div className="flex h-8 w-8 items-center justify-center overflow-hidden rounded-lg">
-
-  <img
-
-    src={BRAND_LOGO_URL}
-
-    alt="ElfDuck"
-
-    className="h-full w-full object-cover"
-
-  />
-
-</div>
-            <div className="font-heading text-[16px] font-semibold tracking-tight text-foreground">ELFDUCK</div>
+            <div className="flex h-9 w-9 items-center justify-center overflow-hidden rounded-2xl">
+              <img
+                src={BRAND_LOGO_URL}
+                alt="ElfDuck"
+                className="h-full w-full object-cover"
+              />
+            </div>
+            <div>
+              <div className="font-heading text-[16px] font-semibold tracking-tight text-foreground">ELFDUCK</div>
+              <div className="text-[11px] text-muted-2">{profileRole} · {profileTitle}</div>
+            </div>
           </div>
           <button
             onClick={onClose}
-            className="inline-flex h-9 w-9 items-center justify-center rounded-lg border border-border text-muted-foreground transition-colors hover:text-foreground"
+            className="inline-flex h-10 w-10 items-center justify-center rounded-2xl border border-white/8 text-muted-foreground transition-colors hover:text-foreground"
             aria-label="Закрыть меню"
           >
             <X className="h-5 w-5" />
           </button>
         </div>
 
-        {/* Nav */}
-        <nav className="flex-1 overflow-y-auto scrollbar-thin px-3 pb-4">
+        <nav className="flex-1 overflow-y-auto scrollbar-thin px-4 pb-4">
           {groups.map((g) => (
-            <div key={g.label} className="mb-5">
-              <div className="px-3 pb-2 text-[10px] font-semibold uppercase tracking-[0.14em] text-muted-2">{g.label}</div>
-              <div className="space-y-0.5">
+            <div key={g.label} className="mb-4">
+              <div className="px-2 pb-2 text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-2">{g.label}</div>
+              <div className="grid grid-cols-2 gap-2">
                 {g.items.map((it) =>
                   it.external && it.href ? (
                     <a
@@ -66,9 +62,9 @@ export default function MobileNav({ open, onClose }) {
                       target="_blank"
                       rel="noreferrer"
                       onClick={onClose}
-                      className="group flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] text-muted-foreground transition-all hover:bg-[hsl(234_22%_11%/0.5)] hover:text-foreground"
+                      className="flex min-h-[56px] items-center gap-3 rounded-2xl border border-white/6 bg-white/[0.03] px-3 py-2 text-[13px] text-muted-foreground"
                     >
-                      <it.icon className="h-4 w-4 shrink-0 text-muted-2 group-hover:text-muted-foreground" />
+                      <it.icon className="h-4 w-4 shrink-0 text-muted-2" />
                       <span className="font-medium">{it.label}</span>
                     </a>
                   ) : (
@@ -79,18 +75,17 @@ export default function MobileNav({ open, onClose }) {
                       onClick={onClose}
                       className={({ isActive }) =>
                         cn(
-                          'group flex min-h-[44px] items-center gap-3 rounded-lg px-3 py-2 text-[14px] transition-all',
+                          'flex min-h-[56px] items-center gap-3 rounded-2xl border px-3 py-2 text-[13px] transition-all',
                           isActive
-                            ? 'bg-[hsl(255_100%_68%/0.1)] text-foreground shadow-[inset_0_0_0_1px_hsl(255_100%_68%/0.18)]'
-                            : 'text-muted-foreground hover:bg-[hsl(234_22%_11%/0.5)] hover:text-foreground'
+                            ? 'border-[hsl(255_100%_68%/0.28)] bg-[hsl(255_100%_68%/0.12)] text-foreground'
+                            : 'border-white/6 bg-white/[0.03] text-muted-foreground'
                         )
                       }
                     >
                       {({ isActive }) => (
                         <>
-                          <it.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-[hsl(255_100%_72%)]' : 'text-muted-2 group-hover:text-muted-foreground')} />
+                          <it.icon className={cn('h-4 w-4 shrink-0', isActive ? 'text-[hsl(255_100%_74%)]' : 'text-muted-2')} />
                           <span className="font-medium">{it.label}</span>
-                          {isActive && <span className="ml-auto h-1.5 w-1.5 rounded-full bg-[hsl(255_100%_72%)]" />}
                         </>
                       )}
                     </NavLink>
@@ -100,19 +95,6 @@ export default function MobileNav({ open, onClose }) {
             </div>
           ))}
         </nav>
-
-        {/* Profile */}
-        <div className="border-t border-border p-3">
-          <div className="flex min-h-[44px] items-center gap-3 rounded-lg px-2 py-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-full bg-gradient-to-br from-[hsl(234_22%_18%)] to-[hsl(234_22%_12%)] text-[12px] font-semibold text-foreground">
-              ED
-            </div>
-            <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium text-foreground">{profileTitle}</div>
-              <div className="truncate text-[11px] text-muted-2">{profileRole}</div>
-            </div>
-          </div>
-        </div>
       </aside>
     </div>
   );

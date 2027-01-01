@@ -12,7 +12,7 @@ export default function LocationFilter({
     : [{ id: 'all', name: 'Все точки', type: 'all' }];
 
   return (
-    <label className="inline-flex min-w-[220px] items-center gap-2 rounded-xl border border-border bg-[hsl(232_26%_7%)] px-3 py-2">
+    <label className="inline-flex w-full min-w-0 items-center gap-2 rounded-2xl border border-white/8 bg-[hsl(232_26%_7%)] px-3 py-2.5 sm:w-auto sm:min-w-[220px] sm:rounded-xl sm:py-2">
       <MapPin className="h-3.5 w-3.5 shrink-0 text-muted-2" />
       <span className="sr-only">Точка продаж</span>
       <select

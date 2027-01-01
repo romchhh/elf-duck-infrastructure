@@ -87,19 +87,19 @@ export default function RevenuePanel({
   ];
 
   return (
-    <div className="relative overflow-hidden rounded-2xl surface-card p-6">
+    <div className="relative overflow-hidden rounded-[24px] surface-card p-4 sm:p-6">
       <div className="pointer-events-none absolute -right-20 -top-24 h-64 w-64 rounded-full bg-[hsl(255_100%_68%/0.08)] blur-3xl" />
 
       <div className="relative">
         <div className="flex items-start justify-between gap-3">
           <div>
-            <div className="text-[12px] font-medium uppercase tracking-[0.1em] text-muted-2">
+            <div className="text-[11px] font-medium uppercase tracking-[0.12em] text-muted-2 sm:text-[12px]">
               Чистая выручка
             </div>
-            <div className="mt-2 font-heading text-[36px] font-semibold leading-none tracking-tight tabular-nums text-foreground">
+            <div className="mt-2 font-heading text-[30px] font-semibold leading-none tracking-tight tabular-nums text-foreground sm:text-[36px]">
               {loading ? '—' : currency(value)}
             </div>
-            <div className="mt-2 text-[12px] text-muted-foreground">
+            <div className="mt-2 hidden text-[12px] text-muted-foreground sm:block">
               Сколько осталось к оплате после кэшбэка и промокодов
             </div>
           </div>
@@ -128,7 +128,18 @@ export default function RevenuePanel({
           </div>
         )}
 
-        <div className="mt-4 space-y-2 rounded-xl border border-border-soft bg-[hsl(232_26%_7%/0.8)] p-3">
+        <div className="mt-4 grid grid-cols-3 gap-2 sm:hidden">
+          {rows.map((item) => (
+            <div key={item.label} className="rounded-2xl border border-white/5 bg-[hsl(232_26%_7%/0.8)] px-2.5 py-2">
+              <div className="truncate text-[10px] text-muted-2">{item.label}</div>
+              <div className="mt-1 truncate text-[12px] font-semibold tabular-nums text-foreground">
+                {loading ? '—' : currency(item.value)}
+              </div>
+            </div>
+          ))}
+        </div>
+
+        <div className="mt-4 hidden space-y-2 rounded-xl border border-border-soft bg-[hsl(232_26%_7%/0.8)] p-3 sm:block">
           {rows.map((item) => (
             <div
               key={item.label}
@@ -151,7 +162,7 @@ export default function RevenuePanel({
           </div>
         </div>
 
-        <div className="mt-5 h-[120px] min-w-0">
+        <div className="mt-4 h-[108px] min-w-0 sm:mt-5 sm:h-[120px]">
           <ResponsiveContainer width="100%" height="100%">
             <AreaChart
               data={data}

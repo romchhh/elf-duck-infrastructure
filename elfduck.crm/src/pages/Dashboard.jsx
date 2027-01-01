@@ -111,7 +111,7 @@ export default function Dashboard() {
     : [];
 
   return (
-    <div className="space-y-5">
+    <div className="mobile-fade-up space-y-4 lg:space-y-5">
       {isError && (
         <div className="rounded-2xl border border-red-500/20 bg-red-500/5 px-4 py-3 text-[13px] text-red-300">
           Не удалось загрузить данные CRM: {error?.message || 'неизвестная ошибка'}
@@ -119,7 +119,7 @@ export default function Dashboard() {
       )}
 
       <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
-        <div>
+        <div className="hidden sm:block">
           <div className="text-[13px] font-semibold text-foreground">
             Обзор продаж
           </div>
@@ -129,6 +129,9 @@ export default function Dashboard() {
               : 'Чистая выручка и показатели за выбранный период'}
           </div>
         </div>
+        {isFetching && !isLoading ? (
+          <div className="text-[12px] text-muted-foreground sm:hidden">Обновляем цифры…</div>
+        ) : null}
         <LocationFilter
           options={data?.locationOptions}
           value={locationId}
@@ -137,7 +140,7 @@ export default function Dashboard() {
         />
       </div>
 
-      <div className="grid grid-cols-12 gap-5">
+      <div className="grid grid-cols-12 gap-3 lg:gap-5">
         <div className="col-span-12 xl:col-span-5">
           <RevenuePanel
             netRevenue={data?.netRevenue}

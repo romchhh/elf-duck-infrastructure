@@ -640,7 +640,7 @@ function OrderMobileRow({
   r,
 }) {
   return (
-    <div className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3.5">
+    <div className="rounded-2xl border border-white/6 bg-[hsl(232_26%_7%)] p-3.5 shadow-[0_10px_28px_-22px_rgba(0,0,0,0.7)]">
 
       <div className="flex items-start justify-between gap-2">
 

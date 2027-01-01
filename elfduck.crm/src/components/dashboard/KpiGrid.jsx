@@ -226,38 +226,57 @@ export default function KpiGrid({
     },
   ];
 
+  const primaryKeys = new Set(['orders', 'avgCheck', 'customers', 'repeat']);
+  const primaryCards = cards.filter((card) => primaryKeys.has(card.key));
+  const secondaryCards = cards.filter((card) => !primaryKeys.has(card.key));
+
+  const renderCard = (card, compact = false) => (
+    <KpiCard
+      key={card.key}
+      label={card.label}
+      value={
+        loading
+          ? '—'
+          : card.fmt(
+              card.value
+            )
+      }
+      delta={
+        loading
+          ? null
+          : card.delta
+      }
+      series={
+        compact ? [] : card.spark
+      }
+      color={
+        card.color
+      }
+      suffix={
+        card.suffix
+      }
+      invert={
+        card.invert
+      }
+      compact={compact}
+    />
+  );
+
   return (
-    <div className="grid grid-cols-2 gap-4 lg:grid-cols-3">
-      {cards.map((card) => (
-        <KpiCard
-          key={card.key}
-          label={card.label}
-          value={
-            loading
-              ? '—'
-              : card.fmt(
-                  card.value
-                )
-          }
-          delta={
-            loading
-              ? null
-              : card.delta
-          }
-          series={
-            card.spark
-          }
-          color={
-            card.color
-          }
-          suffix={
-            card.suffix
-          }
-          invert={
-            card.invert
-          }
-        />
-      ))}
+    <div className="space-y-3">
+      <div className="grid grid-cols-2 gap-2.5 lg:hidden">
+        {primaryCards.map((card) => renderCard(card, true))}
+      </div>
+      <div className="-mx-3 flex gap-2 overflow-x-auto px-3 pb-1 no-scrollbar lg:hidden">
+        {secondaryCards.map((card) => (
+          <div key={card.key} className="min-w-[148px] flex-1">
+            {renderCard(card, true)}
+          </div>
+        ))}
+      </div>
+      <div className="hidden gap-4 lg:grid lg:grid-cols-3">
+        {cards.map((card) => renderCard(card))}
+      </div>
     </div>
   );
 }
