@@ -15,14 +15,14 @@ import {
 import {
   aggregateCanceledPeriod,
   aggregateDashboardPeriod,
+  aggregateDashboardProducts,
   aggregateFirstSales,
-  aggregateFirstSalesByLocation,
-  aggregateProductFirstPurchases,
-  aggregateSaleDates,
+  aggregateLocationRepeats,
+  aggregateProductRepeats,
+  aggregateRetention,
   buildLocationPerformanceFromAgg,
   buildMetricsFromAgg,
   buildProductPerformanceFromAgg,
-  buildRetentionFromDates,
   buildTopPartnersFromCustomers,
   canceledCountForLocation,
   readTotals,
@@ -155,19 +155,21 @@ router.get("/dashboard", async (req, res) => {
 
 async function buildDashboardPayload(range, locationId = "all") {
   const hasComparison = range.key !== "all";
-  const datesFrom = hasComparison
-    ? range.previousFrom || range.from
-    : range.from;
 
   const [
     currentAgg,
     previousAgg,
     locationCurrentAgg,
     locationPreviousAgg,
+    currentProducts,
+    previousProducts,
+    currentProductRepeats,
+    currentLocationRepeats,
+    previousLocationRepeats,
     firstSaleByUser,
     currentCanceledAgg,
     previousCanceledAgg,
-    saleDates,
+    retentionDates,
     locationOptions,
   ] = await Promise.all([
     aggregateDashboardPeriod(range.from, range.to, locationId),
@@ -180,31 +182,22 @@ async function buildDashboardPayload(range, locationId = "all") {
     locationId === "all" || !hasComparison
       ? Promise.resolve(null)
       : aggregateDashboardPeriod(range.previousFrom, range.previousTo, "all"),
+    aggregateDashboardProducts(range.from, range.to, locationId),
+    hasComparison
+      ? aggregateDashboardProducts(range.previousFrom, range.previousTo, locationId)
+      : Promise.resolve(null),
+    aggregateProductRepeats(range.from, range.to, locationId),
+    aggregateLocationRepeats(range.from, range.to),
+    hasComparison
+      ? aggregateLocationRepeats(range.previousFrom, range.previousTo)
+      : Promise.resolve([]),
     aggregateFirstSales(locationId),
     aggregateCanceledPeriod(range.from, range.to),
     hasComparison
       ? aggregateCanceledPeriod(range.previousFrom, range.previousTo)
       : Promise.resolve(null),
-    aggregateSaleDates(datesFrom, range.to, locationId),
+    aggregateRetention(range.from, range.to, locationId),
     loadDashboardLocationOptions(),
-  ]);
-
-  const periodCustomerIds = [
-    ...new Set(
-      [
-        ...(currentAgg?.customers || []),
-        ...(previousAgg?.customers || []),
-        ...(locationCurrentAgg?.customers || []),
-        ...(locationPreviousAgg?.customers || []),
-      ]
-        .map((row) => String(row?._id || "").trim())
-        .filter(Boolean)
-    ),
-  ];
-
-  const [firstSalesByLocation, productFirstPurchases] = await Promise.all([
-    aggregateFirstSalesByLocation(periodCustomerIds),
-    aggregateProductFirstPurchases(range.to, locationId, periodCustomerIds),
   ]);
 
   const locationsCurrent = locationId === "all" ? currentAgg : locationCurrentAgg;
@@ -239,9 +232,9 @@ async function buildDashboardPayload(range, locationId = "all") {
 
   const [productPerformance, locationPerformance, topPartners] = await Promise.all([
     buildProductPerformanceFromAgg({
-      currentAgg,
-      previousAgg,
-      productFirstPurchases,
+      currentProducts,
+      previousProducts,
+      currentRepeats: currentProductRepeats,
       range,
       hasComparison,
     }),
@@ -250,15 +243,13 @@ async function buildDashboardPayload(range, locationId = "all") {
       previousAgg: locationsPrevious,
       currentCanceledAgg,
       previousCanceledAgg,
-      firstSalesByLocation,
+      currentRepeats: currentLocationRepeats,
+      previousRepeats: previousLocationRepeats,
       hasComparison,
-      currentFrom: range.from,
-      previousFrom: range.previousFrom,
     }),
     buildTopPartnersFromCustomers(currentAgg?.customers || []),
   ]);
 
-  const retentionDates = buildRetentionFromDates(saleDates, range.from, range.to);
   const retention = {
     rate: current.repeatCustomersPercent,
     change: hasComparison

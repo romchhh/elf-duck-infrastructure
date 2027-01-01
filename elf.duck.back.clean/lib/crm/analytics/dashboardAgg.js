@@ -270,17 +270,6 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
                 },
               },
             ],
-            locationBuyers: [
-              {
-                $group: {
-                  _id: {
-                    locationKey: "$locationKey",
-                    userTelegramId: "$userTelegramId",
-                  },
-                  orders: { $sum: 1 },
-                },
-              },
-            ],
           },
         },
       ]).option({ allowDiskUse: true });
@@ -290,7 +279,6 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
         days: [],
         locations: [],
         customers: [],
-        locationBuyers: [],
       };
     },
     crmCacheTtlMs(to)
@@ -337,6 +325,26 @@ export async function aggregateDashboardProducts(from, to, locationId = "all") {
                         paidFlavorQtyExpression(),
                         { $ifNull: ["$items.flavors.unitPrice", 0] },
                       ],
+                    },
+                  },
+                },
+              },
+              { $sort: { "_id.dateKey": 1 } },
+              {
+                $group: {
+                  _id: {
+                    productKey: "$_id.productKey",
+                    productId: "$_id.productId",
+                  },
+                  productTitle1: { $first: "$productTitle1" },
+                  productTitle2: { $first: "$productTitle2" },
+                  orderImgUrl: { $first: "$orderImgUrl" },
+                  sold: { $sum: "$sold" },
+                  revenue: { $sum: "$revenue" },
+                  spark: {
+                    $push: {
+                      dateKey: "$_id.dateKey",
+                      revenue: "$revenue",
                     },
                   },
                 },
@@ -683,11 +691,22 @@ export async function aggregateFirstSales(locationId = "all") {
             firstSaleAt: { $min: "$crmSaleDate" },
           },
         },
+        {
+          $group: {
+            _id: null,
+            rows: {
+              $push: {
+                id: "$_id",
+                firstSaleAt: "$firstSaleAt",
+              },
+            },
+          },
+        },
       ]).option({ allowDiskUse: true });
 
       const map = new Map();
-      for (const row of rows) {
-        const id = String(row?._id || "").trim();
+      for (const row of rows?.[0]?.rows || []) {
+        const id = String(row?.id || "").trim();
         if (!id || !row?.firstSaleAt) continue;
         map.set(id, new Date(row.firstSaleAt));
       }
@@ -776,70 +795,6 @@ export async function aggregateCanceledPeriod(from, to) {
   ).then((rows) => rows?.[0] || { total: [], days: [], locations: [] });
 }
 
-export async function aggregateSaleDates(from, to, locationId = "all") {
-  return withCrmCache(
-    hashCacheParts(["dash-sale-dates", from, to, locationId || "all"]),
-    async () => {
-      return Order.aggregate([
-        ...getCompletedSalesStages(from, to, locationId),
-        {
-          $project: {
-            userTelegramId: 1,
-            crmSaleDate: 1,
-            totalZl: 1,
-          },
-        },
-        { $sort: { userTelegramId: 1, crmSaleDate: 1 } },
-      ]).option({ allowDiskUse: true });
-    },
-    crmCacheTtlMs(to)
-  );
-}
-
-export async function aggregateProductFirstPurchases(
-  to,
-  locationId = "all",
-  telegramIds = null
-) {
-  const ids = Array.isArray(telegramIds)
-    ? [...new Set(telegramIds.map((id) => String(id || "").trim()).filter(Boolean))]
-    : null;
-
-  if (ids && ids.length === 0) return [];
-
-  return withCrmCache(
-    hashCacheParts(["dash-product-first", to, locationId || "all", ids]),
-    async () => {
-      const match = { ...getCompletedOrderMatch() };
-      if (ids) match.userTelegramId = { $in: ids };
-      const locationMatch = getLocationMongoMatch(locationId);
-      return Order.aggregate([
-        {
-          $match: locationMatch ? { $and: [match, locationMatch] } : match,
-        },
-        {
-          $addFields: {
-            crmSaleDate: getSaleDateExpression(),
-          },
-        },
-        { $match: { crmSaleDate: { $lt: to } } },
-        { $unwind: "$items" },
-        {
-          $group: {
-            _id: {
-              userTelegramId: "$userTelegramId",
-              productKey: { $ifNull: ["$items.productKey", ""] },
-              productId: { $toString: { $ifNull: ["$items.productId", ""] } },
-            },
-            firstSaleAt: { $min: "$crmSaleDate" },
-          },
-        },
-      ]).option({ allowDiskUse: true });
-    },
-    5 * 60_000
-  );
-}
-
 export function readTotals(periodAgg) {
   const row = periodAgg?.totals?.[0] || {};
   const orders = Number(row.orders || 0);
@@ -921,9 +876,9 @@ function productIdentity(productKey, productId) {
   return id ? `id:${id}` : "";
 }
 
-function collectProductAgg(rows = []) {
+function collectProductAgg(productAgg) {
   const map = new Map();
-  for (const row of rows) {
+  for (const row of productAgg?.sales || []) {
     const identity = productIdentity(row?._id?.productKey, row?._id?.productId);
     if (!identity) continue;
     if (!map.has(identity)) {
@@ -942,50 +897,76 @@ function collectProductAgg(rows = []) {
     const item = map.get(identity);
     item.revenue += Number(row.revenue || 0);
     item.sold += Number(row.sold || 0);
-    const dateKey = String(row?._id?.dateKey || "");
-    if (dateKey) {
-      item.dailyRevenue.set(
-        dateKey,
-        Number(item.dailyRevenue.get(dateKey) || 0) + Number(row.revenue || 0)
-      );
+    if (Array.isArray(row.spark)) {
+      for (const point of row.spark) {
+        const dateKey = String(point?.dateKey || "");
+        if (!dateKey) continue;
+        item.dailyRevenue.set(
+          dateKey,
+          Number(item.dailyRevenue.get(dateKey) || 0) + Number(point.revenue || 0)
+        );
+      }
+    } else {
+      const dateKey = String(row?._id?.dateKey || "");
+      if (dateKey) {
+        item.dailyRevenue.set(
+          dateKey,
+          Number(item.dailyRevenue.get(dateKey) || 0) + Number(row.revenue || 0)
+        );
+      }
     }
+  }
+
+  for (const row of productAgg?.buyers || []) {
+    const identity = productIdentity(row?._id?.productKey, row?._id?.productId);
+    if (!identity) continue;
+    if (!map.has(identity)) {
+      map.set(identity, {
+        productId: String(row?._id?.productId || ""),
+        productKey: String(row?._id?.productKey || ""),
+        productTitle1: String(row?.productTitle1 || ""),
+        productTitle2: String(row?.productTitle2 || ""),
+        orderImgUrl: String(row?.orderImgUrl || ""),
+        revenue: 0,
+        sold: 0,
+        dailyRevenue: new Map(),
+        buyers: new Set(),
+      });
+    }
+    const item = map.get(identity);
     for (const buyer of row.buyers || []) {
       const id = String(buyer || "").trim();
       if (id) item.buyers.add(id);
     }
   }
+
+  return map;
+}
+
+function collectProductRepeats(rows = []) {
+  const map = new Map();
+  for (const row of rows || []) {
+    const identity = productIdentity(row?._id?.productKey, row?._id?.productId);
+    if (!identity) continue;
+    map.set(identity, {
+      buyers: Number(row.buyers || 0),
+      repeatBuyers: Number(row.repeatBuyers || 0),
+    });
+  }
   return map;
 }
 
 export async function buildProductPerformanceFromAgg({
-  currentAgg,
-  previousAgg,
-  productFirstPurchases,
+  currentProducts,
+  previousProducts,
+  currentRepeats,
   range,
   hasComparison,
 }) {
   const { products, categories } = await loadProductCatalog();
-  const currentSales = collectProductAgg(currentAgg?.products || []);
-  const previousSales = collectProductAgg(previousAgg?.products || []);
-  currentAgg.productBuyerCounts = new Map();
-  for (const row of currentAgg?.productBuyers || []) {
-    const identity = productIdentity(row?._id?.productKey, row?._id?.productId);
-    const telegramId = String(row?._id?.userTelegramId || "").trim();
-    if (!identity || !telegramId) continue;
-    if (!currentAgg.productBuyerCounts.has(identity)) {
-      currentAgg.productBuyerCounts.set(identity, new Map());
-    }
-    currentAgg.productBuyerCounts.get(identity).set(telegramId, Number(row.orders || 0));
-  }
-
-  const firstByProductUser = new Map();
-  for (const row of productFirstPurchases || []) {
-    const identity = productIdentity(row?._id?.productKey, row?._id?.productId);
-    const telegramId = String(row?._id?.userTelegramId || "").trim();
-    if (!identity || !telegramId || !row?.firstSaleAt) continue;
-    if (!firstByProductUser.has(identity)) firstByProductUser.set(identity, new Map());
-    firstByProductUser.get(identity).set(telegramId, new Date(row.firstSaleAt));
-  }
+  const currentSales = collectProductAgg(currentProducts);
+  const previousSales = collectProductAgg(previousProducts);
+  const repeatByProduct = collectProductRepeats(currentRepeats);
 
   const categoryTitleByKey = new Map(
     categories.map((category) => [
@@ -1043,16 +1024,8 @@ export async function buildProductPerformanceFromAgg({
           : null;
 
       const buyers = currentRow?.buyers || new Set();
-      const buyerOrderCount = currentAgg?.productBuyerCounts?.get(identity) || new Map();
-      let repeatBuyers = 0;
-      const firstMap = firstByProductUser.get(identity);
-      for (const buyer of buyers) {
-        const firstSaleAt = firstMap?.get(buyer);
-        const ordersInPeriod = Number(buyerOrderCount.get(buyer) || 0);
-        if ((firstSaleAt && firstSaleAt < range.from) || ordersInPeriod >= 2) {
-          repeatBuyers += 1;
-        }
-      }
+      const repeatRow = repeatByProduct.get(identity);
+      const repeatBuyers = Number(repeatRow?.repeatBuyers || 0);
 
       const productTitle = [product?.title1 || "", product?.title2 || ""]
         .filter(Boolean)
@@ -1126,15 +1099,27 @@ function locationName(identity, pickupTitleById) {
   return { name: "Другое", type: "other" };
 }
 
+function collectLocationRepeats(rows = []) {
+  const map = new Map();
+  for (const row of rows || []) {
+    const locationKey = String(row?._id || "");
+    if (!locationKey) continue;
+    map.set(locationKey, {
+      customers: Number(row.customers || 0),
+      repeatCustomers: Number(row.repeatCustomers || 0),
+    });
+  }
+  return map;
+}
+
 export async function buildLocationPerformanceFromAgg({
   currentAgg,
   previousAgg,
   currentCanceledAgg,
   previousCanceledAgg,
-  firstSalesByLocation,
+  currentRepeats,
+  previousRepeats,
   hasComparison,
-  currentFrom,
-  previousFrom,
 }) {
   const pickupPoints = await PickupPoint.find({})
     .select({ title: 1, address: 1, key: 1 })
@@ -1147,27 +1132,9 @@ export async function buildLocationPerformanceFromAgg({
     ])
   );
 
-  currentAgg.locationBuyerCounts = new Map();
   previousAgg = previousAgg || {};
-  previousAgg.locationBuyerCounts = new Map();
-  for (const row of currentAgg?.locationBuyers || []) {
-    const locationKey = String(row?._id?.locationKey || "");
-    const telegramId = String(row?._id?.userTelegramId || "").trim();
-    if (!locationKey || !telegramId) continue;
-    if (!currentAgg.locationBuyerCounts.has(locationKey)) {
-      currentAgg.locationBuyerCounts.set(locationKey, new Map());
-    }
-    currentAgg.locationBuyerCounts.get(locationKey).set(telegramId, Number(row.orders || 0));
-  }
-  for (const row of previousAgg?.locationBuyers || []) {
-    const locationKey = String(row?._id?.locationKey || "");
-    const telegramId = String(row?._id?.userTelegramId || "").trim();
-    if (!locationKey || !telegramId) continue;
-    if (!previousAgg.locationBuyerCounts.has(locationKey)) {
-      previousAgg.locationBuyerCounts.set(locationKey, new Map());
-    }
-    previousAgg.locationBuyerCounts.get(locationKey).set(telegramId, Number(row.orders || 0));
-  }
+  const currentRepeatMap = collectLocationRepeats(currentRepeats);
+  const previousRepeatMap = collectLocationRepeats(previousRepeats);
 
   const currentMap = new Map(
     (currentAgg?.locations || []).map((row) => [row._id, row])
@@ -1223,19 +1190,12 @@ export async function buildLocationPerformanceFromAgg({
       ? previousRow.customers.map((id) => String(id || "").trim()).filter(Boolean)
       : [];
 
-    const firstMap = firstSalesByLocation.get(identity) || new Map();
-    const currentBuyerOrders = currentAgg?.locationBuyerCounts?.get(identity) || new Map();
-    const previousBuyerOrders = previousAgg?.locationBuyerCounts?.get(identity) || new Map();
-    const repeatCustomers = customers.filter((id) => {
-      const firstSaleAt = firstMap.get(id);
-      const ordersInPeriod = Number(currentBuyerOrders.get(id) || 0);
-      return Boolean((firstSaleAt && firstSaleAt < currentFrom) || ordersInPeriod >= 2);
-    }).length;
-    const previousRepeat = previousCustomers.filter((id) => {
-      const firstSaleAt = firstMap.get(id);
-      const ordersInPeriod = Number(previousBuyerOrders.get(id) || 0);
-      return Boolean((firstSaleAt && firstSaleAt < previousFrom) || ordersInPeriod >= 2);
-    }).length;
+    const repeatCustomers = Number(
+      currentRepeatMap.get(identity)?.repeatCustomers || 0
+    );
+    const previousRepeat = Number(
+      previousRepeatMap.get(identity)?.repeatCustomers || 0
+    );
 
     const cancellations = Number(currentCanceled.get(identity) || 0);
     const previousCancellations = Number(previousCanceled.get(identity) || 0);
@@ -1318,50 +1278,6 @@ export async function buildLocationPerformanceFromAgg({
   return { rows };
 }
 
-export async function aggregateFirstSalesByLocation(telegramIds = null) {
-  const ids = Array.isArray(telegramIds)
-    ? [...new Set(telegramIds.map((id) => String(id || "").trim()).filter(Boolean))]
-    : null;
-  if (ids && ids.length === 0) return new Map();
-
-  return withCrmCache(
-    hashCacheParts(["dash-first-sales-by-location", ids]),
-    async () => {
-      const match = { ...getCompletedOrderMatch() };
-      if (ids) match.userTelegramId = { $in: ids };
-      const rows = await Order.aggregate([
-        { $match: match },
-        {
-          $addFields: {
-            crmSaleDate: getSaleDateExpression(),
-            locationKey: locationKeyExpression(),
-          },
-        },
-        {
-          $group: {
-            _id: {
-              locationKey: "$locationKey",
-              userTelegramId: "$userTelegramId",
-            },
-            firstSaleAt: { $min: "$crmSaleDate" },
-          },
-        },
-      ]).option({ allowDiskUse: true });
-
-      const map = new Map();
-      for (const row of rows) {
-        const locationKey = String(row?._id?.locationKey || "");
-        const telegramId = String(row?._id?.userTelegramId || "").trim();
-        if (!locationKey || !telegramId || !row?.firstSaleAt) continue;
-        if (!map.has(locationKey)) map.set(locationKey, new Map());
-        map.get(locationKey).set(telegramId, new Date(row.firstSaleAt));
-      }
-      return map;
-    },
-    5 * 60_000
-  );
-}
-
 export async function buildTopPartnersFromCustomers(customers = []) {
   const { partners, invitedUsers } = await loadPartnerDirectory();
   const partnerByTelegramId = new Map(
@@ -1431,42 +1347,6 @@ export async function buildTopPartnersFromCustomers(customers = []) {
     .sort((a, b) => b.revenue - a.revenue);
 
   return { rows };
-}
-
-export function buildRetentionFromDates(saleDates, from, to) {
-  const byCustomer = new Map();
-  for (const row of saleDates || []) {
-    const telegramId = String(row?.userTelegramId || "").trim();
-    if (!telegramId) continue;
-    if (!byCustomer.has(telegramId)) byCustomer.set(telegramId, []);
-    byCustomer.get(telegramId).push(row);
-  }
-
-  let repeatRevenue = 0;
-  let intervalTotalMs = 0;
-  let intervalCount = 0;
-
-  for (const orders of byCustomer.values()) {
-    for (let index = 1; index < orders.length; index += 1) {
-      const orderDate = new Date(orders[index].crmSaleDate);
-      if (orderDate < from || orderDate >= to) continue;
-      repeatRevenue += Number(orders[index].totalZl || 0);
-      const intervalMs =
-        orderDate.getTime() - new Date(orders[index - 1].crmSaleDate).getTime();
-      if (intervalMs >= 0) {
-        intervalTotalMs += intervalMs;
-        intervalCount += 1;
-      }
-    }
-  }
-
-  return {
-    averageIntervalDays:
-      intervalCount > 0
-        ? Number((intervalTotalMs / intervalCount / 86400000).toFixed(1))
-        : 0,
-    repeatRevenue: money(repeatRevenue),
-  };
 }
 
 export function canceledCountForLocation(canceledAgg, locationId) {
