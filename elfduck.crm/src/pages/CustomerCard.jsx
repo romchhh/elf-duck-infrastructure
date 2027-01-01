@@ -312,30 +312,50 @@ export function CustomerCheckPanel({ embedded = false }) {
           <div className="rounded-2xl surface-card p-4">
             <div className="mb-2 text-[13px] font-semibold">История покупок</div>
             {Array.isArray(card.orders) && card.orders.length > 0 ? (
-              <div className="overflow-x-auto">
-                <table className="w-full min-w-[480px] text-left text-[12px]">
-                  <thead className="text-muted-2">
-                    <tr>
-                      <th className="pb-2 font-medium">Дата</th>
-                      <th className="pb-2 font-medium">Точка</th>
-                      <th className="pb-2 font-medium">Статус</th>
-                      <th className="pb-2 font-medium">Заказ</th>
-                    </tr>
-                  </thead>
-                  <tbody>
-                    {card.orders.map((o) => (
-                      <tr key={`${o.orderNo}-${o.date}`} className="border-t border-border/60">
-                        <td className="py-2 pr-2 whitespace-nowrap">
-                          {formatDateTime(o.date)}
-                        </td>
-                        <td className="py-2 pr-2">{o.point || '—'}</td>
-                        <td className="py-2 pr-2">{statusLabel(o.status)}</td>
-                        <td className="py-2">{o.orderNo || '—'}</td>
-                      </tr>
-                    ))}
-                  </tbody>
-                </table>
-              </div>
+              <ul className="space-y-2">
+                {card.orders.map((o) => {
+                  const orderPath = o.id || o.orderNo
+                    ? `/sales/orders/${encodeURIComponent(o.id || o.orderNo)}`
+                    : '';
+                  const content = (
+                    <>
+                      <div className="flex items-start justify-between gap-3">
+                        <div className="min-w-0">
+                          <div className="font-mono text-[12px] text-foreground">
+                            {o.orderNo || '—'}
+                          </div>
+                          <div className="mt-0.5 text-[11px] text-muted-2">
+                            {formatDateTime(o.date)}
+                          </div>
+                        </div>
+                        <div className="shrink-0 text-right text-[12px] text-muted-foreground">
+                          {statusLabel(o.status)}
+                        </div>
+                      </div>
+                      <div className="mt-1 text-[12px] text-muted-2">
+                        {o.point || '—'}
+                      </div>
+                    </>
+                  );
+
+                  return (
+                    <li key={`${o.id || o.orderNo}-${o.date}`}>
+                      {orderPath ? (
+                        <Link
+                          to={orderPath}
+                          className="block rounded-2xl border border-white/6 bg-black/15 p-3"
+                        >
+                          {content}
+                        </Link>
+                      ) : (
+                        <div className="rounded-2xl border border-white/6 bg-black/15 p-3">
+                          {content}
+                        </div>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
             ) : (
               <div className="text-[13px] text-muted-2">История пуста</div>
             )}

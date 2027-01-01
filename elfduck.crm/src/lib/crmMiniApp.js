@@ -237,6 +237,7 @@ export function isAllowedMiniAppPath(pathname) {
   return (
     path === '/' ||
     path === '/sales/orders' ||
+    path.startsWith('/sales/orders/') ||
     path === '/sales/customers' ||
     path.startsWith('/sales/customers/')
   );

@@ -12,8 +12,8 @@ export function escapeCustomerSearch(value) {
   return String(value || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
 }
 
-export function isFinishedPurchase(order) {
-  if (order?.isTestOrder) return false;
+export function isFinishedPurchase(order, options = {}) {
+  if (order?.isTestOrder && !options?.includeTestOrders) return false;
   const status = String(order?.status || "");
   if (status === "completed" || status === "done") return true;
   const method = String(order?.deliveryMethod || "");

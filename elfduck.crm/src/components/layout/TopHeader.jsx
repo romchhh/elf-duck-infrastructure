@@ -22,7 +22,10 @@ export default function TopHeader({ title, subtitle, onMenu }) {
   const { data: session } = useCrmSession();
   const miniApp = isMiniAppSession(session);
   const [refreshing, setRefreshing] = useState(false);
-  const showPeriod = !HIDE_PERIOD_PATHS.has(location.pathname);
+  const showPeriod =
+    !HIDE_PERIOD_PATHS.has(location.pathname) &&
+    !location.pathname.startsWith('/sales/customers/') &&
+    !location.pathname.startsWith('/sales/orders/');
   const showHeaderActions = !HIDE_HEADER_ACTIONS_PATHS.has(location.pathname);
 
   const refreshSystem = async () => {

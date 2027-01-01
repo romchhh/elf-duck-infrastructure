@@ -33,9 +33,12 @@ const meta = {
 export default function AppShell() {
   const loc = useLocation();
   const customerCard = loc.pathname.startsWith('/sales/customers/');
+  const orderCard = loc.pathname.startsWith('/sales/orders/');
   const m = customerCard
     ? { title: 'Клиент', subtitle: 'Карточка и история заказов' }
-    : meta[loc.pathname] || { title: 'ElfDuck', subtitle: '' };
+    : orderCard
+      ? { title: 'Заказ', subtitle: 'Состав, оплата и клиент' }
+      : meta[loc.pathname] || { title: 'ElfDuck', subtitle: '' };
   const [navOpen, setNavOpen] = useState(false);
 
   return (

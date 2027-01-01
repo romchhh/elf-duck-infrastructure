@@ -1,4 +1,6 @@
 import express from "express";
+import mongoose from "mongoose";
+import Order from "../../models/Order.js";
 import {
   getPeriodRange,
   loadCanceledCount,
@@ -13,8 +15,10 @@ import {
 import { loadSalesKpis } from "../../lib/crm/sales.js";
 import {
   getCrmRequestScope,
+  orderMatchesCrmScope,
   resolveScopedDashboardLocation,
 } from "../../lib/crm/miniAppScope.js";
+import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
 
 const router = express.Router();
 
@@ -67,6 +71,8 @@ router.get(
         req.query?.location || "all",
         getCrmRequestScope(req)
       );
+      const includeTestOrders =
+        await shouldIncludeTestOrdersForLocation(locationId);
 
       const [
         pageResult,
@@ -81,6 +87,7 @@ router.get(
           sortKey,
           sortDirection,
           locationId,
+          includeTestOrders,
         }),
         loadSalesKpis(range.from, range.to, locationId),
         loadCanceledCount(range.from, range.to, locationId),
@@ -297,5 +304,147 @@ router.get(
     }
   }
 );
+
+function formatOrderDetailItems(items = []) {
+  return (Array.isArray(items) ? items : []).map((item) => {
+    const flavors = Array.isArray(item?.flavors) ? item.flavors : [];
+    return {
+      productKey: String(item?.productKey || ""),
+      title: [item?.productTitle1, item?.productTitle2]
+        .map((part) => String(part || "").trim())
+        .filter(Boolean)
+        .join(" "),
+      image: String(item?.orderImgUrl || ""),
+      flavors: flavors.map((flavor) => ({
+        label: String(flavor?.flavorLabel || flavor?.flavorKey || "").trim(),
+        qty: Number(flavor?.qty || 0),
+        giftQty: Number(flavor?.giftQty || 0),
+        unitPrice: Number(flavor?.unitPrice || 0),
+      })),
+    };
+  });
+}
+
+router.get("/orders/:orderId", async (req, res) => {
+  try {
+    const rawId = String(req.params?.orderId || "").trim();
+    if (!rawId) {
+      return res.status(400).json({
+        ok: false,
+        error: "ORDER_ID_REQUIRED",
+      });
+    }
+
+    const query = mongoose.Types.ObjectId.isValid(rawId)
+      ? {
+          $or: [{ _id: rawId }, { orderNo: rawId }],
+        }
+      : { orderNo: rawId };
+
+    const order = await Order.findOne(query)
+      .populate("pickupPointId", "title address key")
+      .lean();
+
+    if (!order) {
+      return res.status(404).json({
+        ok: false,
+        error: "ORDER_NOT_FOUND",
+      });
+    }
+
+    const scope = getCrmRequestScope(req);
+    if (scope && !orderMatchesCrmScope(order, scope)) {
+      return res.status(404).json({
+        ok: false,
+        error: "ORDER_NOT_FOUND",
+      });
+    }
+
+    const locationId = resolveScopedDashboardLocation("all", scope);
+    const includeTestOrders =
+      await shouldIncludeTestOrdersForLocation(locationId);
+    if (order.isTestOrder === true && !includeTestOrders) {
+      return res.status(404).json({
+        ok: false,
+        error: "ORDER_NOT_FOUND",
+      });
+    }
+
+    const telegramId = String(order.userTelegramId || "").trim();
+    const user = telegramId
+      ? await User.findOne({ telegramId })
+          .select({
+            telegramId: 1,
+            username: 1,
+            firstName: 1,
+            lastName: 1,
+          })
+          .lean()
+      : null;
+
+    const fullName = [user?.firstName || "", user?.lastName || ""]
+      .filter(Boolean)
+      .join(" ")
+      .trim();
+    const username = String(user?.username || "")
+      .trim()
+      .replace(/^@+/, "");
+
+    let location = "—";
+    if (order?.deliveryType === "pickup") {
+      location =
+        String(
+          order?.pickupPointId?.title ||
+            order?.pickupPointId?.address ||
+            order?.pickupPointId?.key ||
+            ""
+        ).trim() || "Самовывоз";
+    } else if (order?.deliveryMethod === "courier") {
+      location = "Доставка — Варшава";
+    } else if (order?.deliveryMethod === "inpost") {
+      location = "InPost / Польша";
+    }
+
+    return res.json({
+      ok: true,
+      order: {
+        id: String(order._id || ""),
+        orderNo: String(order.orderNo || ""),
+        status: getCrmOrderStatus(order.status),
+        rawStatus: String(order.status || ""),
+        date: order.completedAt || order.shippedAt || order.createdAt || null,
+        createdAt: order.createdAt || null,
+        amount: Number(order.totalZl || 0),
+        payment: getCrmPaymentLabel(order?.payment?.method),
+        paymentStatus: String(order?.payment?.status || ""),
+        cashbackAppliedZl: Number(order?.payment?.cashbackAppliedZl || 0),
+        promoCode: String(order?.payment?.promoCode || ""),
+        promoDiscountZl: Number(order?.payment?.promoDiscountZl || 0),
+        delivery: getCrmDeliveryLabel(order),
+        location,
+        comment: String(order.comment || ""),
+        arrivalTime: String(order.arrivalTime || ""),
+        courierDistrict: String(order.courierDistrict || ""),
+        inpostCity: String(order?.inpostData?.city || ""),
+        inpostLocker: String(order?.inpostData?.lockerAddress || ""),
+        trackingNumber: String(order.inpostTrackingNumber || ""),
+        itemsLabel: getCrmItemsLabel(order.items || []),
+        items: formatOrderDetailItems(order.items || []),
+        customer: {
+          telegramId,
+          name: fullName || (username ? `@${username}` : telegramId),
+          username,
+          handle: username ? `@${username}` : telegramId,
+        },
+      },
+    });
+  } catch (error) {
+    console.error("GET /crm/orders/:orderId error:", error);
+    return res.status(500).json({
+      ok: false,
+      error: "ORDER_LOAD_FAILED",
+    });
+  }
+});
 
 export default router;

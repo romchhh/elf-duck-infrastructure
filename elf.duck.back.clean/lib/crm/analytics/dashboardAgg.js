@@ -13,6 +13,7 @@ import {
   hashCacheParts,
   withCrmCache,
 } from "../queryCache.js";
+import { shouldIncludeTestOrdersForLocation } from "../testPointLocation.js";
 import { percentChange, percentagePoints } from "./metrics.js";
 import { loadProductCatalog, getProductStock } from "./products.js";
 import { loadPartnerDirectory } from "./partners.js";
@@ -201,9 +202,15 @@ function saleFieldsStage() {
   };
 }
 
-function completedSaleItemStages(from, to, locationId) {
+async function locationSaleOptions(locationId) {
+  return {
+    includeTestOrders: await shouldIncludeTestOrdersForLocation(locationId),
+  };
+}
+
+function completedSaleItemStages(from, to, locationId, options = {}) {
   return [
-    ...getCompletedSalesStages(from, to, locationId),
+    ...getCompletedSalesStages(from, to, locationId, options),
     {
       $project: {
         userTelegramId: 1,
@@ -222,8 +229,9 @@ export async function aggregateDashboardPeriod(from, to, locationId = "all") {
   return withCrmCache(
     hashCacheParts(["dash-period", from, to, locationId || "all"]),
     async () => {
+      const saleOptions = await locationSaleOptions(locationId);
       const rows = await Order.aggregate([
-        ...getCompletedSalesStages(from, to, locationId),
+        ...getCompletedSalesStages(from, to, locationId, saleOptions),
         slimCompletedSaleStage(),
         saleFieldsStage(),
         {
@@ -289,8 +297,9 @@ export async function aggregateDashboardProducts(from, to, locationId = "all") {
   return withCrmCache(
     hashCacheParts(["dash-products", from, to, locationId || "all"]),
     async () => {
+      const saleOptions = await locationSaleOptions(locationId);
       const rows = await Order.aggregate([
-        ...completedSaleItemStages(from, to, locationId),
+        ...completedSaleItemStages(from, to, locationId, saleOptions),
         {
           $facet: {
             sales: [
@@ -380,8 +389,9 @@ export async function aggregateProductRepeats(from, to, locationId = "all") {
   return withCrmCache(
     hashCacheParts(["dash-product-repeats", from, to, locationId || "all"]),
     async () => {
+      const saleOptions = await locationSaleOptions(locationId);
       const rows = await Order.aggregate([
-        ...completedSaleItemStages(from, to, locationId),
+        ...completedSaleItemStages(from, to, locationId, saleOptions),
         {
           $group: {
             _id: {
@@ -408,7 +418,7 @@ export async function aggregateProductRepeats(from, to, locationId = "all") {
           $unionWith: {
             coll: Order.collection.collectionName,
             pipeline: [
-              ...completedSaleItemStages(null, from, locationId),
+              ...completedSaleItemStages(null, from, locationId, saleOptions),
               {
                 $group: {
                   _id: {
@@ -594,8 +604,9 @@ export async function aggregateRetention(from, to, locationId = "all") {
   return withCrmCache(
     hashCacheParts(["dash-retention", from, to, locationId || "all"]),
     async () => {
+      const saleOptions = await locationSaleOptions(locationId);
       const rows = await Order.aggregate([
-        ...getCompletedSalesStages(null, to, locationId),
+        ...getCompletedSalesStages(null, to, locationId, saleOptions),
         {
           $project: {
             _id: 0,
@@ -657,8 +668,9 @@ export async function aggregateFirstSales(locationId = "all") {
   return withCrmCache(
     hashCacheParts(["dash-first-sales", locationId || "all"]),
     async () => {
+      const saleOptions = await locationSaleOptions(locationId);
       const match = {
-        ...getCompletedOrderMatch(),
+        ...getCompletedOrderMatch(saleOptions),
       };
       const locationMatch = getLocationMongoMatch(locationId);
       const rows = await Order.aggregate([
@@ -720,9 +732,10 @@ export async function aggregateCanceledPeriod(from, to, locationId = "all") {
   return withCrmCache(
     hashCacheParts(["dash-canceled", from, to, locationId || "all"]),
     async () => {
+      const saleOptions = await locationSaleOptions(locationId);
       const locationMatch = getLocationMongoMatch(locationId);
       const baseMatch = {
-        ...getCrmCountableOrderMatch(),
+        ...getCrmCountableOrderMatch(saleOptions),
         status: { $in: ["canceled", "annulled"] },
         $or: [
           {

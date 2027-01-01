@@ -207,6 +207,7 @@ export function isAllowedScopedCrmPath(req) {
   if (path === "/dashboard" || path === "/orders" || path === "/customers") {
     return true;
   }
+  if (/^\/orders\/[^/]+$/.test(path)) return true;
   if (/^\/customers\/[^/]+$/.test(path)) return true;
   if (/^\/customers\/[^/]+\/card$/.test(path)) return true;
   return false;

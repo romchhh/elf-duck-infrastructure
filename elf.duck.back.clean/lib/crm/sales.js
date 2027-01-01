@@ -8,13 +8,18 @@ import {
 
 const PARCEL_METHODS = ["inpost", "dpd"];
 
-export function getCrmCountableOrderMatch() {
-  return {
-    isTestOrder: { $ne: true },
+export function getCrmCountableOrderMatch(options = {}) {
+  const match = {
     orderNo: {
       $not: /^ED-REFDEMO/i,
     },
   };
+
+  if (!options?.includeTestOrders) {
+    match.isTestOrder = { $ne: true };
+  }
+
+  return match;
 }
 
 function isParcelMethod(method) {
@@ -49,9 +54,9 @@ export function resolveCrmSaleDate(order) {
   return asDate(order.completedAt);
 }
 
-export function isCompletedSale(order) {
+export function isCompletedSale(order, options = {}) {
   if (!order) return false;
-  if (order.isTestOrder === true) return false;
+  if (order.isTestOrder === true && !options?.includeTestOrders) return false;
   if (/^ED-REFDEMO/i.test(String(order.orderNo || ""))) {
     return false;
   }
@@ -83,9 +88,9 @@ export function isCompletedSale(order) {
   return false;
 }
 
-export function getCompletedOrderMatch() {
+export function getCompletedOrderMatch(options = {}) {
   return {
-    ...getCrmCountableOrderMatch(),
+    ...getCrmCountableOrderMatch(options),
     $or: [
       {
         deliveryType: "pickup",
@@ -387,9 +392,9 @@ function applyLocationMatch(matchStage, locationId) {
   };
 }
 
-export function getCompletedSalesStages(from, to, locationId) {
+export function getCompletedSalesStages(from, to, locationId, options = {}) {
   let matchStage = {
-    ...getCompletedOrderMatch(),
+    ...getCompletedOrderMatch(options),
   };
 
   const bounds = getCompletedSaleDateBoundsMatch(from, to);
@@ -398,7 +403,7 @@ export function getCompletedSalesStages(from, to, locationId) {
       $and: [
         { $or: matchStage.$or },
         bounds,
-        getCrmCountableOrderMatch(),
+        getCrmCountableOrderMatch(options),
       ],
     };
   }
@@ -420,9 +425,15 @@ export function getCompletedSalesStages(from, to, locationId) {
   ];
 }
 
-function buildCompletedSalesPipeline(from, to, projectStage, locationId) {
+function buildCompletedSalesPipeline(
+  from,
+  to,
+  projectStage,
+  locationId,
+  options = {}
+) {
   return [
-    ...getCompletedSalesStages(from, to, locationId),
+    ...getCompletedSalesStages(from, to, locationId, options),
     { $project: projectStage },
   ];
 }
@@ -473,7 +484,13 @@ export async function loadSales(from, to, options = {}) {
       }
 
       return Order.aggregate(
-        buildCompletedSalesPipeline(from, to, projectStage, options?.location)
+        buildCompletedSalesPipeline(
+          from,
+          to,
+          projectStage,
+          options?.location,
+          options
+        )
       ).option({ allowDiskUse: true });
     },
     crmCacheTtlMs(to)
@@ -483,13 +500,30 @@ export async function loadSales(from, to, options = {}) {
 /** KPI без items — для списка заказов. */
 export async function loadSalesKpis(from, to, locationId = "all") {
   const scopedLocation = normalizeDashboardLocationId(locationId);
+  const { shouldIncludeTestOrdersForLocation } = await import(
+    "./testPointLocation.js"
+  );
+  const includeTestOrders =
+    await shouldIncludeTestOrdersForLocation(scopedLocation);
   return withCrmCache(
-    hashCacheParts(["sales-kpis", from, to, scopedLocation]),
+    hashCacheParts([
+      "sales-kpis",
+      from,
+      to,
+      scopedLocation,
+      includeTestOrders,
+    ]),
     async () => {
       const rows = await Order.aggregate([
-        ...buildCompletedSalesPipeline(from, to, {
-          totalZl: 1,
-        }, scopedLocation),
+        ...buildCompletedSalesPipeline(
+          from,
+          to,
+          {
+            totalZl: 1,
+          },
+          scopedLocation,
+          { includeTestOrders }
+        ),
         {
           $group: {
             _id: null,
@@ -524,7 +558,7 @@ export async function buildCustomerSalesStats(to, options = {}) {
   const from = options?.from || null;
 
   let matchStage = {
-    ...getCompletedOrderMatch(),
+    ...getCompletedOrderMatch(options),
   };
 
   const bounds = getCompletedSaleDateBoundsMatch(null, to);
@@ -533,7 +567,7 @@ export async function buildCustomerSalesStats(to, options = {}) {
       $and: [
         { $or: matchStage.$or },
         bounds,
-        getCrmCountableOrderMatch(),
+        getCrmCountableOrderMatch(options),
       ],
     };
   }
@@ -672,7 +706,7 @@ export async function loadFirstSalesForUsers(telegramIds = [], options = {}) {
 
   const matchStage = applyLocationMatch(
     {
-      ...getCompletedOrderMatch(),
+      ...getCompletedOrderMatch(options),
       userTelegramId: { $in: ids },
     },
     options?.location
@@ -745,7 +779,7 @@ export async function loadSalesHistory(to, options = {}) {
   }
 
   let matchStage = {
-    ...getCompletedOrderMatch(),
+    ...getCompletedOrderMatch(options),
   };
 
   const bounds = getCompletedSaleDateBoundsMatch(
@@ -757,7 +791,7 @@ export async function loadSalesHistory(to, options = {}) {
       $and: [
         { $or: matchStage.$or },
         bounds,
-        getCrmCountableOrderMatch(),
+        getCrmCountableOrderMatch(options),
       ],
     };
   }
@@ -890,7 +924,7 @@ export async function loadProductFirstPurchases(to, options = {}) {
   }
 
   let matchStage = {
-    ...getCompletedOrderMatch(),
+    ...getCompletedOrderMatch(options),
   };
 
   const bounds = getCompletedSaleDateBoundsMatch(
@@ -902,7 +936,7 @@ export async function loadProductFirstPurchases(to, options = {}) {
       $and: [
         { $or: matchStage.$or },
         bounds,
-        getCrmCountableOrderMatch(),
+        getCrmCountableOrderMatch(options),
       ],
     };
   }
@@ -980,17 +1014,36 @@ export async function loadProductFirstPurchases(to, options = {}) {
 
 export async function loadCanceledCount(from, to, locationId = "all") {
   const scopedLocation = normalizeDashboardLocationId(locationId);
+  const { shouldIncludeTestOrdersForLocation } = await import(
+    "./testPointLocation.js"
+  );
+  const includeTestOrders =
+    await shouldIncludeTestOrdersForLocation(scopedLocation);
   return withCrmCache(
-    hashCacheParts(["canceled-count", from, to, scopedLocation]),
-    () => loadCanceledCountUncached(from, to, scopedLocation),
+    hashCacheParts([
+      "canceled-count",
+      from,
+      to,
+      scopedLocation,
+      includeTestOrders,
+    ]),
+    () =>
+      loadCanceledCountUncached(from, to, scopedLocation, {
+        includeTestOrders,
+      }),
     crmCacheTtlMs(to)
   );
 }
 
-async function loadCanceledCountUncached(from, to, locationId = "all") {
+async function loadCanceledCountUncached(
+  from,
+  to,
+  locationId = "all",
+  options = {}
+) {
   const locationMatch = getLocationMongoMatch(locationId);
   const baseMatch = {
-    ...getCrmCountableOrderMatch(),
+    ...getCrmCountableOrderMatch(options),
     status: {
       $in: ["canceled", "annulled"],
     },

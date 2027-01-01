@@ -67,7 +67,12 @@ const formatLastOrder = (value) => {
 };
 
 function Avatar({ name }) {
-  const initials = name.split(' ').map((p) => p[0]).slice(0, 2).join('');
+  const initials = String(name || '—')
+    .split(' ')
+    .map((p) => p[0])
+    .filter(Boolean)
+    .slice(0, 2)
+    .join('');
   return (
     <div className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-gradient-to-br from-[hsl(234_22%_18%)] to-[hsl(234_22%_10%)] text-[11px] font-semibold text-foreground">
       {initials}
@@ -648,6 +653,37 @@ const handleOpenInTegger = async () => {
       ) : null}
 
       <div className="rounded-2xl surface-card p-2">
+        {isLoading ? (
+          <>
+            <div className="space-y-2.5 p-2 md:hidden">
+              {[0, 1, 2, 3].map((key) => (
+                <div
+                  key={key}
+                  className="h-[148px] animate-pulse rounded-2xl border border-white/6 bg-white/[0.03]"
+                />
+              ))}
+            </div>
+            <div className="hidden px-4 py-10 text-center text-[13px] text-muted-foreground md:block">
+              Загружаем клиентов…
+            </div>
+          </>
+        ) : null}
+
+        {isError ? (
+          <div className="px-4 py-10 text-center text-[13px] text-red-400">
+            Не удалось загрузить клиентов
+            {error?.message ? `: ${error.message}` : ''}
+          </div>
+        ) : null}
+
+        {!isLoading && !isError && pageRows.length === 0 ? (
+          <div className="px-4 py-10 text-center text-[13px] text-muted-foreground">
+            Клиентов нет
+          </div>
+        ) : null}
+
+        {!isLoading && !isError && pageRows.length > 0 ? (
+          <>
         <div className="hidden md:block">
           <DataTable
             columns={columns}
@@ -656,6 +692,10 @@ const handleOpenInTegger = async () => {
             sortKey={sortKey}
             sortDirection={sortDirection}
             onSort={toggleSort}
+            onRowClick={(row) => {
+              const id = String(row?.telegramId || row?.id || '').trim();
+              if (id) navigate(`/sales/customers/${encodeURIComponent(id)}`);
+            }}
           />
         </div>
         <div className="space-y-2.5 p-1 md:hidden">
@@ -671,6 +711,8 @@ const handleOpenInTegger = async () => {
             />
           ))}
         </div>
+          </>
+        ) : null}
         <Pagination
           page={safePage}
           pageCount={pageCount}
@@ -754,11 +796,25 @@ function CustomerMobileRow({
   onOpenCard,
 }) {
   return (
-    <div className="rounded-xl border border-border-soft bg-[hsl(232_26%_6%)] p-3.5">
+    <div
+      role="button"
+      tabIndex={0}
+      onClick={() => onOpenCard?.(r)}
+      onKeyDown={(event) => {
+        if (event.key === 'Enter' || event.key === ' ') {
+          event.preventDefault();
+          onOpenCard?.(r);
+        }
+      }}
+      className="w-full cursor-pointer rounded-2xl border border-white/6 bg-[hsl(232_26%_7%)] p-3.5 text-left shadow-[0_10px_28px_-22px_rgba(0,0,0,0.7)] active:scale-[0.99]"
+    >
       <div className="flex items-center gap-2">
         <button
           type="button"
-          onClick={() => onToggleFavorite(r)}
+          onClick={(event) => {
+            event.stopPropagation();
+            onToggleFavorite(r);
+          }}
           title={
             r.isFavorite
               ? 'Убрать из избранных'
@@ -775,17 +831,12 @@ function CustomerMobileRow({
         </button>
 
         <Avatar name={r.name} />
-        <button
-          type="button"
-          onClick={() => onOpenCard?.(r)}
-          className="min-w-0 flex-1 text-left"
-          title="Открыть карточку клиента"
-        >
-          <div className="truncate text-[13px] font-medium text-foreground underline-offset-2 hover:underline">
+        <div className="min-w-0 flex-1 text-left">
+          <div className="truncate text-[13px] font-medium text-foreground">
             {r.name}
           </div>
           <div className="truncate text-[11px] text-muted-2">{r.handle}</div>
-        </button>
+        </div>
         <Badge status={statusMap[r.status]} />
       </div>
       <div className="mt-3 border-t border-border-soft pt-3">

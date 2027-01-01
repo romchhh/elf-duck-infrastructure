@@ -1,4 +1,5 @@
 import React, { useState, useMemo, useEffect } from 'react';
+import { useNavigate } from 'react-router-dom';
 import { useQuery } from '@tanstack/react-query';
 import { Search } from 'lucide-react';
 import { currency, num } from '@/lib/mockData';
@@ -85,140 +86,8 @@ function getCustomerHandle(row) {
   );
 }
 
-function CustomerChatLink({
-  row,
-  className = '',
-}) {
-  const username =
-    normalizeTelegramUsername(
-      row?.username ||
-        row?.handle
-    );
-
-  const telegramId = String(
-    row?.telegramId || ''
-  ).trim();
-
-  const name = getCustomerName(row);
-  const handle = getCustomerHandle(row);
-  const showHandle =
-    Boolean(handle) &&
-    handle !== '—' &&
-    handle !== name;
-
-  if (
-    !username &&
-    !telegramId
-  ) {
-    return (
-      <div className={className}>
-        <div className="font-medium text-foreground">
-          {name}
-        </div>
-        {showHandle ? (
-          <div className="text-[11px] text-muted-2">
-            {handle}
-          </div>
-        ) : null}
-      </div>
-    );
-  }
-
-  const handleClick = (
-    event
-  ) => {
-    event.preventDefault();
-
-    if (username) {
-      window.open(
-        `https://t.me/${encodeURIComponent(
-          username
-        )}`,
-        '_blank',
-        'noopener,noreferrer'
-      );
-
-      return;
-    }
-
-    const link =
-      `tg://user?id=${encodeURIComponent(
-        telegramId
-      )}`;
-
-    const startedAt =
-      Date.now();
-
-    let pageWasHidden =
-      false;
-
-    const handleVisibility =
-      () => {
-        if (
-          document.visibilityState ===
-          'hidden'
-        ) {
-          pageWasHidden =
-            true;
-        }
-      };
-
-    document.addEventListener(
-      'visibilitychange',
-      handleVisibility
-    );
-
-    window.location.href =
-      link;
-
-    window.setTimeout(
-      () => {
-        document.removeEventListener(
-          'visibilitychange',
-          handleVisibility
-        );
-
-        const elapsed =
-          Date.now() -
-          startedAt;
-
-        if (
-          !pageWasHidden &&
-          elapsed >= 1000
-        ) {
-          window.alert(
-            `Не удалось открыть чат с клиентом ${name}.\n\n`
-          );
-        }
-      },
-      1300
-    );
-  };
-
-  return (
-    <button
-      type="button"
-      onClick={handleClick}
-      className={`${className} text-left`}
-      title={
-        username
-          ? `Открыть чат с @${username}`
-          : `Открыть Telegram по ID ${telegramId}`
-      }
-    >
-      <div className="font-medium text-foreground hover:underline underline-offset-2">
-        {name}
-      </div>
-      {showHandle ? (
-        <div className="text-[11px] text-muted-2 hover:text-foreground hover:underline underline-offset-2">
-          {handle}
-        </div>
-      ) : null}
-    </button>
-  );
-}
-
 export default function Orders() {
+  const navigate = useNavigate();
   const { period, range } = usePeriod();
 
   const [query, setQuery] = useState('');
@@ -421,6 +290,11 @@ export default function Orders() {
       ];
     }, [data]);
 
+  const openOrder = (row) => {
+    const id = String(row?.id || row?.orderNo || '').trim();
+    if (id) navigate(`/sales/orders/${encodeURIComponent(id)}`);
+  };
+
   const columns = [
     {
       key: 'orderNo',
@@ -437,7 +311,14 @@ export default function Orders() {
       header: 'Клиент',
       sortable: false,
       render: (r) => (
-        <CustomerChatLink row={r} />
+        <div>
+          <div className="font-medium text-foreground">
+            {getCustomerName(r)}
+          </div>
+          <div className="text-[11px] text-muted-2">
+            {getCustomerHandle(r)}
+          </div>
+        </div>
       ),
     },
 
@@ -591,6 +472,7 @@ export default function Orders() {
                 sortKey={sortKey}
                 sortDirection={sortDirection}
                 onSort={toggleSort}
+                onRowClick={openOrder}
               />
             </div>
           )}
@@ -606,6 +488,7 @@ export default function Orders() {
                   <OrderMobileRow
                     key={r.id}
                     r={r}
+                    onOpen={openOrder}
                   />
                 )
               )}
@@ -638,9 +521,14 @@ export default function Orders() {
 
 function OrderMobileRow({
   r,
+  onOpen,
 }) {
   return (
-    <div className="rounded-2xl border border-white/6 bg-[hsl(232_26%_7%)] p-3.5 shadow-[0_10px_28px_-22px_rgba(0,0,0,0.7)]">
+    <button
+      type="button"
+      onClick={() => onOpen?.(r)}
+      className="w-full rounded-2xl border border-white/6 bg-[hsl(232_26%_7%)] p-3.5 text-left shadow-[0_10px_28px_-22px_rgba(0,0,0,0.7)] active:scale-[0.99]"
+    >
 
       <div className="flex items-start justify-between gap-2">
 
@@ -651,7 +539,12 @@ function OrderMobileRow({
           </div>
 
           <div className="min-w-0 truncate">
-            <CustomerChatLink row={r} />
+            <div className="font-medium text-foreground">
+              {getCustomerName(r)}
+            </div>
+            <div className="text-[11px] text-muted-2">
+              {getCustomerHandle(r)}
+            </div>
           </div>
 
           <div className="text-[11px] text-muted-2">
@@ -700,6 +593,6 @@ function OrderMobileRow({
         </div>
 
       </div>
-    </div>
+    </button>
   );
 }

@@ -1,6 +1,10 @@
 import Order from "../../models/Order.js";
 import { getCrmOrderDateExpression } from "./orderDate.js";
-import { getLocationMongoMatch } from "./sales.js";
+import {
+  getLocationMongoMatch,
+  getCrmCountableOrderMatch,
+} from "./sales.js";
+import { shouldIncludeTestOrdersForLocation } from "./testPointLocation.js";
 
 function escapeRegex(raw) {
   return String(raw || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -26,6 +30,7 @@ export async function fetchCrmOrdersPage({
   sortKey = "",
   sortDirection = "desc",
   locationId = "all",
+  includeTestOrders = false,
 }) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
@@ -79,7 +84,11 @@ export async function fetchCrmOrdersPage({
   };
 
   const locationMatch = getLocationMongoMatch(locationId);
-  const afterDateStages = [{ $match: dateMatch }];
+  const countableMatch = getCrmCountableOrderMatch({ includeTestOrders });
+  const afterDateStages = [
+    { $match: dateMatch },
+    { $match: countableMatch },
+  ];
   if (locationMatch) {
     afterDateStages.push({ $match: locationMatch });
   }
@@ -171,6 +180,7 @@ export async function fetchCrmOrdersPage({
       { $match: dateBoundsPrefilter },
       { $addFields: { crmOrderDate: getCrmOrderDateExpression() } },
       { $match: dateMatch },
+      { $match: countableMatch },
       ...(locationMatch ? [{ $match: locationMatch }] : []),
       { $count: "total" },
     ]).option({ allowDiskUse: true }),

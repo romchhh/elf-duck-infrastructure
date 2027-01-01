@@ -14,8 +14,8 @@ import {
 } from "./deps.js";
 import { buildCustomerSalesStats } from "../../lib/crm/sales.js";
 import {
+  aggregateLanguageStats,
   emptyLanguageStats,
-  languageStatsFromUsers,
 } from "../../lib/crm/userLanguage.js";
 import ClientStaffRating from "../../models/ClientStaffRating.js";
 import CustomerReview from "../../models/CustomerReview.js";
@@ -29,6 +29,7 @@ import {
   orderMatchesCrmScope,
   resolveScopedDashboardLocation,
 } from "../../lib/crm/miniAppScope.js";
+import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
 
 const router = express.Router();
 
@@ -44,28 +45,31 @@ function getCustomerStatsCacheKey(range) {
 }
 
 async function loadCustomerSalesStatsCached(range, options = {}) {
-  const scoped =
-    Array.isArray(options?.telegramIds) || Boolean(options?.location);
-  if (scoped) {
-    return buildCustomerSalesStats(range.to, options);
-  }
+  const location = String(options?.location || "all").trim() || "all";
+  const hasSearchScope = Array.isArray(options?.telegramIds);
+  const key = `${getCustomerStatsCacheKey(range)}:${location}:${
+    options?.includeTestOrders ? "test" : "live"
+  }`;
 
-  const key = getCustomerStatsCacheKey(range);
-  const hit = customerStatsCache.get(key);
-  if (hit && hit.expiresAt > Date.now()) {
-    return hit.value;
+  if (!hasSearchScope) {
+    const hit = customerStatsCache.get(key);
+    if (hit && hit.expiresAt > Date.now()) {
+      return hit.value;
+    }
   }
 
   const value = await buildCustomerSalesStats(range.to, options);
-  customerStatsCache.set(key, {
-    value,
-    expiresAt: Date.now() + CUSTOMER_STATS_CACHE_TTL_MS,
-  });
 
-  // Keep the map small.
-  if (customerStatsCache.size > 8) {
-    const oldestKey = customerStatsCache.keys().next().value;
-    customerStatsCache.delete(oldestKey);
+  if (!hasSearchScope) {
+    customerStatsCache.set(key, {
+      value,
+      expiresAt: Date.now() + CUSTOMER_STATS_CACHE_TTL_MS,
+    });
+
+    if (customerStatsCache.size > 12) {
+      const oldestKey = customerStatsCache.keys().next().value;
+      customerStatsCache.delete(oldestKey);
+    }
   }
 
   return value;
@@ -221,15 +225,20 @@ router.get(
         });
       }
 
+      const customerLocation = resolveScopedDashboardLocation(
+        "all",
+        getCrmRequestScope(req)
+      );
+      const includeTestOrders =
+        await shouldIncludeTestOrdersForLocation(customerLocation);
+
       const salesByCustomer = await loadCustomerSalesStatsCached(range, {
         from: range.from,
         ...(scopedTelegramIds
           ? { telegramIds: scopedTelegramIds }
           : {}),
-        location: resolveScopedDashboardLocation(
-          "all",
-          getCrmRequestScope(req)
-        ),
+        location: customerLocation,
+        includeTestOrders,
       });
 
       const telegramIds = scopedTelegramIds
@@ -325,12 +334,9 @@ router.get(
 
       let languages = emptyLanguageStats();
       if (telegramIds.length > 0) {
-        const languageUsers = await User.find({
+        languages = await aggregateLanguageStats(User, {
           telegramId: { $in: telegramIds },
-        })
-          .select({ language: 1 })
-          .lean();
-        languages = languageStatsFromUsers(languageUsers);
+        });
       }
 
       if (statusFilter === "favorites") {
@@ -584,10 +590,13 @@ router.get("/customers/:telegramId/card", async (req, res) => {
     }
 
     const crmScope = getCrmRequestScope(req);
+    const cardLocation = resolveScopedDashboardLocation("all", crmScope);
+    const includeTestOrders =
+      await shouldIncludeTestOrdersForLocation(cardLocation);
     const [ordersRaw, staffRatings, customerReviews] = await Promise.all([
       Order.find({
         userTelegramId: telegramId,
-        isTestOrder: { $ne: true },
+        ...(includeTestOrders ? {} : { isTestOrder: { $ne: true } }),
       })
         .sort({ createdAt: -1 })
         .limit(100)
@@ -600,6 +609,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
           shippedAt: 1,
           createdAt: 1,
           pickupPointId: 1,
+          isTestOrder: 1,
         })
         .populate("pickupPointId", "title key")
         .lean(),
@@ -648,7 +658,9 @@ router.get("/customers/:telegramId/card", async (req, res) => {
     let finishedCount = 0;
     const history = orders.map((order) => {
       const pointTitle = purchasePointTitle(order) || "—";
-      const finishedPurchase = isFinishedPurchase(order);
+      const finishedPurchase = isFinishedPurchase(order, {
+        includeTestOrders,
+      });
       if (finishedPurchase) {
         finishedCount += 1;
         if (pointTitle !== "—") {
@@ -659,6 +671,7 @@ router.get("/customers/:telegramId/card", async (req, res) => {
         order.completedAt || order.shippedAt || order.createdAt || null;
       if (finishedPurchase && purchaseAt) finished.push(purchaseAt);
       return {
+        id: String(order._id || ""),
         orderNo: String(order.orderNo || ""),
         status: String(order.status || ""),
         date: order.createdAt || purchaseAt,
