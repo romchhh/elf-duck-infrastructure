@@ -20,6 +20,8 @@ import { isMiniAppSession, useCrmSession } from '@/lib/crmMiniApp';
 import { useTableSort } from '@/lib/tableSort';
 import CrmAvatar from '@/components/shared/CrmAvatar';
 import { CustomerListSkeleton } from '@/components/shared/ListSkeletons';
+import LocationFilter from '@/components/dashboard/LocationFilter';
+import { useCrmLocation } from '@/lib/useCrmLocation';
 
 const statusFilters = [
   { key: 'all', label: 'Все' },
@@ -73,6 +75,7 @@ export default function Customers() {
   const navigate = useNavigate();
   const { data: session } = useCrmSession();
   const miniApp = isMiniAppSession(session);
+  const { locationId, setLocationId, syncLocationOptions } = useCrmLocation();
 
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
@@ -109,12 +112,16 @@ export default function Customers() {
       params.set('search', debouncedQuery);
     }
 
+    if (locationId && locationId !== 'all') {
+      params.set('location', locationId);
+    }
+
     return params.toString();
-  }, [page, status, debouncedQuery, appendSortParams]);
+  }, [page, status, debouncedQuery, appendSortParams, locationId]);
 
   useEffect(() => {
     setPage(1);
-  }, [status, debouncedQuery, sortKey, sortDirection]);
+  }, [status, debouncedQuery, sortKey, sortDirection, locationId]);
 
   const {
     data,
@@ -123,9 +130,10 @@ export default function Customers() {
     error,
     isFetching,
   } = useQuery({
-    queryKey: ['crm-customers', requestQuery],
+    queryKey: ['crm-customers', locationId, requestQuery],
     enabled: Boolean(requestQuery),
-    placeholderData: (previous) => previous,
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey?.[1] === locationId ? previous : undefined,
     staleTime: 60_000,
     queryFn: async () => {
       if (!CRM_API_URL) {
@@ -142,6 +150,10 @@ export default function Customers() {
       return result;
     },
   });
+
+  useEffect(() => {
+    syncLocationOptions(data?.locationOptions);
+  }, [data?.locationOptions, syncLocationOptions]);
 
   const patchFavoriteInCache = (telegramId, isFavorite) => {
     queryClient.setQueriesData(
@@ -578,9 +590,21 @@ const handleOpenInTegger = async () => {
 
   return (
     <div className="space-y-5">
+      <div className="flex justify-end">
+        <LocationFilter
+          options={data?.locationOptions}
+          value={locationId}
+          onChange={setLocationId}
+          loading={isLoading && !data}
+        />
+      </div>
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-3 lg:grid-cols-5">
         {summary.map((s) => (
-          <KpiCard key={s.label} label={s.label} value={s.value} />
+          <KpiCard
+            key={s.label}
+            label={s.label}
+            value={isLoading && !data ? '—' : s.value}
+          />
         ))}
       </div>
 

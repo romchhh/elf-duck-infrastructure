@@ -14,6 +14,8 @@ import { useTableSort } from '@/lib/tableSort';
 import CrmAvatar from '@/components/shared/CrmAvatar';
 import ProductThumbs from '@/components/shared/ProductThumbs';
 import { OrderListSkeleton } from '@/components/shared/ListSkeletons';
+import LocationFilter from '@/components/dashboard/LocationFilter';
+import { useCrmLocation } from '@/lib/useCrmLocation';
 
 const statusMap = {
   done: 'done',
@@ -92,6 +94,7 @@ function getCustomerHandle(row) {
 export default function Orders() {
   const navigate = useNavigate();
   const { period, range } = usePeriod();
+  const { locationId, setLocationId, syncLocationOptions } = useCrmLocation();
 
   const [query, setQuery] = useState('');
   const [page, setPage] = useState(1);
@@ -107,6 +110,7 @@ export default function Orders() {
     query,
     sortKey,
     sortDirection,
+    locationId,
   ]);
 
   const queryString = useMemo(() => {
@@ -173,6 +177,10 @@ export default function Orders() {
 
     appendSortParams(params);
 
+    if (locationId && locationId !== 'all') {
+      params.set('location', locationId);
+    }
+
     return params.toString();
   }, [
     period,
@@ -181,6 +189,7 @@ export default function Orders() {
     range?.end,
     page,
     query,
+    locationId,
   ]);
 
   const {
@@ -192,6 +201,7 @@ export default function Orders() {
     queryKey: [
       'crm-orders',
       period,
+      locationId,
       queryString,
     ],
 
@@ -228,6 +238,10 @@ export default function Orders() {
       return result;
     },
   });
+
+  useEffect(() => {
+    syncLocationOptions(data?.locationOptions);
+  }, [data?.locationOptions, syncLocationOptions]);
 
   const pageRows =
     Array.isArray(data?.rows)
@@ -412,12 +426,21 @@ export default function Orders() {
   return (
     <div className="space-y-5">
 
+      <div className="flex justify-end">
+        <LocationFilter
+          options={data?.locationOptions}
+          value={locationId}
+          onChange={setLocationId}
+          loading={isLoading && !data}
+        />
+      </div>
+
       <div className="grid grid-cols-2 gap-4 sm:grid-cols-4">
         {summary.map((s) => (
           <KpiCard
             key={s.label}
             label={s.label}
-            value={s.value}
+            value={isLoading && !data ? '—' : s.value}
           />
         ))}
       </div>

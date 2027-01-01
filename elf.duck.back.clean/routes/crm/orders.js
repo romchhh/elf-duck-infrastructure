@@ -20,6 +20,7 @@ import {
 } from "../../lib/crm/miniAppScope.js";
 import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
 import { crmPreviewItems } from "../../lib/crm/orderPreview.js";
+import { loadCrmLocationOptions } from "../../lib/crm/locationOptions.js";
 
 const router = express.Router();
 
@@ -68,12 +69,14 @@ router.get(
           ? "asc"
           : "desc";
 
+      const crmScope = getCrmRequestScope(req);
       const locationId = resolveScopedDashboardLocation(
         req.query?.location || "all",
-        getCrmRequestScope(req)
+        crmScope
       );
       const includeTestOrders =
         await shouldIncludeTestOrdersForLocation(locationId);
+      const locationOptions = await loadCrmLocationOptions(crmScope);
 
       const [
         pageResult,
@@ -276,6 +279,10 @@ router.get(
         rows: pageRows,
 
         pagination: pageResult.pagination,
+
+        location: locationId,
+
+        locationOptions,
       });
     } catch (error) {
       console.error(

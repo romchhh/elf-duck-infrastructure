@@ -30,6 +30,7 @@ import {
   resolveScopedDashboardLocation,
 } from "../../lib/crm/miniAppScope.js";
 import { shouldIncludeTestOrdersForLocation } from "../../lib/crm/testPointLocation.js";
+import { loadCrmLocationOptions } from "../../lib/crm/locationOptions.js";
 import { crmPreviewItems } from "../../lib/crm/orderPreview.js";
 
 const router = express.Router();
@@ -126,6 +127,37 @@ router.get(
         .trim()
         .toLowerCase();
 
+      const crmScope = getCrmRequestScope(req);
+      const customerLocation = resolveScopedDashboardLocation(
+        req.query?.location || "all",
+        crmScope
+      );
+      const locationOptions = await loadCrmLocationOptions(crmScope);
+      const emptyPayload = {
+        ok: true,
+        period: {
+          key: range.key,
+          from: range.from,
+          to: range.to,
+        },
+        summary: {
+          customers: 0,
+          active: 0,
+          topLtv: 0,
+          averageCheck: 0,
+          languages: emptyLanguageStats(),
+        },
+        rows: [],
+        pagination: {
+          page: 1,
+          limit,
+          total: 0,
+          pageCount: 1,
+        },
+        location: customerLocation,
+        locationOptions,
+      };
+
       const favoriteCustomerRows = await mongoose.connection
         .collection(CRM_FAVORITE_CUSTOMERS_COLLECTION)
         .find({ isFavorite: true })
@@ -161,27 +193,7 @@ router.get(
           .filter(Boolean);
 
         if (searchTelegramIds.length === 0) {
-          return res.json({
-            ok: true,
-            period: {
-              key: range.key,
-              from: range.from,
-              to: range.to,
-            },
-            summary: {
-              customers: 0,
-              active: 0,
-              topLtv: 0,
-              averageCheck: 0,
-            },
-            rows: [],
-            pagination: {
-              page: 1,
-              limit,
-              total: 0,
-              pageCount: 1,
-            },
-          });
+          return res.json(emptyPayload);
         }
       }
 
@@ -203,33 +215,8 @@ router.get(
       })();
 
       if (scopedTelegramIds && scopedTelegramIds.length === 0) {
-        return res.json({
-          ok: true,
-          period: {
-            key: range.key,
-            from: range.from,
-            to: range.to,
-          },
-          summary: {
-            customers: 0,
-            active: 0,
-            topLtv: 0,
-            averageCheck: 0,
-          },
-          rows: [],
-          pagination: {
-            page: 1,
-            limit,
-            total: 0,
-            pageCount: 1,
-          },
-        });
+        return res.json(emptyPayload);
       }
-
-      const customerLocation = resolveScopedDashboardLocation(
-        "all",
-        getCrmRequestScope(req)
-      );
       const includeTestOrders =
         await shouldIncludeTestOrdersForLocation(customerLocation);
 
@@ -495,6 +482,8 @@ router.get(
           total,
           pageCount,
         },
+        location: customerLocation,
+        locationOptions,
       });
     } catch (error) {
       console.error("GET /crm/customers error:", error);
