@@ -24,6 +24,11 @@ import {
   lookupClientsForStaffCheck,
   purchasePointTitle,
 } from "../../lib/crm/clientStaffCard.js";
+import {
+  getCrmRequestScope,
+  orderMatchesCrmScope,
+  resolveScopedDashboardLocation,
+} from "../../lib/crm/miniAppScope.js";
 
 const router = express.Router();
 
@@ -39,7 +44,8 @@ function getCustomerStatsCacheKey(range) {
 }
 
 async function loadCustomerSalesStatsCached(range, options = {}) {
-  const scoped = Array.isArray(options?.telegramIds);
+  const scoped =
+    Array.isArray(options?.telegramIds) || Boolean(options?.location);
   if (scoped) {
     return buildCustomerSalesStats(range.to, options);
   }
@@ -220,6 +226,10 @@ router.get(
         ...(scopedTelegramIds
           ? { telegramIds: scopedTelegramIds }
           : {}),
+        location: resolveScopedDashboardLocation(
+          "all",
+          getCrmRequestScope(req)
+        ),
       });
 
       const telegramIds = scopedTelegramIds
@@ -573,7 +583,8 @@ router.get("/customers/:telegramId/card", async (req, res) => {
       });
     }
 
-    const [orders, staffRatings, customerReviews] = await Promise.all([
+    const crmScope = getCrmRequestScope(req);
+    const [ordersRaw, staffRatings, customerReviews] = await Promise.all([
       Order.find({
         userTelegramId: telegramId,
         isTestOrder: { $ne: true },
@@ -618,6 +629,19 @@ router.get("/customers/:telegramId/card", async (req, res) => {
         })
         .lean(),
     ]);
+
+    const orders = crmScope
+      ? ordersRaw.filter((order) => orderMatchesCrmScope(order, crmScope))
+      : ordersRaw;
+
+    if (crmScope && orders.length === 0) {
+      return res.status(404).json({
+        ok: false,
+        error: "CUSTOMER_NOT_FOUND",
+        status: "not_found",
+        message: "Клиент не найден среди заказов вашей точки.",
+      });
+    }
 
     const pointsMap = new Map();
     const finished = [];

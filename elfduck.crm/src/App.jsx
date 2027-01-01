@@ -6,7 +6,9 @@ import {
   Route,
   Routes,
   Navigate,
+  useLocation,
 } from "react-router-dom";
+import { isAllowedMiniAppPath, isMiniAppSession, useCrmSession } from "@/lib/crmMiniApp";
 
 import ScrollToTop from "./components/ScrollToTop";
 import { PeriodProvider } from "@/lib/PeriodContext";
@@ -30,13 +32,24 @@ import Catalog from "@/pages/Catalog";
 import Giveaway from "@/pages/Giveaway";
 import Reviews from "@/pages/Reviews";
 
+function MiniAppRouteGuard({ children }) {
+  const location = useLocation();
+  const { data } = useCrmSession();
+  if (isMiniAppSession(data) && !isAllowedMiniAppPath(location.pathname)) {
+    return <Navigate to="/" replace />;
+  }
+  return children;
+}
+
 function AppRoutes() {
   return (
     <Routes>
       <Route
         element={
           <CrmAuthGate>
-            <AppShell />
+            <MiniAppRouteGuard>
+              <AppShell />
+            </MiniAppRouteGuard>
           </CrmAuthGate>
         }
       >

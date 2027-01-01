@@ -1,5 +1,6 @@
 import Order from "../../models/Order.js";
 import { getCrmOrderDateExpression } from "./orderDate.js";
+import { getLocationMongoMatch } from "./sales.js";
 
 function escapeRegex(raw) {
   return String(raw || "").replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
@@ -24,6 +25,7 @@ export async function fetchCrmOrdersPage({
   search = "",
   sortKey = "",
   sortDirection = "desc",
+  locationId = "all",
 }) {
   const safePage = Math.max(1, Number(page) || 1);
   const safeLimit = Math.min(100, Math.max(1, Number(limit) || 50));
@@ -76,7 +78,11 @@ export async function fetchCrmOrdersPage({
     ],
   };
 
+  const locationMatch = getLocationMongoMatch(locationId);
   const afterDateStages = [{ $match: dateMatch }];
+  if (locationMatch) {
+    afterDateStages.push({ $match: locationMatch });
+  }
 
   if (searchRaw) {
     const regex = escapeRegex(searchRaw);
@@ -165,6 +171,7 @@ export async function fetchCrmOrdersPage({
       { $match: dateBoundsPrefilter },
       { $addFields: { crmOrderDate: getCrmOrderDateExpression() } },
       { $match: dateMatch },
+      ...(locationMatch ? [{ $match: locationMatch }] : []),
       { $count: "total" },
     ]).option({ allowDiskUse: true }),
   ]);

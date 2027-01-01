@@ -261,10 +261,45 @@ export function reportModelMatches(cell, reportModelLabel) {
   return false;
 }
 
+function isExactLostMaryCell(cell) {
+  const raw = String(cell || "")
+    .trim()
+    .toUpperCase()
+    .replace(/\s+/g, " ");
+  return (
+    raw === "LOST MARY" ||
+    raw === "LIQ LOST MARY" ||
+    raw === "LIQUID LOST MARY"
+  );
+}
+
+function isYami7AliasCell(cell) {
+  return /\bYAMI\s*7\s*%/.test(
+    String(cell || "")
+      .trim()
+      .toUpperCase()
+  );
+}
+
+function preferExactReportModelRow(candidates, reportModelLabel) {
+  if (!candidates.length) return -1;
+
+  const wanted = normalizeSheetModelName(reportModelLabel);
+  if (wanted === "LOST MARY" || wanted === "YAMI 7%") {
+    const exact = candidates.find((row) => isExactLostMaryCell(row.cell));
+    if (exact) return exact.r;
+    const alias = candidates.find((row) => isYami7AliasCell(row.cell));
+    if (alias) return alias.r;
+  }
+
+  return candidates[0].r;
+}
+
 export function findMonthSummaryModelRow(rows, section, reportModelLabel) {
   if (!section) return -1;
 
   const { headerRow, leftStartCol, rightStartCol } = section;
+  const candidates = [];
 
   for (let r = headerRow + 1; r < rows.length; r++) {
     const row = rows[r] || [];
@@ -275,15 +310,14 @@ export function findMonthSummaryModelRow(rows, section, reportModelLabel) {
     if (/^итого$/i.test(rightModel)) break;
     if (!leftModel && !rightModel) continue;
 
-    if (
-      reportModelMatches(leftModel, reportModelLabel) ||
-      reportModelMatches(rightModel, reportModelLabel)
-    ) {
-      return r;
+    if (reportModelMatches(leftModel, reportModelLabel)) {
+      candidates.push({ r, cell: leftModel });
+    } else if (reportModelMatches(rightModel, reportModelLabel)) {
+      candidates.push({ r, cell: rightModel });
     }
   }
 
-  return -1;
+  return preferExactReportModelRow(candidates, reportModelLabel);
 }
 
 export function findMonthItogoRow(rows, section) {
@@ -327,16 +361,19 @@ export function findReportModelRowInDayBlock(rows, block, reportModelLabel) {
   if (!block) return -1;
 
   const { blockStart, headerRow, endRow } = block;
+  const candidates = [];
 
   for (let r = headerRow + 1; r < endRow; r++) {
     const modelCell = String(rows[r]?.[blockStart] || "").trim();
     if (!modelCell) continue;
     if (/^касса$/i.test(modelCell)) break;
 
-    if (reportModelMatches(modelCell, reportModelLabel)) return r;
+    if (reportModelMatches(modelCell, reportModelLabel)) {
+      candidates.push({ r, cell: modelCell });
+    }
   }
 
-  return -1;
+  return preferExactReportModelRow(candidates, reportModelLabel);
 }
 
 const TIER_COL_OFFSET = {
@@ -595,13 +632,6 @@ export async function writeDayBlockFromAggregates({
   const blockStart = block.blockStart;
   const data = [];
 
-  const productByLabel = new Map(
-    (productRows || []).map((product) => [
-      toReportModelLabel(String(product.model || "")),
-      product,
-    ])
-  );
-
   if (forceAbsolute) {
     const tierEntries = [
       ["tier1", 4, "tier1"],
@@ -667,9 +697,10 @@ export async function writeDayBlockFromAggregates({
 
     for (const modelRow of modelRows) {
       const cellLabel = String(rows[modelRow]?.[blockStart] || "").trim();
-      const product =
-        productByLabel.get(toReportModelLabel(cellLabel)) ||
-        productByLabel.get(cellLabel);
+      const product = (productRows || []).find((row) => {
+        const label = toReportModelLabel(String(row.model || ""));
+        return findReportModelRowInDayBlock(rows, block, label) === modelRow;
+      });
 
       for (const [, colOff, field] of tierEntries) {
         planCell(
@@ -700,9 +731,10 @@ export async function writeDayBlockFromAggregates({
 
     for (const modelRow of modelRows) {
       const cellLabel = String(rows[modelRow]?.[blockStart] || "").trim();
-      const product =
-        productByLabel.get(toReportModelLabel(cellLabel)) ||
-        productByLabel.get(cellLabel);
+      const product = (productRows || []).find((row) => {
+        const label = toReportModelLabel(String(row.model || ""));
+        return findReportModelRowInDayBlock(rows, block, label) === modelRow;
+      });
 
       for (const [tierKey, , field] of tierEntries) {
         const mongoTotal = Math.max(0, Number(product?.[field] || 0));

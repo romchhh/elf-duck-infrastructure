@@ -1,11 +1,18 @@
 import React from 'react';
 import { NavLink } from 'react-router-dom';
 import { X } from 'lucide-react';
-import { groups } from '@/lib/navConfig';
+import { useCrmNavGroups, useCrmSession } from '@/lib/crmMiniApp';
 import { cn } from '@/lib/utils';
 import { BRAND_LOGO_URL } from '@/lib/productImages';
 
 export default function MobileNav({ open, onClose }) {
+  const groups = useCrmNavGroups();
+  const { data: session } = useCrmSession();
+  const profileTitle = session?.labels?.length
+    ? session.labels.join(', ')
+    : 'Основатель';
+  const profileRole = session?.pointScoped ? 'Точка' : 'Менеджер';
+
   return (
     <div className={cn('fixed inset-0 z-50 lg:hidden', open ? 'pointer-events-auto' : 'pointer-events-none')}>
       <div
@@ -101,8 +108,8 @@ export default function MobileNav({ open, onClose }) {
               ED
             </div>
             <div className="min-w-0 flex-1">
-              <div className="truncate text-[13px] font-medium text-foreground">Основатель</div>
-              <div className="truncate text-[11px] text-muted-2">Менеджер</div>
+              <div className="truncate text-[13px] font-medium text-foreground">{profileTitle}</div>
+              <div className="truncate text-[11px] text-muted-2">{profileRole}</div>
             </div>
           </div>
         </div>

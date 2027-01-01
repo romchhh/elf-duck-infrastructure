@@ -16,6 +16,7 @@ import { cn } from '@/lib/utils';
 import { crmFetch, CRM_API_URL } from '@/lib/crmFetch';
 import { setCrmSessionToken } from '@/lib/crmSession';
 import { TEGGER_URL } from '@/lib/navConfig';
+import { isMiniAppSession, useCrmSession } from '@/lib/crmMiniApp';
 import { useTableSort } from '@/lib/tableSort';
 
 const statusFilters = [
@@ -77,6 +78,8 @@ function Avatar({ name }) {
 export default function Customers() {
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const { data: session } = useCrmSession();
+  const miniApp = isMiniAppSession(session);
 
   const [status, setStatus] = useState('all');
   const [query, setQuery] = useState('');
@@ -625,7 +628,7 @@ const handleOpenInTegger = async () => {
               </span>
             ) : null}
           </div>
-          {TEGGER_URL ? (
+          {TEGGER_URL && !miniApp ? (
             <button
               type="button"
               onClick={handleOpenInTegger}

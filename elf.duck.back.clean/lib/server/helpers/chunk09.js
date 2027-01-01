@@ -383,7 +383,7 @@ export function isStatsSheetNyOfferFullPrice(row = {}) {
 }
 
 /**
- * Merry Mi у таблиці не в smart-сходинці (2шт=50), бо в магазині завжди 55 zł.
+ * Merry Mi у таблиці не в smart-сходинці (2шт=55), бо в магазині завжди 60 zł.
  * Жижа merry-mi — завжди «1 шт.»; 30K blade — лише поки активний 1+1.
  */
 export function isStatsSheetMerryPromoFullPrice(order, row) {

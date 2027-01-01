@@ -196,12 +196,54 @@ export function normalizeDashboardLocationId(value) {
       return `pickup:${id}`;
     }
   }
+  if (raw.startsWith("scope:")) {
+    const parts = raw
+      .slice("scope:".length)
+      .split("|")
+      .map((part) => normalizeDashboardLocationId(part))
+      .filter((part) => part && part !== "all" && !part.startsWith("scope:"));
+    const unique = Array.from(new Set(parts)).sort();
+    if (!unique.length) return "all";
+    if (unique.length === 1) return unique[0];
+    return `scope:${unique.join("|")}`;
+  }
   return "all";
+}
+
+export function encodeDashboardLocationIds(locationIds = []) {
+  const unique = Array.from(
+    new Set(
+      (Array.isArray(locationIds) ? locationIds : [])
+        .map((id) => normalizeDashboardLocationId(id))
+        .filter((id) => id && id !== "all" && !String(id).startsWith("scope:"))
+    )
+  ).sort();
+  if (!unique.length) return "all";
+  if (unique.length === 1) return unique[0];
+  return `scope:${unique.join("|")}`;
+}
+
+export function listDashboardLocationIds(locationId) {
+  const id = normalizeDashboardLocationId(locationId);
+  if (!id || id === "all") return [];
+  if (id.startsWith("scope:")) {
+    return id.slice("scope:".length).split("|").filter(Boolean);
+  }
+  return [id];
 }
 
 export function getLocationMongoMatch(locationId) {
   const id = normalizeDashboardLocationId(locationId);
   if (id === "all") return null;
+
+  if (id.startsWith("scope:")) {
+    const matches = listDashboardLocationIds(id)
+      .map((part) => getLocationMongoMatch(part))
+      .filter(Boolean);
+    if (!matches.length) return null;
+    if (matches.length === 1) return matches[0];
+    return { $or: matches };
+  }
 
   if (id === "delivery:courier") {
     return {
@@ -239,6 +281,14 @@ export function getLocationMongoMatch(locationId) {
 export function filterOrdersByLocation(orders = [], locationId) {
   const id = normalizeDashboardLocationId(locationId);
   if (id === "all") return orders || [];
+
+  if (id.startsWith("scope:")) {
+    return (orders || []).filter((order) =>
+      listDashboardLocationIds(id).some(
+        (part) => filterOrdersByLocation([order], part).length > 0
+      )
+    );
+  }
 
   return (orders || []).filter((order) => {
     if (id.startsWith("pickup:")) {
@@ -431,14 +481,15 @@ export async function loadSales(from, to, options = {}) {
 }
 
 /** KPI без items — для списка заказов. */
-export async function loadSalesKpis(from, to) {
+export async function loadSalesKpis(from, to, locationId = "all") {
+  const scopedLocation = normalizeDashboardLocationId(locationId);
   return withCrmCache(
-    hashCacheParts(["sales-kpis", from, to]),
+    hashCacheParts(["sales-kpis", from, to, scopedLocation]),
     async () => {
       const rows = await Order.aggregate([
         ...buildCompletedSalesPipeline(from, to, {
           totalZl: 1,
-        }),
+        }, scopedLocation),
         {
           $group: {
             _id: null,
@@ -927,37 +978,42 @@ export async function loadProductFirstPurchases(to, options = {}) {
   ]).option({ allowDiskUse: true });
 }
 
-export async function loadCanceledCount(from, to) {
+export async function loadCanceledCount(from, to, locationId = "all") {
+  const scopedLocation = normalizeDashboardLocationId(locationId);
   return withCrmCache(
-    hashCacheParts(["canceled-count", from, to]),
-    () => loadCanceledCountUncached(from, to),
+    hashCacheParts(["canceled-count", from, to, scopedLocation]),
+    () => loadCanceledCountUncached(from, to, scopedLocation),
     crmCacheTtlMs(to)
   );
 }
 
-async function loadCanceledCountUncached(from, to) {
+async function loadCanceledCountUncached(from, to, locationId = "all") {
+  const locationMatch = getLocationMongoMatch(locationId);
+  const baseMatch = {
+    ...getCrmCountableOrderMatch(),
+    status: {
+      $in: ["canceled", "annulled"],
+    },
+    $or: [
+      {
+        canceledAt: {
+          ...(from ? { $gte: from } : {}),
+          ...(to ? { $lt: to } : {}),
+        },
+      },
+      {
+        annulledAt: {
+          ...(from ? { $gte: from } : {}),
+          ...(to ? { $lt: to } : {}),
+        },
+      },
+    ],
+  };
   const rows = await Order.aggregate([
     {
-      $match: {
-        ...getCrmCountableOrderMatch(),
-        status: {
-          $in: ["canceled", "annulled"],
-        },
-        $or: [
-          {
-            canceledAt: {
-              ...(from ? { $gte: from } : {}),
-              ...(to ? { $lt: to } : {}),
-            },
-          },
-          {
-            annulledAt: {
-              ...(from ? { $gte: from } : {}),
-              ...(to ? { $lt: to } : {}),
-            },
-          },
-        ],
-      },
+      $match: locationMatch
+        ? { $and: [baseMatch, locationMatch] }
+        : baseMatch,
     },
     {
       $addFields: {

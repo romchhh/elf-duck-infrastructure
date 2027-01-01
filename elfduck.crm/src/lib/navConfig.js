@@ -7,6 +7,17 @@ export const TEGGER_URL = String(
   import.meta.env.VITE_TEGGER_URL || 'https://tegger.telebots.site'
 ).trim();
 
+export const miniAppGroups = [
+  {
+    label: 'Точка',
+    items: [
+      { to: '/', label: 'Дашборд', icon: LayoutDashboard, end: true },
+      { to: '/sales/orders', label: 'Заказы', icon: ShoppingCart },
+      { to: '/sales/customers', label: 'Клиенты', icon: Users },
+    ],
+  },
+];
+
 export const groups = [
   {
     label: 'Главное',

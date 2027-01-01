@@ -81,7 +81,7 @@ export function signCrmSession(
   return `${encoded}.${signature}`;
 }
 
-export function verifyCrmSessionToken(
+export function readCrmSessionPayload(
   token
 ) {
   const secret =
@@ -91,7 +91,7 @@ export function verifyCrmSessionToken(
     !secret ||
     !token
   ) {
-    return false;
+    return null;
   }
 
   const [
@@ -104,7 +104,7 @@ export function verifyCrmSessionToken(
     !encoded ||
     !signature
   ) {
-    return false;
+    return null;
   }
 
   const expectedSignature =
@@ -134,7 +134,7 @@ export function verifyCrmSessionToken(
       right
     )
   ) {
-    return false;
+    return null;
   }
 
   try {
@@ -148,30 +148,35 @@ export function verifyCrmSessionToken(
         )
       );
 
-    return Boolean(
-      payload?.exp &&
-        Number(
-          payload.exp
-        ) >
-          Date.now()
-    );
+    if (
+      !payload?.exp ||
+      Number(payload.exp) <= Date.now()
+    ) {
+      return null;
+    }
+
+    return payload;
   } catch {
-    return false;
+    return null;
   }
 }
 
-export function hasValidCrmSession(
+export function verifyCrmSessionToken(
+  token
+) {
+  return Boolean(readCrmSessionPayload(token));
+}
+
+export function readCrmSessionFromRequest(
   req
 ) {
   const headerToken = String(
     req.headers?.["x-crm-session"] || ""
   ).trim();
 
-  if (
-    headerToken &&
-    verifyCrmSessionToken(headerToken)
-  ) {
-    return true;
+  if (headerToken) {
+    const payload = readCrmSessionPayload(headerToken);
+    if (payload) return payload;
   }
 
   const cookies =
@@ -180,11 +185,17 @@ export function hasValidCrmSession(
         ""
     );
 
-  return verifyCrmSessionToken(
+  return readCrmSessionPayload(
     cookies[
       CRM_SESSION_COOKIE
     ]
   );
+}
+
+export function hasValidCrmSession(
+  req
+) {
+  return Boolean(readCrmSessionFromRequest(req));
 }
 
 export function requireCrmPushAdmin(

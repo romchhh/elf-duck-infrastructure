@@ -11,6 +11,10 @@ import {
   fetchCrmOrdersPage,
 } from "./deps.js";
 import { loadSalesKpis } from "../../lib/crm/sales.js";
+import {
+  getCrmRequestScope,
+  resolveScopedDashboardLocation,
+} from "../../lib/crm/miniAppScope.js";
 
 const router = express.Router();
 
@@ -59,6 +63,11 @@ router.get(
           ? "asc"
           : "desc";
 
+      const locationId = resolveScopedDashboardLocation(
+        req.query?.location || "all",
+        getCrmRequestScope(req)
+      );
+
       const [
         pageResult,
         salesKpis,
@@ -71,9 +80,10 @@ router.get(
           search,
           sortKey,
           sortDirection,
+          locationId,
         }),
-        loadSalesKpis(range.from, range.to),
-        loadCanceledCount(range.from, range.to),
+        loadSalesKpis(range.from, range.to, locationId),
+        loadCanceledCount(range.from, range.to, locationId),
       ]);
 
       const orders = pageResult.orders;

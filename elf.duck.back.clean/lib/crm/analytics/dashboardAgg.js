@@ -716,30 +716,34 @@ export async function aggregateFirstSales(locationId = "all") {
   );
 }
 
-export async function aggregateCanceledPeriod(from, to) {
+export async function aggregateCanceledPeriod(from, to, locationId = "all") {
   return withCrmCache(
-    hashCacheParts(["dash-canceled", from, to]),
+    hashCacheParts(["dash-canceled", from, to, locationId || "all"]),
     async () => {
+      const locationMatch = getLocationMongoMatch(locationId);
+      const baseMatch = {
+        ...getCrmCountableOrderMatch(),
+        status: { $in: ["canceled", "annulled"] },
+        $or: [
+          {
+            canceledAt: {
+              ...(from ? { $gte: from } : {}),
+              ...(to ? { $lt: to } : {}),
+            },
+          },
+          {
+            annulledAt: {
+              ...(from ? { $gte: from } : {}),
+              ...(to ? { $lt: to } : {}),
+            },
+          },
+        ],
+      };
       return Order.aggregate([
         {
-          $match: {
-            ...getCrmCountableOrderMatch(),
-            status: { $in: ["canceled", "annulled"] },
-            $or: [
-              {
-                canceledAt: {
-                  ...(from ? { $gte: from } : {}),
-                  ...(to ? { $lt: to } : {}),
-                },
-              },
-              {
-                annulledAt: {
-                  ...(from ? { $gte: from } : {}),
-                  ...(to ? { $lt: to } : {}),
-                },
-              },
-            ],
-          },
+          $match: locationMatch
+            ? { $and: [baseMatch, locationMatch] }
+            : baseMatch,
         },
         {
           $addFields: {
@@ -1352,6 +1356,13 @@ export async function buildTopPartnersFromCustomers(customers = []) {
 export function canceledCountForLocation(canceledAgg, locationId) {
   if (!locationId || locationId === "all") {
     return Number(canceledAgg?.total?.[0]?.count || 0);
+  }
+  if (String(locationId).startsWith("scope:")) {
+    const allowed = new Set(String(locationId).slice("scope:".length).split("|"));
+    return (canceledAgg?.locations || []).reduce((sum, item) => {
+      if (!allowed.has(String(item?._id || ""))) return sum;
+      return sum + Number(item?.cancellations || 0);
+    }, 0);
   }
   const row = (canceledAgg?.locations || []).find((item) => item._id === locationId);
   return Number(row?.cancellations || 0);

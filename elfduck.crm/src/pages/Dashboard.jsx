@@ -1,4 +1,4 @@
-import React, { useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 
 import RevenuePanel from '@/components/dashboard/RevenuePanel';
@@ -14,6 +14,7 @@ import LocationShare from '@/components/dashboard/LocationShare';
 
 import { usePeriod } from '@/lib/PeriodContext';
 import { crmFetch, CRM_API_URL } from '@/lib/crmFetch';
+import { useCrmSession } from '@/lib/crmMiniApp';
 
 const PERIOD_MAP = {
   Сегодня: 'today',
@@ -41,7 +42,15 @@ function formatDateOnly(value) {
 
 export default function Dashboard() {
   const { period, customRange } = usePeriod();
+  const { data: session } = useCrmSession();
   const [locationId, setLocationId] = useState('all');
+
+  useEffect(() => {
+    const ids = Array.isArray(session?.locationIds) ? session.locationIds : [];
+    if (session?.pointScoped && ids.length === 1 && locationId === 'all') {
+      setLocationId(ids[0]);
+    }
+  }, [session?.pointScoped, session?.locationIds, locationId]);
 
   const queryString = useMemo(() => {
     const params = new URLSearchParams();
@@ -88,6 +97,14 @@ export default function Dashboard() {
       return result;
     },
   });
+
+  useEffect(() => {
+    const options = Array.isArray(data?.locationOptions) ? data.locationOptions : [];
+    if (!options.length) return;
+    if (!options.some((option) => option.id === locationId)) {
+      setLocationId(options[0].id);
+    }
+  }, [data?.locationOptions, locationId]);
 
   const dynamics = Array.isArray(data?.businessDynamics)
     ? data.businessDynamics

@@ -34,6 +34,20 @@ assert.equal(lostMary, 3);
 const lostMaryFromOldYami7 = findReportModelRowInDayBlock(rows, block, "YAMI 7%");
 assert.equal(lostMaryFromOldYami7, 3, "YAMI 7% alias → LOST MARY row");
 
+const bothLostMaryRows = [
+  ["01.01"],
+  ["MODEL", "", "", "", "1шт.", "2шт.", "3-4", "5+"],
+  ["YAMI 7%", "0", "0", "0", "0", "0", "0", "0"],
+  ["LOST MARY", "0", "0", "0", "0", "0", "0", "0"],
+  ["КАССА", "0", "0", "0", "0", "0", "0", "0"],
+];
+const bothBlock = findDayBlock(bothLostMaryRows, "01.01");
+assert.equal(
+  findReportModelRowInDayBlock(bothLostMaryRows, bothBlock, "LOST MARY"),
+  3,
+  "prefer exact LOST MARY row when January sheet still has YAMI 7%"
+);
+
 const yamiBare = findReportModelRowInDayBlock(rows, block, "YAMI");
 assert.equal(yamiBare, 2, "bare YAMI finds first 5% row for writes");
 

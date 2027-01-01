@@ -8,6 +8,12 @@ import {
 import PickupPoint from "../../models/PickupPoint.js";
 import { normalizeDashboardLocationId } from "../../lib/crm/sales.js";
 import {
+  filterLocationOptionsForScope,
+  filterLocationRowsForScope,
+  getCrmRequestScope,
+  resolveScopedDashboardLocation,
+} from "../../lib/crm/miniAppScope.js";
+import {
   crmCacheTtlMs,
   beginCrmCacheBypass,
   shouldBypassCrmCache,
@@ -34,11 +40,14 @@ const DASHBOARD_CACHE_TTL_MS = 3 * 60_000;
 const dashboardCache = new Map();
 const dashboardInflight = new Map();
 
-function getDashboardCacheKey(range, locationId = "all") {
+function getDashboardCacheKey(range, locationId = "all", scope = null) {
   const fromMs = range?.from ? new Date(range.from).getTime() : 0;
   const toMs = range?.to ? new Date(range.to).getTime() : 0;
   const toBucket = Math.floor(toMs / 60_000);
-  return `${range?.key || "custom"}:${fromMs}:${toBucket}:${locationId || "all"}`;
+  const scopeKey = scope
+    ? (scope.locationIds || []).slice().sort().join("|")
+    : "all";
+  return `${range?.key || "custom"}:${fromMs}:${toBucket}:${locationId || "all"}:${scopeKey}`;
 }
 
 async function loadDashboardLocationOptions() {
@@ -104,8 +113,15 @@ router.get("/dashboard", async (req, res) => {
       req.query?.to || ""
     );
 
-    const locationId = normalizeDashboardLocationId(req.query?.location || "all");
-    const cacheKey = getDashboardCacheKey(range, locationId);
+    const locationId = resolveScopedDashboardLocation(
+      req.query?.location || "all",
+      getCrmRequestScope(req)
+    );
+    const cacheKey = getDashboardCacheKey(
+      range,
+      locationId,
+      getCrmRequestScope(req)
+    );
     const bypassCache = shouldBypassCrmCache(req);
     if (bypassCache) beginCrmCacheBypass();
     const cacheHit = bypassCache ? null : dashboardCache.get(cacheKey);
@@ -118,7 +134,11 @@ router.get("/dashboard", async (req, res) => {
       return res.json(await pending);
     }
 
-    const work = buildDashboardPayload(range, locationId);
+    const work = buildDashboardPayload(
+      range,
+      locationId,
+      getCrmRequestScope(req)
+    );
     dashboardInflight.set(cacheKey, work);
 
     try {
@@ -153,7 +173,7 @@ router.get("/dashboard", async (req, res) => {
   }
 });
 
-async function buildDashboardPayload(range, locationId = "all") {
+async function buildDashboardPayload(range, locationId = "all", scope = null) {
   const hasComparison = range.key !== "all";
 
   const [
@@ -192,17 +212,19 @@ async function buildDashboardPayload(range, locationId = "all") {
       ? aggregateLocationRepeats(range.previousFrom, range.previousTo)
       : Promise.resolve([]),
     aggregateFirstSales(locationId),
-    aggregateCanceledPeriod(range.from, range.to),
+    aggregateCanceledPeriod(range.from, range.to, locationId),
     hasComparison
-      ? aggregateCanceledPeriod(range.previousFrom, range.previousTo)
+      ? aggregateCanceledPeriod(range.previousFrom, range.previousTo, locationId)
       : Promise.resolve(null),
     aggregateRetention(range.from, range.to, locationId),
     loadDashboardLocationOptions(),
   ]);
 
-  const locationsCurrent = locationId === "all" ? currentAgg : locationCurrentAgg;
+  const scopedAll = Boolean(scope) && String(locationId).startsWith("scope:");
+  const locationsCurrent =
+    locationId === "all" || scopedAll ? currentAgg : locationCurrentAgg;
   const locationsPrevious =
-    locationId === "all" ? previousAgg : locationPreviousAgg;
+    locationId === "all" || scopedAll ? previousAgg : locationPreviousAgg;
 
   const currentCanceled = canceledCountForLocation(currentCanceledAgg, locationId);
   const previousCanceled = hasComparison
@@ -393,7 +415,7 @@ async function buildDashboardPayload(range, locationId = "all") {
     ),
     businessDynamics,
     location: locationId,
-    locationOptions,
+    locationOptions: filterLocationOptionsForScope(locationOptions, scope),
     revenueBreakdown: {
       gross: currentTotals.revenue,
       products: currentTotals.products,
@@ -426,7 +448,10 @@ async function buildDashboardPayload(range, locationId = "all") {
     },
     retention,
     products: productPerformance,
-    locations: locationPerformance,
+    locations: {
+      ...(locationPerformance || {}),
+      rows: filterLocationRowsForScope(locationPerformance?.rows, scope),
+    },
     topPartners,
   };
 }

@@ -510,7 +510,7 @@ useEffect(() => {
 
     const paymentModalPillAmount =
         paymentMethod === "ua_card"
-            ? roundMoney(paymentModalDisplayTotal * 13)
+            ? roundMoney(paymentModalDisplayTotal * 12)
             : paymentMethod === "crypto" && usdtPlnRate > 0
             ? roundMoney(paymentModalDisplayTotal / usdtPlnRate)
             : paymentModalDisplayTotal;
@@ -524,7 +524,7 @@ useEffect(() => {
 
     const managerPaymentAmount =
     paymentMethod === "ua_card"
-        ? roundMoney(paymentModalDisplayTotal * 13)
+        ? roundMoney(paymentModalDisplayTotal * 12)
         : paymentMethod === "crypto" && usdtPlnRate > 0
         ? roundMoney(paymentModalDisplayTotal / usdtPlnRate)
         : paymentModalDisplayTotal;
@@ -1845,7 +1845,7 @@ useEffect(() => {
                         paymentMethod === "crypto" && usdtPlnRate > 0
                             ? usdtPlnRate
                             : paymentMethod === "ua_card"
-                            ? 13
+                            ? 12
                             : null,
                 }),
             });

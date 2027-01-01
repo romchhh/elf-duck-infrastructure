@@ -1,5 +1,5 @@
 import React, { useEffect, useState } from 'react';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQueryClient } from '@tanstack/react-query';
 
 import { crmFetch } from '@/lib/crmFetch';
 import {
@@ -7,25 +7,80 @@ import {
   getCrmSessionToken,
   setCrmSessionToken,
 } from '@/lib/crmSession';
+import {
+  getTelegramInitData,
+  isTelegramMiniApp,
+  useCrmSession,
+} from '@/lib/crmMiniApp';
 
 export default function CrmAuthGate({ children }) {
   const queryClient = useQueryClient();
   const [password, setPassword] = useState('');
   const [loginError, setLoginError] = useState('');
   const [loginLoading, setLoginLoading] = useState(false);
+  const [telegramLoading, setTelegramLoading] = useState(isTelegramMiniApp());
+  const [telegramError, setTelegramError] = useState('');
 
-  const { data, isLoading, isError, refetch } = useQuery({
-    queryKey: ['crm-auth-session'],
-    queryFn: async () => {
-      const response = await crmFetch('/crm/auth/session');
-      const result = await response.json().catch(() => ({}));
-      if (!response.ok || result?.ok === false) {
-        throw new Error(result?.error || 'SESSION_CHECK_FAILED');
+  const { data, isLoading, isError, refetch } = useCrmSession();
+
+  useEffect(() => {
+    const webApp = window?.Telegram?.WebApp;
+    if (webApp) {
+      try {
+        webApp.ready();
+        webApp.expand();
+      } catch {
+        /* ignore */
       }
-      return result;
-    },
-    retry: false,
-  });
+    }
+  }, []);
+
+  useEffect(() => {
+    if (!isTelegramMiniApp()) {
+      setTelegramLoading(false);
+      return undefined;
+    }
+
+    let cancelled = false;
+
+    (async () => {
+      try {
+        setTelegramLoading(true);
+        setTelegramError('');
+        const response = await crmFetch('/crm/auth/telegram', {
+          method: 'POST',
+          headers: { 'Content-Type': 'application/json' },
+          body: JSON.stringify({ initData: getTelegramInitData() }),
+        });
+        const result = await response.json().catch(() => ({}));
+        if (!response.ok || result?.ok === false) {
+          throw new Error(
+            result?.error === 'CRM_TELEGRAM_ACCESS_DENIED'
+              ? 'Нет доступа к CRM этой точки'
+              : result?.error || 'TELEGRAM_LOGIN_FAILED'
+          );
+        }
+        if (result?.sessionToken) {
+          setCrmSessionToken(result.sessionToken);
+        }
+        if (!cancelled) {
+          await queryClient.invalidateQueries({ queryKey: ['crm-auth-session'] });
+          await refetch();
+        }
+      } catch (error) {
+        if (!cancelled) {
+          clearCrmSessionToken();
+          setTelegramError(error?.message || 'Не удалось войти через Telegram');
+        }
+      } finally {
+        if (!cancelled) setTelegramLoading(false);
+      }
+    })();
+
+    return () => {
+      cancelled = true;
+    };
+  }, [queryClient, refetch]);
 
   useEffect(() => {
     if (data?.authenticated === false && getCrmSessionToken()) {
@@ -75,11 +130,20 @@ export default function CrmAuthGate({ children }) {
 
   const hasSessionToken = Boolean(getCrmSessionToken());
 
-  // Optimistic: known token → render children while /session resolves (cuts auth→data waterfall).
-  if (isLoading && !hasSessionToken) {
+  if (telegramLoading || (isLoading && !hasSessionToken && !isTelegramMiniApp())) {
     return (
       <div className="flex min-h-screen items-center justify-center bg-background text-muted-foreground">
-        Проверка доступа…
+        {isTelegramMiniApp() ? 'Входим через Telegram…' : 'Проверка доступа…'}
+      </div>
+    );
+  }
+
+  if (isTelegramMiniApp() && (telegramError || isError || !data?.authenticated)) {
+    return (
+      <div className="flex min-h-screen items-center justify-center bg-background px-4">
+        <div className="w-full max-w-sm rounded-xl border border-border bg-card p-6 text-sm text-muted-foreground">
+          {telegramError || 'Не удалось открыть CRM. Закройте окно и нажмите «Дашборд» ещё раз.'}
+        </div>
       </div>
     );
   }

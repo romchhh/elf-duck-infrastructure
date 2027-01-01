@@ -1,28 +1,31 @@
 import { Markup } from "./_telegraf.js";
-import { API_URL } from "../config.js";
+import { API_URL, CRM_WEB_URL } from "../config.js";
 import { isAdmin, isSuperAdmin } from "../auth.js";
+
+function dashboardMenuButton() {
+  if (!CRM_WEB_URL) return null;
+  return Markup.button.webApp("📊 Дашборд", CRM_WEB_URL);
+}
 
 // =====================================================
 // ====================== UI MENU =======================
 // =====================================================
-const managerMainMenu = () =>
-
-  Markup.keyboard([
-
+const managerMainMenu = () => {
+  const dash = dashboardMenuButton();
+  return Markup.keyboard([
+    ...(dash ? [[dash]] : []),
     ["➕ Категория", "➕ Товар"],
-
     ["💰 Кэшбек", "🎟 Промокоды"],
-
     ["🏪 Самовывоз", "👨‍💻 Админ-панель"],
-
   ])
-
     .resize()
-
     .persistent();
+};
 
-const superAdminMainMenu = () =>
-  Markup.keyboard([
+const superAdminMainMenu = () => {
+  const dash = dashboardMenuButton();
+  return Markup.keyboard([
+    ...(dash ? [[dash]] : []),
     ["➕ Категория", "➕ Товар"],
     ["💰 Кэшбек", "🎟 Промокоды"],
     ["🏪 Точки", "✏️ Категории"],
@@ -31,6 +34,7 @@ const superAdminMainMenu = () =>
   ])
     .resize()
     .persistent();
+};
 
 export const mainMenu = (ctx) => (isSuperAdmin(ctx) ? superAdminMainMenu() : managerMainMenu());
 
