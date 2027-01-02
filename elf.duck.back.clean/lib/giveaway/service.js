@@ -459,10 +459,8 @@ export async function getGiveawayPublicState({
 
   const isCurrentMonth =
     String(month.monthKey || "") === getActiveGiveawayMonthKey();
-  const hideActiveJoinBanner = Boolean(joined) && participationOpen && phase === "active";
   const bannerVisible =
     isCurrentMonth &&
-    !hideActiveJoinBanner &&
     (participationOpen ||
       showWinnersBanner ||
       phase === "awaiting_draw" ||

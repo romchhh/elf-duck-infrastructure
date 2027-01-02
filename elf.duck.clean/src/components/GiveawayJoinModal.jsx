@@ -52,7 +52,7 @@ function shouldPrompt(data) {
   if (phase && phase !== "active" && data.participationOpen !== true) {
     return false;
   }
-  return Boolean(data.participationOpen || phase === "active" || data.bannerVisible);
+  return Boolean(data.participationOpen || phase === "active");
 }
 
 function showJoinError(data) {

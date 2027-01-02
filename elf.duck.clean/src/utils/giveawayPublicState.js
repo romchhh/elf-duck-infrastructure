@@ -116,18 +116,6 @@ export function isGiveawayJoined(data) {
 
 export function resolveGiveawayBannerVisible(data) {
   if (!data?.ok) return false;
-  const phase = String(data.phase || "").trim();
-  const participationOpen =
-    Boolean(data.participationOpen) || phase === "active";
-  if (
-    isGiveawayJoined(data) &&
-    participationOpen &&
-    phase !== "results" &&
-    phase !== "awaiting_draw" &&
-    phase !== "waiting_next"
-  ) {
-    return false;
-  }
   if (data.bannerVisible != null) {
     return Boolean(data.bannerVisible);
   }
