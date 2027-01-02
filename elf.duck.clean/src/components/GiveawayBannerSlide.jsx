@@ -8,9 +8,11 @@ import { appPath } from "../utils/appMode.js";
 import { getCurrentLanguage, t } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
 import { getCachedGiveawayBannerSrc } from "../utils/bannerImageCache.js";
+import { showAppNotice } from "../utils/appNotice.js";
 import {
   fetchGiveawayCurrent,
   getGiveawayCache,
+  giveawayJoinErrorMessage,
   participateGiveaway,
   subscribeGiveaway,
 } from "../utils/giveawayPublicState.js";
@@ -325,6 +327,7 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
   const participationOpen = state
     ? Boolean(state.participationOpen) && phase === "active"
     : true;
+  const staffExcluded = Boolean(state?.staffExcluded);
   // Список переможців у боті лише 24 год після оголошення (phase=results).
   const resultsReady = phase === "results";
   const waitingNext =
@@ -339,7 +342,9 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
           ? "joined"
           : hasJoined
             ? "needOrder"
-            : "join";
+            : staffExcluded
+              ? "staff"
+              : "join";
   const mode = preview || liveMode;
 
   const goToCatalog = useCallback(() => {
@@ -428,10 +433,20 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
         applyState(data);
       } else {
         haptic.error();
+        showAppNotice({
+          title: t("Не удалось участвовать", "Nie udało się wziąć udziału"),
+          message: giveawayJoinErrorMessage(data?.error),
+          tone: "error",
+        });
       }
     } catch (error) {
       console.error("giveaway participate error", error);
       haptic.error();
+      showAppNotice({
+        title: t("Не удалось участвовать", "Nie udało się wziąć udziału"),
+        message: giveawayJoinErrorMessage("GIVEAWAY_JOIN_FAILED"),
+        tone: "error",
+      });
     } finally {
       setLoading(false);
     }
@@ -496,7 +511,7 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
 
         <div
           className={`giveawayCtaSlot${
-            mode === "joined" || mode === "countdown"
+            mode === "joined" || mode === "countdown" || mode === "staff"
               ? " giveawayCtaSlot--compact"
               : mode === "needOrder" || mode === "winners"
                 ? " giveawayCtaSlot--wide"
@@ -505,7 +520,16 @@ export default function GiveawayBannerSlide({ onGoToCatalog, preview = "" }) {
           onPointerDown={(e) => e.stopPropagation()}
           onClick={(e) => e.stopPropagation()}
         >
-          {mode === "joined" ? (
+          {mode === "staff" ? (
+            <div className="giveawayCtaCard giveawayCtaCard--joined">
+              <span className="giveawayCtaLine giveawayCtaLine--joinedTop">
+                {t("Для сотрудников", "Dla pracowników")}
+              </span>
+              <span className="giveawayCtaLine">
+                {t("Участие недоступно", "Udział niedostępny")}
+              </span>
+            </div>
+          ) : mode === "joined" ? (
             <div className="giveawayCtaCard giveawayCtaCard--joined">
               <span className="giveawayCtaLine giveawayCtaLine--joinedTop">
                 {t("Вы участвуете", "Bierzesz udział")}

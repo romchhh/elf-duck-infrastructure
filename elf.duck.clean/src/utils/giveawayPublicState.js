@@ -1,3 +1,5 @@
+import { getCurrentLanguage } from "./i18n";
+
 const API_URL =
   import.meta.env.VITE_API_URL ||
   import.meta.env.VITE_CRM_API_URL ||
@@ -5,7 +7,7 @@ const API_URL =
 
 const CACHE_TTL_MS = 30_000;
 const SESSION_TTL_MS = 5 * 60_000;
-const SESSION_KEY = "elfduck_giveaway_current_v1";
+const SESSION_KEY = "elfduck_giveaway_current_v2";
 
 /** @type {{ data: object | null, fetchedAt: number }} */
 let cache = { data: null, fetchedAt: 0 };
@@ -14,10 +16,66 @@ let inflight = null;
 /** @type {Set<(data: object) => void>} */
 const listeners = new Set();
 
-function telegramHeaders() {
+function readTelegramInitData() {
+  return String(window?.Telegram?.WebApp?.initData || "").trim();
+}
+
+async function resolveTelegramInitData() {
+  let value = readTelegramInitData();
+  if (value) return value;
+
+  const tg = window?.Telegram?.WebApp;
+  const platform = String(tg?.platform || "")
+    .trim()
+    .toLowerCase();
+  const maybeTelegram = Boolean(
+    tg?.initDataUnsafe?.user?.id || (platform && platform !== "unknown")
+  );
+  if (!maybeTelegram) return "";
+
+  for (let i = 0; i < 12; i += 1) {
+    await new Promise((resolve) => window.setTimeout(resolve, 50));
+    value = readTelegramInitData();
+    if (value) return value;
+  }
+  return readTelegramInitData();
+}
+
+async function telegramHeaders() {
   return {
-    "x-telegram-init-data": window?.Telegram?.WebApp?.initData || "",
+    "x-telegram-init-data": await resolveTelegramInitData(),
   };
+}
+
+async function readJson(response) {
+  try {
+    return await response.json();
+  } catch {
+    return { ok: false, error: "GIVEAWAY_JOIN_FAILED" };
+  }
+}
+
+export function giveawayJoinErrorMessage(error) {
+  const code = String(error || "").trim();
+  const pl = getCurrentLanguage() === "pl";
+  if (code === "INVALID_TELEGRAM_INIT_DATA") {
+    return pl
+      ? "Otwórz sklep z Telegrama i spróbuj ponownie."
+      : "Откройте магазин из Telegram и попробуйте ещё раз.";
+  }
+  if (code === "GIVEAWAY_STAFF_EXCLUDED") {
+    return pl
+      ? "Pracownicy sklepu nie biorą udziału w losowaniu."
+      : "Сотрудники магазина не участвуют в розыгрыше.";
+  }
+  if (code === "GIVEAWAY_CLOSED" || code === "GIVEAWAY_NOT_OPEN") {
+    return pl
+      ? "Udział w tym losowaniu jest już zamknięty."
+      : "Участие в этом розыгрыше уже закрыто.";
+  }
+  return pl
+    ? "Spróbuj ponownie za chwilę."
+    : "Попробуйте ещё раз через минуту.";
 }
 
 function readSessionCache() {
@@ -52,8 +110,24 @@ if (sessionHit) {
   cache = sessionHit;
 }
 
+export function isGiveawayJoined(data) {
+  return Boolean(data?.joined) || Boolean(data?.participated);
+}
+
 export function resolveGiveawayBannerVisible(data) {
   if (!data?.ok) return false;
+  const phase = String(data.phase || "").trim();
+  const participationOpen =
+    Boolean(data.participationOpen) || phase === "active";
+  if (
+    isGiveawayJoined(data) &&
+    participationOpen &&
+    phase !== "results" &&
+    phase !== "awaiting_draw" &&
+    phase !== "waiting_next"
+  ) {
+    return false;
+  }
   if (data.bannerVisible != null) {
     return Boolean(data.bannerVisible);
   }
@@ -108,10 +182,13 @@ export async function fetchGiveawayCurrent({ force = false } = {}) {
     return inflight;
   }
 
-  inflight = fetch(`${API_URL}/giveaway/current`, {
-    headers: telegramHeaders(),
-  })
-    .then((response) => response.json())
+  inflight = telegramHeaders()
+    .then((headers) =>
+      fetch(`${API_URL}/giveaway/current`, {
+        headers,
+      })
+    )
+    .then((response) => readJson(response))
     .then((data) => {
       if (data?.ok) {
         setGiveawayCache(data);
@@ -130,19 +207,28 @@ export async function fetchGiveawayCurrent({ force = false } = {}) {
 }
 
 export async function participateGiveaway() {
+  const headers = await telegramHeaders();
+  if (!headers["x-telegram-init-data"]) {
+    return { ok: false, error: "INVALID_TELEGRAM_INIT_DATA" };
+  }
+
   const response = await fetch(`${API_URL}/giveaway/participate`, {
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...telegramHeaders(),
+      ...headers,
     },
     body: JSON.stringify({}),
   });
-  const data = await response.json();
+  const data = await readJson(response);
   if (data?.ok) {
     setGiveawayCache(data);
+    return data;
   }
-  return data;
+  return {
+    ok: false,
+    error: data?.error || "GIVEAWAY_JOIN_FAILED",
+  };
 }
 
 /** Відгук після участі в розіграші → CRM + Telegram-група відгуків. */
@@ -155,7 +241,7 @@ export async function submitGiveawayReview({
     method: "POST",
     headers: {
       "Content-Type": "application/json",
-      ...telegramHeaders(),
+      ...(await telegramHeaders()),
     },
     body: JSON.stringify({
       rating,

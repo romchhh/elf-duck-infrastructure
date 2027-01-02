@@ -91,7 +91,7 @@ function getCustomerHandle(row) {
   );
 }
 
-export default function Orders() {
+
   const navigate = useNavigate();
   const { period, range } = usePeriod();
   const { locationId, setLocationId, syncLocationOptions } = useCrmLocation();

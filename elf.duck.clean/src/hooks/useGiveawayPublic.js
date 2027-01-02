@@ -30,7 +30,7 @@ export function useGiveawayPublic() {
   useEffect(() => {
     if (testMode) return undefined;
 
-    fetchGiveawayCurrent().finally(() => {
+    fetchGiveawayCurrent({ force: true }).finally(() => {
       setResolved(true);
     });
 

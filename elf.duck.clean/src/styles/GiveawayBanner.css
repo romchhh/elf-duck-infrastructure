@@ -323,6 +323,10 @@
   border-color: rgba(255, 208, 64, 0.55);
 }
 
+.bannerSlide.giveawayBannerSlide:active {
+  transform: none;
+}
+
 .giveawayModalBackdrop {
   position: fixed;
   inset: 0;

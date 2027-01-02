@@ -3,10 +3,13 @@ import { createPortal } from "react-dom";
 import { getCurrentLanguage, t } from "../utils/i18n";
 import { haptic } from "../utils/haptics";
 import { getCachedGiveawayBannerSrc } from "../utils/bannerImageCache.js";
+import { showAppNotice } from "../utils/appNotice.js";
 import { GiveawayJoinOrnaments } from "./GiveawayBannerSlide.jsx";
 import {
   fetchGiveawayCurrent,
   getGiveawayCache,
+  giveawayJoinErrorMessage,
+  isGiveawayJoined,
   participateGiveaway,
   subscribeGiveaway,
 } from "../utils/giveawayPublicState.js";
@@ -34,9 +37,16 @@ function markPromptedThisSession() {
 }
 
 /** Показуємо модалку, поки клієнт не натиснув «Участвовать». */
+function hasTelegramInitData() {
+  return Boolean(String(window?.Telegram?.WebApp?.initData || "").trim());
+}
+
 function shouldPrompt(data) {
   if (!data?.ok) return false;
-  if (data.joined || data.participated) return false;
+  if (data.staffExcluded) return false;
+  if (isGiveawayJoined(data)) return false;
+  if (data.authenticated === false) return false;
+  if (data.authenticated !== true && !hasTelegramInitData()) return false;
   if (data.participationOpen === false) return false;
   const phase = String(data.phase || "").trim();
   if (phase && phase !== "active" && data.participationOpen !== true) {
@@ -45,13 +55,21 @@ function shouldPrompt(data) {
   return Boolean(data.participationOpen || phase === "active" || data.bannerVisible);
 }
 
+function showJoinError(data) {
+  showAppNotice({
+    title: t("Не удалось участвовать", "Nie udało się wziąć udziału"),
+    message: giveawayJoinErrorMessage(data?.error),
+    tone: "error",
+  });
+}
+
 export default function GiveawayJoinModal() {
   const [state, setState] = useState(() => getGiveawayCache());
   const [open, setOpen] = useState(false);
   const [loading, setLoading] = useState(false);
   const [closeLocked, setCloseLocked] = useState(true);
-  const [lockProgress, setLockProgress] = useState(0);
   const closeLockedRef = useRef(true);
+  const progressBarRef = useRef(null);
   const dismissedRef = useRef(wasPromptedThisSession());
   const entryPromptDoneRef = useRef(wasPromptedThisSession());
   const lang = getCurrentLanguage();
@@ -69,9 +87,7 @@ export default function GiveawayJoinModal() {
       setState(data);
       if (!shouldPrompt(data)) {
         setOpen(false);
-        return;
       }
-      tryOpenOnceOnEntry(data);
     });
   }, [tryOpenOnceOnEntry]);
 
@@ -79,15 +95,13 @@ export default function GiveawayJoinModal() {
     let cancelled = false;
     let attempts = 0;
 
-    const load = async ({ force = false } = {}) => {
+    const load = async () => {
       attempts += 1;
       try {
-        const data = await fetchGiveawayCurrent(
-          force ? { force: true } : undefined
-        );
+        const data = await fetchGiveawayCurrent({ force: true });
         if (cancelled || !data?.ok) {
           if (!cancelled && attempts < 3) {
-            window.setTimeout(() => load({ force: true }), 600 * attempts);
+            window.setTimeout(() => load(), 600 * attempts);
           }
           return;
         }
@@ -96,7 +110,7 @@ export default function GiveawayJoinModal() {
       } catch (error) {
         console.error("giveaway join modal load", error);
         if (!cancelled && attempts < 3) {
-          window.setTimeout(() => load({ force: true }), 600 * attempts);
+          window.setTimeout(() => load(), 600 * attempts);
         }
       }
     };
@@ -139,7 +153,9 @@ export default function GiveawayJoinModal() {
 
     closeLockedRef.current = true;
     setCloseLocked(true);
-    setLockProgress(0);
+    if (progressBarRef.current) {
+      progressBarRef.current.style.transform = "scaleX(0)";
+    }
 
     const started = performance.now();
     let frame = 0;
@@ -147,7 +163,9 @@ export default function GiveawayJoinModal() {
     const tick = (now) => {
       const elapsed = now - started;
       const progress = Math.min(1, elapsed / CLOSE_LOCK_MS);
-      setLockProgress(progress);
+      if (progressBarRef.current) {
+        progressBarRef.current.style.transform = `scaleX(${progress})`;
+      }
       if (progress >= 1) {
         closeLockedRef.current = false;
         setCloseLocked(false);
@@ -157,6 +175,7 @@ export default function GiveawayJoinModal() {
     };
 
     frame = requestAnimationFrame(tick);
+
     return () => cancelAnimationFrame(frame);
   }, [open]);
 
@@ -169,7 +188,9 @@ export default function GiveawayJoinModal() {
     setOpen(false);
   }, []);
 
-  const participate = useCallback(async () => {
+  const participate = useCallback(async (event) => {
+    event?.preventDefault?.();
+    event?.stopPropagation?.();
     if (loading) return;
     setLoading(true);
     try {
@@ -183,10 +204,12 @@ export default function GiveawayJoinModal() {
         setOpen(false);
       } else {
         haptic.error();
+        showJoinError(data);
       }
     } catch (error) {
       console.error("giveaway join modal error", error);
       haptic.error();
+      showJoinError({ error: "GIVEAWAY_JOIN_FAILED" });
     } finally {
       setLoading(false);
     }
@@ -205,8 +228,9 @@ export default function GiveawayJoinModal() {
       >
         <div className="giveawayJoinProgress" aria-hidden>
           <span
+            ref={progressBarRef}
             className="giveawayJoinProgressBar"
-            style={{ transform: `scaleX(${lockProgress})` }}
+            style={{ transform: "scaleX(0)" }}
           />
         </div>
         {!closeLocked ? (
@@ -234,6 +258,7 @@ export default function GiveawayJoinModal() {
           type="button"
           className="giveawayJoinCta"
           disabled={loading}
+          onPointerDown={(event) => event.stopPropagation()}
           onClick={participate}
         >
           <GiveawayJoinOrnaments />

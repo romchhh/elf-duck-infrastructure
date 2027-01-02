@@ -14,6 +14,8 @@
 
 .giveawayJoinCard {
   position: relative;
+  display: flex;
+  flex-direction: column;
   width: min(420px, 100%);
   max-height: min(92vh, 760px);
   padding: 8px 8px 12px;
@@ -72,6 +74,8 @@
   width: 100%;
   height: auto;
   max-height: calc(92vh - 96px);
+  min-height: 0;
+  flex: 1 1 auto;
   border-radius: 20px;
   object-fit: cover;
   object-position: center top;
@@ -79,14 +83,18 @@
 
 .giveawayJoinCta {
   position: relative;
+  z-index: 4;
   display: flex;
   align-items: center;
   justify-content: center;
   gap: 10px;
+  flex: 0 0 auto;
   width: calc(100% - 8px);
   margin: 10px auto 0;
   min-height: 56px;
   isolation: isolate;
+  touch-action: manipulation;
+  -webkit-tap-highlight-color: transparent;
   border: 1px solid rgba(255, 255, 255, 0.55);
   border-radius: 999px;
   color: #fff;
@@ -137,6 +145,11 @@
   width: 36px;
   right: 8px;
   top: 14px;
+}
+
+.giveawayJoinCta:disabled,
+.giveawayJoinCta:active {
+  animation: none;
 }
 
 .giveawayJoinCta:disabled {

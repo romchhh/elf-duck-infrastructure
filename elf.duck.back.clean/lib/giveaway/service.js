@@ -459,8 +459,10 @@ export async function getGiveawayPublicState({
 
   const isCurrentMonth =
     String(month.monthKey || "") === getActiveGiveawayMonthKey();
+  const hideActiveJoinBanner = Boolean(joined) && participationOpen && phase === "active";
   const bannerVisible =
     isCurrentMonth &&
+    !hideActiveJoinBanner &&
     (participationOpen ||
       showWinnersBanner ||
       phase === "awaiting_draw" ||
@@ -478,6 +480,7 @@ export async function getGiveawayPublicState({
   }
 
   const excludedIds = await loadGiveawayExcludedTelegramIds();
+  const staffExcluded = Boolean(tg && excludedIds.has(tg));
 
   /** Публічний список без сирих telegramId і без менеджерів. */
   const winners = (winnersRaw || [])
@@ -526,6 +529,8 @@ export async function getGiveawayPublicState({
     joined,
     participated,
     activelyParticipating,
+    authenticated: Boolean(tg),
+    staffExcluded,
     myEntries,
     participantsCount,
     entriesCount,

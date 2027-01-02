@@ -455,6 +455,10 @@ body {
   transform: scale(0.96);
 }
 
+.bannerSlide.giveawayBannerSlide:active {
+  transform: none;
+}
+
 .bannerImage {
   width: 100%;
   height: 100%;
